@@ -20,7 +20,7 @@ public interface AgreementMapper {
  String PROPOSAL="SELECT id,workspace_id,candidate_revision_id,proposer_id,responder_id,status,snapshot_hash,guard_epoch,expires_at FROM proposals WHERE kind='INITIAL' ";
  @Select(PROPOSAL+"AND id=#{id}") Proposal proposal(long id);
  @Select(PROPOSAL+"AND id=#{id} FOR UPDATE") Proposal lockProposal(long id);
- @Select(PROPOSAL+"AND candidate_revision_id=#{id}") Proposal forRevision(long id);
+ @Select("SELECT id,workspace_id,candidate_revision_id,proposer_id,responder_id,status,snapshot_hash,guard_epoch,expires_at FROM proposals WHERE kind IN ('INITIAL','CHANGE') AND candidate_revision_id=#{id}") Proposal forRevision(long id);
  @Select(PROPOSAL+"AND workspace_id=#{space} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Proposal> proposals(@Param("space")long space,@Param("cursor")Long cursor,@Param("limit")int limit);
  @Insert("INSERT INTO proposals(created_at,workspace_id,kind,proposer_id,responder_id,candidate_revision_id,status) VALUES(UTC_TIMESTAMP(6),#{space},'INITIAL',#{owner},#{developer},#{revision},'DRAFT')") void create(@Param("space")long space,@Param("revision")long revision,@Param("owner")long owner,@Param("developer")long developer);
  @Select("SELECT LAST_INSERT_ID()") long lastId();

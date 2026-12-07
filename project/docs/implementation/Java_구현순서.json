@@ -1,7 +1,7 @@
 {
-  "version": "implementation-6",
+  "version": "implementation-7",
   "date": "2026-12-07",
-  "completed_step": "06",
+  "completed_step": "07",
   "steps": [
     {
       "order": "01",
@@ -54,9 +54,9 @@
     {
       "order": "07",
       "title": "추가 기능·변경 합의",
-      "status": "예정",
-      "work": "현재 계약과 요청 비교 → 새 범위·금액·기간 제안 → 양측 변경 동의",
-      "acceptance": "CHANGE / 수정과 기능 추가 구분 / 최신 버전 누적 총액",
+      "status": "Java 구현 완료 · 실제 AI 모델 연결 대기",
+      "work": "사장님 추가 요청·버전 → AI 현재 계약 비교 → 개발자 증감 금액/기간·기능/검수 조건 제안 → 동일 전체 변경안 양측 동의 → 새 확정 계약 버전",
+      "acceptance": "현재 계약/요청/epoch/해시 재검사·원자적 동의/변경. AI 금액은 null. 오류 수정 추가비용0. 현재 계약+증감 재계산·불변 이력·현재 버전 v3 근거.",
       "owner": "문하늘 + 신수빈"
     },
     {
@@ -85,7 +85,7 @@
     }
   ],
   "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
-  "next_step": "07",
+  "next_step": "08",
   "collection_in_parallel": [
     "동의 받은 개인 프리랜서 프로필·작업 경험",
     "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
@@ -144,5 +144,16 @@
     "confirmed_agreement_v3_projection": "COMPLETE",
     "shared_ai_contract": "UNCHANGED_V3",
     "schema_migration_required": false
+  },
+  "phase_07": {
+    "versioned_work_requests": "COMPLETE",
+    "change_ai_job_snapshot_result": "COMPLETE_MODEL_CONNECTION_PENDING",
+    "human_classification_and_delta_proposal": "COMPLETE",
+    "same_change_snapshot_dual_consent": "COMPLETE",
+    "versioned_contract_rollover": "COMPLETE",
+    "base_plus_delta_not_unapproved_total": "COMPLETE",
+    "correction_no_additional_fee": "COMPLETE",
+    "schema_migration": "06_change_delta.sql (2 columns; 62 tables unchanged)",
+    "shared_ai_contract": "UNCHANGED_V3"
   }
 }

@@ -463,5 +463,92 @@
       "expectedEpoch": 6,
       "confirmAgreement": true
     }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/work-requests",
+    "body_schema": "WorkRequestCreate",
+    "body": {
+      "baseRevisionId": "801",
+      "expectedEpoch": 6,
+      "description": "예약 전날 자동 알림을 추가해 주세요.",
+      "targetRequirementIds": [
+        "901"
+      ]
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "PATCH",
+    "path": "/api/v1/work-requests/{requestId}",
+    "body_schema": "WorkRequestEdit",
+    "body": {
+      "baseRevisionId": "801",
+      "expectedEpoch": 6,
+      "description": "예약 전날 자동 알림을 추가해 주세요.",
+      "targetRequirementIds": [
+        "901"
+      ],
+      "expectedVersion": 1
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/work-requests/{requestId}/cancel",
+    "body_schema": "WorkRequestCancel",
+    "body": {
+      "expectedVersion": 1
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/work-requests/{requestId}/analyses",
+    "body_schema": "ChangeAnalysisStart",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 6,
+      "baseRevisionId": "801",
+      "allowAiUse": true,
+      "consentVersion": "change-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/work-requests/{requestId}/change-drafts",
+    "body_schema": "ChangeDraftInput",
+    "body": {
+      "expectedRequestVersion": 1,
+      "expectedEpoch": 6,
+      "baseRevisionId": "801",
+      "requestKind": "CHANGE",
+      "classificationReason": "원계약에 없는 알림 기능 추가",
+      "amountDeltaWon": 200000,
+      "durationDeltaDays": 3,
+      "patches": [
+        {
+          "title": "전날 자동 알림",
+          "text": "확정 예약 손님에게 전날 알림을 한 번 보낸다.",
+          "kind": "FUNCTION",
+          "scopeType": "INCLUDED",
+          "criteria": [
+            {
+              "inspectorType": "CLIENT",
+              "method": "테스트 예약 알림을 확인한다.",
+              "expectedResult": "대상 손님에게 알림이 한 번 전송된다.",
+              "environmentNote": "검수용 문자 계정"
+            }
+          ]
+        }
+      ]
+    }
   }
 ]

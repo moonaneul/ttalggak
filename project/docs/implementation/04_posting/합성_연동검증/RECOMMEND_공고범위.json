@@ -5,7 +5,7 @@
   "context": {
     "draft_id": null,
     "draft_version": null,
-    "posting_revision_id": "121",
+    "posting_revision_id": "149",
     "application_revision_id": null,
     "workspace_id": null,
     "agreement_revision_id": null,
@@ -13,44 +13,44 @@
     "delivery_id": null,
     "state_epoch": null,
     "evidence_epoch": null,
-    "scope_hash": "a98aaac19cfcfcb8cd868f59e075d758ed5f661b4623e97dd76f1db14ff1fba3"
+    "scope_hash": "d2168faa79c70a66c68a3fcef9d0586c57c7ff94cc2e8b112be7f64a7598ca04"
   },
   "payload": {
     "posting": {
-      "revision_id": "121",
-      "snapshot_hash": "a98aaac19cfcfcb8cd868f59e075d758ed5f661b4623e97dd76f1db14ff1fba3",
+      "revision_id": "149",
+      "snapshot_hash": "d2168faa79c70a66c68a3fcef9d0586c57c7ff94cc2e8b112be7f64a7598ca04",
       "items": [
         {
-          "item_id": "235",
-          "item_key": "i_1f45c99fdde4461a8602f427f468e6fb",
+          "item_id": "291",
+          "item_key": "i_acba1c25f6f24930a1edbcec0574b732",
           "kind": "FEATURE",
           "title": "메뉴",
           "text": "메뉴 기능",
           "state": "KNOWN",
           "source_ids": [
-            "posting-121-item-235"
+            "posting-149-item-291"
           ]
         },
         {
-          "item_id": "236",
-          "item_key": "i_10f9d6e9f4cc46759263172576badbf1",
+          "item_id": "292",
+          "item_key": "i_7982c707dcc6446abce560fe500c48c5",
           "kind": "CONDITION",
           "title": "예약 간격",
           "text": "",
           "state": "UNDECIDED",
           "source_ids": [
-            "posting-121-item-236"
+            "posting-149-item-292"
           ]
         },
         {
-          "item_id": "237",
-          "item_key": "i_e1995363a386417880589ceec92be6f4",
+          "item_id": "293",
+          "item_key": "i_9ce6aa99ff3b4465ae708221bdce9a7e",
           "kind": "FEATURE",
           "title": "결제",
           "text": "",
           "state": "EXCLUDED",
           "source_ids": [
-            "posting-121-item-237"
+            "posting-149-item-293"
           ]
         }
       ]
@@ -59,7 +59,7 @@
   },
   "sources": [
     {
-      "source_id": "posting-121-title",
+      "source_id": "posting-149-title",
       "kind": "POSTING",
       "role": "CANDIDATE_UNCONFIRMED",
       "version": 1,
@@ -70,7 +70,7 @@
       "end_offset": 12
     },
     {
-      "source_id": "posting-121-brief",
+      "source_id": "posting-149-brief",
       "kind": "POSTING",
       "role": "CANDIDATE_UNCONFIRMED",
       "version": 1,
@@ -81,7 +81,7 @@
       "end_offset": 29
     },
     {
-      "source_id": "posting-121-budget",
+      "source_id": "posting-149-budget",
       "kind": "POSTING",
       "role": "CANDIDATE_UNCONFIRMED",
       "version": 1,
@@ -92,7 +92,7 @@
       "end_offset": 12
     },
     {
-      "source_id": "posting-121-deadline",
+      "source_id": "posting-149-deadline",
       "kind": "POSTING",
       "role": "CANDIDATE_UNCONFIRMED",
       "version": 1,
@@ -103,7 +103,7 @@
       "end_offset": 18
     },
     {
-      "source_id": "posting-121-item-235",
+      "source_id": "posting-149-item-291",
       "kind": "POSTING",
       "role": "CANDIDATE_UNCONFIRMED",
       "version": 1,
@@ -114,7 +114,7 @@
       "end_offset": 26
     },
     {
-      "source_id": "posting-121-item-236",
+      "source_id": "posting-149-item-292",
       "kind": "POSTING",
       "role": "CANDIDATE_UNCONFIRMED",
       "version": 1,
@@ -125,7 +125,7 @@
       "end_offset": 24
     },
     {
-      "source_id": "posting-121-item-237",
+      "source_id": "posting-149-item-293",
       "kind": "POSTING",
       "role": "CANDIDATE_UNCONFIRMED",
       "version": 1,

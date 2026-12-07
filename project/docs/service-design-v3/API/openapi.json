@@ -3582,7 +3582,7 @@
         "tags": [
           "구현 완료 · AI 상담"
         ],
-        "description": "본인 CONSULT/RECOMMEND/COMPARE 작업. 현재 기준·권한·동의 재검사. 유효한 성공 결과만 반환. 다른 AI 작업은 후속 구현.",
+        "description": "CONSULT/RECOMMEND/COMPARE/CHANGE 작업 지원. CHANGE 결과는 같은 작업 공간 당사자 조회, 동의 철회는 요청한 사장님만. 현재 계약·요청·epoch·동의 재검사. 유효 성공 결과만 반환.",
         "x-requirements": [
           "FR-03"
         ],
@@ -7372,13 +7372,13 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "당사자만. ID 내림차순 cursor·limit1~50. 기한/기준이 바뀐 PENDING은 STALE 처리.",
+        "description": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 당사자만. ID 내림차순 cursor·limit1~50. 기한/기준이 바뀐 PENDING은 STALE 처리.",
         "x-requirements": [
           "FR-10"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "IMPLEMENTED_AGREEMENT_06",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
         "security": [
           {
             "SessionCookie": []
@@ -7526,13 +7526,13 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "사장님만 현재 전체 해시·초안/작업 공간 버전·최신 답변·금액/기간 재검사. 명시 confirmAgreement=true. 계약 FROZEN·제안 PENDING·SUBMIT 동의·새 guardEpoch 원자 저장.",
+        "description": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 사장님만 현재 전체 해시·초안/작업 공간 버전·최신 답변·금액/기간 재검사. 명시 confirmAgreement=true. 계약 FROZEN·제안 PENDING·SUBMIT 동의·새 guardEpoch 원자 저장.",
         "x-requirements": [
           "FR-10"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "IMPLEMENTED_AGREEMENT_06",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
         "security": [
           {
             "SessionCookie": [],
@@ -7684,13 +7684,13 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "해당 개발자만 현재 해시·epoch·유효 기한·최신 공고/지원서/답변·계정 검사. 제출자의 SUBMIT과 동일 해시에 ACCEPT. 동의·CONFIRMED(versionNo1)·APPROVED·current_revision_id·DEVELOPING 원자 반영. 자동 동의 없음.",
+        "description": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 해당 개발자만 현재 해시·epoch·유효 기한·최신 공고/지원서/답변·계정 검사. 제출자의 SUBMIT과 동일 해시에 ACCEPT. 동의·CONFIRMED(versionNo1)·APPROVED·current_revision_id·DEVELOPING 원자 반영. 자동 동의 없음.",
         "x-requirements": [
           "FR-10"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "IMPLEMENTED_AGREEMENT_06",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
         "security": [
           {
             "SessionCookie": [],
@@ -7842,13 +7842,13 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "해당 개발자만 현재 PENDING·동일 해시/epoch로 거절. 이전 계약본과 동의 이력 보존.",
+        "description": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 해당 개발자만 현재 PENDING·동일 해시/epoch로 거절. 이전 계약본과 동의 이력 보존.",
         "x-requirements": [
           "FR-10"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "IMPLEMENTED_AGREEMENT_06",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
         "security": [
           {
             "SessionCookie": [],
@@ -8000,13 +8000,13 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "제출한 사장님만 현재 PENDING·동일 해시/epoch로 철회. 이전 계약본과 동의 이력 보존.",
+        "description": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 제출한 사장님만 현재 PENDING·동일 해시/epoch로 철회. 이전 계약본과 동의 이력 보존.",
         "x-requirements": [
           "FR-10"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "IMPLEMENTED_AGREEMENT_06",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
         "security": [
           {
             "SessionCookie": [],
@@ -13165,13 +13165,13 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "당사자만 전체 조건·총액/기간·출처·검수/지급 조건·해시·동의 이력 조회. DRAFT는 현재 미리보기. PENDING의 기준/기한 변경은 STALE. APPROVED는 확정본 보존.",
+        "description": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 당사자만 전체 조건·총액/기간·출처·검수/지급 조건·해시·동의 이력 조회. DRAFT는 현재 미리보기. PENDING의 기준/기한 변경은 STALE. APPROVED는 확정본 보존.",
         "x-requirements": [
           "FR-10"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "IMPLEMENTED_AGREEMENT_06",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
         "security": [
           {
             "SessionCookie": []
@@ -19336,7 +19336,7 @@
         "tags": [
           "구현 완료 · AI 상담"
         ],
-        "description": "본인 CONSULT/RECOMMEND/COMPARE 작업. 현재 기준·권한·동의 재검사. 유효한 성공 결과만 반환. 다른 AI 작업은 후속 구현.",
+        "description": "CONSULT/RECOMMEND/COMPARE/CHANGE 작업 지원. CHANGE 결과는 같은 작업 공간 당사자 조회, 동의 철회는 요청한 사장님만. 현재 계약·요청·epoch·동의 재검사. 유효 성공 결과만 반환.",
         "x-requirements": [
           "FR-03"
         ],
@@ -21311,6 +21311,1417 @@
                   ],
                   "additionalProperties": false
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/work-requests": {
+      "post": {
+        "operationId": "post__api_v1_workspaces_workspaceId_work-requests",
+        "summary": "추가 기능·수정 요청 저장",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "사장님·DEVELOPING·현재 확정 계약/epoch. 요청 본문·대상 계약 항목·희망일을 저장. 요청 저장만으로 계약/금액/기간을 변경하지 않음.",
+        "x-requirements": [
+          "FR-12"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "201": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkRequestView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRequestCreate"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get__api_v1_workspaces_workspaceId_work-requests",
+        "summary": "추가 요청 이력",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "당사자만. ID 내림차순 cursor·limit1~50.",
+        "x-requirements": [
+          "FR-12"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkRequestPage"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-requests/{requestId}": {
+      "get": {
+        "operationId": "get__api_v1_work-requests_requestId",
+        "summary": "추가 요청 상세",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "당사자만 요청 버전·기준 계약·목표 항목·협의 가능 여부 조회. IN_PROGRESS는 변경 합의 후 개발 중.",
+        "x-requirements": [
+          "FR-12"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkRequestView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patch__api_v1_work-requests_requestId",
+        "summary": "사장님이 추가 요청 수정",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "작성자·현재 확정 계약/요청/epoch, WAITING/DISCUSSING만. 요청 버전 증가·해당 CHANGE 결과와 PENDING 변경안 STALE. 과거 계약 요청을 새 계약에 임의 재연결하지 않음.",
+        "x-requirements": [
+          "FR-12"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkRequestView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRequestEdit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-requests/{requestId}/cancel": {
+      "post": {
+        "operationId": "post__api_v1_work-requests_requestId_cancel",
+        "summary": "추가 요청 취소",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "작성자·현재 요청 버전, 합의 전만 취소. AI 결과·대기 변경안 STALE, 이력 보존.",
+        "x-requirements": [
+          "FR-12"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkRequestView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkRequestCancel"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai-change-policy": {
+      "get": {
+        "operationId": "get__api_v1_ai-change-policy",
+        "summary": "AI 변경 비교 안내",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "change-dev-v1. 현재 확정 계약과 요청만 비교. AI 가격 결정·자동 계약 변경 없음.",
+        "x-requirements": [
+          "FR-22"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConsultationPolicy"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-requests/{requestId}/analyses": {
+      "post": {
+        "operationId": "post__api_v1_work-requests_requestId_analyses",
+        "summary": "최신 확정 계약과 AI 비교",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "사장님·현재 확정 계약·요청 버전·epoch·동의 확인. CHANGE 요청 바이트/해시·근거·작업별 동의 저장. context.scope_hash는 확정 계약 SHA. 비공개 연락처/계좌 입력 금지.",
+        "x-requirements": [
+          "FR-22"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "202": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AiJobView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAnalysisStart"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get__api_v1_work-requests_requestId_analyses",
+        "summary": "AI 계약 비교 결과",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "당사자 조회. 기존 범위 수정/계약 변경 후보/확인 필요, 관련 실제 계약 항목과 근거. price_delta는 null. 계약/요청/epoch/동의 변경 시 이전 결과 숨김.",
+        "x-requirements": [
+          "FR-22"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChangeAnalysisView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work-requests/{requestId}/change-drafts": {
+      "post": {
+        "operationId": "post__api_v1_work-requests_requestId_change-drafts",
+        "summary": "개발자가 전체 변경 계약안 제안",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "개발자·현재 확정 계약/요청/epoch. 최신 계약 총액+명시 금액 증감, 기간+명시 일수 증감. 양수 결과·한도 검사. 오류 수정(CORRECTION)은 추가 금액0·새 항목 금지. 기존 항목 패치/새 항목·검수 기준·선택 조건 보완. 지정 안 한 항목/조항은 현재 확정본 유지. 새 초안은 이전 미확정안에 누적하지 않음. 현재 후보 DRAFT 생성과 이전 대기안 STALE, 전체안은 공통 /proposals/{id}로 제출·동의.",
+        "x-requirements": [
+          "FR-12"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CHANGE_07",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / POLICY_CHANGED / AI_NOT_READY / AI_ALREADY_RUNNING / QUESTION_CANCELED / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "AI_INPUT_TOO_LARGE (100 sources / 256KiB)"
+          },
+          "201": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AgreementProposalView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDraftInput"
               }
             }
           }
@@ -27985,6 +29396,579 @@
           "confirmedAt",
           "contract",
           "decisions"
+        ],
+        "additionalProperties": false
+      },
+      "WorkRequestCreate": {
+        "type": "object",
+        "properties": {
+          "baseRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "expectedEpoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "desiredBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetRequirementIds": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        },
+        "required": [
+          "baseRevisionId",
+          "expectedEpoch",
+          "description",
+          "targetRequirementIds"
+        ],
+        "additionalProperties": false
+      },
+      "WorkRequestEdit": {
+        "type": "object",
+        "properties": {
+          "baseRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "expectedEpoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "desiredBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetRequirementIds": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "baseRevisionId",
+          "expectedEpoch",
+          "description",
+          "targetRequirementIds",
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
+      "WorkRequestCancel": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "additionalProperties": false
+      },
+      "WorkRequestView": {
+        "type": "object",
+        "properties": {
+          "workRequestId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "workspaceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "baseRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "requesterId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "QUESTION",
+              "CORRECTION",
+              "CHANGE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DISCUSSING",
+              "IN_PROGRESS",
+              "AWAITING_CHECK",
+              "DONE",
+              "CANCELED"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "desiredBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rowVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stateEpoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "basisCurrent": {
+            "type": "boolean"
+          },
+          "targetRequirementIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        },
+        "required": [
+          "workRequestId",
+          "workspaceId",
+          "baseRevisionId",
+          "requesterId",
+          "kind",
+          "status",
+          "description",
+          "desiredBy",
+          "rowVersion",
+          "stateEpoch",
+          "basisCurrent",
+          "targetRequirementIds"
+        ],
+        "additionalProperties": false
+      },
+      "WorkRequestPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRequestView"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeAnalysisStart": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expectedEpoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "baseRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "allowAiUse": {
+            "const": true
+          },
+          "consentVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "expectedEpoch",
+          "baseRevisionId",
+          "allowAiUse",
+          "consentVersion"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeAnalysisView": {
+        "type": "object",
+        "properties": {
+          "workRequestId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "requestVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "baseRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "basisCurrent": {
+            "type": "boolean"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiJobResultView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "workRequestId",
+          "requestVersion",
+          "baseRevisionId",
+          "basisCurrent",
+          "job"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeCriterion": {
+        "type": "object",
+        "properties": {
+          "inspectorType": {
+            "type": "string",
+            "enum": [
+              "CLIENT",
+              "DEVELOPER",
+              "EXTERNAL_REPORT"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "expectedResult": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "environmentNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "inspectorType",
+          "method",
+          "expectedResult",
+          "environmentNote"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeItemPatch": {
+        "type": "object",
+        "properties": {
+          "requirementId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FUNCTION",
+              "QUALITY",
+              "DELIVERABLE"
+            ]
+          },
+          "scopeType": {
+            "type": "string",
+            "enum": [
+              "INCLUDED",
+              "EXCLUDED",
+              "DEFERRED"
+            ]
+          },
+          "criteria": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/ChangeCriterion"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "text",
+          "kind",
+          "scopeType",
+          "criteria"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeConditions": {
+        "type": "object",
+        "properties": {
+          "taxType": {
+            "type": "string",
+            "enum": [
+              "INCLUDED",
+              "EXCLUDED",
+              "EXEMPT"
+            ]
+          },
+          "startMode": {
+            "type": "string",
+            "enum": [
+              "AGREED_START",
+              "FIXED_DATE"
+            ]
+          },
+          "startDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "recheckDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "reviewStartRule": {
+            "type": "string",
+            "enum": [
+              "SUBMISSION",
+              "ACCESS_CONFIRMED",
+              "EXPLICIT_DATE"
+            ]
+          },
+          "explicitReviewDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paymentClause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "paymentDueDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "additionalCosts": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "sourceCodeClause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "defectSupportClause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "cancellationClause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "taxType",
+          "startMode",
+          "reviewDays",
+          "recheckDays",
+          "reviewStartRule",
+          "paymentClause",
+          "additionalCosts",
+          "sourceCodeClause",
+          "defectSupportClause",
+          "cancellationClause"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeDraftInput": {
+        "type": "object",
+        "properties": {
+          "expectedRequestVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expectedEpoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "baseRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "requestKind": {
+            "type": "string",
+            "enum": [
+              "CHANGE",
+              "CORRECTION"
+            ]
+          },
+          "classificationReason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "amountDeltaWon": {
+            "type": "integer",
+            "minimum": -999999999999999,
+            "maximum": 999999999999999
+          },
+          "durationDeltaDays": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "patches": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ChangeItemPatch"
+            }
+          },
+          "conditions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeConditions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aiRunId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "expectedRequestVersion",
+          "expectedEpoch",
+          "baseRevisionId",
+          "requestKind",
+          "classificationReason",
+          "amountDeltaWon",
+          "durationDeltaDays",
+          "patches"
         ],
         "additionalProperties": false
       }

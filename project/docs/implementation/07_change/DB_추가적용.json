@@ -1,0 +1,10 @@
+{
+  "status": "ALREADY_APPLIED",
+  "database": "ddalkkak_dev_v3",
+  "tables": 62,
+  "added_columns": 2,
+  "legacy_database_modified": false,
+  "legacy_row_counts_preserved": true,
+  "legacy_unbound_ai_jobs_relabelled": false,
+  "sha256": "3cf5d3d131e61843991a9f0a75baeeab1f196906ec1d34dc973f24571c2f99b4"
+}

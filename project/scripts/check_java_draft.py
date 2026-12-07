@@ -18,7 +18,7 @@ try:
   time.sleep(.1)
  else:raise RuntimeError('Isolated MySQL startup failed')
  sql('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
- for filename in ['01_schema_mysql84.sql','03_immutability.sql','04_matching_delta.sql','05_review_delta.sql']:sql((P/'docs/service-design-v3/DB'/filename).read_text(),True)
+ for filename in ['01_schema_mysql84.sql','03_immutability.sql','04_matching_delta.sql','05_review_delta.sql','06_change_delta.sql']:sql((P/'docs/service-design-v3/DB'/filename).read_text(),True)
  sql((P/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(),True)
  pw=secrets.token_urlsafe(24)
  sql("CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '"+pw+"'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")

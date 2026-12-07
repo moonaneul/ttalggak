@@ -746,6 +746,12 @@
           "type": "json",
           "nullable": true,
           "generated_expression": ""
+        },
+        {
+          "name": "work_request_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
         }
       ]
     },
@@ -1552,6 +1558,12 @@
           "name": "completed_at",
           "type": "datetime(6)",
           "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
           "generated_expression": ""
         }
       ]
@@ -4215,6 +4227,7 @@
   ],
   "additive_migrations": [
     "04_matching_delta.sql",
-    "05_review_delta.sql"
+    "05_review_delta.sql",
+    "06_change_delta.sql"
   ]
 }

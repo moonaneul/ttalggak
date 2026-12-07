@@ -36,6 +36,8 @@ def main():
     migrate_matching()
     from migrate_review_v3 import main as migrate_review
     migrate_review()
+    from migrate_change_v3 import main as migrate_change
+    migrate_change()
     m.must_sql('GRANT SELECT,INSERT,UPDATE,DELETE ON `'+name+'`.* TO '+m.quote(m.user)+"@'127.0.0.1'")
     # Exercise the app account instead of relying on root's successful setup.
     count=int(m.must_sql('SELECT COUNT(*) FROM skills',database=name,app=True));assert count==12
