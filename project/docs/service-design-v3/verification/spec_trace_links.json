@@ -5,7 +5,7 @@
   "operations": 134,
   "json_schema_validator": "jsonschema Draft202012Validator",
   "ai_examples": 10,
-  "java_api_examples": 22,
+  "java_api_examples": 24,
   "requirements_traced": 52,
   "table_references_valid": true,
   "local_html_links_valid": true,

@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_INTEGRATION_TEST",
+  "is_training_or_gold": false,
+  "shared_contract_lock": "UNCHANGED",
+  "contract_version": "java-ai-handoff-v3.0.0",
+  "posting_application_version_trace": true,
+  "selected_reply_and_posting_item_origins_preserved": true,
+  "total_is_base_plus_unique_selected_deltas": true,
+  "duration_is_base_plus_unique_selected_deltas": true,
+  "original_unanswered_not_overwritten": true,
+  "draft_not_current_confirmed_agreement": true,
+  "new_ai_model_calls": 0
+}

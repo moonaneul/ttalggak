@@ -1,7 +1,7 @@
 {
-  "version": "implementation-5a",
+  "version": "implementation-5b",
   "date": "2026-12-07",
-  "completed_step": "05A",
+  "completed_step": "05B",
   "steps": [
     {
       "order": "01",
@@ -38,9 +38,9 @@
     {
       "order": "05",
       "title": "제안 검토·조건 협의",
-      "status": "누락 분석 연동·조건 질문/답변 완료 / 계약 초안 반영은 다음",
-      "work": "최신 공고·지원서 기준 분석 → 항목별 질문 → 개발자 답변 이력·대체 제안 저장 → 재분석. 계약 초안 반영은05B",
-      "acceptance": "Java106개·COMPARE 저장 요청/응답2쌍 Python 검증. 답변/개정 시 이전 분석 차단, 미답변·원견적 보존, 추가 비용 자동 가산 없음.",
+      "status": "Java 구현 완료 · 실제 AI 모델 연결 대기",
+      "work": "최신 제안 분석 → 조건 질문·답변 → 선정 수락·작업 공간 → 선택한 최신 협의 조건을 계약 초안으로 반영",
+      "acceptance": "최신 공고/지원서/질문·답변·초안/작업 공간 버전 검사. 원견적+현재 선택 추가분으로 재계산. 원지원서 보존·선택 출처·변경 전후 감사 이력.",
       "owner": "문하늘 + 신수빈"
     },
     {
@@ -85,7 +85,7 @@
     }
   ],
   "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
-  "next_step": "05B",
+  "next_step": "06",
   "collection_in_parallel": [
     "동의 받은 개인 프리랜서 프로필·작업 경험",
     "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
@@ -130,7 +130,11 @@
     "condition_question_reply_history": "COMPLETE",
     "current_revision_and_application_version_guard": "COMPLETE",
     "reply_proposals": "ADVISORY_ONLY_NOT_AUTO_APPLIED",
-    "selection_and_contract_draft_apply": "PENDING_05B",
-    "additive_migration": "05_review_delta.sql (2 nullable columns; 62 tables unchanged)"
+    "selection_and_contract_draft_apply": "COMPLETE",
+    "additive_migration": "05_review_delta.sql (2 nullable columns; 62 tables unchanged)",
+    "selection_offer_acceptance_and_workspace": "COMPLETE",
+    "full_selection_replacement_and_base_recalculation": "COMPLETE",
+    "current_feature_schema_migration_required": false,
+    "contract_confirm": "PENDING_06"
   }
 }
