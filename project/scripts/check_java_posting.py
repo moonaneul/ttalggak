@@ -18,11 +18,11 @@ try:
   time.sleep(.1)
  else:raise RuntimeError('Isolated MySQL startup failed')
  sql('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
- for filename in ['01_schema_mysql84.sql','03_immutability.sql']:sql((P/'docs/service-design-v3/DB'/filename).read_text(),True)
+ for filename in ['01_schema_mysql84.sql','03_immutability.sql','04_matching_delta.sql']:sql((P/'docs/service-design-v3/DB'/filename).read_text(),True)
  sql((P/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(),True)
  pw=secrets.token_urlsafe(24)
  sql("CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '"+pw+"'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
- env=os.environ.copy();env.update(RUN_AUTH_INTEGRATION='true',AI_WORKER_ENABLED='false',RUN_PROFILE_INTEGRATION='true',RUN_DRAFT_INTEGRATION='true',RUN_CONSULTATION_INTEGRATION='true',RUN_POSTING_INTEGRATION='true',RUN_MYSQL_INTEGRATION='false',DB_HOST='127.0.0.1',DB_PORT=str(port),DB_NAME='ddalkkak_auth_test',DB_USERNAME='auth_test',DB_PASSWORD=pw)
+ env=os.environ.copy();env.update(RUN_AUTH_INTEGRATION='true',AI_WORKER_ENABLED='false',MATCHING_WORKER_ENABLED='false',RUN_PROFILE_INTEGRATION='true',RUN_DRAFT_INTEGRATION='true',RUN_CONSULTATION_INTEGRATION='true',RUN_POSTING_INTEGRATION='true',RUN_MYSQL_INTEGRATION='false',DB_HOST='127.0.0.1',DB_PORT=str(port),DB_NAME='ddalkkak_auth_test',DB_USERNAME='auth_test',DB_PASSWORD=pw)
  logfile=T/'java-posting.log'
  with logfile.open('w') as f:result=subprocess.run([os.sys.executable,str(P/'scripts/dev.py'),'java-test'],env=env,stdout=f,stderr=subprocess.STDOUT)
  master_sql=(P/'docs/implementation/02_profile/기술_기준데이터.sql').read_text()

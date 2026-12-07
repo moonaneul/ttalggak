@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>딸깍 API 명세</title><style>body{font:15px/1.7 sans-serif;max-width:1100px;margin:30px auto;color:#24364f}article{padding:20px;border-bottom:1px solid #dce4f1}h1,h2{color:#244ec6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5fb;padding:16px}</style><h1>딸깍 API 명세</h1><p>공고 등록·조회·검색까지 구현. 추천·초대·실제 지원은 다음 단계.</p><a href="../../implementation/04_posting/API_사용법.txt">공고 사용법</a> · <a href="openapi.json">OpenAPI</a><article><small>IMPLEMENTED_AND_TESTED</small><h2>회원 가입</h2><b>POST /api/v1/members</b><p>CSRF·아이디/닉네임 유일·정확한 안내 버전·UTF-8 비밀번호 한도·USER/ACTIVE만 생성·동의 기록 동일 트랜잭션</p><details><summary>입력·응답</summary><pre>{
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>딸깍 API 명세</title><style>body{font:15px/1.7 sans-serif;max-width:1100px;margin:30px auto;color:#24364f}article{padding:20px;border-bottom:1px solid #dce4f1}h1,h2{color:#244ec6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5fb;padding:16px}</style><h1>딸깍 API 명세</h1><p>추천·지원 요청·실제 지원서까지 구현. 실제 AI 모델은 수빈 연동 필요.</p><a href="../../implementation/04_matching/API_사용법.txt">매칭 사용법</a> · <a href="openapi.json">OpenAPI</a><article><small>IMPLEMENTED_AND_TESTED</small><h2>회원 가입</h2><b>POST /api/v1/members</b><p>CSRF·아이디/닉네임 유일·정확한 안내 버전·UTF-8 비밀번호 한도·USER/ACTIVE만 생성·동의 기록 동일 트랜잭션</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
@@ -2874,7 +2874,7 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>AI 추천</h2><b>POST /api/v1/postings/{postingId}/recommendations</b><p>현재 공고·공개 추천 동의 프로필만 구성</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>현재 공고의 AI 추천 실행</h2><b>POST /api/v1/postings/{postingId}/recommendations</b><p>사장님·현재 공고 버전·추천 동의. 공개/참여/작업 가능 개발자를 allowlist로 저장. 202 작업 반환. 비대상0명은409, 일부 후보군만 사용하면 범위 제한 표시. 자동 지원서 생성 없음.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
@@ -2884,49 +2884,21 @@
       },
       &quot;allowAiUse&quot;: {
         &quot;const&quot;: true
+      },
+      &quot;consentVersion&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;minLength&quot;: 1,
+        &quot;maxLength&quot;: 40
       }
     },
     &quot;required&quot;: [
       &quot;expectedVersion&quot;,
-      &quot;allowAiUse&quot;
+      &quot;allowAiUse&quot;,
+      &quot;consentVersion&quot;
     ],
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;202&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/AiJobView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -2968,7 +2940,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -2988,7 +2960,10 @@
       }
     },
     &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -2997,8 +2972,52 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;202&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AiJobView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      },
+      &quot;headers&quot;: {
+        &quot;Location&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;description&quot;: &quot;작업/생성 자료 상세 조회 주소&quot;
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>추천 개발자와 근거 조회</h2><b>GET /api/v1/postings/{postingId}/recommendations</b><p>사장님만 최신 작업·프로필·기술·경험·이유·확인할 항목 조회. 공고/후보 버전·동의 변경 시 STALE·결과 숨김.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: null,
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -3006,9 +3025,104 @@
           }
         }
       }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/RecommendationView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
     }
   }
-}</pre></details></article><article><small>IMPLEMENTED_CONSULT_03B</small><h2>AI 상담 상태·결과 조회</h2><b>GET /api/v1/ai-runs/{aiRunId}</b><p>현재 구현은 CONSULT 작업만 조회. PENDING/RUNNING/SUCCEEDED/FAILED/STALE. 초안 변경·동의 철회 시 결과를 숨긴다. 다른 AI 작업은 설계 단계.</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_CONSULT_03B</small><h2>AI 상담 상태·결과 조회</h2><b>GET /api/v1/ai-runs/{aiRunId}</b><p>본인 CONSULT/RECOMMEND 작업만. 현재 입력·동의·권한을 재검사하며 유효한 성공 결과만 반환. 다른 AI 작업은 후속 구현.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: null,
   &quot;responses&quot;: {
     &quot;400&quot;: {
@@ -3124,19 +3238,17 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>48시간 기본 지원 요청</h2><b>POST /api/v1/postings/{postingId}/support-invitations</b><p>서버 UTC 기한·활성 요청 중복 방지·자동 승낙 없음</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>개발자에게 지원 요청</h2><b>POST /api/v1/postings/{postingId}/support-invitations</b><p>기본48시간. 요청 시간을 조정하되 공고 마감으로 제한. aiRunId를 보내면 실제 유효 추천 후보인지 검사. 요청만으로 지원서/계약 없음. 동일 대상 대기 요청 중복 금지.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
       &quot;postingRevisionId&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
       },
       &quot;recipientId&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
       },
       &quot;message&quot;: {
         &quot;type&quot;: &quot;string&quot;,
@@ -3144,54 +3256,38 @@
         &quot;maxLength&quot;: 4000
       },
       &quot;responseHours&quot;: {
-        &quot;type&quot;: &quot;integer&quot;,
-        &quot;minimum&quot;: 1,
-        &quot;default&quot;: 48
+        &quot;anyOf&quot;: [
+          {
+            &quot;type&quot;: &quot;integer&quot;,
+            &quot;minimum&quot;: 1,
+            &quot;maximum&quot;: 8760,
+            &quot;default&quot;: 48
+          },
+          {
+            &quot;type&quot;: &quot;null&quot;
+          }
+        ]
+      },
+      &quot;aiRunId&quot;: {
+        &quot;anyOf&quot;: [
+          {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+          },
+          {
+            &quot;type&quot;: &quot;null&quot;
+          }
+        ]
       }
     },
     &quot;required&quot;: [
       &quot;postingRevisionId&quot;,
       &quot;recipientId&quot;,
-      &quot;message&quot;,
-      &quot;responseHours&quot;
+      &quot;message&quot;
     ],
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -3233,7 +3329,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -3253,7 +3349,10 @@
       }
     },
     &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -3262,13 +3361,43 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;201&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SupportInvitationView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
+        }
+      },
+      &quot;headers&quot;: {
+        &quot;Location&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;description&quot;: &quot;작업/생성 자료 상세 조회 주소&quot;
         }
       }
     }
@@ -3764,21 +3893,19 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>실제 지원 제출</h2><b>POST /api/v1/postings/{postingId}/applications</b><p>초대·공고 잠금·DB시각&lt;expiresAt·공고 버전·기능과 조건 답변 분리</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>개발자가 실제 지원서 제출</h2><b>POST /api/v1/postings/{postingId}/applications</b><p>현재 공고 버전·프로필·기능별 답변·금액/기간 고정. 미답변은 UNANSWERED. 유효한 대기 요청이 있으면 연결하고 함께 APPLIED. 초대 만료/저장 오류는 전체 롤백. 한 공고/개발자 한 지원서.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
       &quot;postingRevisionId&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
       },
       &quot;invitationId&quot;: {
         &quot;anyOf&quot;: [
           {
             &quot;type&quot;: &quot;string&quot;,
-            &quot;minLength&quot;: 1,
-            &quot;maxLength&quot;: 120
+            &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
           },
           {
             &quot;type&quot;: &quot;null&quot;
@@ -3792,7 +3919,8 @@
       },
       &quot;durationDays&quot;: {
         &quot;type&quot;: &quot;integer&quot;,
-        &quot;minimum&quot;: 1
+        &quot;minimum&quot;: 1,
+        &quot;maximum&quot;: 2147483647
       },
       &quot;availableStartDate&quot;: {
         &quot;anyOf&quot;: [
@@ -3807,6 +3935,7 @@
       },
       &quot;answers&quot;: {
         &quot;type&quot;: &quot;array&quot;,
+        &quot;maxItems&quot;: 50,
         &quot;items&quot;: {
           &quot;$ref&quot;: &quot;#/components/schemas/Answer&quot;
         }
@@ -3824,10 +3953,8 @@
     },
     &quot;required&quot;: [
       &quot;postingRevisionId&quot;,
-      &quot;invitationId&quot;,
       &quot;quoteAmountWon&quot;,
       &quot;durationDays&quot;,
-      &quot;availableStartDate&quot;,
       &quot;answers&quot;,
       &quot;workPlan&quot;,
       &quot;additionalCosts&quot;
@@ -3835,40 +3962,6 @@
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -3910,7 +4003,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -3930,7 +4023,10 @@
       }
     },
     &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -3939,54 +4035,159 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;201&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SubmittedApplication&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      },
+      &quot;headers&quot;: {
+        &quot;Location&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;description&quot;: &quot;작업/생성 자료 상세 조회 주소&quot;
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>실제 제출 지원서 목록</h2><b>GET /api/v1/postings/{postingId}/applications</b><p>해당 사장님만. 요청만 한 후보는 제외. 금액·기간·출처·상태 요약.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: null,
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SubmittedApplicationPage&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
         }
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>지원 비교</h2><b>GET /api/v1/postings/{postingId}/applications</b><p>공고/지원 스냅샷 기반, 다른 공고 자료 금지</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>제출 지원서 상세</h2><b>GET /api/v1/applications/{applicationId}</b><p>사장님·제출 개발자만 답변·계획·추가비용·제출 당시 프로필 스냅샷 조회.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: null,
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -4028,7 +4229,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -4048,7 +4249,10 @@
       }
     },
     &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -4057,37 +4261,21 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    }
-  }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>지원 상세</h2><b>GET /api/v1/applications/{applicationId}</b><p>개인견적 비공개</p><details><summary>입력·응답</summary><pre>{
-  &quot;input&quot;: null,
-  &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/SubmittedApplication&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,
                 &quot;properties&quot;: {
                   &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
+                    &quot;type&quot;: &quot;string&quot;
                   }
                 },
                 &quot;required&quot;: [
@@ -4101,86 +4289,6 @@
               &quot;meta&quot;
             ],
             &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
-    &quot;400&quot;: {
-      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;401&quot;: {
-      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;403&quot;: {
-      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;404&quot;: {
-      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
           }
         }
       }
@@ -10622,43 +10730,9 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>내 지원 목록</h2><b>GET /api/v1/members/me/applications</b><p>본인 지원만</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>내가 제출한 지원서</h2><b>GET /api/v1/members/me/applications</b><p>로그인한 본인의 실제 제출 지원서만 ID 내림차순 조회.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: null,
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -10700,7 +10774,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -10720,7 +10794,10 @@
       }
     },
     &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -10729,12 +10806,34 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SubmittedApplicationPage&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
         }
       }
@@ -16007,7 +16106,7 @@
       }
     }
   }
-}</pre></details></article><article><small>IMPLEMENTED_CONSULT_03B</small><h2>이 상담의 AI 사용 동의 철회</h2><b>DELETE /api/v1/ai-runs/{aiRunId}/consent</b><p>본인의 상담별 동의 철회 이력을 추가한다. 이전 결과 사용을 막는다. 이미 전송된 외부 요청 취소/삭제를 보장하지 않는다.</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_CONSULT_03B</small><h2>이 상담의 AI 사용 동의 철회</h2><b>DELETE /api/v1/ai-runs/{aiRunId}/consent</b><p>본인 CONSULT/RECOMMEND 작업만. 현재 입력·동의·권한을 재검사하며 유효한 성공 결과만 반환. 다른 AI 작업은 후속 구현.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: null,
   &quot;responses&quot;: {
     &quot;400&quot;: {
@@ -16215,6 +16314,702 @@
             &quot;properties&quot;: {
               &quot;data&quot;: {
                 &quot;$ref&quot;: &quot;#/components/schemas/PostingPage&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>AI 추천 사용 안내</h2><b>GET /api/v1/ai-recommendation-policy</b><p>현재 개발용 추천 안내·버전·해시. 명시적 동의 후 실행.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: null,
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/ConsultationPolicy&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>지원 요청 상세</h2><b>GET /api/v1/support-invitations/{invitationId}</b><p>보낸/받은 당사자만. 기한/공고 상태에 따른 만료 반영.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: null,
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SupportInvitationView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>대기 요청 기한 조정</h2><b>PATCH /api/v1/support-invitations/{invitationId}</b><p>사장님·현재 요청 버전·아직 유효한 대기 요청만. 현재 시점+responseHours, 모집 마감으로 제한. 만료 복구 금지.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: {
+    &quot;type&quot;: &quot;object&quot;,
+    &quot;properties&quot;: {
+      &quot;expectedVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1
+      },
+      &quot;responseHours&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1,
+        &quot;maximum&quot;: 8760
+      }
+    },
+    &quot;required&quot;: [
+      &quot;expectedVersion&quot;,
+      &quot;responseHours&quot;
+    ],
+    &quot;additionalProperties&quot;: false
+  },
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SupportInvitationView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>개발자가 요청 거절</h2><b>POST /api/v1/support-invitations/{invitationId}/decline</b><p>현재 요청 버전·받은 개발자만 DECLINED.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: {
+    &quot;type&quot;: &quot;object&quot;,
+    &quot;properties&quot;: {
+      &quot;expectedVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1
+      }
+    },
+    &quot;required&quot;: [
+      &quot;expectedVersion&quot;
+    ],
+    &quot;additionalProperties&quot;: false
+  },
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SupportInvitationView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>사장님이 요청 취소</h2><b>POST /api/v1/support-invitations/{invitationId}/cancel</b><p>현재 요청 버전·보낸 사장님만 CANCELED.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: {
+    &quot;type&quot;: &quot;object&quot;,
+    &quot;properties&quot;: {
+      &quot;expectedVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1
+      }
+    },
+    &quot;required&quot;: [
+      &quot;expectedVersion&quot;
+    ],
+    &quot;additionalProperties&quot;: false
+  },
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SupportInvitationView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_MATCHING_04B</small><h2>받고 보낸 지원 요청</h2><b>GET /api/v1/members/me/support-invitations</b><p>RECEIVED/SENT, 본인 당사자 목록. ID 내림차순 커서.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: null,
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;429&quot;: {
+      &quot;description&quot;: &quot;RATE_LIMITED&quot;
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;DATABASE_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/SupportInvitationPage&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,

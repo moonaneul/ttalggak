@@ -1,0 +1,175 @@
+{
+  "status": "PASS",
+  "phase": "04B",
+  "database": "ddalkkak_dev_v3",
+  "classification": "SYNTHETIC_RUNTIME_SMOKE",
+  "http_events": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/members/me/profile",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/ai-recommendation-policy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings/2/recommendations",
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/3",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/3",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings/2/support-invitations",
+      "status": 201
+    },
+    {
+      "method": "PATCH",
+      "path": "/support-invitations/1",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/postings/2/applications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/support-invitations/1",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings/2/support-invitations",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings/2/applications",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings/2/applications",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/support-invitations/2",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/postings/2/applications",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/ai-runs/3/consent",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/members/me/profile",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "recommendation_failure_visible": "MODEL_UNAVAILABLE",
+  "real_model_configured": false,
+  "actual_model_calls": 0,
+  "default_48h_and_adjustment_verified": true,
+  "expiration_not_acceptance": true,
+  "request_only_application_count": 0,
+  "submitted_application_count": 1,
+  "invitation_applied_atomically": true,
+  "duplicate_submission_saved_once": true,
+  "missing_answer_preserved": true,
+  "synthetic_owner_id": 6,
+  "synthetic_developer_id": 7,
+  "synthetic_posting_id": 2,
+  "cleanup": "SYNTHETIC_ACCOUNTS_WITHDRAWN_POSTING_RESTRICTED_CANCELED_APPLICATION_CLOSED_AUDIT_RETAINED",
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true,
+  "legacy_database_modified": false
+}

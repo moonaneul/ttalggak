@@ -465,7 +465,7 @@
     {
       "table": "applications",
       "new_in_v3": false,
-      "description": "기존 설계 유지",
+      "description": "04B: 지원 요청 원 공고 버전·기한·메시지·낙관적 버전 및 실제 지원 경로 기록",
       "columns": [
         {
           "name": "id",
@@ -514,6 +514,20 @@
           "type": "bigint",
           "nullable": false,
           "generated_expression": ""
+        },
+        {
+          "name": "source_invitation_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "",
+          "introduced_by": "04_matching_delta.sql"
+        },
+        {
+          "name": "entry_route",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": "",
+          "introduced_by": "04_matching_delta.sql"
         }
       ]
     },
@@ -781,7 +795,7 @@
     {
       "table": "invitations",
       "new_in_v3": false,
-      "description": "기존 설계 유지",
+      "description": "04B: 지원 요청 원 공고 버전·기한·메시지·낙관적 버전 및 실제 지원 경로 기록",
       "columns": [
         {
           "name": "id",
@@ -872,6 +886,34 @@
           "type": "bigint",
           "nullable": true,
           "generated_expression": "(case when ((`kind` = _utf8mb4\\'SUPPORT\\') and (`status` = _utf8mb4\\'PENDING\\')) then `posting_id` else NULL end)"
+        },
+        {
+          "name": "posting_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "",
+          "introduced_by": "04_matching_delta.sql"
+        },
+        {
+          "name": "message",
+          "type": "varchar(4000)",
+          "nullable": false,
+          "generated_expression": "",
+          "introduced_by": "04_matching_delta.sql"
+        },
+        {
+          "name": "response_hours",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": "",
+          "introduced_by": "04_matching_delta.sql"
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": "",
+          "introduced_by": "04_matching_delta.sql"
         }
       ]
     },
@@ -4158,5 +4200,8 @@
         }
       ]
     }
+  ],
+  "additive_migrations": [
+    "04_matching_delta.sql"
   ]
 }

@@ -819,6 +819,288 @@
       "legacy_database_modified": false,
       "legacy_table_count": 41,
       "legacy_row_counts_preserved": true
+    },
+    "java_matching": {
+      "status": "PASS",
+      "database": "isolated native MySQL 8.4.13; 62-table v3 target",
+      "existing_database_modified": false,
+      "database_user_privileges": [
+        "SELECT",
+        "INSERT",
+        "UPDATE",
+        "DELETE"
+      ],
+      "suites": [
+        {
+          "name": "com.ssafy.scope.EnvironmentControllerTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.auth.AccessPolicyTest",
+          "tests": "4",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "tests": "21",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.draft.DraftHttpIntegrationTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.MySqlFixtureIntegrationTest",
+          "tests": "1",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "1"
+        },
+        {
+          "name": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "tests": "10",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.auth.LoginThrottleTest",
+          "tests": "3",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+          "tests": "8",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "tests": "21",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        },
+        {
+          "name": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "tests": "7",
+          "failures": "0",
+          "errors": "0",
+          "skipped": "0"
+        }
+      ],
+      "log": "/var/folders/nr/26js88096nsbj1bsrrd9wjf40000gn/T/ddalkkak-matching-nyj64psa/java-matching.log",
+      "real_ai_calls": 0,
+      "skill_master_rows_verified": 12,
+      "skill_master_repeat_safe": true
+    },
+    "matching_java_python": {
+      "status": "PASS",
+      "version": "java-ai-handoff-v3.0.0",
+      "persisted_recommendation_request_response_pair": true,
+      "actual_submission_answers_v3_valid": true,
+      "missing_answers_stay_unanswered": true,
+      "source_sha256_and_unicode_offsets": "PASS",
+      "shared_contract_lock": "UNCHANGED",
+      "classification": "SYNTHETIC_INTEGRATION_TEST",
+      "is_training_or_gold": false,
+      "real_ai_calls": 0
+    },
+    "matching_runtime": {
+      "status": "PASS",
+      "phase": "04B",
+      "database": "ddalkkak_dev_v3",
+      "classification": "SYNTHETIC_RUNTIME_SMOKE",
+      "http_events": [
+        {
+          "method": "GET",
+          "path": "/health",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/registration-policy",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/csrf",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/members",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/csrf",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/csrf",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/members",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/csrf",
+          "status": 200
+        },
+        {
+          "method": "PUT",
+          "path": "/members/me/profile",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/drafts",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/postings",
+          "status": 201
+        },
+        {
+          "method": "GET",
+          "path": "/ai-recommendation-policy",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/postings/2/recommendations",
+          "status": 202
+        },
+        {
+          "method": "GET",
+          "path": "/ai-runs/3",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/ai-runs/3",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/postings/2/support-invitations",
+          "status": 201
+        },
+        {
+          "method": "PATCH",
+          "path": "/support-invitations/1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/postings/2/applications",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/support-invitations/1",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/postings/2/support-invitations",
+          "status": 201
+        },
+        {
+          "method": "POST",
+          "path": "/postings/2/applications",
+          "status": 201
+        },
+        {
+          "method": "POST",
+          "path": "/postings/2/applications",
+          "status": 201
+        },
+        {
+          "method": "GET",
+          "path": "/support-invitations/2",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/postings/2/applications",
+          "status": 200
+        },
+        {
+          "method": "DELETE",
+          "path": "/ai-runs/3/consent",
+          "status": 200
+        },
+        {
+          "method": "PUT",
+          "path": "/members/me/profile",
+          "status": 200
+        },
+        {
+          "method": "DELETE",
+          "path": "/sessions/current",
+          "status": 200
+        },
+        {
+          "method": "DELETE",
+          "path": "/sessions/current",
+          "status": 200
+        }
+      ],
+      "recommendation_failure_visible": "MODEL_UNAVAILABLE",
+      "real_model_configured": false,
+      "actual_model_calls": 0,
+      "default_48h_and_adjustment_verified": true,
+      "expiration_not_acceptance": true,
+      "request_only_application_count": 0,
+      "submitted_application_count": 1,
+      "invitation_applied_atomically": true,
+      "duplicate_submission_saved_once": true,
+      "missing_answer_preserved": true,
+      "synthetic_owner_id": 6,
+      "synthetic_developer_id": 7,
+      "synthetic_posting_id": 2,
+      "cleanup": "SYNTHETIC_ACCOUNTS_WITHDRAWN_POSTING_RESTRICTED_CANCELED_APPLICATION_CLOSED_AUDIT_RETAINED",
+      "legacy_table_count": 41,
+      "legacy_row_counts_preserved": true,
+      "legacy_database_modified": false
+    },
+    "matching_additive_migration": {
+      "status": "ALREADY_APPLIED",
+      "database": "ddalkkak_dev_v3",
+      "tables": 62,
+      "added_columns": 6,
+      "legacy_database_modified": false,
+      "sha256": "5955f9e3018e831a5990014fe47e2f0c2aec9b13d577329dc60a20183998e181"
     }
   },
   "scope": "로그인·프로필 다음 의뢰 초안·기능/조건 항목·버전/해시·상담 입력 어댑터 구현. Java33개·Python 실제 구성 입력2개·API118개 설계 검증. 상담 작업/모델 호출/질문 답변/선택 반영은 다음03B.",

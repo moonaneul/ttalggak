@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 122,
+  "total": 129,
   "endpoints": [
     {
       "method": "POST",
@@ -455,17 +455,14 @@
     {
       "method": "POST",
       "path": "/api/v1/postings/{postingId}/recommendations",
-      "summary": "AI 추천",
+      "summary": "현재 공고의 AI 추천 실행",
       "actor": "의뢰인",
-      "preconditions": "현재 공고·공개 추천 동의 프로필만 구성",
+      "preconditions": "사장님·현재 공고 버전·추천 동의. 공개/참여/작업 가능 개발자를 allowlist로 저장. 202 작업 반환. 비대상0명은409, 일부 후보군만 사용하면 범위 제한 표시. 자동 지원서 생성 없음.",
       "request": {
-        "postingRevisionId": 1
+        "schema": "RecommendationStart"
       },
       "response": {
-        "data": {
-          "aiRunId": "",
-          "status": "PENDING"
-        }
+        "schema": "AiJobView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -477,7 +474,7 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
     },
     {
       "method": "GET",
@@ -510,18 +507,14 @@
     {
       "method": "POST",
       "path": "/api/v1/postings/{postingId}/support-invitations",
-      "summary": "48시간 기본 지원 요청",
+      "summary": "개발자에게 지원 요청",
       "actor": "의뢰인",
-      "preconditions": "서버 UTC 기한·활성 요청 중복 방지·자동 승낙 없음",
+      "preconditions": "기본48시간. 요청 시간을 조정하되 공고 마감으로 제한. aiRunId를 보내면 실제 유효 추천 후보인지 검사. 요청만으로 지원서/계약 없음. 동일 대상 대기 요청 중복 금지.",
       "request": {
-        "candidateMemberId": 2,
-        "aiRunId": 1
+        "schema": "SupportInvite"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "SupportInvitationView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -533,7 +526,7 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
     },
     {
       "method": "POST",
@@ -644,21 +637,14 @@
     {
       "method": "POST",
       "path": "/api/v1/postings/{postingId}/applications",
-      "summary": "실제 지원 제출",
+      "summary": "개발자가 실제 지원서 제출",
       "actor": "개발자",
-      "preconditions": "초대·공고 잠금·DB시각<expiresAt·공고 버전·기능과 조건 답변 분리",
+      "preconditions": "현재 공고 버전·프로필·기능별 답변·금액/기간 고정. 미답변은 UNANSWERED. 유효한 대기 요청이 있으면 연결하고 함께 APPLIED. 초대 만료/저장 오류는 전체 롤백. 한 공고/개발자 한 지원서.",
       "request": {
-        "postingRevisionId": 1,
-        "quoteAmount": 3000000,
-        "durationDays": 30,
-        "availableStart": "",
-        "scope": {}
+        "schema": "ApplicationSubmit"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "SubmittedApplication"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -670,20 +656,19 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
     },
     {
       "method": "GET",
       "path": "/api/v1/postings/{postingId}/applications",
-      "summary": "지원 비교",
+      "summary": "실제 제출 지원서 목록",
       "actor": "공고주",
-      "preconditions": "공고/지원 스냅샷 기반, 다른 공고 자료 금지",
-      "request": {},
+      "preconditions": "해당 사장님만. 요청만 한 후보는 제외. 금액·기간·출처·상태 요약.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "SubmittedApplicationPage"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -695,20 +680,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
     },
     {
       "method": "GET",
       "path": "/api/v1/applications/{applicationId}",
-      "summary": "지원 상세",
+      "summary": "제출 지원서 상세",
       "actor": "해당 지원자/공고주",
-      "preconditions": "개인견적 비공개",
-      "request": {},
+      "preconditions": "사장님·제출 개발자만 답변·계획·추가비용·제출 당시 프로필 스냅샷 조회.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "SubmittedApplication"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -720,7 +704,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
     },
     {
       "method": "POST",
@@ -1946,15 +1930,14 @@
     {
       "method": "GET",
       "path": "/api/v1/members/me/applications",
-      "summary": "내 지원 목록",
+      "summary": "내가 제출한 지원서",
       "actor": "본인",
-      "preconditions": "본인 지원만",
-      "request": {},
+      "preconditions": "로그인한 본인의 실제 제출 지원서만 ID 내림차순 조회.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "SubmittedApplicationPage"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -1966,7 +1949,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
     },
     {
       "method": "GET",
@@ -3036,6 +3019,97 @@
         "schema": "PostingPage"
       },
       "implementation_status": "IMPLEMENTED_POSTING_04A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-recommendation-policy",
+      "summary": "AI 추천 사용 안내",
+      "preconditions": "현재 개발용 추천 안내·버전·해시. 명시적 동의 후 실행.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}/recommendations",
+      "summary": "추천 개발자와 근거 조회",
+      "preconditions": "사장님만 최신 작업·프로필·기술·경험·이유·확인할 항목 조회. 공고/후보 버전·동의 변경 시 STALE·결과 숨김.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "RecommendationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/support-invitations/{invitationId}",
+      "summary": "지원 요청 상세",
+      "preconditions": "보낸/받은 당사자만. 기한/공고 상태에 따른 만료 반영.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/support-invitations/{invitationId}",
+      "summary": "대기 요청 기한 조정",
+      "preconditions": "사장님·현재 요청 버전·아직 유효한 대기 요청만. 현재 시점+responseHours, 모집 마감으로 제한. 만료 복구 금지.",
+      "request": {
+        "schema": "SupportAdjust"
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support-invitations/{invitationId}/decline",
+      "summary": "개발자가 요청 거절",
+      "preconditions": "현재 요청 버전·받은 개발자만 DECLINED.",
+      "request": {
+        "schema": "SupportDecision"
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support-invitations/{invitationId}/cancel",
+      "summary": "사장님이 요청 취소",
+      "preconditions": "현재 요청 버전·보낸 사장님만 CANCELED.",
+      "request": {
+        "schema": "SupportDecision"
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/support-invitations",
+      "summary": "받고 보낸 지원 요청",
+      "preconditions": "RECEIVED/SENT, 본인 당사자 목록. ID 내림차순 커서.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SupportInvitationPage"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
     }
   ]
 }

@@ -1,27 +1,29 @@
-딸깍 Java 최신 소스 · 04A 공고 등록·조회·검색
+딸깍 Java 최신 소스 · 04B 추천·지원 요청·실제 지원서
 
-먼저 project/docs/implementation/공고등록_구현결과.pdf를 읽으세요.
-사용법·수빈 전달: project/docs/implementation/04_posting/API_사용법.txt
-기존 상담 답변·선택 반영은 AI상담_구현결과.pdf와03_consultation 폴더를 보세요.
+먼저 project/docs/implementation/매칭지원_구현결과.pdf를 읽으세요.
+사용법·수빈 연동: project/docs/implementation/04_matching/API_사용법.txt
 
-현재 초안의 기능·조건·예산·희망일을 불변 공고 버전으로 고정합니다.
-제목·설명·미제외 항목 검색, 공개 상세와 내 공고 목록을 구현했습니다.
-질문/답변·상담 로그·AI 원문은 공개하지 않습니다. 공개 내용은 게시 전에 본인이 확인합니다.
-중복·동시 게시 방지, 권한·버전 확인, 게시 후 원 초안 변경 및 이전 상담 반영 차단을 적용합니다.
-기존 직접 지원·추천 후 지원 요청·직접 초대3경로 설계는 유지합니다.
-공고 게시만으로 추천·지원 요청·지원서·계약을 만들지 않습니다.
-실제 추천·지원 요청·제안 제출과 공고 개정/재개/취소는 다음 단계입니다.
+추천 작업/정확한 요청 저장·후보 조회·추천 이유·현재 프로필/동의 검증을 구현했습니다.
+지원 요청은 기본48시간, 조정·기한 만료·거절·취소를 지원합니다. 자동 승낙 없음.
+개발자가 직접 제출한 지원서만 사장님 목록에 나타납니다. 요청만으로 지원서/계약이 생기지 않습니다.
+현재 공고의 항목별 답변·금액·기간·프로필 스냅샷·유입 경로와 요청 APPLIED를 함께 저장합니다.
+미답변은 UNANSWERED. 당사자 권한·요청 중복·동시 제출·현재 버전·기한을 검사합니다.
+직접 지원/추천 후 지원 요청/직접 초대 설계 유지. 초안의 DIRECT 초대→계약은 별도 후속 구현입니다.
 
-검증: Java64개 통과·구형 고정 검사1개 제외. 상담 선택→초안→공고 승계도 확인.
-공고 Scope·근거를 Python v3 모델로 검증. 상담 요청/응답2쌍 검사도 유지.
-맥 서버의 합성 공고를 실제 게시·조회·검색·중복 방지 확인 후 제한/취소 처리했습니다.
-합성 계정은 탈퇴, 초안은 보관하며 원 감사 이력은 유지합니다.
-검증 자료는 실제 수집/학습·평가 정답이 아닙니다. 실제 모델 호출0회.
+검증: Java85개 통과·구형 고정 검사1개 제외.
+RECOMMEND 실제 저장 요청/응답과 지원 답변의 Python v3 형식·근거 해시·Unicode 위치 검사 통과.
+맥 서버에서도 합성 계정으로48시간·조정·만료·실제 제출·재전송을 확인하고 이력을 보존해 정리했습니다.
+실제 AI 모델은 수빈 연결이 필요합니다. 합성 성공 응답은 수집/학습·평가 정답이 아닙니다.
 
-실행: project에서 python3 scripts/dev.py java-v3
-회귀 검사: python3 scripts/check_java_posting.py
-공고 AI 규격 검사: ai-service/.venv/bin/python scripts/check_posting_ai_contract.py
-기존 java-ai-handoff-v3.0.0 유지. 원래 scope_dev DB 보존, 별도62테이블 구조 변경 없음.
-비밀키·.env·실행 DB·실제 요청·도구/빌드 파일은 ZIP에 포함하지 않습니다.
+개발 DB62테이블 유지, invitations4·applications2컬럼 추가: docs/service-design-v3/DB/04_matching_delta.sql.
+새 빈 DB는01_schema_mysql84.sql →03_immutability.sql →04_matching_delta.sql 순서로 적용합니다.
+맥 기존 개발 DB 추가 적용: project에서 python3 scripts/dev.py db-v3-prepare. 원본 scope_dev는 보존합니다.
+실행: python3 scripts/dev.py java-v3
+회귀 검사: python3 scripts/check_java_matching.py
+공유 규격: ai-service/.venv/bin/python scripts/check_matching_ai_contract.py
+기존 java-ai-handoff-v3.0.0 유지. 비밀키·.env·실행 DB·실제 요청·도구/빌드 파일 제외.
 실제 수집 자료는 별도 Java_자료_최신_통합.zip에 있습니다.
-다음04B: 추천·지원 요청·실제 지원. 실제 AI 모델 연결은 신수빈 담당입니다.
+
+기능별 GitLab 브랜치·검증 후 커밋/푸시 방식으로 진행합니다. Git 인증은 사용자 직접 연결 필요.
+작업 규칙: docs/implementation/GitLab_작업규칙.txt
+다음05A: 실제 제안서 누락 분석·계약 전 조건 협의.

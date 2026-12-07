@@ -6,7 +6,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.*;
 import org.springframework.stereotype.Component;
 @Configuration @EnableScheduling @Profile("db") class ConsultationScheduling {}
-@Component @Profile("db") @ConditionalOnProperty(name="app.ai.worker.enabled",havingValue="true",matchIfMissing=true)
+@Component @Profile("db") @ConditionalOnProperty(prefix="app.ai",name={"worker.enabled","consult-worker.enabled"},havingValue="true",matchIfMissing=true)
 public class ConsultationWorker {
     private volatile boolean ready=false;
     private final ConsultationMapper runs;private final ConsultationTransactions transactions;private final AiConsultHttpClient http;private final ConsultResponseValidator validator;

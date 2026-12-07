@@ -1,51 +1,6 @@
 [
   {
     "method": "POST",
-    "path": "/api/v1/postings/101/support-invitations",
-    "body_schema": "SupportInvite",
-    "headers": {
-      "X-CSRF-TOKEN": "<session-csrf>",
-      "Idempotency-Key": "<unique-user-action-key>"
-    },
-    "body": {
-      "postingRevisionId": "201",
-      "recipientId": "302",
-      "message": "메뉴·예약 사이트 의뢰에 제안해 주세요.",
-      "responseHours": 48
-    }
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/postings/101/applications",
-    "body_schema": "ApplicationSubmit",
-    "headers": {
-      "X-CSRF-TOKEN": "<session-csrf>",
-      "Idempotency-Key": "<unique-user-action-key>"
-    },
-    "body": {
-      "postingRevisionId": "201",
-      "invitationId": "401",
-      "quoteAmountWon": 3000000,
-      "durationDays": 21,
-      "availableStartDate": null,
-      "answers": [
-        {
-          "itemId": "501",
-          "state": "INCLUDED",
-          "text": "메뉴 사진·가격·품절 표시"
-        },
-        {
-          "itemId": "502",
-          "state": "UNANSWERED",
-          "text": null
-        }
-      ],
-      "workPlan": "화면 제작 → 예약 기능 → 사장님 관리 → 검수",
-      "additionalCosts": "문자·도메인·서버 비용은 별도 협의"
-    }
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/clarifications/601/replies",
     "body_schema": "ClarificationReply",
     "headers": {
@@ -328,6 +283,75 @@
       "expectedDraftVersion": 3,
       "recruitDeadline": "2026-12-20T23:59:00+09:00",
       "confirmPublicContent": true
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/recommendations",
+    "body_schema": "RecommendationStart",
+    "body": {
+      "expectedVersion": 1,
+      "allowAiUse": true,
+      "consentVersion": "recommend-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/support-invitations",
+    "body_schema": "SupportInvite",
+    "body": {
+      "postingRevisionId": "123",
+      "recipientId": "456",
+      "message": "공고를 보고 제안해 주세요.",
+      "aiRunId": "789"
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "PATCH",
+    "path": "/api/v1/support-invitations/{invitationId}",
+    "body_schema": "SupportAdjust",
+    "body": {
+      "expectedVersion": 1,
+      "responseHours": 72
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/support-invitations/{invitationId}/decline",
+    "body_schema": "SupportDecision",
+    "body": {
+      "expectedVersion": 1
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/applications",
+    "body_schema": "ApplicationSubmit",
+    "body": {
+      "postingRevisionId": "123",
+      "invitationId": "999",
+      "quoteAmountWon": 3000000,
+      "durationDays": 21,
+      "availableStartDate": null,
+      "answers": [
+        {
+          "itemId": "777",
+          "state": "INCLUDED",
+          "text": "메뉴 화면을 구현합니다."
+        }
+      ],
+      "workPlan": "메뉴와 관리 화면 개발",
+      "additionalCosts": "서버 비용 별도"
     }
   }
 ]
