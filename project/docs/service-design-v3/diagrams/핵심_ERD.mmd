@@ -1,0 +1,24 @@
+erDiagram
+  postings ||--o{ posting_revisions : links
+  posting_revisions ||--o{ posting_items : links
+  application_revisions ||--o{ application_item_answers : links
+  posting_items ||--o{ application_item_answers : links
+  applications ||--o{ clarification_threads : links
+  clarification_threads ||--o{ clarification_replies : links
+  clarification_replies ||--o{ revision_item_origins : links
+  agreement_revisions ||--o{ revision_requirements : links
+  revision_requirements ||--o{ revision_item_origins : links
+  revision_requirements ||--o{ acceptance_criteria : links
+  agreement_revisions ||--o{ deliveries : links
+  deliveries ||--o{ inspections : links
+  inspections ||--o{ inspection_results : links
+  inspections ||--o{ inspection_help_requests : links
+  inspection_help_requests ||--o{ inspection_help_items : links
+  inspection_help_requests ||--o{ inspection_help_responses : links
+  deliveries ||--o{ delivery_corrections : links
+  acceptance_criteria ||--o{ delivery_corrections : links
+  agreement_revisions ||--o{ settlements : links
+  settlements ||--o{ payment_records : links
+  payment_records ||--o{ payment_receipt_events : links
+  settlements ||--o{ completion_snapshots : links
+  ai_runs ||--o{ ai_request_snapshots : links

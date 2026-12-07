@@ -1,0 +1,60 @@
+Windows 페어 시작 안내 (PowerShell / Windows x64 우선)
+
+1. ZIP을 C:\dev\scope 같은 폴더에 풉니다. 이 폴더에 backend-java, ai-service, scripts가 나란히 있어야 합니다.
+2. Git for Windows, Spring Tools for Eclipse 5.4 계열, VS Code를 설치합니다. IDE 세부 버전보다 프로젝트 고정 빌드가 기준입니다.
+3. Eclipse Temurin JDK21.0.13.1+2를 설치하고 JAVA_HOME 및 PATH를 그 JDK로 지정합니다. 새 PowerShell에서 java -version, javac -version을 확인합니다. JDK8은 이 프로젝트에서 사용하지 않습니다.
+   공식 Windows x64 MSI:
+   https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.msi
+   Windows ARM64라면 Adoptium에서 동일 릴리스의 ARM64를 선택합니다. x64 설치 예시를 그대로 적용하지 않습니다.
+4. Python 공식 설치본 3.13.18을 설치합니다(Windows Python 실행기 py 포함). Python은 기본 GIL 빌드를 사용하고 free-threaded 빌드는 쓰지 않습니다.
+   AI 가상환경과 패키지는 아래 uv.lock으로 따로 구성됩니다. 시스템 Python에 FastAPI를 직접 설치하지 않습니다.
+5. 프로젝트 루트에서 아래 명령을 차례로 실행합니다.
+
+   py -3 scripts/bootstrap_uv.py
+   py -3 scripts/init_env.py
+   py -3 scripts/dev.py setup-ai
+   py -3 scripts/dev.py java-test
+   py -3 scripts/dev.py ai-test
+   py -3 scripts/dev.py check
+
+   첫 설치에는 인터넷이 필요합니다. bootstrap_uv는 공식 PyPI wheel의 SHA256을 검증하고 프로젝트 .tools에 uv0.13.12만 설치합니다.
+   Maven은 mvnw.cmd가 3.10.2를 받아 사용합니다. 전역 Maven/Gradle 설치는 필요하지 않습니다.
+   init_env는 새 로컬 비밀값을 만들고 기존 .env는 덮어쓰지 않습니다. .env를 ZIP/Git/채팅에 공유하지 않습니다.
+
+6. 터미널 두 개를 열어 프로젝트 루트에서 실행합니다.
+   터미널 A: py -3 scripts/dev.py ai
+   터미널 B: py -3 scripts/dev.py java
+
+   확인 주소:
+   http://127.0.0.1:8000/health
+   http://127.0.0.1:8080/api/v1/health
+   http://127.0.0.1:8080/api/v1/dev/ai-health
+
+   이 단계는 DB 없이도 환경 연결을 확인하는 dev 모드입니다. 회원/계약/AI 분석 기능 구현 완료가 아닙니다.
+   AI 분석 내부 경로는 /internal/v1/analyses이며 올바른 토큰과 형식이어도 아직 503 MODEL_NOT_CONFIGURED를 반환합니다.
+
+7. STS: File > Import > Maven > Existing Maven Projects에서 backend-java의 pom.xml을 선택합니다.
+   프로젝트 JRE/JDK와 Java compiler release를 21로 맞춥니다. IDE 자체 실행용 JRE와 프로젝트 JDK는 구분합니다.
+   완전한 빌드 판정은 py -3 scripts/dev.py java-test 결과로 합니다.
+   VS Code는 루트 폴더를 열고 권장 확장을 설치합니다. Python interpreter는 ai-service/.venv/Scripts/python.exe를 선택합니다.
+
+8. DB 설정은 MySQL_설정안내.txt를 따릅니다. DB 준비 후 py -3 scripts/dev.py java-db로 실행하고 /api/v1/health를 확인합니다.
+   dev 서버와 java-db 서버는 8080을 공유하므로 기존 Java 서버를 먼저 종료합니다.
+9. Node는 프런트 담당이 필요할 때 24.21.0으로 맞춥니다. 현재 Java/AI 테스트는 Node가 없어도 됩니다.
+10. 점검 결과는 아래 명령으로 파일로 남길 수 있습니다. 버전/도구 상태만 기록하며 .env 내용은 수집하지 않습니다.
+   py -3 scripts/check_env.py --out verification/local-peer-environment.json
+   DB 서버는 버전 확인용 Java db 프로필 결과도 함께 확인해야 합니다.
+
+현재 Windows 실기기 실행은 아직 검증되지 않았습니다. 페어가 위 결과를 확인하기 전까지 팀 전체 환경 일치 완료라고 기록하지 않습니다.
+
+2026-12-04 연동 수정 사항
+- 원본 SQL은 Mac MySQL8.4.13.1에서 실제 적재/검증을 통과했습니다. Windows 검증은 아직 별도입니다.
+- VERSION()은8.4.13으로 보일 수 있습니다. SELECT @@version_with_update; 값8.4.13.1로 업데이트 버전을 확인합니다.
+- 본인 Windows DB에 원본 fixture 적재 후 py -3 scripts/dev.py java-db-test로 JDBC/MyBatis/HTTP health 테스트를 실행할 수 있습니다.
+- native db-start/db-stop/db-verify/install_mysql_macos 명령은 Mac 전용입니다. Windows는 기존 MySQL 설정/Compose 안내를 사용합니다.
+
+2026-12-04 연동 수정 사항
+- 원본 SQL은 Mac MySQL8.4.13.1에서 실제 적재/검증을 통과했습니다. Windows 검증은 아직 별도입니다.
+- VERSION()은8.4.13으로 보일 수 있습니다. SELECT @@version_with_update; 값8.4.13.1로 업데이트 버전을 확인합니다.
+- 본인 Windows DB에 원본 fixture 적재 후 py -3 scripts/dev.py java-db-test로 JDBC/MyBatis/HTTP health 테스트를 실행할 수 있습니다.
+- native db-start/db-stop/db-verify/install_mysql_macos 명령은 Mac 전용입니다. Windows는 기존 MySQL 설정/Compose 안내를 사용합니다.

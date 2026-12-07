@@ -1,0 +1,25 @@
+digraph G {rankdir=LR; node [shape=box,fontname="Arial"];
+"postings" -> "posting_revisions";
+"posting_revisions" -> "posting_items";
+"application_revisions" -> "application_item_answers";
+"posting_items" -> "application_item_answers";
+"applications" -> "clarification_threads";
+"clarification_threads" -> "clarification_replies";
+"clarification_replies" -> "revision_item_origins";
+"agreement_revisions" -> "revision_requirements";
+"revision_requirements" -> "revision_item_origins";
+"revision_requirements" -> "acceptance_criteria";
+"agreement_revisions" -> "deliveries";
+"deliveries" -> "inspections";
+"inspections" -> "inspection_results";
+"inspections" -> "inspection_help_requests";
+"inspection_help_requests" -> "inspection_help_items";
+"inspection_help_requests" -> "inspection_help_responses";
+"deliveries" -> "delivery_corrections";
+"acceptance_criteria" -> "delivery_corrections";
+"agreement_revisions" -> "settlements";
+"settlements" -> "payment_records";
+"payment_records" -> "payment_receipt_events";
+"settlements" -> "completion_snapshots";
+"ai_runs" -> "ai_request_snapshots";
+}

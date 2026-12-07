@@ -1,0 +1,97 @@
+{
+  "status": "PASS",
+  "phase": "04A",
+  "base_url": "http://127.0.0.1:8080",
+  "database": "ddalkkak_dev_v3",
+  "http_events": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/postings/1",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/postings?q=SYNTH_POSTING_04f08f7f8c9e440c815dec6e2adb2b9d",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/members/me/postings",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/drafts/4",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "classification": "SYNTHETIC_RUNTIME_SMOKE",
+  "conditions_preserved": true,
+  "duplicate_publish_saved_once": true,
+  "public_search_and_detail": "PASS",
+  "source_draft_no_longer_editable": true,
+  "matching_routes": [
+    "DIRECT_APPLICATION",
+    "AI_RECOMMENDATION_INVITE",
+    "DIRECT_INVITE"
+  ],
+  "applications_auto_created": false,
+  "actual_ai_calls": 0,
+  "synthetic_member_id": 5,
+  "synthetic_draft_id": 4,
+  "synthetic_posting_id": 1,
+  "cleanup": "POSTING_RESTRICTED_CANCELED_DRAFT_ARCHIVED_ACCOUNT_WITHDRAWN",
+  "legacy_database_modified": false,
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true
+}

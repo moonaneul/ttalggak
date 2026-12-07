@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "version": "java-ai-handoff-v3.0.0",
+  "public_posting_scope_validated": true,
+  "states_preserved": [
+    "KNOWN",
+    "UNDECIDED",
+    "EXCLUDED"
+  ],
+  "budget_and_deadline_sources_present": true,
+  "shared_contract_lock": "UNCHANGED",
+  "classification": "SYNTHETIC_INTEGRATION_TEST",
+  "candidate_count": 0,
+  "real_ai_calls": 0,
+  "actual_recommendation_implemented": false,
+  "is_training_or_gold": false
+}

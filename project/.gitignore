@@ -1,0 +1,21 @@
+.DS_Store
+.env
+.env.local
+*.log
+.tools/
+.venv/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/target/
+node_modules/
+.idea/
+.classpath
+.project
+.settings/
+storage/
+verification/local-*.json
+
+# Future service-specific secret files remain local.
+.env.*
+!.env.example

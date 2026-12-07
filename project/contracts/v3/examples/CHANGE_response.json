@@ -1,0 +1,41 @@
+{
+  "schema_version": "java-ai-handoff-v3.0.0",
+  "request_id": "fixture-CHANGE",
+  "task": "CHANGE",
+  "context_echo": {
+    "draft_id": null,
+    "draft_version": null,
+    "posting_revision_id": null,
+    "application_revision_id": null,
+    "workspace_id": "workspace-1",
+    "agreement_revision_id": "agreement-3",
+    "work_request_id": "request-6",
+    "delivery_id": null,
+    "state_epoch": 8,
+    "evidence_epoch": null,
+    "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "status": "OK",
+  "result": {
+    "classification_candidate": "NEEDS_CLARIFICATION",
+    "related_requirement_ids": [
+      "item-cancel"
+    ],
+    "explanation": "현재 제공 계약에는 전날 알림 조건 근거가 부족합니다.",
+    "questions": [
+      "전날 알림을 합의한 항목이 있나요?"
+    ],
+    "price_delta": null,
+    "source_ids": [
+      "s-agreement"
+    ]
+  },
+  "used_source_ids": [
+    "s-agreement",
+    "s-criterion"
+  ],
+  "warnings": [
+    "합성 연동 예시. 실제 모델 평가 결과가 아닙니다."
+  ],
+  "error": null
+}

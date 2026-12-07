@@ -1,0 +1,144 @@
+{
+  "schema_version": "java-ai-handoff-v3.0.0",
+  "request_id": "synthetic-published-scope",
+  "task": "RECOMMEND",
+  "context": {
+    "draft_id": null,
+    "draft_version": null,
+    "posting_revision_id": "12",
+    "application_revision_id": null,
+    "workspace_id": null,
+    "agreement_revision_id": null,
+    "work_request_id": null,
+    "delivery_id": null,
+    "state_epoch": null,
+    "evidence_epoch": null,
+    "scope_hash": "f9dfcb0c71100308ef9850ea33bafb8718d034571d98cac30a6747f537e8307d"
+  },
+  "payload": {
+    "posting": {
+      "revision_id": "12",
+      "snapshot_hash": "f9dfcb0c71100308ef9850ea33bafb8718d034571d98cac30a6747f537e8307d",
+      "items": [
+        {
+          "item_id": "13",
+          "item_key": "i_3b15c5b4fa7a46d28d9ae098e6f93e63",
+          "kind": "FEATURE",
+          "title": "메뉴",
+          "text": "메뉴 기능",
+          "state": "KNOWN",
+          "source_ids": [
+            "posting-12-item-13"
+          ]
+        },
+        {
+          "item_id": "14",
+          "item_key": "i_b40e6e0fea344c548094707fffd4ad90",
+          "kind": "CONDITION",
+          "title": "예약 간격",
+          "text": "",
+          "state": "UNDECIDED",
+          "source_ids": [
+            "posting-12-item-14"
+          ]
+        },
+        {
+          "item_id": "15",
+          "item_key": "i_5d73216685d84363bd78b53e3261d59a",
+          "kind": "FEATURE",
+          "title": "결제",
+          "text": "",
+          "state": "EXCLUDED",
+          "source_ids": [
+            "posting-12-item-15"
+          ]
+        }
+      ]
+    },
+    "candidates": []
+  },
+  "sources": [
+    {
+      "source_id": "posting-12-title",
+      "kind": "POSTING",
+      "role": "CANDIDATE_UNCONFIRMED",
+      "version": 1,
+      "content_hash": "b07baec8e10c5264d107ea9157b7406540ccd8b5ec2c2c216785fc87991d2fcd",
+      "text": "레스토랑 🌿 메뉴·예약",
+      "document_id": null,
+      "start_offset": 0,
+      "end_offset": 12
+    },
+    {
+      "source_id": "posting-12-brief",
+      "kind": "POSTING",
+      "role": "CANDIDATE_UNCONFIRMED",
+      "version": 1,
+      "content_hash": "3098f0f633843c498aa8abedbd3c10f5def718ed27936eba9615c7b97e3e6cfa",
+      "text": "손님이 메뉴를 보고 예약하는 웹사이트가 필요합니다 😀",
+      "document_id": null,
+      "start_offset": 0,
+      "end_offset": 29
+    },
+    {
+      "source_id": "posting-12-budget",
+      "kind": "POSTING",
+      "role": "CANDIDATE_UNCONFIRMED",
+      "version": 1,
+      "content_hash": "aa908daa95d963170bacda24e5ce57175393b34f6bcfd529554ee69b4aae7868",
+      "text": "예산: 2300000원",
+      "document_id": null,
+      "start_offset": 0,
+      "end_offset": 12
+    },
+    {
+      "source_id": "posting-12-deadline",
+      "kind": "POSTING",
+      "role": "CANDIDATE_UNCONFIRMED",
+      "version": 1,
+      "content_hash": "b73157df343e4edafa04ab602af7eeecedbc7c29d5f7aea4d64f9a5089d5e332",
+      "text": "희망 완료일: 2027-02-01",
+      "document_id": null,
+      "start_offset": 0,
+      "end_offset": 18
+    },
+    {
+      "source_id": "posting-12-item-13",
+      "kind": "POSTING",
+      "role": "CANDIDATE_UNCONFIRMED",
+      "version": 1,
+      "content_hash": "a3825b3c67397bca4df7d31bce4bbf3fe3272e04de2e5e77ec6977b168fcc724",
+      "text": "[사용 대상: CUSTOMER]\n메뉴\n메뉴 기능",
+      "document_id": null,
+      "start_offset": 0,
+      "end_offset": 26
+    },
+    {
+      "source_id": "posting-12-item-14",
+      "kind": "POSTING",
+      "role": "CANDIDATE_UNCONFIRMED",
+      "version": 1,
+      "content_hash": "e32def16d836109a8dab2cb81f7fa8e5c2a39886566c3bbcc472e83131f176ea",
+      "text": "[사용 대상: CUSTOMER]\n예약 간격\n",
+      "document_id": null,
+      "start_offset": 0,
+      "end_offset": 24
+    },
+    {
+      "source_id": "posting-12-item-15",
+      "kind": "POSTING",
+      "role": "CANDIDATE_UNCONFIRMED",
+      "version": 1,
+      "content_hash": "54e4c6e85c09360b6a43e1205ca5be2f9543f48aac5c4342bd6f8c8177cb5490",
+      "text": "[사용 대상: CUSTOMER]\n결제\n",
+      "document_id": null,
+      "start_offset": 0,
+      "end_offset": 21
+    }
+  ],
+  "restrictions": {
+    "read_only": true,
+    "allowlisted_sources_only": true,
+    "external_fetch_allowed": false
+  }
+}

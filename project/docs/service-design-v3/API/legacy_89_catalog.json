@@ -1,0 +1,1710 @@
+{
+  "version": "v3-design",
+  "basePath": "/api/v1",
+  "status": "DESIGN_NOT_IMPLEMENTED",
+  "auth": "서버 세션+HttpOnly/Secure/SameSite 쿠키, 상태변경 CSRF 토큰, 요청별 계정/auth_version 검사",
+  "idempotencyHeader": "Idempotency-Key",
+  "successEnvelope": {
+    "data": {},
+    "meta": {
+      "requestId": ""
+    }
+  },
+  "errorEnvelope": {
+    "error": {
+      "code": "",
+      "message": "",
+      "details": []
+    },
+    "meta": {
+      "requestId": ""
+    }
+  },
+  "errors": [
+    [
+      "400",
+      "VALIDATION_FAILED",
+      "입력 누락/범위/조건 불충족"
+    ],
+    [
+      "401",
+      "AUTHENTICATION_REQUIRED",
+      "로그인 필요/세션 무효"
+    ],
+    [
+      "403",
+      "ACTION_NOT_ALLOWED",
+      "보이는 객체에서 역할상 행동 불가"
+    ],
+    [
+      "404",
+      "RESOURCE_NOT_FOUND",
+      "없거나 접근할 수 없는 사적 객체"
+    ],
+    [
+      "409",
+      "STALE_REVISION",
+      "현재 V/P/A 또는 제안 지문 불일치"
+    ],
+    [
+      "409",
+      "STATE_CONFLICT",
+      "선정·승인·검수 등 동시 처리 충돌"
+    ],
+    [
+      "409",
+      "IDEMPOTENCY_CONFLICT",
+      "동일 키에 다른 입력"
+    ],
+    [
+      "409",
+      "RECONFIRM_REQUIRED",
+      "지원서 공고 재확인 필요"
+    ],
+    [
+      "410",
+      "INVITATION_EXPIRED",
+      "본인에게 보이는 초대/선정 응답 기한 경과"
+    ],
+    [
+      "413",
+      "FILE_TOO_LARGE",
+      "파일 크기 초과"
+    ],
+    [
+      "415",
+      "FILE_TYPE_NOT_ALLOWED",
+      "지원하지 않는 파일/실제 내용"
+    ],
+    [
+      "422",
+      "REVIEW_PREREQUISITES_NOT_MET",
+      "납품 사실은 보존, 최종 검수 요청/수락 조건 부족"
+    ],
+    [
+      "429",
+      "RATE_LIMITED",
+      "로그인/AI/지원 요청 한도"
+    ],
+    [
+      "503",
+      "AI_UNAVAILABLE",
+      "AI 오류; 수동 처리 가능"
+    ]
+  ],
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/members",
+      "summary": "회원 가입",
+      "actor": "비회원",
+      "preconditions": "관리자 선택 입력 금지; login/nickname 유일",
+      "request": {
+        "loginId": "test_user",
+        "nickname": "가상회원",
+        "password": "런타임 입력만",
+        "termsVersion": "v1",
+        "privacyVersion": "v1"
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sessions",
+      "summary": "로그인",
+      "actor": "비회원",
+      "preconditions": "상태/실패 제한 검사; 비밀번호 공통 오류",
+      "request": {
+        "loginId": "",
+        "password": ""
+      },
+      "response": {
+        "data": {
+          "memberId": "",
+          "nickname": "",
+          "accountStatus": "ACTIVE"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sessions/current",
+      "summary": "로그아웃",
+      "actor": "로그인 회원",
+      "preconditions": "세션 폐기·CSRF 검증",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me",
+      "summary": "내 정보",
+      "actor": "본인",
+      "preconditions": "계정 상태 검사",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/members/me",
+      "summary": "닉네임 등 변경",
+      "actor": "본인",
+      "preconditions": "rowVersion 검사",
+      "request": {
+        "nickname": "",
+        "expectedRowVersion": 0
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/members/me/password",
+      "summary": "비밀번호 변경",
+      "actor": "본인",
+      "preconditions": "현재 비밀번호 확인, 성공 시 auth_version 증가·재로그인",
+      "request": {
+        "currentPassword": "",
+        "newPassword": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/members/me/profile",
+      "summary": "프로필·추천 설정",
+      "actor": "본인",
+      "preconditions": "신규 거래 제한 상태에서는 신규 매칭 opt-in 차단",
+      "request": {
+        "headline": "",
+        "field": "",
+        "skills": [],
+        "matchingOptIn": false,
+        "isPublic": false,
+        "availableForNewWork": false,
+        "expectedRowVersion": 0
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts",
+      "summary": "개인 초안",
+      "actor": "ACTIVE 일반 회원",
+      "preconditions": "원문 비공개",
+      "request": {
+        "title": "",
+        "content": {}
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/drafts/{draftId}",
+      "summary": "개인 초안 조회",
+      "actor": "작성자",
+      "preconditions": "본인만",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/drafts/{draftId}",
+      "summary": "개인 초안 수정",
+      "actor": "작성자",
+      "preconditions": "rowVersion 검사",
+      "request": {
+        "content": {},
+        "expectedRowVersion": 0
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/consultations",
+      "summary": "AI 초기 상담",
+      "actor": "작성자",
+      "preconditions": "전송 동의·최소입력, 수동 작성 가능",
+      "request": {
+        "answers": {},
+        "consentVersion": ""
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings",
+      "summary": "공고 게시",
+      "actor": "초안 작성자",
+      "preconditions": "ACTIVE·공개 확인·최소요구사항·모집마감",
+      "request": {
+        "draftId": 1,
+        "publicScope": {},
+        "budgetType": "NEGOTIABLE",
+        "budgetMin": null,
+        "budgetMax": null,
+        "recruitDeadline": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings",
+      "summary": "공개 검색",
+      "actor": "모두",
+      "preconditions": "제한 공고 제외; page 1부터, size 1~50, 최대 50",
+      "request": {
+        "query": "키워드/서비스유형/개발유형/예산/page/size/sort"
+      },
+      "response": {
+        "data": [],
+        "meta": {
+          "page": 1,
+          "size": 20,
+          "total": 0,
+          "sort": "LATEST"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}",
+      "summary": "공고 공개 상세",
+      "actor": "모두",
+      "preconditions": "공개 DTO whitelist",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/revisions",
+      "summary": "중요 조건 수정",
+      "actor": "공고주",
+      "preconditions": "OPEN/EXPIRED 등 수정 가능 단계; 선정 협의 중 중요 수정 차단",
+      "request": {
+        "basePostingRevisionId": 1,
+        "publicScope": {},
+        "budgetType": "FIXED",
+        "budgetMin": 3000000,
+        "budgetMax": 3000000
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/reopen",
+      "summary": "모집 재개",
+      "actor": "공고주",
+      "preconditions": "활성 선정·협의 없음, 새 마감 명시",
+      "request": {
+        "recruitDeadline": "",
+        "expectedRowVersion": 0
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/cancel",
+      "summary": "모집 취소",
+      "actor": "공고주",
+      "preconditions": "V1 전, 활성 선정/협의 처리 후 가능",
+      "request": {
+        "expectedRowVersion": 0
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/recommendations",
+      "summary": "AI 추천 요청",
+      "actor": "공고주",
+      "preconditions": "0~5명, 현재 P 기준; 오류와 0명 구분",
+      "request": {
+        "postingRevisionId": 1
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-runs/{aiRunId}",
+      "summary": "AI 결과 조회",
+      "actor": "최초 요청자/동일 공간 참여자",
+      "preconditions": "scope·입력동의·현재 V/P·근거검증; 사적 상담은 작성자만",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/support-invitations",
+      "summary": "추천 후보에 지원 요청",
+      "actor": "공고주",
+      "preconditions": "후보 재인가·동일상대 1회·일/동시대기 한도·마감",
+      "request": {
+        "candidateMemberId": 2,
+        "aiRunId": 1
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invitations/{invitationId}/decline",
+      "summary": "지원 요청/직접 초대 거절",
+      "actor": "수신자",
+      "preconditions": "PENDING·기한·종류 검사",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invitations/{invitationId}/cancel",
+      "summary": "요청 취소",
+      "actor": "발신자",
+      "preconditions": "PENDING, 지원 제출/초대수락 전",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/direct-invitations",
+      "summary": "직접 상대 초대",
+      "actor": "초안 작성자",
+      "preconditions": "자기초대 금지; 대상ID 고정; 공개 모집과 충돌 금지",
+      "request": {
+        "recipientNickname": "",
+        "senderSide": "CLIENT",
+        "entryMode": "REGISTER_EXISTING"
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invitations/{invitationId}/accept",
+      "summary": "직접 초대 수락",
+      "actor": "지정 수신자",
+      "preconditions": "DIRECT·PENDING·기한·양측 ACTIVE; 공동 공간 원자 생성",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/applications",
+      "summary": "실제 지원 제출",
+      "actor": "ACTIVE 일반 회원",
+      "preconditions": "OPEN·현재 P·최소 프로필·자기공고 아님",
+      "request": {
+        "postingRevisionId": 1,
+        "quoteAmount": 3000000,
+        "durationDays": 30,
+        "availableStart": "",
+        "scope": {}
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}/applications",
+      "summary": "지원 비교",
+      "actor": "공고주",
+      "preconditions": "공고/지원 스냅샷 기반, 다른 공고 자료 금지",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}",
+      "summary": "지원 상세",
+      "actor": "해당 지원자/공고주",
+      "preconditions": "개인견적 비공개",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/revisions",
+      "summary": "지원 수정·재확인",
+      "actor": "지원자",
+      "preconditions": "OPEN·SUBMITTED/RECONFIRM·현재 P·OFFERED 아님",
+      "request": {
+        "postingRevisionId": 1,
+        "quoteAmount": 3000000,
+        "durationDays": 30,
+        "availableStart": "",
+        "scope": {}
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/withdraw",
+      "summary": "지원 철회",
+      "actor": "지원자",
+      "preconditions": "유효 지원; 선정 응답 중에는 선정 거절 절차",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/messages",
+      "summary": "문의/답변",
+      "actor": "지원자/공고주",
+      "preconditions": "해당 지원만",
+      "request": {
+        "body": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/selection-offers",
+      "summary": "선정 요청",
+      "actor": "공고주",
+      "preconditions": "OPEN/EXPIRED·유효 현재 P/A·RECONFIRM 아님·활성 슬롯 없음",
+      "request": {
+        "applicationId": 1,
+        "applicationRevisionId": 1,
+        "postingRevisionId": 1
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/selection-offers/{offerId}/accept",
+      "summary": "선정 accept",
+      "actor": "지정 개발자",
+      "preconditions": "PENDING·기한·계정·P/A·제한 재검사",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/selection-offers/{offerId}/decline",
+      "summary": "선정 decline",
+      "actor": "지정 개발자",
+      "preconditions": "PENDING·기한·계정·P/A·제한 재검사",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/selection-offers/{offerId}/cancel",
+      "summary": "선정 cancel",
+      "actor": "공고주",
+      "preconditions": "PENDING·기한·계정·P/A·제한 재검사",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}",
+      "summary": "공동 현황",
+      "actor": "공간 참여자",
+      "preconditions": "확정 V·최신 D·할 일, 계산값 표시",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/negotiation-close",
+      "summary": "V1 전 협의 종료",
+      "actor": "참여자",
+      "preconditions": "NEGOTIATING; 사유/상대 안내; 선정 슬롯·공고 복귀 원자 처리",
+      "request": {
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions",
+      "summary": "합의 후보 초안",
+      "actor": "참여자",
+      "preconditions": "초기 또는 현재 V 복제, 확정 V 편집 금지",
+      "request": {
+        "baseRevisionId": null
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+      "summary": "후보 기준선 수정",
+      "actor": "참여자",
+      "preconditions": "DRAFT만, 동일 workspace, row 잠금",
+      "request": {
+        "terms": {},
+        "requirements": [],
+        "criteria": [],
+        "payments": [],
+        "documents": [],
+        "expectedRowVersion": 0
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/versions",
+      "summary": "확정 V 이력",
+      "actor": "참여자",
+      "preconditions": "version_no 있는 CONFIRMED만; 후보 revision과 분리",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/proposals",
+      "summary": "최초·변경·종료안 저장",
+      "actor": "참여자",
+      "preconditions": "DRAFT, kind별 필수조건",
+      "request": {
+        "kind": "INITIAL",
+        "candidateRevisionId": 1,
+        "baseRevisionId": null,
+        "workRequestId": null,
+        "closureSnapshot": null
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/submit",
+      "summary": "전체 제안 명시 제출",
+      "actor": "제안자",
+      "preconditions": "freeze·내용 hash·상대 지정; 제출=제안자 동의",
+      "request": {
+        "expectedCandidateRevisionId": 1,
+        "expectedCandidateRowVersion": 0,
+        "expectedPreviewHash": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/accept",
+      "summary": "제안 accept",
+      "actor": "지정 상대",
+      "preconditions": "PENDING·snapshotHash·기준 V·기한·단계·계정; closure는 epoch 검사",
+      "request": {
+        "expectedSnapshotHash": "",
+        "expectedBaseRevisionId": null
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/reject",
+      "summary": "제안 reject",
+      "actor": "지정 상대",
+      "preconditions": "PENDING·snapshotHash·기준 V·기한·단계·계정; closure는 epoch 검사",
+      "request": {
+        "expectedSnapshotHash": "",
+        "expectedBaseRevisionId": null
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/withdraw",
+      "summary": "제안 withdraw",
+      "actor": "제안자",
+      "preconditions": "PENDING·snapshotHash·기준 V·기한·단계·계정; closure는 epoch 검사",
+      "request": {
+        "expectedSnapshotHash": "",
+        "expectedBaseRevisionId": null
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/requests",
+      "summary": "업무 요청",
+      "actor": "참여자",
+      "preconditions": "현재 V, 종료 후 기존 보완만 허용",
+      "request": {
+        "baseRevisionId": 1,
+        "kind": "UNKNOWN",
+        "description": "",
+        "requirementIds": [],
+        "originInspectionId": null,
+        "originDeliveryId": null
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/requests",
+      "summary": "업무 요청 목록",
+      "actor": "참여자",
+      "preconditions": "kind/status별 필터",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/requests/{requestId}/classification",
+      "summary": "요청 유형 협의",
+      "actor": "참여자",
+      "preconditions": "AI 결과는 후보; 기존 승인·기준 덮어쓰기 없음",
+      "request": {
+        "kind": "CORRECTION",
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/requests/{requestId}/analysis",
+      "summary": "AI 변경/보완 분석",
+      "actor": "참여자",
+      "preconditions": "현재 V 및 공유/AI 허용 근거만",
+      "request": {
+        "expectedBaseRevisionId": 1
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/requests/{requestId}/events",
+      "summary": "보완 진행·확인",
+      "actor": "권한 있는 참여자",
+      "preconditions": "상태 전이/수정자와 확인자 구분",
+      "request": {
+        "action": "START | SUBMIT_FIX | CONFIRM_FIX | REOPEN | CANCEL",
+        "comment": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/documents",
+      "summary": "원문 업로드",
+      "actor": "참여자",
+      "preconditions": "PDF/TXT 내용·크기 검사; 기본 소유자 비공개",
+      "request": {
+        "multipart": "file",
+        "ownerAiAllowed": false
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/documents/{documentId}/grants/{workspaceId}",
+      "summary": "공유/AI 허용 설정",
+      "actor": "문서 소유자",
+      "preconditions": "참여자·확정근거 보존 여부 검사",
+      "request": {
+        "shareEnabled": true,
+        "aiAllowed": false
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/documents/{documentId}/content",
+      "summary": "보호 다운로드",
+      "actor": "소유자/명시 공유 참여자",
+      "preconditions": "다운로드마다 인가; 미권한 404, signed URL 쓰면 짧은 만료·발급 전 인가",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+      "summary": "D 초안 생성",
+      "actor": "해당 개발자",
+      "preconditions": "현재 V 기준",
+      "request": {
+        "revisionId": 1,
+        "kind": "FINAL",
+        "releaseRef": "",
+        "previousDeliveryId": null,
+        "notes": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/deliveries/{deliveryId}/content",
+      "summary": "D 초안 자료·자체검사",
+      "actor": "개발자",
+      "preconditions": "DRAFT만; 링크/문서공유·같은 V 기준",
+      "request": {
+        "artifacts": [],
+        "developerChecks": []
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deliveries/{deliveryId}/submit",
+      "summary": "D 제출 사실 기록",
+      "actor": "개발자",
+      "preconditions": "DRAFT·현재 V; 부족 조건 별도 반환",
+      "request": {
+        "expectedRevisionId": 1
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deliveries/{deliveryId}/access-confirm",
+      "summary": "접근 확인",
+      "actor": "의뢰인",
+      "preconditions": "SUBMITTED·현재 D",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deliveries/{deliveryId}/request-review",
+      "summary": "최종 검수 요청",
+      "actor": "개발자",
+      "preconditions": "필수 자체 검사/자료 PASS·현재 V/D·기한 시작조건",
+      "request": {
+        "expectedRevisionId": 1
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/results",
+      "summary": "기준별 관찰 추가",
+      "actor": "의뢰인",
+      "preconditions": "최신 V/D·OPEN 회차·같은 V 기준",
+      "request": {
+        "criterionId": 1,
+        "expectedRevisionId": 1,
+        "expectedDeliveryId": 1,
+        "result": "FAIL",
+        "actualResult": "",
+        "evidence": []
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/changes-request",
+      "summary": "보완 요청",
+      "actor": "의뢰인",
+      "preconditions": "문제/확인불가 근거→work_request 연결",
+      "request": {
+        "criterionIds": [
+          1
+        ],
+        "description": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/accept",
+      "summary": "최종 검수 수락",
+      "actor": "의뢰인",
+      "preconditions": "최신 V/D·필수 전부 PASS·필수자료·미해결 없음",
+      "request": {
+        "expectedRevisionId": 1,
+        "expectedDeliveryId": 1
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/tasks",
+      "summary": "내 할 일/상대 대기",
+      "actor": "본인",
+      "preconditions": "원본 상태 기반 조회; 읽음/보관과 별개",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/workspaces",
+      "summary": "공동 공간 목록",
+      "actor": "본인",
+      "preconditions": "phase/side/archive 필터",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/workspaces/{workspaceId}/my-archive",
+      "summary": "개인 보관/복구",
+      "actor": "본인 참여자",
+      "preconditions": "공동 상태/상대 목록 변경 없음",
+      "request": {
+        "archived": true
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports",
+      "summary": "신고 접수",
+      "actor": "로그인 회원",
+      "preconditions": "대상별 인가·최소 증거",
+      "request": {
+        "targetKind": "POSTING",
+        "targetId": 1,
+        "reasonCode": "SPAM",
+        "description": "",
+        "minimalEvidence": {}
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/reports",
+      "summary": "신고 목록",
+      "actor": "관리자",
+      "preconditions": "공동 계약 원문/개인견적 기본 조회 불가",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/reports/{reportId}/resolve",
+      "summary": "신고 처리",
+      "actor": "관리자",
+      "preconditions": "사유·운영 상태·조치로그 원자 저장",
+      "request": {
+        "resolution": "GUIDANCE",
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/restrictions",
+      "summary": "운영 제한/해제",
+      "actor": "관리자",
+      "preconditions": "계약 대리 변경 금지",
+      "request": {
+        "targetKind": "MEMBER",
+        "targetId": 2,
+        "newStatus": "RESTRICTED",
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/history",
+      "summary": "내 공동 업무 이력",
+      "actor": "참여자",
+      "preconditions": "거래에 필요한 최소 이력만; 관리자 운영 로그 분리",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "summary": "내 알림(P1)",
+      "actor": "본인",
+      "preconditions": "민감 본문 제외",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/read",
+      "summary": "내 알림 읽음(P1)",
+      "actor": "본인",
+      "preconditions": "업무 상태 변경 없음",
+      "request": {
+        "notificationIds": []
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/drafts",
+      "summary": "내 개인 초안 목록",
+      "actor": "본인",
+      "preconditions": "owner scope",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/applications",
+      "summary": "내 지원 목록",
+      "actor": "본인",
+      "preconditions": "본인 지원만",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/invitations",
+      "summary": "받고 보낸 초대/지원 요청",
+      "actor": "본인",
+      "preconditions": "수락 전 최소 DTO",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/selection-offers/{offerId}",
+      "summary": "선정 응답 상세",
+      "actor": "해당 공고주/지정 개발자",
+      "preconditions": "현재 상태/기한·P/A 고정본",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/invitations/{invitationId}",
+      "summary": "초대 응답 상세",
+      "actor": "발신자/수신자",
+      "preconditions": "DIRECT 미수락은 제목/초대자/역할만",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}/messages",
+      "summary": "지원 문의 이력",
+      "actor": "지원자/공고주",
+      "preconditions": "지원별 비공개",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+      "summary": "합의 후보/확정 상세",
+      "actor": "공동 참여자",
+      "preconditions": "같은 workspace 및 후보 공유 범위",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/proposals",
+      "summary": "제안 목록",
+      "actor": "공동 참여자",
+      "preconditions": "종류·상태·기준 V 필터",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/proposals/{proposalId}",
+      "summary": "동일안 확인 상세",
+      "actor": "해당 공동 참여자",
+      "preconditions": "snapshot hash·전체 조건·동의 이력",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/requests/{requestId}",
+      "summary": "업무 요청 상세",
+      "actor": "공동 참여자",
+      "preconditions": "REQ/V/D/검수 출처 연결",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+      "summary": "납품 D 목록",
+      "actor": "공동 참여자",
+      "preconditions": "현재/과거 V 구분",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deliveries/{deliveryId}",
+      "summary": "납품 상세",
+      "actor": "공동 참여자",
+      "preconditions": "V/D/자체검사·공유문서 인가",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inspections/{inspectionId}",
+      "summary": "검수 회차·최신 관찰",
+      "actor": "공동 참여자",
+      "preconditions": "고정 V/D·기준별 최신 관찰 및 과거 이력",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/documents",
+      "summary": "공유 자료 목록",
+      "actor": "공동 참여자",
+      "preconditions": "공유 허용 자료와 본인 비공개 자료만",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/documents",
+      "summary": "개인 문서 업로드",
+      "actor": "초안 작성자",
+      "preconditions": "비공개 PDF/TXT 및 소유자 AI 허용 분리",
+      "request": {
+        "multipart": "file",
+        "ownerAiAllowed": false
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/documents/{documentId}/extractions",
+      "summary": "원문 구조화 분석",
+      "actor": "소유자 또는 허용된 공동 참여자",
+      "preconditions": "원본 scope·공유·AI 전송 허용. 개인 문서 결과는 소유자만",
+      "request": {
+        "workspaceId": null,
+        "consentVersion": ""
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/analyses",
+      "summary": "공고·지원·계약 교차 분석",
+      "actor": "공동 참여자",
+      "preconditions": "공유/AI 허용 입력만·현재 기준과 근거 검증",
+      "request": {
+        "expectedBaseRevisionId": null,
+        "documentIds": []
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reference-projects",
+      "summary": "검증/허용된 과거 참고 공고 목록",
+      "actor": "모두",
+      "preconditions": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
+      "request": {},
+      "response": {
+        "data": "허용된참고공고DTO",
+        "meta": {
+          "source": "승인된출처근거"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reference-projects/{referenceProjectId}",
+      "summary": "출처·예산/세금·기간 기준 포함 참고 공고 상세",
+      "actor": "모두",
+      "preconditions": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
+      "request": {},
+      "response": {
+        "data": "허용된참고공고DTO",
+        "meta": {
+          "source": "승인된출처근거"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-change",
+  "task": "CHANGE",
+  "context_echo": {
+    "workspace_id": "1",
+    "draft_id": null,
+    "posting_revision_id": null,
+    "base_revision_id": "12",
+    "delivery_id": null,
+    "state_epoch": 10,
+    "base_snapshot_hash": "1266f53ce29d76359880d319b218f24fa19cd7e3887768cc08679d3669427135"
+  },
+  "status": "OK",
+  "result": {
+    "classification_candidate": "NEEDS_CLARIFICATION",
+    "related_requirement_ids": [],
+    "impact_candidates": [],
+    "requires_split": false,
+    "clarification_questions": [],
+    "price_delta": null
+  },
+  "used_evidence_ids": [],
+  "warnings": [
+    "INTERFACE_STUB_ONLY_NOT_MODEL_OUTPUT_NOT_GOLD"
+  ],
+  "error": null
+}

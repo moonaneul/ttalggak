@@ -1,0 +1,47 @@
+"""Native macOS isolated MySQL + Java auth/profile/draft/consultation/posting integration; never reads the user's DB credentials."""
+from pathlib import Path
+import subprocess,tempfile,os,time,secrets,socket,json,shutil,xml.etree.ElementTree as ET
+P=Path(__file__).resolve().parents[1];T=Path(tempfile.mkdtemp(prefix='ddalkkak-posting-'));base=next((P/'.tools/mysql-bin').glob('mysql-*'));data=T/'data';data.mkdir();sock=T/'mysql.sock';log=T/'mysql.log';proc=None
+with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
+try:
+ subprocess.run([str(base/'bin/mysqld'),'--no-defaults','--initialize-insecure','--basedir='+str(base),'--datadir='+str(data),'--lower-case-table-names=2','--log-error='+str(log)],capture_output=True,check=True)
+ proc=subprocess.Popen([str(base/'bin/mysqld'),'--no-defaults','--basedir='+str(base),'--datadir='+str(data),'--socket='+str(sock),'--bind-address=127.0.0.1','--port='+str(port),'--mysqlx=OFF','--lower-case-table-names=2','--log-error='+str(log),'--pid-file='+str(T/'mysql.pid')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ cli=[str(base/'bin/mysql'),'--no-defaults','--protocol=SOCKET','--socket='+str(sock),'--user=root','--batch','--skip-column-names','--default-character-set=utf8mb4']
+ def sql(text,db=False):
+  r=subprocess.run(cli+(['--database=ddalkkak_auth_test'] if db else []),input=text,text=True,capture_output=True)
+  if r.returncode:raise RuntimeError('Isolated SQL failed: '+r.stderr)
+  return r.stdout
+ for _ in range(150):
+  if sock.exists():
+   try:sql('SELECT 1');break
+   except RuntimeError:pass
+  time.sleep(.1)
+ else:raise RuntimeError('Isolated MySQL startup failed')
+ sql('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
+ for filename in ['01_schema_mysql84.sql','03_immutability.sql']:sql((P/'docs/service-design-v3/DB'/filename).read_text(),True)
+ sql((P/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(),True)
+ pw=secrets.token_urlsafe(24)
+ sql("CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '"+pw+"'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
+ env=os.environ.copy();env.update(RUN_AUTH_INTEGRATION='true',AI_WORKER_ENABLED='false',RUN_PROFILE_INTEGRATION='true',RUN_DRAFT_INTEGRATION='true',RUN_CONSULTATION_INTEGRATION='true',RUN_POSTING_INTEGRATION='true',RUN_MYSQL_INTEGRATION='false',DB_HOST='127.0.0.1',DB_PORT=str(port),DB_NAME='ddalkkak_auth_test',DB_USERNAME='auth_test',DB_PASSWORD=pw)
+ logfile=T/'java-posting.log'
+ with logfile.open('w') as f:result=subprocess.run([os.sys.executable,str(P/'scripts/dev.py'),'java-test'],env=env,stdout=f,stderr=subprocess.STDOUT)
+ master_sql=(P/'docs/implementation/02_profile/기술_기준데이터.sql').read_text()
+ sql(master_sql,True);sql(master_sql,True)
+ assert sql('SELECT COUNT(*) FROM skills;',True).strip()=='12'
+ suites=[]
+ for f in (P/'backend-java/target/surefire-reports').glob('TEST-*.xml'):
+  x=ET.parse(f).getroot();suites.append({k:x.attrib.get(k) for k in ['name','tests','failures','errors','skipped']})
+ auth=next((s for s in suites if s['name'].endswith('AuthHttpIntegrationTest')),None)
+ profile=next((s for s in suites if s['name'].endswith('ProfileHttpIntegrationTest')),None)
+ draft=next((s for s in suites if s['name'].endswith('DraftHttpIntegrationTest')),None)
+ consultation=next((s for s in suites if s['name'].endswith('ConsultationHttpIntegrationTest')),None)
+ posting=next((s for s in suites if s['name'].endswith('PostingHttpIntegrationTest')),None)
+ report={'status':'PASS' if result.returncode==0 and auth and profile and int(auth['skipped'])==0 and int(profile['skipped'])==0 and draft and int(draft['skipped'])==0 and consultation and int(consultation['skipped'])==0 and posting and int(posting['skipped'])==0 else 'FAIL','database':'isolated native MySQL 8.4.13; 62-table v3 target','existing_database_modified':False,'database_user_privileges':['SELECT','INSERT','UPDATE','DELETE'],'suites':suites,'log':str(logfile),'real_ai_calls':0,'skill_master_rows_verified':12,'skill_master_repeat_safe':True}
+ (P/'docs/implementation/공고_등록조회_검증결과.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps(report,ensure_ascii=False,indent=2))
+ if report['status']!='PASS':raise SystemExit(1)
+finally:
+ if proc:
+  subprocess.run([str(base/'bin/mysqladmin'),'--no-defaults','--protocol=SOCKET','--socket='+str(sock),'--user=root','shutdown'],capture_output=True)
+  try:proc.wait(timeout=10)
+  except subprocess.TimeoutExpired:proc.terminate();proc.wait(timeout=5)
+  shutil.rmtree(data,ignore_errors=True)

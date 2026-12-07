@@ -1,0 +1,9 @@
+{
+  "schema_version": "java-ai-handoff-v3.0.0",
+  "sha256": {
+    "analysis-request.schema.json": "539027666e22a931bf25e076f86ee63d5adba4ab6f6a4bfc8f1ee266801ac0e5",
+    "analysis-response.schema.json": "d1613fa69fc3c2af3763f7ddb2e86b4dbd5eaaf2c0e33a3a355f2dc788164302",
+    "adapters/models.py": "9f624373d67b4f06488cdd0069be09d591c7d4f968c56ba3bf9a167afca22213",
+    "adapters/AiDtos.java": "9a9bd62bf46fe2f4689d757ea5bef254d4b58436ea9a667cec386e94a6ae2e3d"
+  }
+}

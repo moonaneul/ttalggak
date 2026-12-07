@@ -1,0 +1,34 @@
+package com.ssafy.scope;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import static org.junit.jupiter.api.Assertions.*;
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {"spring.profiles.active=db"})
+@EnabledIfEnvironmentVariable(named="RUN_MYSQL_INTEGRATION", matches="true")
+class MySqlFixtureIntegrationTest {
+    @Autowired DatabaseProbeMapper mapper;
+    @Autowired JdbcTemplate jdbc;
+    @Value("${local.server.port}") int port;
+    @Test void nativeMyBatisAndJdbcReachThePinnedFixtureAndHealthIsUp() throws Exception {
+        Map<String, Object> counts = mapper.selectFixtureCounts();
+        assertEquals(22L, ((Number) counts.get("memberCount")).longValue());
+        assertEquals(10L, ((Number) counts.get("workspaceCount")).longValue());
+        assertEquals(12L, ((Number) counts.get("confirmedVersionCount")).longValue());
+        assertEquals("8.4.13.1", jdbc.queryForObject("SELECT @@version_with_update", String.class));
+        assertEquals("+00:00", jdbc.queryForObject("SELECT @@session.time_zone", String.class));
+        HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+            URI.create("http://127.0.0.1:" + port + "/api/v1/health")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"databasePackageVersion\":\"8.4.13.1\""));
+        assertTrue(response.body().contains("\"status\":\"UP\""));
+    }
+}

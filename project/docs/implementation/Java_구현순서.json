@@ -1,0 +1,125 @@
+{
+  "version": "implementation-4a",
+  "date": "2026-12-07",
+  "completed_step": "04A",
+  "steps": [
+    {
+      "order": "01",
+      "title": "공통 설정·회원·권한",
+      "status": "완료",
+      "work": "회원가입·로그인·로그아웃·본인 정보·비밀번호 변경·프로젝트 접근 조회",
+      "acceptance": "JSON 응답·입력 검증·요청 ID·CORS·CSRF·세션·계정 상태·역할 검사",
+      "owner": "문하늘"
+    },
+    {
+      "order": "02",
+      "title": "공통 변경 처리·프로필",
+      "status": "완료",
+      "work": "기술 검색·프로필 공개/추천 동의·프로젝트별 경험 CRUD·멱등 저장·버전 충돌",
+      "acceptance": "임시 MySQL의 실제 HTTP 8개 시나리오·동시성·소유권·동의 철회 통과",
+      "owner": "문하늘"
+    },
+    {
+      "order": "03",
+      "title": "의뢰 초안·AI 상담",
+      "status": "Java 구현 완료 · 실제 AI 연결 대기",
+      "work": "초안·항목·동의·상담 스냅샷/실행/조회·질문 답변·선택 항목 반영. 답변은 재상담 입력과 근거로 연결",
+      "acceptance": "Java53개·Python 요청/응답2쌍 통과. 초안 변경·동시 반영·전체 롤백 검증. 실제 모델은 신수빈 연결 필요.",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "04",
+      "title": "공고·매칭·지원",
+      "status": "진행 중 · 공고 등록/조회/검색 완료",
+      "work": "04A 완료: 현재 초안→불변 공고 버전/항목·공개 검색/상세·내 공고. 다음04B: 추천·지원 요청·직접 지원/초대",
+      "acceptance": "Java64개·공고 Scope의 Python v3 검증. 선택 기능/조건 승계·비공개 답변 제외·동시 게시·롤백 확인.",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "05",
+      "title": "제안 검토·조건 협의",
+      "status": "예정",
+      "work": "실제 제안별 답변 → 누락 분석 → 질문·개발자 답변 → 계약 초안 반영",
+      "acceptance": "COMPARE / 미답변을 포함으로 추정하지 않음 / 항목 재협의 추가분 대체",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "06",
+      "title": "계약 확정",
+      "status": "예정",
+      "work": "작업 공간·버전 → 전체안 제출 → 상대방 동일 해시 동의 → 확정",
+      "acceptance": "현재 버전·당사자·행 잠금 / 확정본 불변 / 관리자 대리 동의 금지",
+      "owner": "문하늘"
+    },
+    {
+      "order": "07",
+      "title": "추가 기능·변경 합의",
+      "status": "예정",
+      "work": "현재 계약과 요청 비교 → 새 범위·금액·기간 제안 → 양측 변경 동의",
+      "acceptance": "CHANGE / 수정과 기능 추가 구분 / 최신 버전 누적 총액",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "08",
+      "title": "납품·검수·수정",
+      "status": "예정",
+      "work": "납품·증빙 → 검수 안내 → 직접 결과·확인 어려움 → 수정 요청·재납품",
+      "acceptance": "REVIEW_GUIDE / 최종 계약 기준 유지 / 새 납품 재검수 / 비용 자동 가산 없음",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "09",
+      "title": "정산·완료",
+      "status": "예정",
+      "work": "외부 지급 기록 → 개발자 수령 확인·재확인 → 완료 요약",
+      "acceptance": "최신 계약 금액·확인 합계 일치 / 실제 송금·에스크로는 후속",
+      "owner": "문하늘"
+    },
+    {
+      "order": "10",
+      "title": "통합 시연·마무리",
+      "status": "예정",
+      "work": "정상·예외 흐름, 실제 수집/합성 자료 분리, 문서·발표 데이터 점검",
+      "acceptance": "사장님·개발자·제삼자·관리자, 동시 변경·오래된 AI 결과 검증",
+      "owner": "함께"
+    }
+  ],
+  "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
+  "next_step": "04B",
+  "collection_in_parallel": [
+    "동의 받은 개인 프리랜서 프로필·작업 경험",
+    "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
+    "동일 계약의 실제 수정/재납품·재검수·수령 확인"
+  ],
+  "runtime": {
+    "run": "python3 scripts/dev.py java-v3",
+    "database": "ddalkkak_dev_v3",
+    "tables": 62,
+    "legacy_scope_dev_tables_preserved": 41,
+    "synthetic_smoke_account": "WITHDRAWN",
+    "actual_profiles_collected": 0
+  },
+  "phase_03": {
+    "draft_storage_and_items": "COMPLETE",
+    "optimistic_version_and_scope_hash": "COMPLETE",
+    "consult_request_adapter": "COMPLETE",
+    "consult_job_and_request_snapshot_persistence": "COMPLETE",
+    "actual_model_call": "HTTP_INTEGRATION_COMPLETE_MODEL_NOT_CONFIGURED",
+    "questions_answers_and_selected_apply": "COMPLETE",
+    "schema_migration_required": false,
+    "answer_wire_contract": "UNCHANGED_V3_WITH_SAVED_ANSWERS"
+  },
+  "phase_04": {
+    "posting_publish_search_detail": "COMPLETE",
+    "posting_scope_v3_adapter": "COMPLETE",
+    "matching_routes": [
+      "DIRECT_APPLICATION",
+      "AI_RECOMMENDATION_INVITE",
+      "DIRECT_INVITE"
+    ],
+    "actual_recommendation_and_invitations": "NEXT_04B",
+    "actual_applications": "NEXT_04B",
+    "posting_revision_reopen_cancel": "PENDING",
+    "schema_migration_required": false
+  }
+}

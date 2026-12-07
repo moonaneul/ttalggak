@@ -1,0 +1,4162 @@
+{
+  "version": "v3",
+  "base_tables": 46,
+  "new_tables": 16,
+  "total_tables": 62,
+  "tables": [
+    {
+      "table": "members",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "login_id",
+          "type": "varchar(20)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "nickname",
+          "type": "varchar(20)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "password_hash",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "account_type",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "auth_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "consent_events",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "policy_version",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "granted",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "developer_profiles",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "headline",
+          "type": "varchar(120)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "bio",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "field",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "experience_json",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "is_public",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "matching_opt_in",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "available_for_new_work",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "is_restricted",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "skills",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "code",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "name",
+          "type": "varchar(80)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "profile_skills",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "profile_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "skill_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "project_drafts",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "owner_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "title",
+          "type": "varchar(160)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "content_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "archived_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "postings",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "owner_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "draft_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "recruit_deadline",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "is_restricted",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "posting_revisions",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "title",
+          "type": "varchar(160)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "service_type",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "development_type",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "budget_type",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "budget_min",
+          "type": "decimal(15,0)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "budget_max",
+          "type": "decimal(15,0)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "desired_days",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "public_scope_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "deadline_mode",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "desired_completion_date",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "applications",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "applicant_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "close_reason",
+          "type": "varchar(40)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "application_revisions",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "quote_amount",
+          "type": "decimal(15,0)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "duration_days",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "available_start",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "scope_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "profile_snapshot_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "submitted_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "ai_runs",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requested_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "draft_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "base_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "model_name",
+          "type": "varchar(100)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "input_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "result_json",
+          "type": "json",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "error_code",
+          "type": "varchar(50)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "completed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "guard_epoch",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "evidence_epoch",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "schema_version",
+          "type": "varchar(64)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "request_id",
+          "type": "varchar(120)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "context_json",
+          "type": "json",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "recommendation_candidates",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "ai_run_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "rank_no",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "reason_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "invitations",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "sender_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "recipient_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "draft_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "ai_run_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "sender_side",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "responded_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "active_draft_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "(case when ((`kind` = _utf8mb4\\'DIRECT\\') and (`status` = _utf8mb4\\'PENDING\\')) then `draft_id` else NULL end)"
+        },
+        {
+          "name": "entry_mode",
+          "type": "varchar(32)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "active_support_posting_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "(case when ((`kind` = _utf8mb4\\'SUPPORT\\') and (`status` = _utf8mb4\\'PENDING\\')) then `posting_id` else NULL end)"
+        }
+      ]
+    },
+    {
+      "table": "selection_offers",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "responded_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "released_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "active_posting_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "(case when ((`status` = _utf8mb4\\'PENDING\\') or ((`status` = _utf8mb4\\'ACCEPTED\\') and (`released_at` is null))) then `posting_id` else NULL end)"
+        }
+      ]
+    },
+    {
+      "table": "workspaces",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_offer_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_invitation_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "entry_mode",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "phase",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "current_delivery_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "closure_proposal_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "state_epoch",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "closed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "review_deadline_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "workspace_members",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "side",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "archived_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "agreement_revisions",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "version_no",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "base_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "total_amount",
+          "type": "decimal(15,0)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "tax_type",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_due_date",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "review_days",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "recheck_days",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "review_start_rule",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "explicit_review_date",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "terms_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_hash",
+          "type": "varchar(64)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "confirmed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "duration_days",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "start_mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "requirements",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requirement_key",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "revision_requirements",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requirement_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "name",
+          "type": "varchar(160)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "scope_type",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "details_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "acceptance_criteria",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requirement_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "criterion_key",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "inspector_type",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "expected_result",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "environment_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "is_required",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "payment_terms",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "sequence_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "amount",
+          "type": "decimal(15,0)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "condition_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "work_requests",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "base_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requester_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "origin_inspection_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "origin_delivery_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "desired_by",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "is_post_closure",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "completed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "request_targets",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "work_request_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requirement_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "proposals",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "proposer_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "responder_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "candidate_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "base_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "work_request_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "base_delivery_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "guard_epoch",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "closure_snapshot_json",
+          "type": "json",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_hash",
+          "type": "varchar(64)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "submitted_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "decided_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "proposal_decisions",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "proposal_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "actor_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "action",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "response_slot",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "(case when (`action` in (_utf8mb4\\'ACCEPT\\',_utf8mb4\\'REJECT\\')) then `proposal_id` else NULL end)"
+        }
+      ]
+    },
+    {
+      "table": "documents",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "owner_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "draft_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "object_key",
+          "type": "varchar(200)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "original_name",
+          "type": "varchar(200)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "mime_type",
+          "type": "varchar(80)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "size_bytes",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "sha256",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "extraction_status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "owner_ai_allowed",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_kind",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "document_grants",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "document_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "granted_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "share_enabled",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "ai_allowed",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "retained_basis",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "revision_documents",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "document_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "document_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "document_chunks",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "document_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "chunk_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "page_no",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "start_offset",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "end_offset",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "content_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "deliveries",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "submitted_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "release_ref",
+          "type": "varchar(120)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "submitted_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "access_confirmed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "review_requested_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "previous_delivery_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "evidence_epoch",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "basis_hash",
+          "type": "char(64)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "delivery_artifacts",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "label",
+          "type": "varchar(160)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "url",
+          "type": "varchar(1000)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "document_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "developer_checks",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "criterion_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "result",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "evidence",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "inspections",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "client_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "attempt_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "decided_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "inspection_results",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "inspection_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "criterion_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "observed_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "result",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "actual_result",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "evidence_json",
+          "type": "json",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "sequence_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "command_id",
+          "type": "varchar(120)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "messages",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "author_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "work_request_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "notifications",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "recipient_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "event_key",
+          "type": "varchar(120)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_kind",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "read_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "reports",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "reporter_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_kind",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "reason_code",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "minimal_evidence_json",
+          "type": "json",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "resolution",
+          "type": "varchar(40)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "admin_actions",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "admin_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "report_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_kind",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "action_code",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "before_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "after_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "audit_events",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "actor_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "event_key",
+          "type": "varchar(120)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "event_type",
+          "type": "varchar(60)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_kind",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "target_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "details_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "request_id",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "idempotency_keys",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "actor_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(60)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "idempotency_key",
+          "type": "varchar(100)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "request_hash",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "response_json",
+          "type": "json",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "request_quotas",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "member_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "quota_date",
+          "type": "date",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "used_count",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "reference_sources",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_name",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "authority_name",
+          "type": "varchar(255)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_url",
+          "type": "varchar(2048)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "access_type",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "review_note",
+          "type": "text",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "reference_documents",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "original_filename",
+          "type": "varchar(512)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_url",
+          "type": "varchar(2048)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "sha256",
+          "type": "char(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "retrieved_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "origin_status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "rights_status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "rights_evidence",
+          "type": "text",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "rights_reviewed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "local_storage_key",
+          "type": "varchar(512)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "reference_import_batches",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "input_document_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "mapping_version",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_row_count",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "accepted_count",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "rejected_count",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "duplicate_count",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "pending_count",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "report_storage_key",
+          "type": "varchar(512)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "started_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "finished_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "reference_projects",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "import_batch_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "external_key",
+          "type": "varchar(255)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "key_method",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "title",
+          "type": "varchar(512)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "agency_name",
+          "type": "varchar(255)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_notice_no",
+          "type": "varchar(128)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "budget_amount",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "tax_treatment",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "period_days",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "period_start_basis",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "actual_start_date",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "actual_end_date",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "verification_status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "publish_status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "projection_sha256",
+          "type": "char(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "reference_evidence_links",
+      "new_in_v3": false,
+      "description": "기존 설계 유지",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "reference_project_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "document_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "locator",
+          "type": "varchar(1024)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "link_confidence",
+          "type": "varchar(32)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "approved_fields_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "rights_scope_note",
+          "type": "text",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "reviewed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "developer_experiences",
+      "new_in_v3": true,
+      "description": "프로필의 프로젝트별 경험",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "profile_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "title",
+          "type": "varchar(160)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "role_name",
+          "type": "varchar(120)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "start_month",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "end_month",
+          "type": "date",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "is_ongoing",
+          "type": "tinyint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "portfolio_url",
+          "type": "varchar(1000)",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "posting_items",
+      "new_in_v3": true,
+      "description": "버전별 기능·조건·제외·미정 항목",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "item_key",
+          "type": "varchar(40)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "item_type",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "audience",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "title",
+          "type": "varchar(160)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requirement_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "knowledge_state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "scope_state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "application_item_answers",
+      "new_in_v3": true,
+      "description": "기능 포함과 조건 답변의 분리",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_item_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "answer_state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "answer_text",
+          "type": "text",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "clarification_threads",
+      "new_in_v3": true,
+      "description": "제안에 연결된 계약 전 조건 질문",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_item_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "asked_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "question_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(20)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "clarification_replies",
+      "new_in_v3": true,
+      "description": "재질문·재답변을 보존하는 답변 버전",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "thread_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "reply_no",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "answered_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "answer_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "proposed_term",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "additional_amount",
+          "type": "decimal(15,0)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "additional_days",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "revision_item_origins",
+      "new_in_v3": true,
+      "description": "공고·답변에서 최종 계약 항목으로의 출처",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requirement_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "posting_item_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "thread_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "reply_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "applied_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "final_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "consultation_turns",
+      "new_in_v3": true,
+      "description": "초안 상담 입력·질문·답변의 명시적 적용 이력",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "draft_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "ai_run_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "actor_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "turn_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "content_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "draft_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "inspection_help_requests",
+      "new_in_v3": true,
+      "description": "같은 납품본의 확인 방법 도움 요청",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "inspection_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "requested_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "inspection_help_items",
+      "new_in_v3": true,
+      "description": "도움 요청 대상 기준과 관찰 버전",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "help_request_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "criterion_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "observed_sequence",
+          "type": "int",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "inspection_help_responses",
+      "new_in_v3": true,
+      "description": "설명·새 증빙만 보완하는 응답",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "help_request_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "responded_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "instructions",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "evidence_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "document_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "delivery_corrections",
+      "new_in_v3": true,
+      "description": "수정본의 항목별 수정·증빙",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "previous_delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "origin_inspection_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "criterion_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "work_request_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "correction_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "verification_text",
+          "type": "text",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "artifact_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "settlements",
+      "new_in_v3": true,
+      "description": "최종 검수·계약 금액에 고정된 정산",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "inspection_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "agreed_total",
+          "type": "decimal(15,0)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "basis_hash",
+          "type": "char(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "completed_at",
+          "type": "datetime(6)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "payment_records",
+      "new_in_v3": true,
+      "description": "외부 지급의 의뢰인 기록",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "settlement_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "recorded_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "amount",
+          "type": "decimal(15,0)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "paid_on",
+          "type": "date",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "method_memo",
+          "type": "varchar(500)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "supersedes_record_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "agreement_hash",
+          "type": "char(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "pending_settlement_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "(case when (`status` = _utf8mb4\\'PENDING\\') then `settlement_id` else NULL end)"
+        }
+      ]
+    },
+    {
+      "table": "payment_receipt_events",
+      "new_in_v3": true,
+      "description": "개발자의 명시적 수령·재확인 결정",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "payment_record_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "actor_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "decision",
+          "type": "varchar(16)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "reason",
+          "type": "varchar(900)",
+          "nullable": true,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "completion_snapshots",
+      "new_in_v3": true,
+      "description": "완료 시 계약·검수·수령 이력의 읽기 전용 스냅샷",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "workspace_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "inspection_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "settlement_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_hash",
+          "type": "char(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "summary_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    },
+    {
+      "table": "ai_request_snapshots",
+      "new_in_v3": true,
+      "description": "AI 요청 버전·근거 목록·재시도 바이트 해시",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "created_at",
+          "type": "datetime(6)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "ai_run_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "request_id",
+          "type": "varchar(120)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "schema_version",
+          "type": "varchar(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "task",
+          "type": "varchar(24)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "request_hash",
+          "type": "char(64)",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "context_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "evidence_manifest",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "request_object_key",
+          "type": "varchar(500)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
+    }
+  ]
+}
