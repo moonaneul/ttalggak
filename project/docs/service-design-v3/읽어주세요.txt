@@ -1,16 +1,23 @@
-딸깍 DB·API·AI 연동 최신 설계 v3 / 2026-12-07
+딸깍 DB·API·AI 연동 최신 설계 v3 / 2026-12-08
 
-1. 설계서.html을 브라우저로 엽니다.
-2. 문하늘: DB/DB설계서.html → API/API명세서.html
-3. 신수빈: integration/Java_AI_연동규격.html → contracts/v3 예시·공유 모델
-4. 정산은 최신 확정 계약 총액 하나만 사용합니다. 수정 재납품에는 자동 비용이 붙지 않습니다.
-5. 현재 41개 실행 DB와 v2 내부 경로는 유지했습니다. 새 62개 설계는 격리 검증했습니다.
+문하늘: DB/DB설계서.html → API/openapi.json → ../implementation/08_delivery/API_사용법.txt
+신수빈: integration/Java_AI_연동규격.html → contracts/v3 공유 모델
 
-실제 모델·업무 API 구현은 이어서 진행하며, 예시 JSON과 DB fixture는 합성 검증 자료입니다.
+현재 Java08 납품·검수·수정·재납품·재검수까지 구현했습니다.
+로그인·프로필 → 초안·AI 상담 → 공고·매칭·지원 → 조건 협의·계약 확정
+ → 추가 요청·변경 합의 → 최종 계약 납품·검수로 이어집니다.
+API 명세의 IMPLEMENTED 상태와 설계 상태를 구분합니다. 전체153개 경로 중 이번 납품·검수17개를 구현했습니다.
+3가지 매칭 경로를 설계에 유지합니다. 직접 초안 초대·계약 경로는 후속 구현입니다.
+실제 모델 연결은 신수빈 담당입니다. AI 성공 응답·fixture는 별도 합성 검증 자료입니다.
+공유 java-ai-handoff-v3.0.0 파일41개는 이전 기능 브랜치와 동일합니다.
 
-구현 최신 상태: 로그인·권한과 기술 검색·프로필/동의·경험 CRUD·중복/버전 충돌 처리까지 완료.
-API 114개 중 구현한 경로는 API 명세의 상태로 구분합니다. 검증된 Java 검사23개·AI 계약8개. 다음은 의뢰 초안/AI 상담입니다.
+Java196개 통과·구형 고정 검사1개 제외. REVIEW_GUIDE 요청/응답2쌍 Python 검증.
+실행: python3 scripts/dev.py java-v3 / 별도 ddalkkak_dev_v3 62테이블
+원본 scope_dev 41테이블 행 수 보존. 이번 검증용 계정은 합성·탈퇴, 이력 보존.
+빈 DB:01_schema_mysql84.sql →03_immutability.sql →04_matching_delta.sql
+ →05_review_delta.sql →06_change_delta.sql →07_delivery_delta.sql
+이번 컬럼3개 추가: 수정 요청의 관찰 항목·순번과 AI 작업의 검수 ID 연결.
+기존 별도 개발 DB 준비는 python3 scripts/dev.py db-v3-prepare 입니다.
 
-맥의 실행 최신 모드: python3 scripts/dev.py java-v3. 별도 ddalkkak_dev_v3 62테이블을 연결했고 기존 scope_dev 41테이블은 보존했습니다. 실행확인 계정1건은 합성·탈퇴 상태로 기록했습니다.
-
-03A 최신: 초안8개 API·기능/조건 항목·버전/scopeHash·현재값 CONSULT 입력 어댑터를 구현했습니다. Java33개, Python 입력2개 통과. 상담 실행/선택 반영은 다음03B입니다. 상세는 ../implementation/03_draft/API_사용법.txt를 봅니다.
+검수 완료는 REVIEW_ACCEPTED. 정산·프로젝트 완료 API는 다음09 단계입니다.
+수정·재납품에 추가 비용이 자동 붙지 않으며, 실제 송금·에스크로는 후속 범위입니다.

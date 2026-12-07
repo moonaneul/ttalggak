@@ -550,5 +550,134 @@
         }
       ]
     }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+    "body_schema": "DeliveryCreate",
+    "body": {
+      "revisionId": "801",
+      "expectedEpoch": 12,
+      "releaseRef": "release-1",
+      "notes": "검수용 사이트와 자체 확인 결과",
+      "artifacts": [
+        {
+          "label": "검수용 사이트",
+          "url": "https://example.com/demo"
+        }
+      ],
+      "checks": [
+        {
+          "criterionId": "901",
+          "result": "PASS",
+          "evidence": "테스트 계정으로 확인"
+        }
+      ],
+      "corrections": []
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/deliveries/{deliveryId}/submit",
+    "body_schema": "DeliveryProof",
+    "body": {
+      "revisionId": "801",
+      "expectedEpoch": 13,
+      "expectedDeliveryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/observations",
+    "body_schema": "InspectionRecord",
+    "body": {
+      "expectedVersion": 0,
+      "expectedEpoch": 14,
+      "observations": [
+        {
+          "criterionId": "901",
+          "result": "BLOCKED",
+          "actualResult": "문자 확인 방법을 모르겠습니다.",
+          "evidenceArtifactIds": []
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/accept",
+    "body_schema": "InspectionAccept",
+    "body": {
+      "expectedVersion": 2,
+      "expectedEpoch": 16,
+      "confirmAcceptance": true
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/changes-request",
+    "body_schema": "InspectionCorrectionRequest",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 15,
+      "criterionIds": [
+        "901"
+      ],
+      "message": "계약대로 문자 안내가 오지 않습니다."
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/help-requests",
+    "body_schema": "InspectionHelpCreate",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 15,
+      "criterionIds": [
+        "901"
+      ]
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspection-help/{helpId}/responses",
+    "body_schema": "InspectionHelpReply",
+    "body": {
+      "expectedVersion": 0,
+      "expectedInspectionVersion": 2,
+      "expectedEpoch": 15,
+      "instructions": "안내한 테스트 번호로 예약한 뒤 문자함을 확인해 주세요.",
+      "evidenceText": "테스트 번호 전송 기록을 확인했습니다."
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/guides",
+    "body_schema": "ReviewGuideStart",
+    "body": {
+      "expectedVersion": 0,
+      "expectedEpoch": 14,
+      "revisionId": "801",
+      "deliveryId": "1001",
+      "expectedEvidenceEpoch": 0,
+      "allowAiUse": true,
+      "consentVersion": "review-guide-dev-v1"
+    }
   }
 ]

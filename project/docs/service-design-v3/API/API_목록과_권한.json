@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 145,
+  "total": 153,
   "endpoints": [
     {
       "method": "POST",
@@ -1365,21 +1365,14 @@
     {
       "method": "POST",
       "path": "/api/v1/workspaces/{workspaceId}/deliveries",
-      "summary": "최초·수정 납품 초안",
+      "summary": "개발자 납품 초안",
       "actor": "개발자",
-      "preconditions": "같은 확정 계약, 수정이면 이전 납품본·수정 요청 연결",
+      "preconditions": "개발 진행 중·현재 확정 계약/epoch. 전체 검수 기준 자체 확인과 증빙 링크 필수. 재납품은 이전 수정 요청 전체를 연결. 자체 확인은 사장님 검수 결과를 대신하지 않음.",
       "request": {
-        "revisionId": 1,
-        "kind": "FINAL",
-        "releaseRef": "",
-        "previousDeliveryId": null,
-        "notes": ""
+        "schema": "DeliveryCreate"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DeliveryView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1391,7 +1384,7 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "PUT",
@@ -1424,17 +1417,14 @@
     {
       "method": "POST",
       "path": "/api/v1/deliveries/{deliveryId}/submit",
-      "summary": "납품 사실 확정",
+      "summary": "납품본 제출",
       "actor": "개발자",
-      "preconditions": "자료 검사·제출 후 내용 불변·금액 가산 없음",
+      "preconditions": "개발자·최신 초안·계약/epoch/해시 검사. 제출 후 본문·증빙·자체 확인 불변. 최신 납품 기준선 갱신.",
       "request": {
-        "expectedRevisionId": 1
+        "schema": "DeliveryProof"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DeliveryView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1446,7 +1436,7 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "POST",
@@ -1476,17 +1466,14 @@
     {
       "method": "POST",
       "path": "/api/v1/deliveries/{deliveryId}/request-review",
-      "summary": "현재 납품본의 검수 요청",
+      "summary": "검수 요청",
       "actor": "개발자",
-      "preconditions": "워크스페이스 잠금·새 검사 OPEN·전체 UNCHECKED·이전 안내 STALE",
+      "preconditions": "개발자·현재 제출본만 검수 시작. 계약 검수/재검수 기간 적용. 기한 경과 자동 승인 없음.",
       "request": {
-        "expectedRevisionId": 1
+        "schema": "DeliveryProof"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "InspectionView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1498,7 +1485,7 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "POST",
@@ -1535,20 +1522,14 @@
     {
       "method": "POST",
       "path": "/api/v1/inspections/{inspectionId}/changes-request",
-      "summary": "보완 요청",
+      "summary": "수정 요청",
       "actor": "의뢰인",
-      "preconditions": "문제/확인불가 근거→work_request 연결",
+      "preconditions": "사장님·현재 FAIL/RECHECK 항목 전체 선택. 원계약 항목·문제·관찰 순번 고정. 추가 비용0. 개발 진행으로 전환해 수정 후 새 납품·재검수.",
       "request": {
-        "criterionIds": [
-          1
-        ],
-        "description": ""
+        "schema": "InspectionCorrectionRequest"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "InspectionView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1561,23 +1542,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "POST",
       "path": "/api/v1/inspections/{inspectionId}/accept",
-      "summary": "최종 직접 검수 완료",
+      "summary": "검수 완료",
       "actor": "의뢰인",
-      "preconditions": "최신 필수 관찰 전부 PASS·열린 요청 0·같은 계약/납품, 정산 생성",
+      "preconditions": "사장님·현재 계약/납품/버전. 필수 항목 모두PASS·전체FAIL/RECHECK 없음. 명시적 확인 후 REVIEW_ACCEPTED. 정산·프로젝트 완료는 다음09.",
       "request": {
-        "expectedRevisionId": 1,
-        "expectedDeliveryId": 1
+        "schema": "InspectionAccept"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "InspectionView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1589,7 +1566,7 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "GET",
@@ -2114,15 +2091,14 @@
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/deliveries",
-      "summary": "납품 D 목록",
+      "summary": "납품 이력",
       "actor": "공동 참여자",
-      "preconditions": "현재/과거 V 구분",
-      "request": {},
+      "preconditions": "당사자만·cursor·limit1~50.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DeliveryPage"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -2134,20 +2110,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "GET",
       "path": "/api/v1/deliveries/{deliveryId}",
       "summary": "납품 상세",
       "actor": "공동 참여자",
-      "preconditions": "V/D/자체검사·공유문서 인가",
-      "request": {},
+      "preconditions": "계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DeliveryView"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -2159,20 +2134,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "GET",
       "path": "/api/v1/inspections/{inspectionId}",
-      "summary": "검수 회차·최신 관찰",
+      "summary": "검수 화면 데이터",
       "actor": "공동 참여자",
-      "preconditions": "고정 V/D·기준별 최신 관찰 및 과거 이력",
-      "request": {},
+      "preconditions": "항목별 계약 확인 방법·예상 결과·개발자 증빙·사장님 결과·수정 요청 연결. 이전 검수는 이력으로 조회.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "InspectionView"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -2185,7 +2159,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
       "method": "GET",
@@ -2721,13 +2695,19 @@
         "FR-34"
       ],
       "actor": "의뢰인",
-      "preconditions": "현재 검사·대상 criterion만",
+      "preconditions": "사장님·현재 BLOCKED/EVIDENCE_PENDING 관찰 항목만. 해당 관찰 순번에 연결.",
       "idempotency_required": true,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DELIVERY_08",
+      "request": {
+        "schema": "InspectionHelpCreate"
+      },
+      "response": {
+        "schema": "InspectionHelpView"
+      }
     },
     {
       "method": "POST",
@@ -3301,6 +3281,110 @@
         "schema": "AgreementProposalView"
       },
       "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deliveries/{deliveryId}/access-confirmation",
+      "summary": "사장님 접근 확인",
+      "preconditions": "사장님이 테스트 사이트 접근을 확인. ACCESS_CONFIRMED 계약에서만 이 시각부터 검수 기한 계산.",
+      "request": {
+        "schema": "DeliveryProof"
+      },
+      "response": {
+        "schema": "DeliveryView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/inspections",
+      "summary": "검수·재검수 이력",
+      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "InspectionPage"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/observations",
+      "summary": "사장님 결과 기록",
+      "preconditions": "현재 OPEN 검수/버전/epoch. 미확인·정상·문제·확인 어려움·증빙 대기·재확인 선택. 미확인 외 실제 확인 내용 필수. 결과는 순서별 추가 저장.",
+      "request": {
+        "schema": "InspectionRecord"
+      },
+      "response": {
+        "schema": "InspectionView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inspection-help/{helpId}",
+      "summary": "설명·증빙 답변",
+      "preconditions": "당사자만·답변 cursor·limit1~50.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "InspectionHelpView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspection-help/{helpId}/responses",
+      "summary": "개발자 확인 방법 답변",
+      "preconditions": "개발자·현재 검수/도움 요청 버전·epoch. 설명과 증빙을 추가. evidence_epoch 증가·이전 AI 안내 무효. 사장님 정상 여부 자동 변경 없음.",
+      "request": {
+        "schema": "InspectionHelpReply"
+      },
+      "response": {
+        "schema": "InspectionHelpView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-review-guide-policy",
+      "summary": "AI 검수 안내 동의",
+      "preconditions": "review-guide-dev-v1. 계약과 납품 증빙 기반 확인 순서 안내. AI 실행·합격 판단·금액 변경 없음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/guides",
+      "summary": "AI 검수 안내 생성",
+      "preconditions": "사장님·최신 확정 계약/납품/검수/증빙 버전·명시 동의. REVIEW_GUIDE v3 요청 스냅샷 저장. AI HTTP는 DB 잠금 밖에서 실행.",
+      "request": {
+        "schema": "ReviewGuideStart"
+      },
+      "response": {
+        "schema": "AiJobView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inspections/{inspectionId}/guides",
+      "summary": "AI 검수 안내 조회",
+      "preconditions": "당사자 조회. 최종 계약 예상 결과와 정확히 같은 기준의 안내만 표시. 기준/증빙/관찰/동의 변경 시 이전 결과 숨김. 모델 실패해도 수동 검수 가능.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ReviewGuideView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
     }
   ]
 }

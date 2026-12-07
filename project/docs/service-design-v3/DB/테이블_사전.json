@@ -752,6 +752,13 @@
           "type": "bigint",
           "nullable": true,
           "generated_expression": ""
+        },
+        {
+          "name": "inspection_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "",
+          "added_in": "07_delivery_delta.sql"
         }
       ]
     },
@@ -1565,6 +1572,20 @@
           "type": "bigint",
           "nullable": false,
           "generated_expression": ""
+        },
+        {
+          "name": "origin_criterion_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": "",
+          "added_in": "07_delivery_delta.sql"
+        },
+        {
+          "name": "origin_observed_sequence",
+          "type": "int",
+          "nullable": true,
+          "generated_expression": "",
+          "added_in": "07_delivery_delta.sql"
         }
       ]
     },
@@ -4229,5 +4250,6 @@
     "04_matching_delta.sql",
     "05_review_delta.sql",
     "06_change_delta.sql"
-  ]
+  ],
+  "delivery_migration": "07_delivery_delta.sql: exact correction observation FK, inspection AI binding, submitted hash immutable; 62 tables unchanged"
 }
