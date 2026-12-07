@@ -1,7 +1,7 @@
 {
-  "version": "implementation-5b",
+  "version": "implementation-6",
   "date": "2026-12-07",
-  "completed_step": "05B",
+  "completed_step": "06",
   "steps": [
     {
       "order": "01",
@@ -46,9 +46,9 @@
     {
       "order": "06",
       "title": "계약 확정",
-      "status": "예정",
-      "work": "작업 공간·버전 → 전체안 제출 → 상대방 동일 해시 동의 → 확정",
-      "acceptance": "현재 버전·당사자·행 잠금 / 확정본 불변 / 관리자 대리 동의 금지",
+      "status": "완료",
+      "work": "최신 협의 조건 보완 → 전체안 제출·제출자 동의 → 상대방 동일 해시 수락 → 계약 확정·개발 진행. 재협의 시 새 초안·새 동의.",
+      "acceptance": "원자적 동의·확정·workspace 기준선 갱신. 공고/지원서/협의/epoch/해시 검사·기한·당사자 권한·불변 확정본. 확정 계약 v3 어댑터 검증.",
       "owner": "문하늘"
     },
     {
@@ -85,7 +85,7 @@
     }
   ],
   "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
-  "next_step": "06",
+  "next_step": "07",
   "collection_in_parallel": [
     "동의 받은 개인 프리랜서 프로필·작업 경험",
     "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
@@ -135,6 +135,14 @@
     "selection_offer_acceptance_and_workspace": "COMPLETE",
     "full_selection_replacement_and_base_recalculation": "COMPLETE",
     "current_feature_schema_migration_required": false,
-    "contract_confirm": "PENDING_06"
+    "contract_confirm": "COMPLETE_06"
+  },
+  "phase_06": {
+    "supplement_and_criteria_payment_terms": "COMPLETE",
+    "proposer_submit_and_counterparty_accept_same_hash": "COMPLETE",
+    "new_terms_require_new_draft_and_consents": "COMPLETE",
+    "confirmed_agreement_v3_projection": "COMPLETE",
+    "shared_ai_contract": "UNCHANGED_V3",
+    "schema_migration_required": false
   }
 }

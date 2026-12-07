@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 134,
+  "total": 136,
   "endpoints": [
     {
       "method": "POST",
@@ -965,22 +965,14 @@
     {
       "method": "PATCH",
       "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
-      "summary": "후보 기준선 수정",
+      "summary": "계약 조건 보완",
       "actor": "참여자",
-      "preconditions": "DRAFT만, 동일 workspace, row 잠금",
+      "preconditions": "사장님·현재 DRAFT·최신 협의/버전 검사. 세금·착수 방식·검수/재검수·지급/별도 비용·소스 전달/오류 지원/종료 조항 및 포함 항목별 검수 기준 입력. 총액/기간은 최신 선택분 유지. 확정 착수일+기간으로 완료일 계산.",
       "request": {
-        "terms": {},
-        "requirements": [],
-        "criteria": [],
-        "payments": [],
-        "documents": [],
-        "expectedRowVersion": 0
+        "schema": "AgreementSupplement"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "ContractDraftView"
       },
       "transaction": true,
       "idempotency_required": false,
@@ -993,7 +985,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "GET",
@@ -1023,21 +1015,14 @@
     {
       "method": "POST",
       "path": "/api/v1/workspaces/{workspaceId}/proposals",
-      "summary": "최초·변경·종료안 저장",
+      "summary": "최초 전체 계약안 확인 준비",
       "actor": "참여자",
-      "preconditions": "DRAFT, kind별 필수조건",
+      "preconditions": "INITIAL만 구현. 현재 조건 보완 완료 DRAFT·해시·버전 검사. DRAFT 제안 생성은 동의가 아님. CHANGE/종료 제안은 후속.",
       "request": {
-        "kind": "INITIAL",
-        "candidateRevisionId": 1,
-        "baseRevisionId": null,
-        "workRequestId": null,
-        "closureSnapshot": null
+        "schema": "AgreementProposalCreate"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "AgreementProposalView"
       },
       "transaction": true,
       "idempotency_required": false,
@@ -1051,24 +1036,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "POST",
       "path": "/api/v1/proposals/{proposalId}/submit",
-      "summary": "전체 제안 명시 제출",
+      "summary": "전체 계약안에 동의하며 제출",
       "actor": "제안자",
-      "preconditions": "freeze·내용 hash·상대 지정; 제출=제안자 동의",
+      "preconditions": "사장님만 현재 전체 해시·초안/작업 공간 버전·최신 답변·금액/기간 재검사. 명시 confirmAgreement=true. 계약 FROZEN·제안 PENDING·SUBMIT 동의·새 guardEpoch 원자 저장.",
       "request": {
-        "expectedCandidateRevisionId": 1,
-        "expectedCandidateRowVersion": 0,
-        "expectedPreviewHash": ""
+        "schema": "AgreementSubmit"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "AgreementProposalView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1082,23 +1062,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "POST",
       "path": "/api/v1/proposals/{proposalId}/accept",
-      "summary": "동일 전체안에 상대방 동의",
+      "summary": "상대방의 동일 계약본 동의·확정",
       "actor": "상대방",
-      "preconditions": "FROZEN 전체안 SHA·세션·epoch·유일 결정, 확정본 수정 금지",
+      "preconditions": "해당 개발자만 현재 해시·epoch·유효 기한·최신 공고/지원서/답변·계정 검사. 제출자의 SUBMIT과 동일 해시에 ACCEPT. 동의·CONFIRMED(versionNo1)·APPROVED·current_revision_id·DEVELOPING 원자 반영. 자동 동의 없음.",
       "request": {
-        "expectedSnapshotHash": "",
-        "expectedBaseRevisionId": null
+        "schema": "AgreementDecision"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "AgreementProposalView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1110,23 +1086,19 @@
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "POST",
       "path": "/api/v1/proposals/{proposalId}/reject",
-      "summary": "제안 reject",
+      "summary": "개발자가 전체 계약안 거절",
       "actor": "지정 상대",
-      "preconditions": "PENDING·snapshotHash·기준 V·기한·단계·계정; closure는 epoch 검사",
+      "preconditions": "해당 개발자만 현재 PENDING·동일 해시/epoch로 거절. 이전 계약본과 동의 이력 보존.",
       "request": {
-        "expectedSnapshotHash": "",
-        "expectedBaseRevisionId": null
+        "schema": "AgreementDecision"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "AgreementProposalView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1140,23 +1112,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "POST",
       "path": "/api/v1/proposals/{proposalId}/withdraw",
-      "summary": "제안 withdraw",
+      "summary": "제출자가 전체 계약안 철회",
       "actor": "제안자",
-      "preconditions": "PENDING·snapshotHash·기준 V·기한·단계·계정; closure는 epoch 검사",
+      "preconditions": "제출한 사장님만 현재 PENDING·동일 해시/epoch로 철회. 이전 계약본과 동의 이력 보존.",
       "request": {
-        "expectedSnapshotHash": "",
-        "expectedBaseRevisionId": null
+        "schema": "AgreementDecision"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "AgreementProposalView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -1170,7 +1138,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "POST",
@@ -2069,15 +2037,14 @@
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/proposals",
-      "summary": "제안 목록",
+      "summary": "계약안과 동의 이력 목록",
       "actor": "공동 참여자",
-      "preconditions": "종류·상태·기준 V 필터",
-      "request": {},
+      "preconditions": "당사자만. ID 내림차순 cursor·limit1~50. 기한/기준이 바뀐 PENDING은 STALE 처리.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "AgreementProposalPage"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -2090,20 +2057,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "GET",
       "path": "/api/v1/proposals/{proposalId}",
-      "summary": "동일안 확인 상세",
+      "summary": "동일 전체 계약본 확인",
       "actor": "해당 공동 참여자",
-      "preconditions": "snapshot hash·전체 조건·동의 이력",
-      "request": {},
+      "preconditions": "당사자만 전체 조건·총액/기간·출처·검수/지급 조건·해시·동의 이력 조회. DRAFT는 현재 미리보기. PENDING의 기준/기한 변경은 STALE. APPROVED는 확정본 보존.",
+      "request": {
+        "schema": null
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "AgreementProposalView"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -2118,7 +2084,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     },
     {
       "method": "GET",
@@ -3192,6 +3158,32 @@
         "schema": "ClarificationDetail"
       },
       "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}/copy",
+      "summary": "제출 계약본에서 새 초안",
+      "preconditions": "사장님·NEGOTIATING·최신 FROZEN만. 과거 계약본과 동의 이력 보존, PENDING은 STALE, 새 DRAFT에 동의 기록을 복사하지 않음. 최신 답변 재선택 후 조건 보완 필요.",
+      "request": {
+        "schema": "ContractDraftCreate"
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      },
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/agreement",
+      "summary": "확정 계약본과 양측 동의 기록",
+      "preconditions": "작업 공간 당사자만. 불변 전체 계약 SHA와 동일 해시의 서로 다른 두 당사자 동의 이력 확인. 이후 개발/변경/검수의 기준. 확정 후 협의 답변으로 자동 수정하지 않음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConfirmedAgreementView"
+      },
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
     }
   ]
 }

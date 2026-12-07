@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>딸깍 API 명세</title><style>body{font:15px/1.7 sans-serif;max-width:1100px;margin:30px auto;color:#24364f}article{padding:20px;border-bottom:1px solid #dce4f1}h1,h2{color:#244ec6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5fb;padding:16px}</style><h1>딸깍 API 명세</h1><p>선정 수락·협의 조건의 계약 초안 반영까지 구현.</p><a href="../../implementation/05_contract_draft/API_사용법.txt">계약 초안 사용법</a> · <a href="openapi.json">OpenAPI</a><article><small>IMPLEMENTED_AND_TESTED</small><h2>회원 가입</h2><b>POST /api/v1/members</b><p>CSRF·아이디/닉네임 유일·정확한 안내 버전·UTF-8 비밀번호 한도·USER/ACTIVE만 생성·동의 기록 동일 트랜잭션</p><details><summary>입력·응답</summary><pre>{
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>딸깍 API 명세</title><style>body{font:15px/1.7 sans-serif;max-width:1100px;margin:30px auto;color:#24364f}article{padding:20px;border-bottom:1px solid #dce4f1}h1,h2{color:#244ec6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5fb;padding:16px}</style><h1>딸깍 API 명세</h1><p>계약 조건 보완·동일 계약본 양측 동의·확정까지 구현.</p><a href="../../implementation/06_agreement/API_사용법.txt">계약 확정 사용법</a> · <a href="openapi.json">OpenAPI</a><article><small>IMPLEMENTED_AND_TESTED</small><h2>회원 가입</h2><b>POST /api/v1/members</b><p>CSRF·아이디/닉네임 유일·정확한 안내 버전·UTF-8 비밀번호 한도·USER/ACTIVE만 생성·동의 기록 동일 트랜잭션</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
@@ -5684,93 +5684,151 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>후보 기준선 수정</h2><b>PATCH /api/v1/workspaces/{workspaceId}/revisions/{revisionId}</b><p>DRAFT만, 동일 workspace, row 잠금</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>계약 조건 보완</h2><b>PATCH /api/v1/workspaces/{workspaceId}/revisions/{revisionId}</b><p>사장님·현재 DRAFT·최신 협의/버전 검사. 세금·착수 방식·검수/재검수·지급/별도 비용·소스 전달/오류 지원/종료 조항 및 포함 항목별 검수 기준 입력. 총액/기간은 최신 선택분 유지. 확정 착수일+기간으로 완료일 계산.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
-      &quot;terms&quot;: {
-        &quot;type&quot;: &quot;object&quot;,
-        &quot;properties&quot;: {},
-        &quot;required&quot;: [],
-        &quot;additionalProperties&quot;: false
+      &quot;expectedDraftVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
       },
-      &quot;requirements&quot;: {
-        &quot;type&quot;: &quot;array&quot;,
-        &quot;items&quot;: {
-          &quot;type&quot;: &quot;object&quot;,
-          &quot;additionalProperties&quot;: true
-        }
+      &quot;expectedEpoch&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      },
+      &quot;expectedApplicationVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      },
+      &quot;postingRevisionId&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      },
+      &quot;applicationRevisionId&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      },
+      &quot;taxType&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;enum&quot;: [
+          &quot;INCLUDED&quot;,
+          &quot;EXCLUDED&quot;,
+          &quot;EXEMPT&quot;
+        ]
+      },
+      &quot;startMode&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;enum&quot;: [
+          &quot;AGREED_START&quot;,
+          &quot;FIXED_DATE&quot;
+        ]
+      },
+      &quot;startDate&quot;: {
+        &quot;anyOf&quot;: [
+          {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;format&quot;: &quot;date&quot;
+          },
+          {
+            &quot;type&quot;: &quot;null&quot;
+          }
+        ]
+      },
+      &quot;reviewDays&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1,
+        &quot;maximum&quot;: 3650
+      },
+      &quot;recheckDays&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1,
+        &quot;maximum&quot;: 3650
+      },
+      &quot;reviewStartRule&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;enum&quot;: [
+          &quot;SUBMISSION&quot;,
+          &quot;ACCESS_CONFIRMED&quot;,
+          &quot;EXPLICIT_DATE&quot;
+        ]
+      },
+      &quot;explicitReviewDate&quot;: {
+        &quot;anyOf&quot;: [
+          {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;format&quot;: &quot;date&quot;
+          },
+          {
+            &quot;type&quot;: &quot;null&quot;
+          }
+        ]
+      },
+      &quot;paymentClause&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;minLength&quot;: 1,
+        &quot;maxLength&quot;: 2000
+      },
+      &quot;paymentDueDate&quot;: {
+        &quot;anyOf&quot;: [
+          {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;format&quot;: &quot;date&quot;
+          },
+          {
+            &quot;type&quot;: &quot;null&quot;
+          }
+        ]
+      },
+      &quot;additionalCosts&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;minLength&quot;: 1,
+        &quot;maxLength&quot;: 2000
+      },
+      &quot;sourceCodeClause&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;minLength&quot;: 1,
+        &quot;maxLength&quot;: 2000
+      },
+      &quot;defectSupportClause&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;minLength&quot;: 1,
+        &quot;maxLength&quot;: 2000
+      },
+      &quot;cancellationClause&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;minLength&quot;: 1,
+        &quot;maxLength&quot;: 2000
       },
       &quot;criteria&quot;: {
         &quot;type&quot;: &quot;array&quot;,
+        &quot;minItems&quot;: 1,
+        &quot;maxItems&quot;: 150,
         &quot;items&quot;: {
-          &quot;type&quot;: &quot;object&quot;,
-          &quot;additionalProperties&quot;: true
+          &quot;$ref&quot;: &quot;#/components/schemas/AgreementCriterionInput&quot;
         }
-      },
-      &quot;payments&quot;: {
-        &quot;type&quot;: &quot;array&quot;,
-        &quot;items&quot;: {
-          &quot;type&quot;: &quot;object&quot;,
-          &quot;additionalProperties&quot;: true
-        }
-      },
-      &quot;documents&quot;: {
-        &quot;type&quot;: &quot;array&quot;,
-        &quot;items&quot;: {
-          &quot;type&quot;: &quot;object&quot;,
-          &quot;additionalProperties&quot;: true
-        }
-      },
-      &quot;expectedRowVersion&quot;: {
-        &quot;type&quot;: &quot;integer&quot;
       }
     },
     &quot;required&quot;: [
-      &quot;terms&quot;,
-      &quot;requirements&quot;,
-      &quot;criteria&quot;,
-      &quot;payments&quot;,
-      &quot;documents&quot;,
-      &quot;expectedRowVersion&quot;
+      &quot;expectedDraftVersion&quot;,
+      &quot;expectedEpoch&quot;,
+      &quot;expectedApplicationVersion&quot;,
+      &quot;postingRevisionId&quot;,
+      &quot;applicationRevisionId&quot;,
+      &quot;taxType&quot;,
+      &quot;startMode&quot;,
+      &quot;reviewDays&quot;,
+      &quot;recheckDays&quot;,
+      &quot;reviewStartRule&quot;,
+      &quot;paymentClause&quot;,
+      &quot;additionalCosts&quot;,
+      &quot;sourceCodeClause&quot;,
+      &quot;defectSupportClause&quot;,
+      &quot;cancellationClause&quot;,
+      &quot;criteria&quot;
     ],
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -5812,7 +5870,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -5831,8 +5889,8 @@
         }
       }
     },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -5841,12 +5899,34 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/ContractDraftView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
         }
       }
@@ -6076,334 +6156,36 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>최초·변경·종료안 저장</h2><b>POST /api/v1/workspaces/{workspaceId}/proposals</b><p>DRAFT, kind별 필수조건</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>최초 전체 계약안 확인 준비</h2><b>POST /api/v1/workspaces/{workspaceId}/proposals</b><p>INITIAL만 구현. 현재 조건 보완 완료 DRAFT·해시·버전 검사. DRAFT 제안 생성은 동의가 아님. CHANGE/종료 제안은 후속.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
-      &quot;kind&quot;: {
-        &quot;type&quot;: &quot;string&quot;
-      },
       &quot;candidateRevisionId&quot;: {
-        &quot;type&quot;: &quot;integer&quot;
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
       },
-      &quot;baseRevisionId&quot;: {
-        &quot;type&quot;: [
-          &quot;string&quot;,
-          &quot;null&quot;
-        ]
+      &quot;expectedDraftVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
       },
-      &quot;workRequestId&quot;: {
-        &quot;type&quot;: [
-          &quot;string&quot;,
-          &quot;null&quot;
-        ]
-      },
-      &quot;closureSnapshot&quot;: {
-        &quot;type&quot;: [
-          &quot;string&quot;,
-          &quot;null&quot;
-        ]
-      }
-    },
-    &quot;required&quot;: [
-      &quot;kind&quot;,
-      &quot;candidateRevisionId&quot;,
-      &quot;baseRevisionId&quot;,
-      &quot;workRequestId&quot;,
-      &quot;closureSnapshot&quot;
-    ],
-    &quot;additionalProperties&quot;: false
-  },
-  &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
-    &quot;400&quot;: {
-      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;401&quot;: {
-      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;403&quot;: {
-      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;404&quot;: {
-      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    }
-  }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>제안 목록</h2><b>GET /api/v1/workspaces/{workspaceId}/proposals</b><p>종류·상태·기준 V 필터</p><details><summary>입력·응답</summary><pre>{
-  &quot;input&quot;: null,
-  &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
-    &quot;400&quot;: {
-      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;401&quot;: {
-      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;403&quot;: {
-      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;404&quot;: {
-      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    }
-  }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>전체 제안 명시 제출</h2><b>POST /api/v1/proposals/{proposalId}/submit</b><p>freeze·내용 hash·상대 지정; 제출=제안자 동의</p><details><summary>입력·응답</summary><pre>{
-  &quot;input&quot;: {
-    &quot;type&quot;: &quot;object&quot;,
-    &quot;properties&quot;: {
-      &quot;expectedCandidateRevisionId&quot;: {
-        &quot;type&quot;: &quot;integer&quot;
-      },
-      &quot;expectedCandidateRowVersion&quot;: {
-        &quot;type&quot;: &quot;integer&quot;
+      &quot;expectedEpoch&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
       },
       &quot;expectedPreviewHash&quot;: {
-        &quot;type&quot;: &quot;string&quot;
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[a-f0-9]{64}$&quot;
       }
     },
     &quot;required&quot;: [
-      &quot;expectedCandidateRevisionId&quot;,
-      &quot;expectedCandidateRowVersion&quot;,
+      &quot;candidateRevisionId&quot;,
+      &quot;expectedDraftVersion&quot;,
+      &quot;expectedEpoch&quot;,
       &quot;expectedPreviewHash&quot;
     ],
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -6445,7 +6227,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6464,8 +6246,111 @@
         }
       }
     },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;201&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AgreementProposalView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      },
+      &quot;headers&quot;: {
+        &quot;Location&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>계약안과 동의 이력 목록</h2><b>GET /api/v1/workspaces/{workspaceId}/proposals</b><p>당사자만. ID 내림차순 cursor·limit1~50. 기한/기준이 바뀐 PENDING은 STALE 처리.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: null,
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6483,9 +6368,183 @@
           }
         }
       }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AgreementProposalPage&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>동일 전체안에 상대방 동의</h2><b>POST /api/v1/proposals/{proposalId}/accept</b><p>FROZEN 전체안 SHA·세션·epoch·유일 결정, 확정본 수정 금지</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>전체 계약안에 동의하며 제출</h2><b>POST /api/v1/proposals/{proposalId}/submit</b><p>사장님만 현재 전체 해시·초안/작업 공간 버전·최신 답변·금액/기간 재검사. 명시 confirmAgreement=true. 계약 FROZEN·제안 PENDING·SUBMIT 동의·새 guardEpoch 원자 저장.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: {
+    &quot;type&quot;: &quot;object&quot;,
+    &quot;properties&quot;: {
+      &quot;expectedCandidateRevisionId&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      },
+      &quot;expectedCandidateRowVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      },
+      &quot;expectedEpoch&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      },
+      &quot;expectedPreviewHash&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[a-f0-9]{64}$&quot;
+      },
+      &quot;confirmAgreement&quot;: {
+        &quot;const&quot;: true
+      },
+      &quot;expiresAt&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;format&quot;: &quot;date-time&quot;
+      }
+    },
+    &quot;required&quot;: [
+      &quot;expectedCandidateRevisionId&quot;,
+      &quot;expectedCandidateRowVersion&quot;,
+      &quot;expectedEpoch&quot;,
+      &quot;expectedPreviewHash&quot;,
+      &quot;confirmAgreement&quot;,
+      &quot;expiresAt&quot;
+    ],
+    &quot;additionalProperties&quot;: false
+  },
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AgreementProposalView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>상대방의 동일 계약본 동의·확정</h2><b>POST /api/v1/proposals/{proposalId}/accept</b><p>해당 개발자만 현재 해시·epoch·유효 기한·최신 공고/지원서/답변·계정 검사. 제출자의 SUBMIT과 동일 해시에 ACCEPT. 동의·CONFIRMED(versionNo1)·APPROVED·current_revision_id·DEVELOPING 원자 반영. 자동 동의 없음.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
@@ -6496,49 +6555,19 @@
       &quot;expectedEpoch&quot;: {
         &quot;type&quot;: &quot;integer&quot;,
         &quot;minimum&quot;: 0
+      },
+      &quot;confirmAgreement&quot;: {
+        &quot;const&quot;: true
       }
     },
     &quot;required&quot;: [
       &quot;snapshotHash&quot;,
-      &quot;expectedEpoch&quot;
+      &quot;expectedEpoch&quot;,
+      &quot;confirmAgreement&quot;
     ],
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -6580,7 +6609,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6599,8 +6628,8 @@
         }
       }
     },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6609,72 +6638,63 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AgreementProposalView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
         }
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>제안 reject</h2><b>POST /api/v1/proposals/{proposalId}/reject</b><p>PENDING·snapshotHash·기준 V·기한·단계·계정; closure는 epoch 검사</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>개발자가 전체 계약안 거절</h2><b>POST /api/v1/proposals/{proposalId}/reject</b><p>해당 개발자만 현재 PENDING·동일 해시/epoch로 거절. 이전 계약본과 동의 이력 보존.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
-      &quot;expectedSnapshotHash&quot;: {
-        &quot;type&quot;: &quot;string&quot;
+      &quot;snapshotHash&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[a-f0-9]{64}$&quot;
       },
-      &quot;expectedBaseRevisionId&quot;: {
-        &quot;type&quot;: [
-          &quot;string&quot;,
-          &quot;null&quot;
-        ]
+      &quot;expectedEpoch&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      },
+      &quot;confirmAgreement&quot;: {
+        &quot;const&quot;: true
       }
     },
     &quot;required&quot;: [
-      &quot;expectedSnapshotHash&quot;,
-      &quot;expectedBaseRevisionId&quot;
+      &quot;snapshotHash&quot;,
+      &quot;expectedEpoch&quot;,
+      &quot;confirmAgreement&quot;
     ],
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -6716,7 +6736,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6735,8 +6755,8 @@
         }
       }
     },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6745,72 +6765,63 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AgreementProposalView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
         }
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>제안 withdraw</h2><b>POST /api/v1/proposals/{proposalId}/withdraw</b><p>PENDING·snapshotHash·기준 V·기한·단계·계정; closure는 epoch 검사</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>제출자가 전체 계약안 철회</h2><b>POST /api/v1/proposals/{proposalId}/withdraw</b><p>제출한 사장님만 현재 PENDING·동일 해시/epoch로 철회. 이전 계약본과 동의 이력 보존.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {
-      &quot;expectedSnapshotHash&quot;: {
-        &quot;type&quot;: &quot;string&quot;
+      &quot;snapshotHash&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[a-f0-9]{64}$&quot;
       },
-      &quot;expectedBaseRevisionId&quot;: {
-        &quot;type&quot;: [
-          &quot;string&quot;,
-          &quot;null&quot;
-        ]
+      &quot;expectedEpoch&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      },
+      &quot;confirmAgreement&quot;: {
+        &quot;const&quot;: true
       }
     },
     &quot;required&quot;: [
-      &quot;expectedSnapshotHash&quot;,
-      &quot;expectedBaseRevisionId&quot;
+      &quot;snapshotHash&quot;,
+      &quot;expectedEpoch&quot;,
+      &quot;confirmAgreement&quot;
     ],
     &quot;additionalProperties&quot;: false
   },
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -6852,7 +6863,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6871,8 +6882,8 @@
         }
       }
     },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -6881,12 +6892,34 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AgreementProposalView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
         }
       }
@@ -11086,43 +11119,9 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>동일안 확인 상세</h2><b>GET /api/v1/proposals/{proposalId}</b><p>snapshot hash·전체 조건·동의 이력</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>동일 전체 계약본 확인</h2><b>GET /api/v1/proposals/{proposalId}</b><p>당사자만 전체 조건·총액/기간·출처·검수/지급 조건·해시·동의 이력 조회. DRAFT는 현재 미리보기. PENDING의 기준/기한 변경은 STALE. APPROVED는 확정본 보존.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: null,
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
     &quot;400&quot;: {
       &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
       &quot;content&quot;: {
@@ -11164,7 +11163,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -11183,8 +11182,8 @@
         }
       }
     },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -11193,12 +11192,34 @@
         }
       }
     },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/AgreementProposalView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
           }
         }
       }
@@ -17543,6 +17564,252 @@
     },
     &quot;413&quot;: {
       &quot;description&quot;: &quot;AI_INPUT_TOO_LARGE (100 sources / 256KiB)&quot;
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>제출 계약본에서 새 초안</h2><b>POST /api/v1/workspaces/{workspaceId}/revisions/{revisionId}/copy</b><p>사장님·NEGOTIATING·최신 FROZEN만. 과거 계약본과 동의 이력 보존, PENDING은 STALE, 새 DRAFT에 동의 기록을 복사하지 않음. 최신 답변 재선택 후 조건 보완 필요.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: {
+    &quot;type&quot;: &quot;object&quot;,
+    &quot;properties&quot;: {
+      &quot;expectedApplicationVersion&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      },
+      &quot;postingRevisionId&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      },
+      &quot;applicationRevisionId&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      },
+      &quot;expectedEpoch&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 0
+      }
+    },
+    &quot;required&quot;: [
+      &quot;expectedApplicationVersion&quot;,
+      &quot;postingRevisionId&quot;,
+      &quot;applicationRevisionId&quot;,
+      &quot;expectedEpoch&quot;
+    ],
+    &quot;additionalProperties&quot;: false
+  },
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;201&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/ContractDraftView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      },
+      &quot;headers&quot;: {
+        &quot;Location&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          }
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>확정 계약본과 양측 동의 기록</h2><b>GET /api/v1/workspaces/{workspaceId}/agreement</b><p>작업 공간 당사자만. 불변 전체 계약 SHA와 동일 해시의 서로 다른 두 당사자 동의 이력 확인. 이후 개발/변경/검수의 기준. 확정 후 협의 답변으로 자동 수정하지 않음.</p><details><summary>입력·응답</summary><pre>{
+  &quot;input&quot;: null,
+  &quot;responses&quot;: {
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;409&quot;: {
+      &quot;description&quot;: &quot;STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;422&quot;: {
+      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;처리 완료&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/ConfirmedAgreementView&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
     }
   }
 }</pre></details></article></html>

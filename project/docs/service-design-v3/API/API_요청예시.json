@@ -1,19 +1,6 @@
 [
   {
     "method": "POST",
-    "path": "/api/v1/proposals/1001/accept",
-    "body_schema": "AcceptProposal",
-    "headers": {
-      "X-CSRF-TOKEN": "<session-csrf>",
-      "Idempotency-Key": "<unique-user-action-key>"
-    },
-    "body": {
-      "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "expectedEpoch": 2
-    }
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/inspections/1101/results",
     "body_schema": "Observation",
     "headers": {
@@ -399,6 +386,82 @@
           "scopeType": "INCLUDED"
         }
       ]
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "PATCH",
+    "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+    "body_schema": "AgreementSupplement",
+    "body": {
+      "expectedDraftVersion": 3,
+      "expectedEpoch": 4,
+      "expectedApplicationVersion": 3,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "taxType": "INCLUDED",
+      "startMode": "AGREED_START",
+      "startDate": null,
+      "reviewDays": 3,
+      "recheckDays": 2,
+      "reviewStartRule": "SUBMISSION",
+      "explicitReviewDate": null,
+      "paymentClause": "검수 완료 후 계약 총액 지급",
+      "paymentDueDate": null,
+      "additionalCosts": "문자·서버 비용 별도 협의",
+      "sourceCodeClause": "소스코드와 운영 안내 전달",
+      "defectSupportClause": "납품 오류30일 수정",
+      "cancellationClause": "종료 시 진행 범위·지급액 별도 합의",
+      "criteria": [
+        {
+          "requirementId": "678",
+          "inspectorType": "CLIENT",
+          "method": "메뉴 화면을 엽니다.",
+          "expectedResult": "가격과 메뉴가 보입니다.",
+          "environmentNote": "검수용 PC와 휴대폰"
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/proposals",
+    "body_schema": "AgreementProposalCreate",
+    "body": {
+      "candidateRevisionId": "801",
+      "expectedDraftVersion": 4,
+      "expectedEpoch": 5,
+      "expectedPreviewHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/proposals/{proposalId}/submit",
+    "body_schema": "AgreementSubmit",
+    "body": {
+      "expectedCandidateRevisionId": "801",
+      "expectedCandidateRowVersion": 4,
+      "expectedEpoch": 5,
+      "expectedPreviewHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "confirmAgreement": true,
+      "expiresAt": "2026-12-10T10:00:00Z"
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/proposals/{proposalId}/accept",
+    "body_schema": "AgreementDecision",
+    "body": {
+      "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedEpoch": 6,
+      "confirmAgreement": true
     }
   }
 ]
