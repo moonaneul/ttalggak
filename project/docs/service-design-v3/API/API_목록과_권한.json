@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 129,
+  "total": 134,
   "endpoints": [
     {
       "method": "POST",
@@ -2622,25 +2622,31 @@
     {
       "method": "POST",
       "path": "/api/v1/applications/{applicationId}/analyses",
-      "summary": "AI 제안서 누락 분석",
+      "summary": "현재 지원서 누락 분석",
       "body_schema": "AiJobRequest",
       "response_schema": "AiJobView",
       "requirements": [
         "FR-29"
       ],
       "actor": "의뢰인",
-      "preconditions": "본인 공고의 실제 제출 제안만·미답변 포함 추정 금지",
+      "preconditions": "사장님·현재 공고/지원서 버전·동의 확인 후 COMPARE 작업과 정확한 입력 저장. 원지원서 미답변을 포함으로 추정하지 않음. 모집 마감 이후에도 기존 제출서 검토 가능.",
       "idempotency_required": true,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": "ComparisonStart"
+      },
+      "response": {
+        "schema": "AiJobView"
+      }
     },
     {
       "method": "POST",
       "path": "/api/v1/applications/{applicationId}/clarifications",
-      "summary": "계약 전 조건 질문",
+      "summary": "현재 항목의 조건 질문",
       "body_schema": "ClarificationAsk",
       "response_schema": "ResourceView",
       "requirements": [
@@ -2648,13 +2654,19 @@
         "FR-29"
       ],
       "actor": "의뢰인",
-      "preconditions": "본인 공고·해당 지원·항목 버전 확인",
+      "preconditions": "사장님만 현재 공고·지원서·항목에 질문. AI 출처를 연결하면 현재 성공 분석의 실제 항목인지 검사. AI 없이 직접 질문 가능. 자동 질문 생성 없음.",
       "idempotency_required": true,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": "ClarificationAsk"
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      }
     },
     {
       "method": "GET",
@@ -2666,31 +2678,43 @@
         "FR-09"
       ],
       "actor": "양측",
-      "preconditions": "해당 공고 의뢰인과 지원 개발자만",
+      "preconditions": "당사자만 현재/과거 질문 목록. basisCurrent=false인 과거 질문은 새 버전에 답변할 수 없음. ID 내림차순 커서.",
       "idempotency_required": false,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": false,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ClarificationPage"
+      }
     },
     {
       "method": "POST",
       "path": "/api/v1/clarifications/{threadId}/replies",
-      "summary": "개발자 조건 답변",
+      "summary": "개발자가 조건 제안 답변",
       "body_schema": "ClarificationReply",
       "response_schema": "ResourceView",
       "requirements": [
         "FR-09"
       ],
       "actor": "개발자",
-      "preconditions": "해당 지원자만·답변 버전 추가·자동 계약 반영 없음",
+      "preconditions": "해당 개발자·현재 질문/지원서 버전. 답변을 추가 기록하고 지원서 행 버전 증가·이전 COMPARE STALE. 원지원서·견적·계약은 자동 수정하지 않음. 최신 추가 금액/기간은 이전안에 누적하지 않음.",
       "idempotency_required": true,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": "ClarificationReply"
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      }
     },
     {
       "method": "POST",
@@ -3110,6 +3134,71 @@
         "schema": "SupportInvitationPage"
       },
       "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-comparison-policy",
+      "summary": "지원서 분석 사용 안내",
+      "preconditions": "개발용 compare-dev-v1 안내·해시. 공고·제출 답변·협의 제안만 사용하고 프로필 원문은 보내지 않음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}/analyses",
+      "summary": "최신 지원서 분석 조회",
+      "preconditions": "사장님만 최신 분석·현재 기준 조회. 공고/지원서/협의 변경·동의 철회 시 STALE·결과 숨김.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ComparisonAnalysisView"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clarifications/{threadId}",
+      "summary": "조건 질문 상세·답변 이력",
+      "preconditions": "당사자만. latestReply는 최신안, replies는 replyNo 오름차순 페이지. 과거 버전 이력 보존.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clarifications/{threadId}/replies",
+      "summary": "조건 답변 이력 페이지",
+      "preconditions": "당사자만 cursor에 이전 nextReplyCursor(답변 순번), limit1~50 기본20.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clarifications/{threadId}/cancel",
+      "summary": "사장님이 질문 취소",
+      "preconditions": "사장님·현재 질문 버전. 답변 이력 보존, 취소 질문에 새 답변 금지. 답변된 현재 질문 취소 시 해당 협의 근거를 후속 분석에서 제외·기존 분석 STALE.",
+      "request": {
+        "schema": "ClarificationCancel"
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
     }
   ]
 }

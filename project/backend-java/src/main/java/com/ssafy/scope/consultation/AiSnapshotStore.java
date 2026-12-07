@@ -15,7 +15,7 @@ public class AiSnapshotStore {
     public AiSnapshotStore(@Value("${app.ai.snapshot-directory:../storage/ai-requests}")String directory,DraftHash hashes){this.root=Path.of(directory).toAbsolutePath().normalize();this.hashes=hashes;}
     public String write(String requestId,byte[] bytes){return write(requestId,bytes,"CONSULT");}
     public String write(String requestId,byte[] bytes,String task){
-        if(!java.util.Set.of("CONSULT","RECOMMEND").contains(task))throw new IllegalArgumentException("Unsupported snapshot task");
+        if(!java.util.Set.of("CONSULT","RECOMMEND","COMPARE").contains(task))throw new IllegalArgumentException("Unsupported snapshot task");
         if(!TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("Snapshot requires transaction");
         if(!requestId.matches("[a-f0-9-]{36}"))throw new IllegalArgumentException("Server-generated request ID required");
         String key=task.toLowerCase(java.util.Locale.ROOT)+"/"+requestId+".json";Path path=root.resolve(key);boolean created=false;
@@ -29,7 +29,7 @@ public class AiSnapshotStore {
         return key;
     }
     public byte[] read(String key,String hash){
-        if(key==null||!key.matches("(consult|recommend)/[a-f0-9-]{36}\\.json"))throw new IllegalStateException("Invalid snapshot key");
+        if(key==null||!key.matches("(consult|recommend|compare)/[a-f0-9-]{36}\\.json"))throw new IllegalStateException("Invalid snapshot key");
         Path path=root.resolve(key).normalize();
         try{
             if(Files.isSymbolicLink(path)||!path.toRealPath().startsWith(root.toRealPath())||Files.size(path)>262144)throw new IOException();

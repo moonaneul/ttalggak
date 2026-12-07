@@ -3362,7 +3362,7 @@
     {
       "table": "clarification_threads",
       "new_in_v3": true,
-      "description": "제안에 연결된 계약 전 조건 질문",
+      "description": "지원서·공고 확정 버전에 연결된 계약 전 조건 질문. 답변은 별도 협의 제안이며 계약에 자동 반영하지 않음",
       "columns": [
         {
           "name": "id",
@@ -3422,6 +3422,18 @@
           "name": "row_version",
           "type": "bigint",
           "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "application_revision_id",
+          "type": "bigint",
+          "nullable": true,
+          "generated_expression": ""
+        },
+        {
+          "name": "source_ai_run_id",
+          "type": "bigint",
+          "nullable": true,
           "generated_expression": ""
         }
       ]
@@ -4202,6 +4214,7 @@
     }
   ],
   "additive_migrations": [
-    "04_matching_delta.sql"
+    "04_matching_delta.sql",
+    "05_review_delta.sql"
   ]
 }

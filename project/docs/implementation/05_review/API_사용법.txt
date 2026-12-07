@@ -1,0 +1,97 @@
+딸깍 · 05A 제출 지원서 누락 분석·조건 질문/답변
+
+화면 흐름
+사장님이 실제 받은 지원서 상세를 엽니다 → 공고·지원서 버전을 확인해 누락 분석 실행
+→ ‘확인 필요’ 항목에서 질문을 직접 작성/확인해 전송 → 개발자가 조건·추가 금액·기간을 제안
+→ 사장님이 최신 답변과 이전 이력을 봅니다. 계약 초안 반영·양측 동의는 다음 단계입니다.
+원지원서 미답변을 포함으로 바꾸거나, 답변만으로 계약·견적을 확정하지 않습니다.
+AI가 준비되지 않아도 사장님은 항목을 골라 직접 질문하고 개발자는 답변할 수 있습니다.
+
+분석 실행
+GET /api/v1/ai-comparison-policy : compare-dev-v1 안내·해시.
+POST /api/v1/applications/{applicationId}/analyses
+로그인 쿠키 + X-CSRF-TOKEN + Idempotency-Key.
+{"expectedVersion":1,"postingRevisionId":"123","applicationRevisionId":"456","allowAiUse":true,"consentVersion":"compare-dev-v1"}
+expectedVersion은 지원서의 현재 rowVersion입니다. 실제 제출 개발자의 지원서만 사장님이 분석합니다.
+202 data.aiRunId. GET /api/v1/ai-runs/{id}로 대기/실행/성공/실패/STALE을 조회합니다.
+GET /api/v1/applications/{applicationId}/analyses는 최신 작업과 현재 지원서 버전을 함께 반환합니다.
+result.findings는 공고 항목별 item_id/status/explanation/question/source_ids입니다.
+status: INCLUDED / EXCLUDED / NEEDS_CONFIRMATION / CONFLICT.
+현재 원지원서가 INCLUDED라고 답한 확정 공고 항목만 INCLUDED로 인정합니다.
+미답변/협의·제외·미정 조건을 AI가 포함으로 바꾼 응답, 항목 누락/중복·임의 출처·다른 문맥은 FAILED입니다.
+공고 current_revision_id와 제출서가 참조한 posting_revision_id가 같아야 합니다.
+공고를 개정했는데 개발자가 재확인하지 않은 제출서는 분석/새 질문/답변을 거절합니다.
+모집 마감 시각이 지났다는 이유만으로 이미 받은 지원서 검토를 막지 않습니다.
+취소/공개 제한 공고, 철회/종료 지원서, 이용 불가 당사자는 새 검토를 진행하지 않습니다.
+기본 하루20회(UTC), 진행 중 중복409, 자동 외부 AI 재시도 없음. 실패 응답을 성공 자료로 꾸미지 않습니다.
+동의 철회: DELETE /api/v1/ai-runs/{id}/consent + CSRF/요청 키.
+
+사장님 질문
+POST /api/v1/applications/{applicationId}/clarifications
+{"expectedApplicationVersion":1,"postingRevisionId":"123","applicationRevisionId":"456","itemId":"789","question":"예약 간격을 어떻게 관리하나요?","aiRunId":"999"}
+로그인+CSRF+요청 키. aiRunId는 생략/null 가능. 보내면 현재 성공 분석의 실제 항목인지 검증합니다.
+원 공고·지원서·질문 항목·분석 출처를 함께 연결해201을 반환합니다.
+질문을 전송했다고 지원서 내용이나 계약을 바꾸지 않습니다. AI가 질문을 자동 전송하지도 않습니다.
+
+개발자 답변
+POST /api/v1/clarifications/{threadId}/replies
+{"expectedVersion":1,"expectedApplicationVersion":1,"postingRevisionId":"123","applicationRevisionId":"456","answer":"사장님이 예약 간격을 정하고 승인합니다.","proposedTerm":"30분 간격 예약과 사장님 승인 기능","additionalAmountWon":10000,"additionalDays":2}
+해당 지원서를 제출한 개발자만 작성합니다. expectedVersion은 질문 행 버전입니다.
+최신 질문 버전과 지원서 행 버전, 공고/지원서 개정 ID를 모두 보냅니다.
+원질문/답변/제안 조건은4000자까지, 추가 금액은0 이상 원 단위 정수, 추가 기간은0 이상 일수입니다.
+201에 답변 이력·최신안·새 질문 버전과 currentApplicationVersion을 받습니다.
+답변은 덮어쓰지 않고 replyNo 순서로 추가합니다. 다시 협의하면 새 답변을 제출합니다.
+최신안의 추가 금액·기간이 현재 제안입니다. 이전 답변의 금액/기간과 합산하지 않습니다.
+원지원서 금액·기간·항목별 답변·고정 해시는 그대로 유지됩니다.
+검토 자료가 달라져 application.row_version은1 증가합니다. 기존 COMPARE 작업은 같은 트랜잭션에서 STALE이 됩니다.
+이 값은 지원서 원문 개정 ID와 별개인 검토용 행 버전입니다.
+새 분석을 시작하려면 지원서를 다시 조회해 현재 버전으로 요청합니다.
+
+질문·답변 읽기
+GET /api/v1/applications/{applicationId}/clarifications?limit=20
+당사자만 최신 질문순 목록. nextCursor→cursor, limit1~50.
+GET /api/v1/clarifications/{threadId}
+GET /api/v1/clarifications/{threadId}/replies?limit=20
+당사자만 상세. thread.latestReply는 최신 제안, replies는 답변 순번 오름차순 페이지입니다.
+다음 답변 페이지는 nextReplyCursor를 cursor로 보냅니다(질문 목록의 ID 커서와 구분).
+thread.currentApplicationVersion은 현재 지원서 행 버전, basisCurrent는 질문이 현재 개정들에 속하는지 표시합니다.
+이전 공고/지원서에 묶인 질문은 이력으로 조회하지만 basisCurrent=false이면 새 기준의 답변으로 사용할 수 없습니다.
+예전에 생성돼 지원서 개정 ID가 없는 기록도 자동으로 현재 버전에 붙이지 않습니다.
+
+질문 취소
+POST /api/v1/clarifications/{threadId}/cancel
+{"expectedVersion":1}, 사장님 로그인+CSRF+요청 키.
+이력을 지우지 않고 CANCELED. 취소된 질문에는 답변할 수 없습니다.
+현재 버전의 답변된 질문을 취소하면 그 협의안을 후속 분석 근거에서 제외하고 이전 분석을 STALE로 바꿉니다.
+
+동시 변경과 재전송
+같은 버튼 재전송은 같은 요청 키로 보냅니다. 최초 저장 응답을 반환하며 새 답변을 추가하지 않습니다.
+재전송 응답은 당시 버전입니다. 화면을 더 낮은 버전으로 덮지 말고 필요하면 GET으로 갱신합니다.
+다른 키의 동시 답변은 하나만 저장합니다. 오래된 질문/지원서 버전은409입니다.
+지원서 개정·공고 개정·최신 협의안·권한/동의를 요청 저장, AI 호출 직전, 응답 저장 전, 조회와 질문 출처 연결 때 재검사합니다.
+원지원서·질문/답변·AI 입력은 외부에서 임의 값으로 교체하지 않습니다. 서버 저장값으로 구성합니다.
+지원서 개정 API/공고 개정 API는 후속 구현이며, 현재 저장된 최신 개정을 검사하는 기준은 준비·검증했습니다.
+계약 초안 반영·양측 동의는 아직 다음 단계입니다.
+
+수빈 전달 · java-ai-handoff-v3.0.0 유지
+내부 POST /internal/v3/analyses, task=COMPARE. 저장 UTF-8 바이트·X-Request-SHA256·X-Internal-Token 재사용.
+context.posting_revision_id/application_revision_id는 payload.posting.revision_id/application_revision_id와 일치합니다.
+context.scope_hash는 공고 해시+원지원서 해시+현재 검토 행 버전+최신 협의 근거를 포함한 분석 기준 해시입니다.
+payload.posting.snapshot_hash는 공고 자체 해시입니다. 서로 다른 의미이므로 context_echo는 요청 문맥을 그대로 복사합니다.
+payload.answers는 실제 제출 원문입니다. 협의 답변으로 원지원서 UNANSWERED를 INCLUDED로 덮지 않습니다.
+최신 답변만 ADVISORY_ONLY sources로 전달하며, 질문/답변/조건/추가비용 메타를 나누어 담습니다.
+이 협의안은 계약에 반영/동의되기 전 제안입니다. 현재 지원서에 없는 조건은 확인 필요로 남겨 주세요.
+프로필 원문·연락처·로그인 정보는 이 입력에 넣지 않습니다. URL을 AI가 외부 조회하지 않습니다.
+findings는 공고 항목 전체를 한 번씩 반환합니다. 미답변 또는 미정 공고 항목을 INCLUDED로 분류하면 Java가 거절합니다.
+허용 source_id만 사용하고 request_id/task/context_echo를 정확히 보존합니다.
+100근거·256KiB 한도를 넘으면413이며 사실을 임의로 자르거나 누락하지 않습니다.
+실제 모델은 신수빈 구현·연결 필요. 합성_연동검증은 실제 수집/학습·평가 정답과 구분합니다.
+
+개발 DB·실행
+62테이블 유지. clarification_threads에 application_revision_id/source_ai_run_id 2컬럼과 FK를 추가합니다.
+기존 v3: python3 scripts/dev.py db-v3-prepare. 원래 scope_dev DB와 기존 기록을 보존합니다.
+새 빈 DB: 01_schema_mysql84.sql →03_immutability.sql →04_matching_delta.sql →05_review_delta.sql →기술 기준데이터.
+실행: python3 scripts/dev.py java-v3
+검사: python3 scripts/check_java_review.py
+공유 규격: ai-service/.venv/bin/python scripts/check_review_ai_contract.py
+worker는 개발용 단일 서버 전용. RUNNING은 재시작 시 실패로 기록하며 외부 호출을 자동 재시도하지 않습니다.

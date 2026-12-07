@@ -2,8 +2,8 @@ package com.ssafy.scope.matching;
 import com.ssafy.scope.consultation.*;import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Service;
 @Service @Profile("db")
 public class AiRunResults {
-    private final MatchingMapper kinds;private final ConsultationTransactions consult;private final RecommendationService recommend;
-    public AiRunResults(MatchingMapper kinds,ConsultationTransactions consult,RecommendationService recommend){this.kinds=kinds;this.consult=consult;this.recommend=recommend;}
-    public ConsultationDtos.Result get(long id){return "RECOMMEND".equals(kinds.runKind(id))?recommend.get(id):consult.get(id);}
-    public ConsultationDtos.Revoked revoke(long id,String key){return "RECOMMEND".equals(kinds.runKind(id))?recommend.revoke(id,key):consult.revoke(id,key);}
+    private final MatchingMapper kinds;private final ConsultationTransactions consult;private final RecommendationService recommend;private final com.ssafy.scope.review.ComparisonService compare;
+    public AiRunResults(MatchingMapper kinds,ConsultationTransactions consult,RecommendationService recommend,com.ssafy.scope.review.ComparisonService compare){this.kinds=kinds;this.consult=consult;this.recommend=recommend;this.compare=compare;}
+    public ConsultationDtos.Result get(long id){return switch(String.valueOf(kinds.runKind(id))){case "COMPARE"->compare.get(id);case "RECOMMEND"->recommend.get(id);default->consult.get(id);};}
+    public ConsultationDtos.Revoked revoke(long id,String key){return switch(String.valueOf(kinds.runKind(id))){case "COMPARE"->compare.revoke(id,key);case "RECOMMEND"->recommend.revoke(id,key);default->consult.revoke(id,key);};}
 }

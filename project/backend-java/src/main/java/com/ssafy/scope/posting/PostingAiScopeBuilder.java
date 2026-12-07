@@ -13,6 +13,10 @@ public class PostingAiScopeBuilder {
     public PostingAiScopeBuilder(PostingService postings,DraftHash hashes){this.postings=postings;this.hashes=hashes;}
     @Transactional(readOnly=true) public Basis prepare(long postingId){
         var p=postings.get(postingId);if(!p.status().equals("OPEN"))throw new ApiException(409,"POSTING_NOT_OPEN","현재 모집 중인 공고가 아닙니다.");
+        return basis(p);
+    }
+    @Transactional(readOnly=true) public Basis forSubmittedApplication(long postingId){return basis(postings.get(postingId));}
+    private Basis basis(PostingDtos.Detail p){
         var sources=new ArrayList<ConsultationInputBuilder.Source>();var items=new ArrayList<ConsultationInputBuilder.Item>();
         sources.add(source("posting-"+p.postingRevisionId()+"-title",p.revisionNo(),p.title()));sources.add(source("posting-"+p.postingRevisionId()+"-brief",p.revisionNo(),p.brief()));
         sources.add(source("posting-"+p.postingRevisionId()+"-budget",p.revisionNo(),p.budgetMode()==DraftDtos.BudgetMode.NEGOTIABLE?"예산: 협의":"예산: "+p.budgetAmountWon()+"원"));

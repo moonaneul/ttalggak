@@ -29,7 +29,7 @@ public class RecommendationInputBuilder {
                 String sid="experience-"+e.id()+"-v"+e.rowVersion();extra.add(source(sid,p.rowVersion(),e.summary()));experiences.add(new Experience(Long.toString(e.id()),e.title(),List.of(e.summary()),sid));
             }
             var nextCandidates=new ArrayList<>(candidates);nextCandidates.add(new Candidate(Long.toString(id),p.rowVersion(),skills,List.copyOf(experiences)));var nextSources=new ArrayList<>(sourceList);nextSources.addAll(extra);var next=make(requestId,basis,nextCandidates,nextSources);byte[] nextBytes=json.writeValueAsBytes(next);
-            if(nextBytes.length>262144)break;candidates=nextCandidates;sourceList=nextSources;request=next;bytes=nextBytes;guards.add(new CandidateGuard(id,p.id(),p.rowVersion(),m.authVersion()));
+            if(nextBytes.length>262144||nextSources.size()>100)break;candidates=nextCandidates;sourceList=nextSources;request=next;bytes=nextBytes;guards.add(new CandidateGuard(id,p.id(),p.rowVersion(),m.authVersion()));
         }
         if(candidates.isEmpty())throw new ApiException(409,"NO_ELIGIBLE_CANDIDATES","현재 추천 참여 조건을 충족하는 개발자가 없습니다.");
         return new Prepared(request,bytes,hashes.shaBytes(bytes),List.copyOf(guards),total,total>candidates.size());

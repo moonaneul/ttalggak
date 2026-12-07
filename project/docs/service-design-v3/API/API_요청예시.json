@@ -1,22 +1,6 @@
 [
   {
     "method": "POST",
-    "path": "/api/v1/clarifications/601/replies",
-    "body_schema": "ClarificationReply",
-    "headers": {
-      "X-CSRF-TOKEN": "<session-csrf>",
-      "Idempotency-Key": "<unique-user-action-key>"
-    },
-    "body": {
-      "expectedVersion": 0,
-      "answer": "방문 3시간 전 직접 취소로 구현합니다.",
-      "proposedTerm": "방문 3시간 전까지 직접 취소, 이후 가게 전화 안내",
-      "additionalAmountWon": 30000,
-      "additionalDays": 1
-    }
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/workspaces/701/clarification-applications",
     "body_schema": "ClarificationApply",
     "headers": {
@@ -352,6 +336,62 @@
       ],
       "workPlan": "메뉴와 관리 화면 개발",
       "additionalCosts": "서버 비용 별도"
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/analyses",
+    "body_schema": "ComparisonStart",
+    "body": {
+      "expectedVersion": 1,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "allowAiUse": true,
+      "consentVersion": "compare-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/clarifications",
+    "body_schema": "ClarificationAsk",
+    "body": {
+      "expectedApplicationVersion": 1,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "itemId": "789",
+      "question": "예약 간격을 어떻게 관리하나요?",
+      "aiRunId": null
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/clarifications/{threadId}/replies",
+    "body_schema": "ClarificationReply",
+    "body": {
+      "expectedVersion": 1,
+      "expectedApplicationVersion": 1,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "answer": "사장님이 관리합니다.",
+      "proposedTerm": "30분 간격 예약과 사장님 승인",
+      "additionalAmountWon": 10000,
+      "additionalDays": 2
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/clarifications/{threadId}/cancel",
+    "body_schema": "ClarificationCancel",
+    "body": {
+      "expectedVersion": 1
     }
   }
 ]
