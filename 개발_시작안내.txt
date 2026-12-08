@@ -1,28 +1,33 @@
-딸깍 Java 최신 소스 ·12 의뢰 초안 직접 초대
+딸깍 Java 최신 소스 ·13 직접 초대 전체 흐름 통합 검증
 
-현재 구현·화면 연결·실행 방법:
-project/docs/implementation/12_direct_invitation/API_사용법.txt
-전체 입력 형식: project/docs/service-design-v3/API/openapi.json
+현재 검증·실행 방법:
+project/docs/implementation/13_direct_integration/검증_사용법.txt
+API 입력 형식: project/docs/service-design-v3/API/openapi.json
 
-의뢰 초안 → 아는 개발자 로그인 ID로 초대 → 개발자 수락 → 계약 협의.
-기본48시간·미래 기한 지정·만료/거절/취소. 변경된 초대의 수락 차단.
-초대 원문 불변 보존, 수락 후 원본 초안 잠금. 가짜 공고·지원서 생성 없음.
-계약 초안의 금액·기간·모든 항목을 명시적으로 작성하고 동일 계약본에 양측 동의.
-제출 후 수정은 새 초안 복사·옛 동의 무효. 추가 금액 자동 누적 없음.
-기존 변경 합의·납품·수정 요청·재검수·지급 기록·수령 확인·프로젝트 완료 유지.
+의뢰 초안·AI 상담 → 개발자 직접 초대·수락 → 계약 협의·양측 동의
+→ 변경 합의2회 → 납품·AI 검수 안내 → 수정 요청·재납품·재검수
+→ 지급 기록·개발자 재확인·보완·수령 확인 → 정산·프로젝트 완료.
+공개 공고·지원서를 만들지 않고 같은 초대 원문과 계약 기준을 유지합니다.
+최종3,257,000원·28일. 수정·재검수로 자동 추가되는 비용0원.
+완료 이력에 계약3건·납품2건·검수2건·수정·지급/수령 기록을 보존합니다.
 
-Java257개 통과(직접 초대19개 포함), 구형 고정 검사1개 제외.
-직접 초대 계약의 REVIEW_GUIDE 요청·응답을 공유 Python 모델로 검증.
-공유 java-ai-handoff-v3.0.0의41개 파일·규격 유지. 실제 모델 연결은 신수빈 담당.
-합성 실행 계정·AI 응답은 실제 수집·학습·평가 정답 자료와 구분합니다.
+완료 시 승인된 변경 요청을 DONE으로 정리해 완료 이력과 맞췄습니다.
+직접 초대 AI 작업의 참여 권한 재검사와 초대 수락 이력 표시를 보완했습니다.
+미합의 요청을 자동 승인하거나 과거 완료 스냅샷을 변경하지 않습니다.
 
-DB: 기존01·03·04·05·06·07 다음08_direct_invitation_delta.sql 적용.
-추가 테이블1개, 총63개. 기존 실제/합성 자료 보존.
+직접 초대20개·정산18개·공통8개 회귀 통과.
+직접 초대와 기존 공고 경로를 각각 별도 프로젝트로 완료까지 재검증했습니다.
+직접 초대 AI3종5쌍 + 기존 공고 AI5종7쌍을 공유 Python 모델로 확인했습니다.
+공유 java-ai-handoff-v3.0.0 유지. 실제 모델 연결은 신수빈 담당입니다.
+검증 계정·AI 응답·납품·지급 기록은 합성 자료입니다. 실제 송금은 없습니다.
+
+DB63테이블 유지·추가 DDL 없음.08_direct_invitation_delta.sql까지 적용합니다.
+검증은 격리 DB에서 수행하고 기존 실제 자료는 보존합니다.
 서버: python scripts/dev.py java-v3
-전체 검증: python scripts/check_java_lifecycle.py
-직접 초대만: python scripts/check_java_lifecycle.py --direct-only
-수빈 프런트: 직접 초대에서는 공고·지원서 ID 생략, workspaceId/stateEpoch로 계약 API 연결.
+회귀: python scripts/check_java_lifecycle.py --direct-completion-only
+통합: ai-service/.venv/bin/python scripts/check_direct_backend_flow.py
+AI·완료 해시: ai-service/.venv/bin/python scripts/check_direct_backend_contract.py
 
-기능 브랜치: feature/java-12-direct-draft-invitation
-기반: feature/java-11-recruitment-lifecycle
-.env·비밀키·실행 DB·storage·빌드 파일 제외. 실제 수집 자료 ZIP은 별도 유지.
+기능 브랜치: feature/java-13-direct-project-integration
+기반: feature/java-12-direct-draft-invitation
+.env·비밀키·실행 DB·storage·빌드 파일 제외. 실제 수집 자료 ZIP은 별도입니다.

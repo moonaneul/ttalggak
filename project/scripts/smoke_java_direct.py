@@ -29,6 +29,7 @@ try:
  k=uuid.uuid4().hex;body={'snapshotHash':invitation['snapshotHash']}
  accepted=call(dev,'POST',inv+'/accept',body,key=k,write=True);assert accepted['status']=='ACCEPTED' and accepted['stateEpoch']==1
  assert call(dev,'POST',inv+'/accept',body,key=k,write=True)==accepted
+ assert m.must_sql("SELECT target_kind FROM audit_events WHERE workspace_id="+accepted['workspaceId']+" AND event_type='DIRECT_INVITATION_ACCEPTED'",database=db)=='INVITATION'
  space='/workspaces/'+accepted['workspaceId']
  draft=call(owner,'PUT',space+'/direct-contract-draft',{'expectedEpoch':accepted['stateEpoch'],'amountWon':3000000,'durationDays':21,'items':[{'draftItemId':i['itemId'],'text':i['text'],'scopeType':'INCLUDED'} for i in d['items']]},write=True)
  assert draft['postingRevisionId'] is None and draft['applicationRevisionId'] is None and draft['basisCurrent']
@@ -39,7 +40,7 @@ try:
  approved=call(dev,'POST',prop+'/accept',{'snapshotHash':pending['snapshotHash'],'expectedEpoch':pending['stateEpoch'],'confirmAgreement':True},write=True);assert approved['status']=='APPROVED'
  confirmed=call(owner,'GET',space+'/agreement');assert confirmed['contract']['amountWon']==3000000 and len(confirmed['decisions'])==2
  assert confirmed==call(dev,'GET',space+'/agreement')
- wire=P/'docs/implementation/12_direct_invitation/합성_API_검증';wire.mkdir(exist_ok=True)
+ wire=P/'docs/implementation/13_direct_integration/합성_API_검증';wire.mkdir(exist_ok=True)
  for name,value in [('DirectInvitationView',invitation),('DirectInvitationAccepted',accepted),('ContractDraftView',draft),('AgreementProposalView',approved),('ConfirmedAgreementView',confirmed)]:
   (wire/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n')
  assert call(owner,'GET',space)['phase']=='DEVELOPING'
@@ -47,11 +48,11 @@ try:
  assert int(m.must_sql('SELECT COUNT(*) FROM postings WHERE owner_id='+str(oid),database=db))==0
  assert int(m.must_sql('SELECT COUNT(*) FROM applications WHERE applicant_id='+str(did),database=db))==0
  call(owner,'DELETE','/sessions/current',write=True);call(dev,'DELETE','/sessions/current',write=True)
- report={'status':'PASS','phase':'12','classification':'SYNTHETIC_CURRENT_SERVER_HTTP','events':events,'native_direct_workspace':True,'public_postings_created':0,'applications_created':0,'same_snapshot_both_parties':True,'idempotent_acceptance':True,'same_final_contract_dual_consent':True,'contract_amount_won':3000000,'database_tables':63,'actual_model_calls':0,'cleanup':'SYNTHETIC_ACCOUNTS_WITHDRAWN_HISTORY_RETAINED'}
+ report={'status':'PASS','phase':'13','classification':'SYNTHETIC_CURRENT_SERVER_HTTP','events':events,'native_direct_workspace':True,'public_postings_created':0,'applications_created':0,'same_snapshot_both_parties':True,'idempotent_acceptance':True,'same_final_contract_dual_consent':True,'contract_amount_won':3000000,'database_tables':63,'actual_model_calls':0,'cleanup':'SYNTHETIC_ACCOUNTS_WITHDRAWN_HISTORY_RETAINED'}
 finally:
  for ident,name in users:
   assert m.must_sql('SELECT login_id FROM members WHERE id='+str(ident),database=db)==name
   m.must_sql("START TRANSACTION;UPDATE project_drafts SET archived_at=UTC_TIMESTAMP(6) WHERE owner_id="+str(ident)+" AND archived_at IS NULL;UPDATE members SET status='WITHDRAWN',withdrawn_at=UTC_TIMESTAMP(6),auth_version=auth_version+1 WHERE id="+str(ident)+";COMMIT;",database=db)
  after={n:int(m.must_sql('SELECT COUNT(*) FROM `'+n+'`',database=m.database)) for n in legacy};assert before==after
 report.update(legacy_database_modified=False,legacy_table_count=len(legacy),legacy_row_counts_preserved=True)
-(P/'docs/implementation/12_direct_invitation/실행확인.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='events'},ensure_ascii=False))
+(P/'docs/implementation/13_direct_integration/실행확인.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='events'},ensure_ascii=False))

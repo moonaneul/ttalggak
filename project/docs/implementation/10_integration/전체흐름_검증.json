@@ -12,20 +12,24 @@
     "backend-java/src/main/java/com/ssafy/scope/BootstrapSecurity.java": "9ab6df9d6fec5d1935e43175268fd4b20b98b8cc1a7c62ebce56598be654a44b",
     "backend-java/src/main/java/com/ssafy/scope/ScopeApplication.java": "310d1b08394b0a227079994f861a33938d731228b2128c2ef4f125f77e421f23",
     "backend-java/src/main/java/com/ssafy/scope/DatabaseEnvironmentController.java": "f98f0fe306393c290bdf5f38b3037a0d2df1c60a75ccdd8caa0e88caa16febb2",
+    "backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java": "d4d150cf4ca055a37799d58ef3cc94eab8915631c0eeeca2fa0ba2f30693fa32",
     "backend-java/src/main/java/com/ssafy/scope/matching/MatchingAccess.java": "f04c746687ecab1c2f061e2b78559c2fc4c4524720bd0499099d8ce32c2c96b9",
     "backend-java/src/main/java/com/ssafy/scope/matching/RecommendResponseValidator.java": "580fb8d5c9e61600f554c2ef7f7a0df44ac146b53a6fc08bfa04080a22132158",
-    "backend-java/src/main/java/com/ssafy/scope/matching/MatchingService.java": "079df00bc2a57df56b6d0905c309770270fc20893fa4be19050b2ed62ce39ba9",
+    "backend-java/src/main/java/com/ssafy/scope/matching/MatchingService.java": "81ba99bb147d52fd821960fe2018a42c73d150843c0b621d952a74dbf2e910a8",
     "backend-java/src/main/java/com/ssafy/scope/matching/RecommendationWorker.java": "f38420f550e0b98b60e3edce7066524c4ffb38b96d58e90e90963104c732a49b",
     "backend-java/src/main/java/com/ssafy/scope/matching/InvitationExpiry.java": "d3c9dd4c811cc47174e348c841917fa905d3925376bc52973024a7f31fd371c8",
     "backend-java/src/main/java/com/ssafy/scope/matching/MatchingMapper.java": "cb31757f9637e4b0065d1ad6c65e57fffce50d83fae17fc6e287c123429f3a31",
     "backend-java/src/main/java/com/ssafy/scope/matching/RecommendationPolicy.java": "f5259e3958fed51dc06ac89d258360c73e0e72a23ffbd1a65a1eff67939aa244",
     "backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java": "4e3bba82756658bfca64121128011e08437b5db0b0d4280e57222a518a53d687",
+    "backend-java/src/main/java/com/ssafy/scope/matching/LifecycleMapper.java": "d104b4f10b83eba28611b5a2a643cea78e88130d510887f27fa1d81fe75da581",
+    "backend-java/src/main/java/com/ssafy/scope/matching/LifecycleDtos.java": "87b1ca401b740406e96c32e399a44366fb60ac46ddd801cbb6c962407bcf5fe1",
     "backend-java/src/main/java/com/ssafy/scope/matching/MatchingDtos.java": "8a7c539289cb4c446964957890d5ab5dcaec75fbff8d7ab8084f62e53a0fafcc",
     "backend-java/src/main/java/com/ssafy/scope/matching/RecommendationMapper.java": "ade65dd260eb48a14b2fca77bd5713eeb4d3bea1fbcf916bf55be83c82036716",
     "backend-java/src/main/java/com/ssafy/scope/matching/AiRunResults.java": "1a660dec5f11fd79955f6cc07e3acb8f081b51027122142d5e55b5a2b1c8b2a8",
+    "backend-java/src/main/java/com/ssafy/scope/matching/LifecycleService.java": "d0699a8f0db4dc5c8505383bda9b6f983d87cc2c826722ae640b496400a9db05",
     "backend-java/src/main/java/com/ssafy/scope/matching/RecommendationInputBuilder.java": "73061a117ee3ace049dee8231ef08a84ac49d67e79c30337c62ad18a36f9cc8f",
     "backend-java/src/main/java/com/ssafy/scope/matching/RecommendationService.java": "6e5ea25998f5b4daef31d9c42a1ad46cc119080a933deb6aed33e7414c2ebf84",
-    "backend-java/src/main/java/com/ssafy/scope/draft/DraftMapper.java": "275b703e9b85fbc9cbf8c4e901d24c749aba071347f3d6783e8a0a1d4f88ef3d",
+    "backend-java/src/main/java/com/ssafy/scope/draft/DraftMapper.java": "11ded2968b706dbda050eb81e4ab870246f536eb1d9d559ae41f1f5243f09e07",
     "backend-java/src/main/java/com/ssafy/scope/draft/ConsultationInputBuilder.java": "4606ecf0cf94117d292343b61f8726089419750a796901360944d50a6a86f968",
     "backend-java/src/main/java/com/ssafy/scope/draft/DraftService.java": "ecbadffc4d2b8116008fa2201a55cc3a718e1370630d935b36f1f63ee776abd5",
     "backend-java/src/main/java/com/ssafy/scope/draft/DraftHash.java": "72ba79ad23a487920aa1858a49f2b879da237209b24b262a846b1ac709567a6b",
@@ -45,41 +49,47 @@
     "backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceMapper.java": "e7af34856cce57d8ade07464b61bbea08d5d7b6b7b5d0168c28d1c1793b56364",
     "backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java": "382c2901d8d3bd1e1e13d9d8f642d391d299cfb8ee338222c7874e9b9007b83c",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeResponseValidator.java": "fd2efa7351e9d4cc07f6776e77971fc0e3121778cb98bb3647f32977e0f48119",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationService.java": "69e54735dae008ba3b97271664e3a1329e622a0c3d838c7881e5801fb367c08f",
     "backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryDtos.java": "149a1673817bc40dc778205e627f0df070f79517b1aada5b52452dfb6d800093",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/SettlementMapper.java": "498d39fd58b04cb6c70bbfe67acc907a59e84e8ac34ed21d2e4bd536098d0adb",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/SettlementMapper.java": "c407b505c0b4d1ab67db77b9456a1ce99014a5240ea2693658a820b0ffb6b462",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideMapper.java": "6ffd60d8ca7b1b3191edf351fe45c2f5e7b54ebe1c16de266b7f84ee07d28bb3",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeAccess.java": "a14b244d1f3dc51cd070345779e6ce961e45d2d1466861f2c9c08f6d09532ced",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeAccess.java": "4b1818616f382d1d9671f45ebb23c2fb6dbfc12be28be2a9fe084e7ae28c0c38",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeRunMapper.java": "5fc7c75c7129984cd5646f05f069fb1c6540b0edba35d6d2f30d15a50b09419e",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationExpiry.java": "f25b54dc82e3e6b0b0552a3fceef81181e82325335ceddf83be89f5892e68041",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideValidator.java": "9a3d49c8f74c2dbd815cda80c726bdd6d77f6e3a9a874321f4bf2f7d4cbfbb21",
     "backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java": "6da5bd9b65c5a0bfc4b0b1a70b6262438af39711f7a7430a03a551c510f1a091",
     "backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java": "902fa2281d45949b65638c6bb2746f6b5140c538507f858d0b6588cfe3e66dec",
     "backend-java/src/main/java/com/ssafy/scope/agreement/AgreementMapper.java": "fb071f3514be6935c4774bac456ed207a4b9c1591fbccde517e1e653d974ac73",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ConfirmedAgreementAiScope.java": "fc8d8a9e61b2c6bbcb8875d0aecd8d68fd09d9b78528c628bef64ef7d0d633ae",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeService.java": "6cbf093720cbde067b22c536b5bbb2af45580f8174a50ca4ddb12f64b89b1db2",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftDtos.java": "d15fe73c61386a0d631c45ba44b388cbd2903261c082c63410645d581a6f053e",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeService.java": "48f17f55ffda74e77542a81b5627f33d07742de959f511791505f5447500aa87",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftDtos.java": "3460838ab302f4c2751adc2e67e02ed3edd0444edc5b0cd715c0504af80ba10e",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java": "8c6e2210f434e9222bc2016163674961cddc6a8f0f48c87ed7797683df6cb2b7",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeMapper.java": "931680a62563dae5ed85c0b9c5a8297bfbb01b47b9aa1136d30e289ddeb6d102",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/AgreementService.java": "99c79b9a6f4b45e0f81f7116c54ac45556fa61fca7107982059f1f23e7c88e5a",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/AgreementService.java": "90376e1b6b681687f9e1be520fb74ae59604884e2058ea25f23b4485c2bbf313",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeDtos.java": "4b28444d0025dad3d63e39df5b9e84efe47f1394911cceb7f42153b97f0bbbc1",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationMapper.java": "93b8dca43481cb71e9d1b6fd41b5a1c6d93ddad39a8d794e90e0ce928a19e58c",
     "backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryMapper.java": "ece1f12bfd7dab55b158e27fd01b3c3526e79ffa84635a66fd2c10590e11349e",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangePolicy.java": "2a9ff15073b8f150d68776e771011603dfa8b39224838c3d47e2981467384db6",
     "backend-java/src/main/java/com/ssafy/scope/agreement/InspectionService.java": "764e24c46b085df35995a80bee926640b5b5a0b98774b6103ac816333896bd45",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationDtos.java": "956b7457ecbc25707e30c44c1b4fb637d354fe0ac24d198f010633c873f6f012",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java": "02f4118e6ee3c9d07baddd72516878c1713161a09c9ed526e65261ff4acc8bf9",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideInputBuilder.java": "310979ff7b450349ef487180eb851180a81c5db074d5c4bea232634da523cd81",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftService.java": "b84b3d4f952b07dd1091f284f235d2e6d1b146a70a2c07c1e09010fcdc21cd80",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftService.java": "5b48dc909642cfce4dafa230925ff51df65db3a8fa205cf8aaca7e3be0189f31",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java": "a0f5a5b124f8eec2e1b95b89aee2561ac145a70560f889681b7d6784319a8f36",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideWorker.java": "fa177c6e6a6d8b9e5585cfae53a77d43a030d36e341e2c554e06e534ec9f5cfc",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftMapper.java": "f8e1c101f315a940b254c8592c8354a3e02cd2d446800b37b8049677c77eb583",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftMapper.java": "182e221af251abd34ef552a0270862af6badd514c84b7913048562c5316a3d28",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ProposalFlowRouter.java": "123371ca25b205e941375cbe32a74384fae1511519c10d0a4bd77c266aca8588",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryAccess.java": "54b587587ef8364d3cefb19aa75ea70421470bf6dbb4bb7f2e3122b650bcd5a5",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryAccess.java": "e14d998436bb04fbead43fc93182b469a1bd37934e92d8fca55c82e04041ca60",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuidePolicy.java": "82b17225767cec7088b8f8a87e72151aa545499fc34f0478ea9d2cb8ba6d8dd6",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryService.java": "75a8b107ca44ab71a1af5614040a162133f9af8129ce444df19f5b89251e7514",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/SettlementService.java": "9d9844ada9d8b86c49a596e07fdf23a239b59ced3b793c2cafb5d60d8c1ab82f",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeAnalysisService.java": "0c3a440f6e1a6d4d2fdee35c6bed50df067dbe17b087ac1176e946e680266ecc",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationAccess.java": "d3fafc7dfd4346ccf2215d485a4d220b5aed0083cf32705340b4f16603bd406d",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryService.java": "fe55238e6fb2684f3025c81650fb62f25e635ccc11d19a6d755fd68277b18217",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/SettlementService.java": "c7dbfe1a6cce70b2321e1c1378914fbb8c322eebfb5d7acc6be173144fa8181e",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeAnalysisService.java": "734449028d231b23d6647bd15ce83237ad4424e193ff0a123ee68ed774bf73c7",
     "backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java": "5a11cc9aa5078b652eca750d50cc5603808dc8bd68411b62f057f709f9a2e064",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeWorker.java": "a0e7c7c95cdf207123b2a596444f3289f7af5e25184c74e618b068b92631defc",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/AgreementDtos.java": "f710c57acb045f276d13af46b47548fca7a8e9ec27c69a70ec54f3d119dbca3d",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/AgreementDtos.java": "b3c4716167c9a734a8b2d02543debd5199a3e0b95d6adc9e72de265d64839a8c",
     "backend-java/src/main/java/com/ssafy/scope/agreement/ChangeInputBuilder.java": "10460fada98fdc5e1aa14d5e517a8a58182d5f54eaa960a90541312e7973d226",
-    "backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideService.java": "c4eb7d70122ffbac5bc25be95aecdab8a05efd9de69ef64373f0803385175a64",
+    "backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideService.java": "e84a3ccccfea1bdb6022466f0cf51325d2021dba58d18ddeb93faef968c48af0",
     "backend-java/src/main/java/com/ssafy/scope/agreement/SettlementDtos.java": "3b5c9d15dc06075dd2784074a0b8775ec7d3881c91eba8dafda97478b71f63ad",
     "backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationWorker.java": "0f73a1dd18c77103514dfc44ece9b0eeb8d154d795a109fe3688f6475dc46a02",
     "backend-java/src/main/java/com/ssafy/scope/consultation/AiSnapshotStore.java": "4252a547de39bfb4ff867c3d3b2fd09bb716304d15a10b62364ade4ff7aee257",
@@ -106,7 +116,7 @@
     "backend-java/src/main/java/com/ssafy/scope/profile/ProfileDtos.java": "61f44e9f00b9d7613a83336dd219f21c3ca82c992682fe9fbdbd789fc99fda13",
     "backend-java/src/main/java/com/ssafy/scope/review/ReviewMapper.java": "5735032d25518e68db744ea4ae1f3a37fc283414beb800515970e6767535450c",
     "backend-java/src/main/java/com/ssafy/scope/review/ComparisonMapper.java": "66ef9ac9c1188959a615296d427347bcf911b921fffb7272cd7f25e538f23ab8",
-    "backend-java/src/main/java/com/ssafy/scope/review/ReviewAccess.java": "c4a4657c5e00762866086c08c5e21b0f126e6fe9131c41d5909758e9c4d7b187",
+    "backend-java/src/main/java/com/ssafy/scope/review/ReviewAccess.java": "8c5e607970beff18c0f9ddad245e63d20ecdd9c2a67841e3ce68ef7e9e6331e9",
     "backend-java/src/main/java/com/ssafy/scope/review/ComparisonInputBuilder.java": "bfb23f17029439972706028086acab07704179e35c79e4b2873b6dbb9a8133fe",
     "backend-java/src/main/java/com/ssafy/scope/review/ComparisonResponseValidator.java": "fceb2911a458ee51014293bbf4e7d68a056c4a2bd9d865eda1bcd2d39e6ef617",
     "backend-java/src/main/java/com/ssafy/scope/review/ComparisonWorker.java": "c4afd69623cda3f7496e64a6c23bb355f3b57986c4d78a7656f6e1dc6e637f81",
@@ -116,7 +126,7 @@
     "backend-java/src/main/java/com/ssafy/scope/review/ClarificationService.java": "67eca00d124ffc1ce17ede63cde1abab568776735ea3481ef7bb0dd165cc6b6f",
     "backend-java/src/main/java/com/ssafy/scope/review/ReviewDtos.java": "fa74c0bc6281b2d0ed612531a5b50031eab07db0a72f0aeb993355c7ec5dba88",
     "backend-java/src/main/java/com/ssafy/scope/posting/PostingDtos.java": "3951a09428432e6ba1bbd29f5080fdec32c1ed797c3df894ff7c0e1d9dbea744",
-    "backend-java/src/main/java/com/ssafy/scope/posting/PostingService.java": "a046162544ccfafd86ad3ebc1f352fdab02f29fbc9f88d8e59591616efefcb4c",
+    "backend-java/src/main/java/com/ssafy/scope/posting/PostingService.java": "35089680c49ddcb1700c41e1633696889ea6cf3f6dcfb60893e3973b66800f99",
     "backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java": "74f91dcc63b0037acf54c3bc38869b72a0f02ac5069e627beb0a87bfd96b1096",
     "backend-java/src/main/java/com/ssafy/scope/posting/PostingAiScopeBuilder.java": "147c4865f9f1ea2f6476382ae6c248f452bbf11f27f411a2394f690813019132",
     "backend-java/src/main/java/com/ssafy/scope/posting/PostingMapper.java": "8690bcbf8d4e7d000169c6bb6b766e6d861c3a3f04c45e4db3c2096177fa79c0",
@@ -126,12 +136,12 @@
   "real_model_calls": 0,
   "actual_bank_transfers": 0,
   "existing_database_modified": false,
-  "database_tables": 62,
+  "database_tables": 63,
   "ai_exchanges": [
     {
       "stem": "01_CONSULT",
       "task": "CONSULT",
-      "request_id": "c052c712-0a5f-4cf0-8f4d-6380728ff67d",
+      "request_id": "374ec688-c15f-49bf-a674-a37134247ad2",
       "context": {
         "draft_id": "2",
         "draft_version": 1,
@@ -143,13 +153,13 @@
         "delivery_id": null,
         "state_epoch": null,
         "evidence_epoch": null,
-        "scope_hash": "54f25f7850f2d47935d1ffbeeddfb448d9050bbd714af9b32911aa2971e716e9"
+        "scope_hash": "435d72168a11a304fddc760a1e209298180bb823eb99df37d303bc0e2f55f709"
       }
     },
     {
       "stem": "02_CONSULT",
       "task": "CONSULT",
-      "request_id": "dd873a73-b562-43f3-82b6-b3460de0bffc",
+      "request_id": "7fb133b5-709b-414a-a4bb-d356d4c276d2",
       "context": {
         "draft_id": "2",
         "draft_version": 2,
@@ -161,13 +171,13 @@
         "delivery_id": null,
         "state_epoch": null,
         "evidence_epoch": null,
-        "scope_hash": "eab2a2973ea51db8992944eb529105286f59bd2baa3c332459ce833b8fe5f4a2"
+        "scope_hash": "10f6dbb2d9470a626b1334c1afdc566bc259ccbf00925d6a5fe99b84a61f2af5"
       }
     },
     {
       "stem": "03_RECOMMEND",
       "task": "RECOMMEND",
-      "request_id": "a401a000-a2d8-4406-9b52-d5bc5dda67cb",
+      "request_id": "b6680a02-f817-4cf9-9138-f5da520d0105",
       "context": {
         "draft_id": null,
         "draft_version": null,
@@ -179,13 +189,13 @@
         "delivery_id": null,
         "state_epoch": null,
         "evidence_epoch": null,
-        "scope_hash": "e5723a8f205e016d6bf2587da20686eba6ef0505eddbfa054e38e25d56a2c377"
+        "scope_hash": "bc083d0d39b1ac3c6ff4e0170fe812f550eee2034b1d064f60ca20aebd37f79c"
       }
     },
     {
       "stem": "04_COMPARE",
       "task": "COMPARE",
-      "request_id": "30fb93b3-8a67-4d64-8dd9-9ec6d0b5a273",
+      "request_id": "574a39fa-b4d9-4ee7-bf95-0afbdfef6908",
       "context": {
         "draft_id": null,
         "draft_version": null,
@@ -197,13 +207,13 @@
         "delivery_id": null,
         "state_epoch": null,
         "evidence_epoch": null,
-        "scope_hash": "780be8763fc92fedeca9b838b5db3c3807bb5644d2bb0ed92b2f48f2eee9e875"
+        "scope_hash": "cb872225ddd64b1e2954d388838c9f6f6be384fe7618fbf28d6f385e82bf2998"
       }
     },
     {
       "stem": "05_CHANGE",
       "task": "CHANGE",
-      "request_id": "7a975bb6-fc2d-48df-902d-9184bae96f77",
+      "request_id": "25bbfb13-59ad-4784-8bea-26a16daea3ce",
       "context": {
         "draft_id": null,
         "draft_version": null,
@@ -221,7 +231,7 @@
     {
       "stem": "06_REVIEW_GUIDE",
       "task": "REVIEW_GUIDE",
-      "request_id": "fc2f8b61-28bf-44d2-9543-48c7a76c83df",
+      "request_id": "48050c31-b7e8-44dc-bfeb-b8a0c9aae0e3",
       "context": {
         "draft_id": null,
         "draft_version": null,
@@ -233,13 +243,13 @@
         "delivery_id": "3",
         "state_epoch": 23,
         "evidence_epoch": 0,
-        "scope_hash": "70c7de39898659615465f5421af238a1eec714c8639209d27d2cc317e091b7bd"
+        "scope_hash": "c401d697abc097fa349c42cb46f18ef5269e034ff635850d3a9b907019d10357"
       }
     },
     {
       "stem": "07_REVIEW_GUIDE",
       "task": "REVIEW_GUIDE",
-      "request_id": "1c07cad7-f058-42a3-a073-796d8c32dbb6",
+      "request_id": "b613c6ff-05ec-45ad-ab7b-2077512573b8",
       "context": {
         "draft_id": null,
         "draft_version": null,
@@ -251,13 +261,13 @@
         "delivery_id": "4",
         "state_epoch": 27,
         "evidence_epoch": 0,
-        "scope_hash": "70c7de39898659615465f5421af238a1eec714c8639209d27d2cc317e091b7bd"
+        "scope_hash": "c401d697abc097fa349c42cb46f18ef5269e034ff635850d3a9b907019d10357"
       }
     }
   ],
   "ai_peer_validation": "SHARED_V3_PYDANTIC_VALIDATE_PAIR",
   "shared_ai_contract": "UNCHANGED v3.0.0",
-  "java_log": "/var/folders/nr/26js88096nsbj1bsrrd9wjf40000gn/T/ddalkkak-full-flow-mj6lkpgu/java-full-flow.log",
+  "java_log": "/var/folders/nr/26js88096nsbj1bsrrd9wjf40000gn/T/ddalkkak-full-flow-r2fl9oqa/java-full-flow.log",
   "negative_checks": [
     {
       "method": "GET",
@@ -1102,7 +1112,7 @@
   "settlement_completion": {
     "settlement_id": "2",
     "payment_record_id": "3",
-    "completion_snapshot_hash": "c5dd5a82acf0487e61820d044b9780400837c19e6a2c6a2412014c2ff0a122f7",
+    "completion_snapshot_hash": "d7665d92eed856c6087eb35a8137eb9902eb5186fce24b105aa39d935d5476f8",
     "agreed_total_won": 3257000,
     "received_total_won": 3257000,
     "contract_history_count": 3,
@@ -1129,7 +1139,9 @@
   },
   "cleanup": "ISOLATED_DATABASE_DISCARDED_BY_RUNNER",
   "http_event_count": 150,
+  "entry_route": "PUBLIC",
   "consultation_to_posting_lineage": true,
   "recommendation_invitation_application_lineage": true,
-  "comparison_clarification_contract_lineage": true
+  "comparison_clarification_contract_lineage": true,
+  "consultation_to_direct_invitation_contract_lineage": false
 }

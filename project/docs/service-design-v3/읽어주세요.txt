@@ -1,3 +1,6 @@
+딸깍 Java13 · 직접 초대 전체 흐름 통합 검증 / 2026-12-09
+현재 검증·실행 방법: ../implementation/13_direct_integration/검증_사용법.txt
+
 딸깍 DB·API·AI 연동 최신 설계 / 2026-12-09
 
 현재 구현: Java12 의뢰 초안 직접 초대 → 계약 협의.
@@ -32,4 +35,5 @@ DB:01_schema_mysql84.sql →03_immutability.sql →04_matching_delta.sql
 현재 전체 회귀: python3 scripts/check_java_lifecycle.py
 직접 초대만: python3 scripts/check_java_lifecycle.py --direct-only
 직접 초대 AI 규격: ai-service/.venv/bin/python scripts/check_direct_ai_contract.py
-현재 검증 근거: ../implementation/직접초대_전체검증.json
+현재 검증 근거: ../implementation/13_direct_integration/전체흐름_검증.json
+직접 초대·정산 회귀: ../implementation/13_direct_integration/회귀검증.json

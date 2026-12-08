@@ -24,11 +24,13 @@ try:
  sql("CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '"+pw+"'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
  env=os.environ.copy();env.update(RUN_AUTH_INTEGRATION='true',AI_WORKER_ENABLED='false',MATCHING_WORKER_ENABLED='false',RUN_PROFILE_INTEGRATION='true',RUN_DRAFT_INTEGRATION='true',RUN_CONSULTATION_INTEGRATION='true',RUN_POSTING_INTEGRATION='true',RUN_MATCHING_INTEGRATION='true',RUN_REVIEW_INTEGRATION='true',RUN_CONTRACT_DRAFT_INTEGRATION='true',RUN_AGREEMENT_INTEGRATION='true',RUN_CHANGE_INTEGRATION='true',RUN_DELIVERY_INTEGRATION='true',RUN_SETTLEMENT_INTEGRATION='true',RUN_LIFECYCLE_INTEGRATION='true',RUN_DIRECT_INTEGRATION='true',RUN_MYSQL_INTEGRATION='false',DB_HOST='127.0.0.1',DB_PORT=str(port),DB_NAME='ddalkkak_auth_test',DB_USERNAME='auth_test',DB_PASSWORD=pw)
  production={str(p.relative_to(P)):hashlib.sha256(p.read_bytes()).hexdigest() for p in (P/'backend-java/src/main').rglob('*') if p.is_file()}
- only='--lifecycle-only' in os.sys.argv or '--direct-only' in os.sys.argv
- direct_only='--direct-only' in os.sys.argv
+ completion_only='--direct-completion-only' in os.sys.argv
+ only='--lifecycle-only' in os.sys.argv or '--direct-only' in os.sys.argv or completion_only
+ direct_only='--direct-only' in os.sys.argv or completion_only
  if only:
+  enabled={'RUN_DIRECT_INTEGRATION','RUN_SETTLEMENT_INTEGRATION'} if completion_only else {'RUN_DIRECT_INTEGRATION' if direct_only else 'RUN_LIFECYCLE_INTEGRATION'}
   for name in list(env):
-   if name.startswith('RUN_') and name.endswith('_INTEGRATION') and name!=('RUN_DIRECT_INTEGRATION' if direct_only else 'RUN_LIFECYCLE_INTEGRATION'):env[name]='false'
+   if name.startswith('RUN_') and name.endswith('_INTEGRATION') and name not in enabled:env[name]='false'
  logfile=T/'java-lifecycle.log'
  with logfile.open('w') as f:result=subprocess.run([os.sys.executable,str(P/'scripts/dev.py'),'java-test'],env=env,stdout=f,stderr=subprocess.STDOUT)
  assert all(hashlib.sha256((P/n).read_bytes()).hexdigest()==h for n,h in production.items())
@@ -52,8 +54,8 @@ try:
  settlement=next((s for s in suites if s['name'].endswith('SettlementHttpIntegrationTest')),None)
  direct=next((s for s in suites if s['name'].endswith('DirectInvitationHttpIntegrationTest')),None)
  lifecycle=next((s for s in suites if s['name'].endswith('LifecycleHttpIntegrationTest')),None)
- report={'status':'PASS' if result.returncode==0 and (direct and int(direct['skipped'])==0 if direct_only else lifecycle and int(lifecycle['skipped'])==0) and (only or direct and int(direct['skipped'])==0) and (only or (auth and profile and int(auth['skipped'])==0 and int(profile['skipped'])==0 and draft and int(draft['skipped'])==0 and consultation and int(consultation['skipped'])==0 and posting and int(posting['skipped'])==0 and matching and int(matching['skipped'])==0 and review and int(review['skipped'])==0 and contract and int(contract['skipped'])==0 and agreement and int(agreement['skipped'])==0 and change and int(change['skipped'])==0 and delivery and int(delivery['skipped'])==0 and settlement and int(settlement['skipped'])==0)) else 'FAIL','database':'isolated native MySQL 8.4.13; 63-table v3 target','existing_database_modified':False,'database_user_privileges':['SELECT','INSERT','UPDATE','DELETE'],'suites':suites,'log':str(logfile),'real_ai_calls':0,'skill_master_rows_verified':12,'skill_master_repeat_safe':True,'production_source_sha256':production}
- (P/('docs/implementation/12_direct_invitation/독립검증.json' if direct_only else 'docs/implementation/11_recruitment/독립검증.json' if only else 'docs/implementation/직접초대_전체검증.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps(report,ensure_ascii=False,indent=2))
+ report={'status':'PASS' if result.returncode==0 and (not completion_only or settlement and int(settlement['skipped'])==0) and (direct and int(direct['skipped'])==0 if direct_only else lifecycle and int(lifecycle['skipped'])==0) and (only or direct and int(direct['skipped'])==0) and (only or (auth and profile and int(auth['skipped'])==0 and int(profile['skipped'])==0 and draft and int(draft['skipped'])==0 and consultation and int(consultation['skipped'])==0 and posting and int(posting['skipped'])==0 and matching and int(matching['skipped'])==0 and review and int(review['skipped'])==0 and contract and int(contract['skipped'])==0 and agreement and int(agreement['skipped'])==0 and change and int(change['skipped'])==0 and delivery and int(delivery['skipped'])==0 and settlement and int(settlement['skipped'])==0)) else 'FAIL','database':'isolated native MySQL 8.4.13; 63-table v3 target','existing_database_modified':False,'database_user_privileges':['SELECT','INSERT','UPDATE','DELETE'],'suites':suites,'log':str(logfile),'real_ai_calls':0,'skill_master_rows_verified':12,'skill_master_repeat_safe':True,'production_source_sha256':production}
+ (P/('docs/implementation/13_direct_integration/회귀검증.json' if direct_only else 'docs/implementation/11_recruitment/독립검증.json' if only else 'docs/implementation/직접초대_전체검증.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps(report,ensure_ascii=False,indent=2))
  if report['status']!='PASS':raise SystemExit(1)
 finally:
  if proc:

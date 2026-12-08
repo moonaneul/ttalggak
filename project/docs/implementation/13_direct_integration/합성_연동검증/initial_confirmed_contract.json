@@ -1,0 +1,135 @@
+{
+  "workspaceId": "2",
+  "revisionId": "3",
+  "versionNo": 1,
+  "snapshotHash": "4aaf36b3c71ec363104cfa6b850982d2106c064dcc67fdad99b2e6e0cab32ef2",
+  "confirmedAt": "2026-12-08T23:41:41.538771Z",
+  "contract": {
+    "format": "agreement-snapshot-v1",
+    "workspaceId": "2",
+    "revisionId": "3",
+    "parties": {
+      "developerId": "22",
+      "clientId": "21"
+    },
+    "amountWon": 3007000,
+    "durationDays": 23,
+    "terms": {
+      "supplement": {
+        "paymentClause": "검수 후 외부 지급 기록",
+        "additionalCosts": "문자·서버 비용 별도 합의",
+        "sourceCodeClause": "소스·운영 안내 인수",
+        "cancellationClause": "진행 범위 별도 합의",
+        "defectSupportClause": "오류30일 수정"
+      },
+      "basisFormat": "direct-invitation-contract-v1",
+      "draftVersion": 3,
+      "invitationId": "1",
+      "baseAmountWon": 3007000,
+      "baseDurationDays": 23,
+      "invitationSnapshotHash": "b3bb69b2a569ddb34d2666b87fde8c3d94466d38f85f1c5f3d3cdaabd0eb5046"
+    },
+    "scheduleAndReview": {
+      "taxType": "INCLUDED",
+      "startMode": "AGREED_START",
+      "startDate": null,
+      "deliveryDueDate": null,
+      "reviewDays": 3,
+      "recheckDays": 2,
+      "reviewStartRule": "SUBMISSION",
+      "explicitReviewDate": null
+    },
+    "items": [
+      {
+        "requirementId": 2,
+        "postingItemId": null,
+        "name": "메뉴 소개",
+        "description": "메뉴와 가격을 표시합니다.",
+        "kind": "FUNCTION",
+        "scopeType": "INCLUDED",
+        "detailsJson": "{\"audience\": \"CUSTOMER\", \"draftItemId\": \"a62e9e06-b11f-48bf-ad06-bcc3ce5fc0b7\"}",
+        "threadId": null,
+        "replyId": null,
+        "finalText": "메뉴와 가격을 표시합니다."
+      },
+      {
+        "requirementId": 3,
+        "postingItemId": null,
+        "name": "예약 간격",
+        "description": "예약 간격30분·사장님 승인",
+        "kind": "QUALITY",
+        "scopeType": "INCLUDED",
+        "detailsJson": "{\"audience\": \"OWNER\", \"draftItemId\": \"f8c31cf6-7982-4ae0-9a62-b12b80876464\"}",
+        "threadId": null,
+        "replyId": null,
+        "finalText": "예약 간격30분·사장님 승인"
+      },
+      {
+        "requirementId": 4,
+        "postingItemId": null,
+        "name": "휴대폰 예약 접수",
+        "description": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+        "kind": "FUNCTION",
+        "scopeType": "INCLUDED",
+        "detailsJson": "{\"audience\": \"CUSTOMER\", \"draftItemId\": \"31e2de95-0298-462d-a50b-db7ced4aa4b4\"}",
+        "threadId": null,
+        "replyId": null,
+        "finalText": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다."
+      }
+    ],
+    "criteria": [
+      {
+        "id": 5,
+        "requirementId": 2,
+        "criterionKey": "CR_1",
+        "inspectorType": "CLIENT",
+        "method": "검수용 웹에서 직접 실행",
+        "expectedResult": "메뉴와 가격을 표시합니다.",
+        "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}",
+        "isRequired": true
+      },
+      {
+        "id": 6,
+        "requirementId": 3,
+        "criterionKey": "CR_2",
+        "inspectorType": "CLIENT",
+        "method": "검수용 웹에서 직접 실행",
+        "expectedResult": "예약 간격30분·사장님 승인",
+        "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}",
+        "isRequired": true
+      },
+      {
+        "id": 7,
+        "requirementId": 4,
+        "criterionKey": "CR_3",
+        "inspectorType": "CLIENT",
+        "method": "검수용 웹에서 직접 실행",
+        "expectedResult": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+        "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}",
+        "isRequired": true
+      }
+    ],
+    "payments": [
+      {
+        "sequenceNo": 1,
+        "amount": 3007000,
+        "conditionText": "검수 후 외부 지급 기록",
+        "dueDate": null
+      }
+    ]
+  },
+  "decisions": [
+    {
+      "actorId": "21",
+      "action": "SUBMIT",
+      "snapshotHash": "4aaf36b3c71ec363104cfa6b850982d2106c064dcc67fdad99b2e6e0cab32ef2",
+      "createdAt": "2026-12-08T23:41:41.498856Z"
+    },
+    {
+      "actorId": "22",
+      "action": "ACCEPT",
+      "snapshotHash": "4aaf36b3c71ec363104cfa6b850982d2106c064dcc67fdad99b2e6e0cab32ef2",
+      "createdAt": "2026-12-08T23:41:41.537969Z"
+    }
+  ]
+}

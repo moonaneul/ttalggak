@@ -12,14 +12,17 @@ for row in load(O/'API/API_요청예시.json'):
  schema={'$ref':'#/components/schemas/'+row['body_schema'],'components':spec['components']};Draft202012Validator(schema).validate(row['body'])
 completion=R/'docs/implementation/10_integration/합성_연동검증/completion.json'
 if completion.exists():Draft202012Validator({'$ref':'#/components/schemas/ProjectCompletionView','components':spec['components']}).validate(load(completion))
-direct=R/'docs/implementation/12_direct_invitation/합성_API_검증'
-if direct.exists():
- files=list(direct.glob('*.json'));assert len(files)==5
- for p in files:
-  name='DirectInvitationView' if p.stem=='DirectInvitationAccepted' else p.stem
-  Draft202012Validator({'$ref':'#/components/schemas/'+name,'components':spec['components']}).validate(load(p))
- direct_report={'status':'PASS','classification':'SYNTHETIC_CURRENT_SERVER_WIRE_RESPONSES','response_count':len(files),'schemas':['DirectInvitationView','ContractDraftView','AgreementProposalView','ConfirmedAgreementView'],'direct_ids_nullable':True,'model_calls':0}
- (direct.parent/'API_응답검증.json').write_text(json.dumps(direct_report,ensure_ascii=False,indent=2)+'\n')
+for direct_phase in ['12_direct_invitation','13_direct_integration']:
+ direct=R/('docs/implementation/'+direct_phase+'/합성_API_검증')
+ if direct.exists():
+  files=list(direct.glob('*.json'));assert len(files)==5
+  for p in files:
+   name='DirectInvitationView' if p.stem=='DirectInvitationAccepted' else p.stem
+   Draft202012Validator({'$ref':'#/components/schemas/'+name,'components':spec['components']}).validate(load(p))
+  direct_report={'status':'PASS','classification':'SYNTHETIC_CURRENT_SERVER_WIRE_RESPONSES','response_count':len(files),'schemas':['DirectInvitationView','ContractDraftView','AgreementProposalView','ConfirmedAgreementView'],'direct_ids_nullable':True,'model_calls':0}
+  (direct.parent/'API_응답검증.json').write_text(json.dumps(direct_report,ensure_ascii=False,indent=2)+'\n')
+direct_completion=R/'docs/implementation/13_direct_integration/합성_연동검증/completion.json'
+if direct_completion.exists():Draft202012Validator({'$ref':'#/components/schemas/ProjectCompletionView','components':spec['components']}).validate(load(direct_completion))
 trace=load(O/'요구사항_DB_API_추적표.json');tables={t['table'] for t in load(O/'DB/테이블_사전.json')['tables']};reqids={r['id'] for r in load(R/'docs/planning-v2/requirements/요구사항명세서.json')['requirements']};ids=set()
 assert {r['requirement_id'] for r in trace}==reqids
 for x in trace:assert set(x['tables'])<=tables,(x['requirement_id'],set(x['tables'])-tables)

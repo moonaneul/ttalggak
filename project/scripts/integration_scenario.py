@@ -1,8 +1,9 @@
-"""One synthetic project through all five AI tasks and the real Java HTTP API."""
+"""One synthetic project via public or direct entry into the shared contract-to-completion HTTP flow."""
 import json,urllib.request,http.cookiejar,time,secrets,uuid
 from datetime import datetime,timedelta,timezone
 
-def run(base_url,fixture_dir):
+def run(base_url,fixture_dir,entry="PUBLIC"):
+ assert entry in ("PUBLIC","DIRECT")
  password=secrets.token_urlsafe(28);prefix='e2_'+uuid.uuid4().hex[:10];events=[];negative_checks=[];owner=dev=draft_id=posting_id=workspace_id=None
  def browser():return {'http':urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),'csrf':None}
  def call(b,method,path,body=None,key=None,write=False,expected_status=None):
@@ -49,55 +50,99 @@ def run(base_url,fixture_dir):
  assert '30분' in consulted['result']['suggested_items'][0]['text']
  applied=call(client,'POST','/drafts/'+str(draft_id)+'/consultation-results/apply',{'expectedDraftVersion':draft['rowVersion'],'aiRunId':consult['aiRunId'],'selectedItems':[{'itemId':'e2e-booking','audience':'CUSTOMER'}]},write=True)['data'];draft=applied['draft']
  assert any('30분' in i['text'] and i['title']=='휴대폰 예약 접수' for i in draft['items'])
- posting=call(client,'POST','/postings',{'draftId':str(draft_id),'expectedDraftVersion':draft['rowVersion'],'recruitDeadline':(datetime.now(timezone.utc)+timedelta(days=10)).isoformat(),'confirmPublicContent':True},write=True)['data'];posting_id=int(posting['postingId']);pid=str(posting_id)
- assert any(i['title']=='휴대폰 예약 접수' and '30분' in i['text'] for i in posting['items'])
- assert set(posting['matchingRoutes'])=={'DIRECT_APPLICATION','AI_RECOMMENDATION_INVITE','DIRECT_INVITE'}
- assert call(developer,'GET','/postings/'+pid)['data']==posting
- recommend=call(client,'POST','/postings/'+pid+'/recommendations',{'expectedVersion':posting['rowVersion'],'allowAiUse':True,'consentVersion':'recommend-dev-v1'},write=True)['data'];wait_job(client,recommend['aiRunId'])
- recommended=call(client,'GET','/postings/'+pid+'/recommendations')['data'];assert len(recommended['developers'])==1 and recommended['developers'][0]['memberId']==str(dev)
- invitation=call(client,'POST','/postings/'+pid+'/support-invitations',{'postingRevisionId':posting['postingRevisionId'],'recipientId':str(dev),'message':'합성 통합 검증: 이 공고에 지원해 주세요.','aiRunId':recommend['aiRunId']},write=True)['data'];assert invitation['responseHours']==48
- proposal={'postingRevisionId':posting['postingRevisionId'],'quoteAmountWon':3000000,'durationDays':21,'availableStartDate':None,'invitationId':invitation['invitationId'],'answers':[{'itemId':i['itemId'],'state':'INCLUDED','text':i['text']} for i in posting['items'] if i['kind']=='FEATURE'],'workPlan':'합성 실행 확인용 개발 계획입니다.','additionalCosts':'문자·서버 비용 별도.'}
- application=call(developer,'POST','/postings/'+pid+'/applications',proposal,write=True)['data'];aid=application['applicationId'];assert application['answers'][1]['state']=='UNANSWERED'
- basis={'postingRevisionId':posting['postingRevisionId'],'applicationRevisionId':application['applicationRevisionId']}
- assert application['route']=='AI_RECOMMENDATION_INVITE'
- comparison=call(client,'POST','/applications/'+aid+'/analyses',{**basis,'expectedVersion':application['rowVersion'],'allowAiUse':True,'consentVersion':'compare-dev-v1'},write=True)['data'];compared=wait_job(client,comparison['aiRunId'])
- assert any(f['status']=='NEEDS_CONFIRMATION' and f['item_id']==posting['items'][1]['itemId'] for f in compared['result']['findings'])
- question=call(client,'POST','/applications/'+aid+'/clarifications',{**basis,'expectedApplicationVersion':1,'itemId':posting['items'][1]['itemId'],'question':'예약 간격을 30분으로 정할 수 있나요?','aiRunId':comparison['aiRunId']},write=True)['data'];thread=question['thread']
- reply={'expectedVersion':thread['rowVersion'],'expectedApplicationVersion':1,**basis,'answer':'30분 간격으로 가능합니다.','proposedTerm':'예약 시간은 30분 간격','additionalAmountWon':10000,'additionalDays':2}
- detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];assert detail['thread']['currentApplicationVersion']==2
- assert detail['thread']['latestReply']['additionalAmountWon']==10000
- assert call(client,'GET','/clarifications/'+thread['threadId'])['data']==detail
- current=call(client,'GET','/applications/'+aid)['data'];assert current['quoteAmountWon']==3000000 and current['answers'][1]['state']=='UNANSWERED' and current['applicationRevisionId']==application['applicationRevisionId']
- assert len(call(client,'GET','/applications/'+aid+'/clarifications')['data']['items'])==1
- offer=call(client,'POST','/postings/'+pid+'/selection-offers',{'applicationId':aid,**basis,'expectedApplicationVersion':2,'expectedPostingVersion':posting['rowVersion'],'expiresAt':(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()},write=True)['data']
- accepted=call(developer,'POST','/selection-offers/'+offer['offerId']+'/accept',{**basis,'expectedApplicationVersion':2},write=True)['data'];workspace_id=int(accepted['workspaceId']);wp='/workspaces/'+str(workspace_id)
- current=call(client,'GET','/applications/'+aid)['data'];draft=call(client,'POST',wp+'/revisions',{**basis,'expectedApplicationVersion':current['rowVersion'],'expectedEpoch':1},write=True)['data']
- def selected(t):return {'replyId':t['latestReply']['replyId'],'expectedThreadVersion':t['rowVersion'],'finalText':'예약 간격30분·사장님 승인','scopeType':'INCLUDED'}
- def apply_set(d,choices,k=None):
-  current=call(client,'GET','/applications/'+aid)['data'];body={**basis,'candidateRevisionId':d['revisionId'],'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedApplicationVersion':current['rowVersion'],'selections':choices};return call(client,'POST',wp+'/clarification-applications',body,key=k,write=True)['data']
- chosen=apply_set(draft,[selected(detail['thread'])]);assert chosen['totalAmountWon']==3010000 and chosen['durationDays']==23
- again=apply_set(chosen,[selected(detail['thread'])]);assert again['totalAmountWon']==3010000
- current=call(client,'GET','/applications/'+aid)['data'];reply.update(expectedVersion=detail['thread']['rowVersion'],expectedApplicationVersion=current['rowVersion'],answer='추가 금액을5천원·기간1일로 다시 제안합니다.',proposedTerm='예약 간격30분·사장님 승인',additionalAmountWon=5000,additionalDays=1)
- detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];assert not call(client,'GET',wp+'/revisions/'+draft['revisionId'])['data']['basisCurrent']
- replaced=apply_set(again,[selected(detail['thread'])]);assert replaced['totalAmountWon']==3005000 and replaced['durationDays']==22
- cleared=apply_set(replaced,[]);assert cleared['totalAmountWon']==3000000 and cleared['durationDays']==21
- assert call(developer,'GET',wp+'/revisions/'+draft['revisionId'])['data']==cleared
- assert call(client,'GET','/applications/'+aid)['data']['quoteAmountWon']==3000000
- final_draft=apply_set(cleared,[selected(detail['thread'])])
- def complete_contract(d):
-  current=call(client,'GET','/applications/'+aid)['data'];body={**basis,'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedApplicationVersion':current['rowVersion'],'taxType':'INCLUDED','startMode':'AGREED_START','startDate':None,'reviewDays':3,'recheckDays':2,'reviewStartRule':'SUBMISSION','explicitReviewDate':None,'paymentClause':'검수 완료 후 계약 총액 지급 기록','paymentDueDate':None,'additionalCosts':'문자·서버 비용 별도 협의','sourceCodeClause':'소스코드와 운영 안내 전달','defectSupportClause':'납품 오류30일 수정','cancellationClause':'중도 종료 시 진행 범위와 지급액 별도 합의','criteria':[{'requirementId':i['requirementId'],'inspectorType':'CLIENT','method':'검수용 사이트에서 기능을 실행합니다.','expectedResult':i['text'],'environmentNote':'테스트 PC와 휴대폰'} for i in d['items'] if i['scopeType']=='INCLUDED']}
-  return call(client,'PATCH',wp+'/revisions/'+d['revisionId'],body,write=True)['data']
- def prepare_submit(d):
-  p=call(client,'POST',wp+'/proposals',{'candidateRevisionId':d['revisionId'],'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedPreviewHash':d['snapshotHash']},write=True)['data'];return call(client,'POST','/proposals/'+p['proposalId']+'/submit',{'expectedCandidateRevisionId':p['revisionId'],'expectedCandidateRowVersion':p['candidateRowVersion'],'expectedEpoch':p['stateEpoch'],'expectedPreviewHash':p['snapshotHash'],'confirmAgreement':True,'expiresAt':(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()},write=True)['data']
- first_proposal=prepare_submit(complete_contract(final_draft));assert first_proposal['contract']['amountWon']==3005000
- current=call(client,'GET','/applications/'+aid)['data'];reply.update(expectedVersion=detail['thread']['rowVersion'],expectedApplicationVersion=current['rowVersion'],answer='조건을 보완해 추가7천원·2일로 제안합니다.',additionalAmountWon=7000,additionalDays=2)
- detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];old=call(client,'GET','/proposals/'+first_proposal['proposalId'])['data'];assert old['status']=='STALE' and len(old['decisions'])==1
- current=call(client,'GET','/applications/'+aid)['data'];copied=call(client,'POST',wp+'/revisions/'+first_proposal['revisionId']+'/copy',{**basis,'expectedApplicationVersion':current['rowVersion'],'expectedEpoch':old['stateEpoch']},write=True)['data']
- newest=complete_contract(apply_set(copied,[selected(detail['thread'])]));pending=prepare_submit(newest);view=call(developer,'GET','/proposals/'+pending['proposalId'])['data'];assert view['snapshotHash']==pending['snapshotHash'] and view['contract']==pending['contract']
- accepted_contract=call(developer,'POST','/proposals/'+pending['proposalId']+'/accept',{'snapshotHash':view['snapshotHash'],'expectedEpoch':view['stateEpoch'],'confirmAgreement':True},write=True)['data'];assert accepted_contract['status']=='APPROVED'
- confirmed=call(client,'GET',wp+'/agreement')['data'];assert confirmed['contract']['amountWon']==3007000 and confirmed['contract']['durationDays']==23 and confirmed['versionNo']==1
- assert len(confirmed['decisions'])==2 and {x['action'] for x in confirmed['decisions']}=={'SUBMIT','ACCEPT'} and all(x['snapshotHash']==confirmed['snapshotHash'] for x in confirmed['decisions'])
- assert confirmed==call(developer,'GET',wp+'/agreement')['data'] and confirmed['revisionId']!=first_proposal['revisionId']
+ if entry=="PUBLIC":
+  posting=call(client,'POST','/postings',{'draftId':str(draft_id),'expectedDraftVersion':draft['rowVersion'],'recruitDeadline':(datetime.now(timezone.utc)+timedelta(days=10)).isoformat(),'confirmPublicContent':True},write=True)['data'];posting_id=int(posting['postingId']);pid=str(posting_id)
+  assert any(i['title']=='휴대폰 예약 접수' and '30분' in i['text'] for i in posting['items'])
+  assert set(posting['matchingRoutes'])=={'DIRECT_APPLICATION','AI_RECOMMENDATION_INVITE','DIRECT_INVITE'}
+  assert call(developer,'GET','/postings/'+pid)['data']==posting
+  recommend=call(client,'POST','/postings/'+pid+'/recommendations',{'expectedVersion':posting['rowVersion'],'allowAiUse':True,'consentVersion':'recommend-dev-v1'},write=True)['data'];wait_job(client,recommend['aiRunId'])
+  recommended=call(client,'GET','/postings/'+pid+'/recommendations')['data'];assert len(recommended['developers'])==1 and recommended['developers'][0]['memberId']==str(dev)
+  invitation=call(client,'POST','/postings/'+pid+'/support-invitations',{'postingRevisionId':posting['postingRevisionId'],'recipientId':str(dev),'message':'합성 통합 검증: 이 공고에 지원해 주세요.','aiRunId':recommend['aiRunId']},write=True)['data'];assert invitation['responseHours']==48
+  proposal={'postingRevisionId':posting['postingRevisionId'],'quoteAmountWon':3000000,'durationDays':21,'availableStartDate':None,'invitationId':invitation['invitationId'],'answers':[{'itemId':i['itemId'],'state':'INCLUDED','text':i['text']} for i in posting['items'] if i['kind']=='FEATURE'],'workPlan':'합성 실행 확인용 개발 계획입니다.','additionalCosts':'문자·서버 비용 별도.'}
+  application=call(developer,'POST','/postings/'+pid+'/applications',proposal,write=True)['data'];aid=application['applicationId'];assert application['answers'][1]['state']=='UNANSWERED'
+  basis={'postingRevisionId':posting['postingRevisionId'],'applicationRevisionId':application['applicationRevisionId']}
+  assert application['route']=='AI_RECOMMENDATION_INVITE'
+  comparison=call(client,'POST','/applications/'+aid+'/analyses',{**basis,'expectedVersion':application['rowVersion'],'allowAiUse':True,'consentVersion':'compare-dev-v1'},write=True)['data'];compared=wait_job(client,comparison['aiRunId'])
+  assert any(f['status']=='NEEDS_CONFIRMATION' and f['item_id']==posting['items'][1]['itemId'] for f in compared['result']['findings'])
+  question=call(client,'POST','/applications/'+aid+'/clarifications',{**basis,'expectedApplicationVersion':1,'itemId':posting['items'][1]['itemId'],'question':'예약 간격을 30분으로 정할 수 있나요?','aiRunId':comparison['aiRunId']},write=True)['data'];thread=question['thread']
+  reply={'expectedVersion':thread['rowVersion'],'expectedApplicationVersion':1,**basis,'answer':'30분 간격으로 가능합니다.','proposedTerm':'예약 시간은 30분 간격','additionalAmountWon':10000,'additionalDays':2}
+  detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];assert detail['thread']['currentApplicationVersion']==2
+  assert detail['thread']['latestReply']['additionalAmountWon']==10000
+  assert call(client,'GET','/clarifications/'+thread['threadId'])['data']==detail
+  current=call(client,'GET','/applications/'+aid)['data'];assert current['quoteAmountWon']==3000000 and current['answers'][1]['state']=='UNANSWERED' and current['applicationRevisionId']==application['applicationRevisionId']
+  assert len(call(client,'GET','/applications/'+aid+'/clarifications')['data']['items'])==1
+  offer=call(client,'POST','/postings/'+pid+'/selection-offers',{'applicationId':aid,**basis,'expectedApplicationVersion':2,'expectedPostingVersion':posting['rowVersion'],'expiresAt':(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()},write=True)['data']
+  accepted=call(developer,'POST','/selection-offers/'+offer['offerId']+'/accept',{**basis,'expectedApplicationVersion':2},write=True)['data'];workspace_id=int(accepted['workspaceId']);wp='/workspaces/'+str(workspace_id)
+  current=call(client,'GET','/applications/'+aid)['data'];draft=call(client,'POST',wp+'/revisions',{**basis,'expectedApplicationVersion':current['rowVersion'],'expectedEpoch':1},write=True)['data']
+  def selected(t):return {'replyId':t['latestReply']['replyId'],'expectedThreadVersion':t['rowVersion'],'finalText':'예약 간격30분·사장님 승인','scopeType':'INCLUDED'}
+  def apply_set(d,choices,k=None):
+   current=call(client,'GET','/applications/'+aid)['data'];body={**basis,'candidateRevisionId':d['revisionId'],'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedApplicationVersion':current['rowVersion'],'selections':choices};return call(client,'POST',wp+'/clarification-applications',body,key=k,write=True)['data']
+  chosen=apply_set(draft,[selected(detail['thread'])]);assert chosen['totalAmountWon']==3010000 and chosen['durationDays']==23
+  again=apply_set(chosen,[selected(detail['thread'])]);assert again['totalAmountWon']==3010000
+  current=call(client,'GET','/applications/'+aid)['data'];reply.update(expectedVersion=detail['thread']['rowVersion'],expectedApplicationVersion=current['rowVersion'],answer='추가 금액을5천원·기간1일로 다시 제안합니다.',proposedTerm='예약 간격30분·사장님 승인',additionalAmountWon=5000,additionalDays=1)
+  detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];assert not call(client,'GET',wp+'/revisions/'+draft['revisionId'])['data']['basisCurrent']
+  replaced=apply_set(again,[selected(detail['thread'])]);assert replaced['totalAmountWon']==3005000 and replaced['durationDays']==22
+  cleared=apply_set(replaced,[]);assert cleared['totalAmountWon']==3000000 and cleared['durationDays']==21
+  assert call(developer,'GET',wp+'/revisions/'+draft['revisionId'])['data']==cleared
+  assert call(client,'GET','/applications/'+aid)['data']['quoteAmountWon']==3000000
+  final_draft=apply_set(cleared,[selected(detail['thread'])])
+  def complete_contract(d):
+   current=call(client,'GET','/applications/'+aid)['data'];body={**basis,'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedApplicationVersion':current['rowVersion'],'taxType':'INCLUDED','startMode':'AGREED_START','startDate':None,'reviewDays':3,'recheckDays':2,'reviewStartRule':'SUBMISSION','explicitReviewDate':None,'paymentClause':'검수 완료 후 계약 총액 지급 기록','paymentDueDate':None,'additionalCosts':'문자·서버 비용 별도 협의','sourceCodeClause':'소스코드와 운영 안내 전달','defectSupportClause':'납품 오류30일 수정','cancellationClause':'중도 종료 시 진행 범위와 지급액 별도 합의','criteria':[{'requirementId':i['requirementId'],'inspectorType':'CLIENT','method':'검수용 사이트에서 기능을 실행합니다.','expectedResult':i['text'],'environmentNote':'테스트 PC와 휴대폰'} for i in d['items'] if i['scopeType']=='INCLUDED']}
+   return call(client,'PATCH',wp+'/revisions/'+d['revisionId'],body,write=True)['data']
+  def prepare_submit(d):
+   p=call(client,'POST',wp+'/proposals',{'candidateRevisionId':d['revisionId'],'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedPreviewHash':d['snapshotHash']},write=True)['data'];return call(client,'POST','/proposals/'+p['proposalId']+'/submit',{'expectedCandidateRevisionId':p['revisionId'],'expectedCandidateRowVersion':p['candidateRowVersion'],'expectedEpoch':p['stateEpoch'],'expectedPreviewHash':p['snapshotHash'],'confirmAgreement':True,'expiresAt':(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()},write=True)['data']
+  first_proposal=prepare_submit(complete_contract(final_draft));assert first_proposal['contract']['amountWon']==3005000
+  current=call(client,'GET','/applications/'+aid)['data'];reply.update(expectedVersion=detail['thread']['rowVersion'],expectedApplicationVersion=current['rowVersion'],answer='조건을 보완해 추가7천원·2일로 제안합니다.',additionalAmountWon=7000,additionalDays=2)
+  detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];old=call(client,'GET','/proposals/'+first_proposal['proposalId'])['data'];assert old['status']=='STALE' and len(old['decisions'])==1
+  current=call(client,'GET','/applications/'+aid)['data'];copied=call(client,'POST',wp+'/revisions/'+first_proposal['revisionId']+'/copy',{**basis,'expectedApplicationVersion':current['rowVersion'],'expectedEpoch':old['stateEpoch']},write=True)['data']
+  newest=complete_contract(apply_set(copied,[selected(detail['thread'])]));pending=prepare_submit(newest);view=call(developer,'GET','/proposals/'+pending['proposalId'])['data'];assert view['snapshotHash']==pending['snapshotHash'] and view['contract']==pending['contract']
+  accepted_contract=call(developer,'POST','/proposals/'+pending['proposalId']+'/accept',{'snapshotHash':view['snapshotHash'],'expectedEpoch':view['stateEpoch'],'confirmAgreement':True},write=True)['data'];assert accepted_contract['status']=='APPROVED'
+  confirmed=call(client,'GET',wp+'/agreement')['data'];assert confirmed['contract']['amountWon']==3007000 and confirmed['contract']['durationDays']==23 and confirmed['versionNo']==1
+  assert len(confirmed['decisions'])==2 and {x['action'] for x in confirmed['decisions']}=={'SUBMIT','ACCEPT'} and all(x['snapshotHash']==confirmed['snapshotHash'] for x in confirmed['decisions'])
+  assert confirmed==call(developer,'GET',wp+'/agreement')['data'] and confirmed['revisionId']!=first_proposal['revisionId']
+ else:
+  invitation=call(client,'POST','/drafts/'+str(draft_id)+'/direct-invitations',{'developerLoginId':prefix+'d','expectedDraftVersion':draft['rowVersion'],'scopeHash':draft['scopeHash']},write=True)['data']
+  assert invitation['kind']=='DIRECT' and invitation['status']=='PENDING' and invitation['draftSnapshot']==draft
+  ip='/invitations/'+invitation['invitationId'];invite_proof={'snapshotHash':invitation['snapshotHash']}
+  call(outsider,'GET',ip,expected_status=404)
+  call(client,'POST',ip+'/accept',invite_proof,write=True,expected_status=403)
+  call(developer,'POST',ip+'/accept',{'snapshotHash':'0'*64},write=True,expected_status=409)
+  key=uuid.uuid4().hex;accepted=call(developer,'POST',ip+'/accept',invite_proof,key=key,write=True)['data']
+  assert accepted==call(developer,'POST',ip+'/accept',invite_proof,key=key,write=True)['data']
+  workspace_id=int(accepted['workspaceId']);wp='/workspaces/'+str(workspace_id)
+  assert call(client,'GET',wp)['data']['phase']=='NEGOTIATING'
+  def save_direct(amount,existing=None):
+   body={'expectedEpoch':call(client,'GET',wp)['data']['stateEpoch'],'amountWon':amount,'durationDays':23,'items':[{'draftItemId':i['itemId'],'text':i['text'] if i['text'].strip() else '예약 간격30분·사장님 승인','scopeType':'EXCLUDED' if i['state']=='EXCLUDED' else 'INCLUDED'} for i in draft['items']]}
+   if existing is not None:body['expectedDraftVersion']=existing['rowVersion']
+   return call(client,'PUT',wp+'/direct-contract-draft',body,write=True)['data']
+  first=save_direct(3010000);again=save_direct(3010000,first)
+  assert again['totalAmountWon']==3010000 and again['durationDays']==23 and again['postingRevisionId'] is None and again['applicationRevisionId'] is None
+  changed=save_direct(3005000,again);assert changed['totalAmountWon']==3005000
+  def complete_contract(d):
+   return call(client,'PATCH',wp+'/revisions/'+d['revisionId'],{'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'taxType':'INCLUDED','startMode':'AGREED_START','reviewDays':3,'recheckDays':2,'reviewStartRule':'SUBMISSION','paymentClause':'검수 후 외부 지급 기록','additionalCosts':'문자·서버 비용 별도 합의','sourceCodeClause':'소스·운영 안내 인수','defectSupportClause':'오류30일 수정','cancellationClause':'진행 범위 별도 합의','criteria':[{'requirementId':i['requirementId'],'inspectorType':'CLIENT','method':'검수용 웹에서 직접 실행','expectedResult':i['text'],'environmentNote':'테스트 PC와 휴대폰'} for i in d['items'] if i['scopeType']=='INCLUDED']},write=True)['data']
+  def prepare_submit(d):
+   p=call(client,'POST',wp+'/proposals',{'candidateRevisionId':d['revisionId'],'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedPreviewHash':d['snapshotHash']},write=True)['data']
+   return call(client,'POST','/proposals/'+p['proposalId']+'/submit',{'expectedCandidateRevisionId':p['revisionId'],'expectedCandidateRowVersion':p['candidateRowVersion'],'expectedEpoch':p['stateEpoch'],'expectedPreviewHash':p['snapshotHash'],'confirmAgreement':True,'expiresAt':(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()},write=True)['data']
+  first_proposal=prepare_submit(complete_contract(changed))
+  copied=call(client,'POST',wp+'/revisions/'+first_proposal['revisionId']+'/copy',{'expectedEpoch':first_proposal['stateEpoch']},write=True)['data']
+  call(developer,'POST','/proposals/'+first_proposal['proposalId']+'/accept',{'snapshotHash':first_proposal['snapshotHash'],'expectedEpoch':first_proposal['stateEpoch'],'confirmAgreement':True},write=True,expected_status=409)
+  newest=complete_contract(save_direct(3007000,copied));pending=prepare_submit(newest)
+  view=call(developer,'GET','/proposals/'+pending['proposalId'])['data'];assert view['contract']==pending['contract'] and view['snapshotHash']==pending['snapshotHash']
+  call(client,'POST','/proposals/'+pending['proposalId']+'/accept',{'snapshotHash':pending['snapshotHash'],'expectedEpoch':pending['stateEpoch'],'confirmAgreement':True},write=True,expected_status=403)
+  approved=call(developer,'POST','/proposals/'+pending['proposalId']+'/accept',{'snapshotHash':view['snapshotHash'],'expectedEpoch':view['stateEpoch'],'confirmAgreement':True},write=True)['data'];assert approved['status']=='APPROVED'
+  confirmed=call(client,'GET',wp+'/agreement')['data'];assert confirmed==call(developer,'GET',wp+'/agreement')['data']
+  assert confirmed['contract']['amountWon']==3007000 and confirmed['contract']['durationDays']==23 and confirmed['versionNo']==1
+  assert len(confirmed['decisions'])==2 and all(x['snapshotHash']==confirmed['snapshotHash'] for x in confirmed['decisions'])
+  assert confirmed['contract']['terms']['invitationSnapshotHash']==invitation['snapshotHash'] and confirmed['contract']['terms']['draftVersion']==invitation['draftVersion']
+  original_by_id={i['itemId']:i for i in draft['items']}
+  for item in confirmed['contract']['items']:
+   assert item['postingItemId'] is None
+   original=original_by_id[json.loads(item['detailsJson'])['draftItemId']]
+   if original['state']=='KNOWN':assert item['description']==original['text']
+  assert call(developer,'GET',ip)['data']['draftSnapshot']==draft
+  fixture_dir.mkdir(parents=True,exist_ok=True)
+  for name,value in [('direct_invitation',accepted),('initial_confirmed_contract',confirmed)]:
+   (fixture_dir/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n')
  initial_confirmed=confirmed
  def current_agreement():return call(client,'GET',wp+'/agreement')['data']
  def current_epoch():return call(client,'GET',wp)['data']['stateEpoch']
@@ -173,6 +218,8 @@ def run(base_url,fixture_dir):
  summary=completion['summary'];assert summary['finalAgreement']['snapshotHash']==base['snapshotHash'] and summary['settlement']['agreedTotalWon']==amount_before and summary['settlement']['receivedTotalWon']==amount_before
  assert len(summary['contracts'])==3 and len(summary['inspections'])==2 and len(summary['deliveries'])==2 and summary['automaticCorrectionFeeWon']==0
  assert summary['contracts'][0]['snapshotHash']==initial_confirmed['snapshotHash']
+ assert any(r['kind']=='CHANGE' for r in summary['requests']) and all(r['status']=='DONE' for r in summary['requests'] if r['kind']=='CHANGE')
+ assert any(r['kind']=='CORRECTION' and r['status']=='DONE' for r in summary['requests'])
  history=call(client,'GET',wp+'/inspections')['data']['items'];historical=next(i for i in history if i['inspectionId']==first['inspectionId']);assert historical['reviewDeadlineAt']==first['reviewDeadlineAt'],'HISTORICAL_INSPECTION_DEADLINE_CHANGED'
  assert call(client,'GET','/deliveries/'+accepted['deliveryId'])['data']['basisCurrent'],'COMPLETED_CURRENT_DELIVERY_MARKED_STALE'
  assert call(client,'GET',wp)['data']['phase']=='CLOSED_NORMAL'
@@ -183,5 +230,5 @@ def run(base_url,fixture_dir):
  profile.update(expectedRowVersion=1,matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
  call(client,'DELETE','/sessions/current',write=True);call(developer,'DELETE','/sessions/current',write=True)
  call(client,'GET',wp+'/completion',expected_status=401)
- report={'negative_checks':negative_checks,'status':'PASS','phase':'10','database':'isolated ddalkkak_auth_test','classification':'SYNTHETIC_RUNTIME_SMOKE','http_events':events,'real_model_configured':False,'actual_model_calls':0,'ai_change_status':ai_result['status'],'confirmed_amounts':[3007000,3207000,3257000],'confirmed_duration_days':[23,26,28],'confirmed_versions':[1,2,3],'each_change_uses_latest_confirmed_base':True,'same_full_change_contract_dual_consent':True,'original_contract_hash_preserved':True,'synthetic_owner_id':owner,'synthetic_developer_id':dev,'synthetic_posting_id':posting_id,'synthetic_workspace_id':workspace_id,'settlement_completion':{'settlement_id':settlement['settlementId'],'payment_record_id':payment['paymentRecordId'],'completion_snapshot_hash':completion['snapshotHash'],'agreed_total_won':amount_before,'received_total_won':received['receivedTotalWon'],'contract_history_count':len(summary['contracts']),'inspection_history_count':len(summary['inspections']),'same_summary_for_both_parties':True,'actual_bank_transfers':0},'delivery_review':{'confirmed_revision_id':base['revisionId'],'contract_amount_before':amount_before,'contract_amount_after':amount_after,'inspection_ids':[first['inspectionId'],second['inspectionId']],'delivery_ids':[first['deliveryId'],second['deliveryId']],'same_final_contract_hash':True,'redelivery_observations_reset':True,'final_phase':'CLOSED_NORMAL','ai_guide_status':guide_result['status']},'cleanup':'ISOLATED_DATABASE_DISCARDED_BY_RUNNER'}
- fixture_dir.mkdir(parents=True,exist_ok=True);(fixture_dir/'completion.json').write_text(json.dumps(completion,ensure_ascii=False,indent=2)+'\n');report['http_event_count']=len(events);report['consultation_to_posting_lineage']=True;report['recommendation_invitation_application_lineage']=True;report['comparison_clarification_contract_lineage']=True;return report
+ report={'negative_checks':negative_checks,'status':'PASS','phase':'13' if entry=='DIRECT' else '10','database':'isolated ddalkkak_auth_test','classification':'SYNTHETIC_RUNTIME_SMOKE','http_events':events,'real_model_configured':False,'actual_model_calls':0,'ai_change_status':ai_result['status'],'confirmed_amounts':[3007000,3207000,3257000],'confirmed_duration_days':[23,26,28],'confirmed_versions':[1,2,3],'each_change_uses_latest_confirmed_base':True,'same_full_change_contract_dual_consent':True,'original_contract_hash_preserved':True,'synthetic_owner_id':owner,'synthetic_developer_id':dev,'synthetic_posting_id':posting_id,'synthetic_workspace_id':workspace_id,'settlement_completion':{'settlement_id':settlement['settlementId'],'payment_record_id':payment['paymentRecordId'],'completion_snapshot_hash':completion['snapshotHash'],'agreed_total_won':amount_before,'received_total_won':received['receivedTotalWon'],'contract_history_count':len(summary['contracts']),'inspection_history_count':len(summary['inspections']),'same_summary_for_both_parties':True,'actual_bank_transfers':0},'delivery_review':{'confirmed_revision_id':base['revisionId'],'contract_amount_before':amount_before,'contract_amount_after':amount_after,'inspection_ids':[first['inspectionId'],second['inspectionId']],'delivery_ids':[first['deliveryId'],second['deliveryId']],'same_final_contract_hash':True,'redelivery_observations_reset':True,'final_phase':'CLOSED_NORMAL','ai_guide_status':guide_result['status']},'cleanup':'ISOLATED_DATABASE_DISCARDED_BY_RUNNER'}
+ fixture_dir.mkdir(parents=True,exist_ok=True);(fixture_dir/'completion.json').write_text(json.dumps(completion,ensure_ascii=False,indent=2)+'\n');report['http_event_count']=len(events);report['entry_route']=entry;report['consultation_to_posting_lineage']=entry=='PUBLIC';report['recommendation_invitation_application_lineage']=entry=='PUBLIC';report['comparison_clarification_contract_lineage']=entry=='PUBLIC';report['consultation_to_direct_invitation_contract_lineage']=entry=='DIRECT';return report

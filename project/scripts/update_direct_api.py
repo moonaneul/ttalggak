@@ -32,6 +32,10 @@ for method,short,title,inp,out,code,desc in routes:
  if inp:o['requestBody']={'required':True,'content':{'application/json':{'schema':ref(inp)}}}
  if method!='get':o['parameters'].append({'name':'Idempotency-Key','in':'header','required':True,'schema':{'type':'string','pattern':'^[A-Za-z0-9._:-]{1,100}$'}})
  o['responses']={k:v for k,v in base['responses'].items() if k not in ['200','201','202']};o['responses'][code]={'description':'처리 완료','content':{'application/json':{'schema':obj({'data':ref(out),'meta':obj({'requestId':{'type':'string'}})})}}};d['paths'].setdefault(path,{})[method]=o
+completion=d['paths']['/api/v1/workspaces/{workspaceId}/completion']['post']
+completion_note='프로젝트 완료 시 양측이 승인한 변경 계약의 진행 중 요청을 DONE으로 정리하고 동일 상태를 완료 스냅샷에 보존합니다. 미합의 요청은 자동 승인하지 않습니다.'
+if completion_note not in completion.get('description',''):completion['description']=completion.get('description','')+' '+completion_note
+completion['x-verification']='DIRECT_AND_PUBLIC_FULL_FLOW_13'
 (A/'openapi.json').write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
 cat=json.loads((A/'API_목록과_권한.json').read_text())
 for method,short,title,inp,out,code,desc in routes:

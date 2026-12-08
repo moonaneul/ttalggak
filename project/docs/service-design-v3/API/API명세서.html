@@ -15040,7 +15040,7 @@
       }
     }
   }
-}</pre></details></article><article><small>IMPLEMENTED_SETTLEMENT_09</small><h2>프로젝트 완료</h2><b>POST /api/v1/workspaces/{workspaceId}/completion</b><p>사장님·정산 COMPLETE·현재 계약/납품/검수 버전 재확인. 전체 계약/변경 동의·납품·관찰/수정/재검수·지급/수령 이력을 서버가 불변 스냅샷으로 저장하고 CLOSED_NORMAL 전환. 이력2MiB 초과 시413·임의 누락 없음.</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_SETTLEMENT_09</small><h2>프로젝트 완료</h2><b>POST /api/v1/workspaces/{workspaceId}/completion</b><p>사장님·정산 COMPLETE·현재 계약/납품/검수 버전 재확인. 전체 계약/변경 동의·납품·관찰/수정/재검수·지급/수령 이력을 서버가 불변 스냅샷으로 저장하고 CLOSED_NORMAL 전환. 이력2MiB 초과 시413·임의 누락 없음. 프로젝트 완료 시 양측이 승인한 변경 계약의 진행 중 요청을 DONE으로 정리하고 동일 상태를 완료 스냅샷에 보존합니다. 미합의 요청은 자동 승인하지 않습니다.</p><details><summary>입력·응답</summary><pre>{
   &quot;input&quot;: {
     &quot;type&quot;: &quot;object&quot;,
     &quot;properties&quot;: {

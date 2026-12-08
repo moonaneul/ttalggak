@@ -40,4 +40,6 @@ public interface SettlementMapper {
     @Select("SELECT id,base_revision_id,kind,status,description,origin_inspection_id,origin_delivery_id,origin_criterion_id,origin_observed_sequence FROM work_requests WHERE workspace_id=#{space} ORDER BY id") List<Request> requests(long space);
     @Insert("INSERT INTO audit_events(created_at,actor_id,workspace_id,event_key,event_type,target_kind,target_id,details_json,request_id) VALUES(UTC_TIMESTAMP(6),#{actor},#{space},#{event},#{type},'SETTLEMENT',#{id},#{details},#{event})")
     void audit(@Param("actor")long actor,@Param("space")long space,@Param("event")String event,@Param("type")String type,@Param("id")long id,@Param("details")String details);
+    @Update("UPDATE work_requests r SET r.status='DONE',r.completed_at=UTC_TIMESTAMP(6),r.row_version=r.row_version+1 WHERE r.workspace_id=#{space} AND r.kind='CHANGE' AND r.status='IN_PROGRESS' AND EXISTS(SELECT 1 FROM proposals p JOIN agreement_revisions a ON a.workspace_id=p.workspace_id AND a.id=p.candidate_revision_id WHERE p.workspace_id=r.workspace_id AND p.work_request_id=r.id AND p.kind='CHANGE' AND p.status='APPROVED' AND a.status='CONFIRMED')")
+    int completeApprovedChanges(long space);
 }

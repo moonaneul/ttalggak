@@ -1,0 +1,48 @@
+{
+  "invitationId": "5",
+  "kind": "DIRECT",
+  "senderId": "32",
+  "recipientId": "33",
+  "draftId": "18",
+  "draftVersion": 1,
+  "status": "ACCEPTED",
+  "expiresAt": "2026-12-10T23:43:36.853252Z",
+  "snapshotHash": "4129463212d2972fa2a753bb6fa17d256051b6d2ddd863f7f81f1d1a742eff80",
+  "basisCurrent": true,
+  "workspaceId": "11",
+  "stateEpoch": 1,
+  "draftSnapshot": {
+    "brief": "합성 실행 확인: 아는 개발자에게 레스토랑 메뉴·예약 웹 의뢰",
+    "items": [
+      {
+        "kind": "FEATURE",
+        "text": "메뉴 가격 표시",
+        "state": "KNOWN",
+        "title": "메뉴 소개",
+        "itemId": "6e6dccd0-a08d-46ca-9092-2b2ef87d198f",
+        "itemKey": "i_964ed13839c348a59191102e3b6754f1",
+        "audience": "CUSTOMER"
+      },
+      {
+        "kind": "CONDITION",
+        "text": "사장님 승인 후 확정",
+        "state": "KNOWN",
+        "title": "예약 승인",
+        "itemId": "b248cc79-518d-474c-81f3-4477a79b182f",
+        "itemKey": "i_4f20c3b6a0ef4e618b3fc5a20d57c5b8",
+        "audience": "OWNER"
+      }
+    ],
+    "title": "SYNTH_DIRECT_di_e47e46aea5",
+    "draftId": "18",
+    "archived": false,
+    "editable": true,
+    "scopeHash": "e42439fb02e02cc9c1c800163d57e2b2ae9d0692fe527e78fe0eb56b99dac1fc",
+    "budgetMode": "NEGOTIABLE",
+    "rowVersion": 1,
+    "deadlineMode": "NEGOTIABLE",
+    "budgetAmountWon": null,
+    "consultationAnswers": [],
+    "desiredCompletionDate": null
+  }
+}
