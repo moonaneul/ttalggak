@@ -1163,6 +1163,7 @@
       "15.1"
     ],
     "tables": [
+      "direct_invitation_bases",
       "invitations",
       "project_drafts",
       "workspace_members",
@@ -1174,34 +1175,41 @@
       {
         "method": "POST",
         "path": "/api/v1/invitations/{invitationId}/decline",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/invitations/{invitationId}/cancel",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/drafts/{draftId}/direct-invitations",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/invitations/{invitationId}/accept",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/members/me/invitations",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/invitations/{invitationId}",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/workspaces/{workspaceId}/direct-contract-draft",
+        "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_NEW_AGREEMENT_DIRECT_12",
+    "scope_note": "이번 구현: 의뢰자→개발자 직접 초대 후 신규 계약 협의. 기존 계약 등록 REGISTER_EXISTING 및 개발자 발신 초대는 후속."
   },
   {
     "requirement_id": "FR-26",

@@ -22,4 +22,7 @@ digraph G {rankdir=LR; node [shape=box,fontname="Arial"];
 "payment_records" -> "payment_receipt_events";
 "settlements" -> "completion_snapshots";
 "ai_runs" -> "ai_request_snapshots";
+
+"direct_invitation_bases" [label="direct_invitation_bases\ninvitation_id PK/FK\ndraft_version\nsnapshot_json + snapshot_hash"];
+"invitations" -> "direct_invitation_bases" [label="immutable scope"];
 }

@@ -18,10 +18,10 @@ def main():
     inputs.append(P/'docs/implementation/02_profile/기술_기준데이터.sql')
     hashes={str(p.relative_to(P)):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
     state=P/'.tools/mysql-local/v3-schema.json'
-    expected={t['table'] for t in json.loads((P/'docs/service-design-v3/DB/테이블_사전.json').read_text())['tables']}
+    expected={t['table'] for t in json.loads((P/'docs/service-design-v3/DB/테이블_사전.json').read_text())['tables'] if t['table']!='direct_invitation_bases'}
     current=set(m.must_sql('SELECT table_name FROM information_schema.tables WHERE table_schema='+m.quote(name)).splitlines())
     if current:
-        if current!=expected or not state.exists() or json.loads(state.read_text()).get('input_hashes')!=hashes:
+        if current not in (expected,expected|{'direct_invitation_bases'}) or not state.exists() or json.loads(state.read_text()).get('input_hashes')!=hashes:
             raise RuntimeError('Existing/partial v3 schema differs; refusing to overwrite or replay schema SQL')
         status='ALREADY_PREPARED'
     else:
@@ -40,6 +40,9 @@ def main():
     migrate_change()
     from migrate_delivery_v3 import main as migrate_delivery
     migrate_delivery()
+    from migrate_direct_v3 import main as migrate_direct
+    migrate_direct()
+    current=set(m.must_sql('SELECT table_name FROM information_schema.tables WHERE table_schema='+m.quote(name)).splitlines())
     m.must_sql('GRANT SELECT,INSERT,UPDATE,DELETE ON `'+name+'`.* TO '+m.quote(m.user)+"@'127.0.0.1'")
     # Exercise the app account instead of relying on root's successful setup.
     count=int(m.must_sql('SELECT COUNT(*) FROM skills',database=name,app=True));assert count==12

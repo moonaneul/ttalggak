@@ -2853,7 +2853,9 @@
       "presentation_note_readable": "핵심 흐름 연결 후 구현 순서를 정합니다.",
       "updated_in": "2026-12-05 v6",
       "demo_scope_note": "시연에서는 AI 추천 후 지원 요청을 사용하며 전체 설계의 직접 지원·직접 초대도 유지합니다.",
-      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "implementation_status": "IMPLEMENTED_NEW_AGREEMENT_DIRECT_12",
+      "implementation_note": "의뢰 초안에서 정확한 개발자 로그인 ID로 초대, 기본48시간, 수락 시 계약 협의 공간 생성. 초대 원문 고정·최신 초안 검사·양측 같은 계약본 동의. 기존 공고 지원 경로 유지."
     },
     {
       "id": "FR-26",

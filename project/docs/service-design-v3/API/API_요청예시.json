@@ -826,5 +826,46 @@
       "baseApplicationRevisionId": "301",
       "reason": "참여 일정이 맞지 않습니다."
     }
+  },
+  {
+    "implementation_step": "12",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/drafts/{draftId}/direct-invitations",
+    "body_schema": "DirectInvitationInput",
+    "body": {
+      "developerLoginId": "synthetic_developer",
+      "expectedDraftVersion": 3,
+      "scopeHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "implementation_step": "12",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/invitations/{invitationId}/accept",
+    "body_schema": "DirectInvitationDecision",
+    "body": {
+      "snapshotHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  {
+    "implementation_step": "12",
+    "is_synthetic": true,
+    "method": "PUT",
+    "path": "/api/v1/workspaces/{workspaceId}/direct-contract-draft",
+    "body_schema": "DirectContractSave",
+    "body": {
+      "expectedEpoch": 1,
+      "amountWon": 3000000,
+      "durationDays": 21,
+      "items": [
+        {
+          "draftItemId": "00000000-0000-4000-8000-000000000001",
+          "text": "메뉴와 가격 표시",
+          "scopeType": "INCLUDED"
+        }
+      ]
+    }
   }
 ]

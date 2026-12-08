@@ -1,7 +1,7 @@
 {
-  "version": "implementation-11",
-  "date": "2026-12-08",
-  "completed_step": "11",
+  "version": "implementation-12",
+  "date": "2026-12-09",
+  "completed_step": "12",
   "steps": [
     {
       "order": "01",
@@ -206,6 +206,18 @@
     "matching_routes": "UNCHANGED_3_ROUTES",
     "shared_ai_contract": "UNCHANGED_V3",
     "schema_migration_required": false,
-    "direct_draft_invite_contract": "DESIGN_PRESERVED_PENDING"
+    "direct_draft_invite_contract": "IMPLEMENTED_IN_PHASE_12"
+  },
+  "phase_12": {
+    "direct_invitation_from_draft": "COMPLETE",
+    "acceptance_creates_negotiation_only": "COMPLETE",
+    "immutable_invitation_scope": "COMPLETE",
+    "explicit_contract_amount_duration_and_items": "COMPLETE",
+    "same_contract_dual_consent": "PRESERVED",
+    "change_delivery_review_settlement_completion": "PRESERVED",
+    "shared_ai_contract": "UNCHANGED_V3",
+    "schema_migration": "08_direct_invitation_delta.sql (63 tables)",
+    "scope": "CLIENT_TO_DEVELOPER_NEW_AGREEMENT",
+    "developer_initiated_or_register_existing": "FOLLOW_UP"
   }
 }

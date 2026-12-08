@@ -22,3 +22,6 @@ erDiagram
   payment_records ||--o{ payment_receipt_events : links
   settlements ||--o{ completion_snapshots : links
   ai_runs ||--o{ ai_request_snapshots : links
+
+  invitations ||--o| direct_invitation_bases : immutable_scope
+  invitations ||--o| workspaces : direct_acceptance

@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_DIRECT_INVITATION_HTTP_NOT_TRAINING_OR_GOLD",
+  "task": "REVIEW_GUIDE",
+  "request_response_pairs": 1,
+  "shared_ai_contract": "UNCHANGED java-ai-handoff-v3.0.0",
+  "shared_contract_lock": "UNCHANGED",
+  "direct_room_confirmed_criteria_preserved": true,
+  "source_hash_unicode_offsets": "PASS",
+  "real_model_calls": 0
+}

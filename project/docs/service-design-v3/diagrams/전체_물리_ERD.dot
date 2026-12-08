@@ -227,4 +227,7 @@ edge [color="#7293c5",fontname="Arial",fontsize=8];
 "idempotency_keys" -> "members" [label="actor_id"];
 "request_quotas" -> "members" [label="member_id"];
 "ai_runs" -> "deliveries" [label="workspace_id,base_revision_id,delivery_id"];
+
+"direct_invitation_bases" [label="direct_invitation_bases\ninvitation_id PK/FK\ndraft_version\nsnapshot_json + snapshot_hash"];
+"invitations" -> "direct_invitation_bases" [label="immutable scope"];
 }

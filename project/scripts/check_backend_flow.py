@@ -18,7 +18,7 @@ try:
   time.sleep(.1)
  else:raise RuntimeError('Isolated MySQL startup failed')
  sql('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
- for filename in ['01_schema_mysql84.sql','03_immutability.sql','04_matching_delta.sql','05_review_delta.sql','06_change_delta.sql','07_delivery_delta.sql']:sql((P/'docs/service-design-v3/DB'/filename).read_text(),True)
+ for filename in ['01_schema_mysql84.sql','03_immutability.sql','04_matching_delta.sql','05_review_delta.sql','06_change_delta.sql','07_delivery_delta.sql','08_direct_invitation_delta.sql']:sql((P/'docs/service-design-v3/DB'/filename).read_text(),True)
  sql((P/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(),True)
  pw=secrets.token_urlsafe(24)
  sql("CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '"+pw+"'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
@@ -39,7 +39,7 @@ try:
   assert set(x['task'] for x in exchanges)=={'CONSULT','RECOMMEND','COMPARE','CHANGE','REVIEW_GUIDE'}
   out=P/'docs/implementation/10_integration/합성_연동검증';out.mkdir(parents=True,exist_ok=True)
   for f in folder.glob('*.json'):shutil.copy2(f,out/f.name)
-  report={'status':'PASS','classification':'SYNTHETIC_ISOLATED_FULL_HTTP_FLOW','production_source_sha256':production,'real_model_calls':0,'actual_bank_transfers':0,'existing_database_modified':False,'database_tables':62,'ai_exchanges':exchanges,'ai_peer_validation':'SHARED_V3_PYDANTIC_VALIDATE_PAIR','shared_ai_contract':'UNCHANGED v3.0.0','java_log':str(java_log),**result}
+  report={'status':'PASS','classification':'SYNTHETIC_ISOLATED_FULL_HTTP_FLOW','production_source_sha256':production,'real_model_calls':0,'actual_bank_transfers':0,'existing_database_modified':False,'database_tables':63,'ai_exchanges':exchanges,'ai_peer_validation':'SHARED_V3_PYDANTIC_VALIDATE_PAIR','shared_ai_contract':'UNCHANGED v3.0.0','java_log':str(java_log),**result}
   report['classification']='SYNTHETIC_ISOLATED_FULL_HTTP_FLOW'
   (out.parent/'전체흐름_검증.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k not in ['http_events','ai_exchanges','production_source_sha256']},ensure_ascii=False))
  finally:

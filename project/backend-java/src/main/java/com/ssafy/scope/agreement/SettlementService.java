@@ -66,7 +66,7 @@ public class SettlementService {
             if(payments.size()>=500)throw conflict("지급 기록이 많습니다. 정산 내역을 확인해 주세요.");
             if(totals.pending()!=0)throw conflict("개발자의 수령 확인을 기다리는 지급 기록이 있습니다.");
             if(in.amountWon()>s.agreedTotal()-totals.received())throw invalid("지급 기록 금액이 아직 수령 확인되지 않은 계약 잔액을 넘습니다.");
-            if(in.paidOn().getYear()<1000||in.paidOn().isAfter(l.basis().posting().dbNow().atOffset(ZoneOffset.UTC).atZoneSameInstant(ZoneId.of("Asia/Seoul")).toLocalDate()))throw invalid("오늘까지 실제 지급한 날짜를 입력해 주세요.");
+            if(in.paidOn().getYear()<1000||in.paidOn().isAfter(l.basis().dbNow().atOffset(ZoneOffset.UTC).atZoneSameInstant(ZoneId.of("Asia/Seoul")).toLocalDate()))throw invalid("오늘까지 실제 지급한 날짜를 입력해 주세요.");
             Long supersedes=in.supersedesRecordId()==null?null:MatchingAccess.id(in.supersedesRecordId());
             if(supersedes!=null) {
                 var old=payments.stream().filter(p->p.id()==supersedes).findFirst().orElseThrow(ApiException::hidden);
@@ -129,7 +129,7 @@ public class SettlementService {
         var a=agreements.confirmed(l);Long current=deliveries.current(l.space().id());if(current==null)throw stale();
         var d=deliveries.lock(current);var i=deliveries.forDelivery(current);
         if(d==null||!d.status().equals("SUBMITTED")||!str(d.revisionId()).equals(a.revisionId())||i==null||!i.status().equals("ACCEPTED")
-            ||i.workspaceId()!=l.space().id()||i.revisionId()!=d.revisionId()||i.clientId()!=l.basis().posting().ownerId())throw stale();
+            ||i.workspaceId()!=l.space().id()||i.revisionId()!=d.revisionId()||i.clientId()!=l.basis().clientId())throw stale();
         deliveryService.integrity(d);
         var observations=new HashMap<Long,DeliveryMapper.Observation>();deliveries.observations(i.id()).forEach(o->observations.put(o.criterionId(),o));
         if(observations.values().stream().anyMatch(o->Set.of("FAIL","RECHECK").contains(o.result()))||agreementRows.criteria(d.revisionId()).stream().anyMatch(c->c.isRequired()&&(!observations.containsKey(c.id())||!observations.get(c.id()).result().equals("PASS"))))throw stale();
@@ -149,10 +149,10 @@ public class SettlementService {
         long received=0,pending=0;int disputes=0;Set<Long> replaced=new HashSet<>();
         for(var p:payments)if(p.supersedesRecordId()!=null)replaced.add(p.supersedesRecordId());
         for(var p:payments) {
-            if(p.workspaceId()!=s.workspaceId()||p.settlementId()!=s.id()||p.recordedBy()!=l.basis().posting().ownerId()||!p.agreementHash().equals(b.agreement().snapshotHash()))throw stale();
+            if(p.workspaceId()!=s.workspaceId()||p.settlementId()!=s.id()||p.recordedBy()!=l.basis().clientId()||!p.agreementHash().equals(b.agreement().snapshotHash()))throw stale();
             if(p.status().equals("PENDING")) {if(p.receiptActorId()!=null)throw stale();pending=Math.addExact(pending,p.amount());}
             else {
-                if(p.receiptActorId()==null||p.receiptActorId()!=l.basis().head().applicantId()||!Objects.equals(p.receiptDecision(),p.status().equals("CONFIRMED")?"CONFIRM":"DISPUTE"))throw stale();
+                if(p.receiptActorId()==null||p.receiptActorId()!=l.basis().developerId()||!Objects.equals(p.receiptDecision(),p.status().equals("CONFIRMED")?"CONFIRM":"DISPUTE"))throw stale();
                 if(p.status().equals("CONFIRMED"))received=Math.addExact(received,p.amount());else if(!replaced.contains(p.id()))disputes++;
             }
         }

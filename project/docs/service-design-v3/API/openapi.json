@@ -4039,19 +4039,18 @@
     },
     "/api/v1/invitations/{invitationId}/decline": {
       "post": {
-        "operationId": "post_api_v1_invitations_invitationId_decline",
-        "summary": "지원 요청/직접 초대 거절",
+        "operationId": "post__api_v1_invitations_invitationId_decline",
+        "summary": "직접 초대 거절",
         "tags": [
-          "기존 유지"
+          "최신 핵심"
         ],
-        "description": "PENDING·기한·종류 검사",
+        "description": "초대받은 개발자만 유효 대기 초대 거절. 계약 협의 공간 생성 없음.",
         "x-requirements": [
-          "FR-25",
-          "FR-28"
+          "FR-25"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DIRECT_INVITATION_12",
         "security": [
           {
             "SessionCookie": [],
@@ -4065,8 +4064,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]{0,18}$"
             }
           },
           {
@@ -4075,47 +4073,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "description": "same actor+operation+key/body returns stored result; changed body=409"
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
           }
         ],
         "responses": {
-          "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ResourceView"
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
           "400": {
             "description": "VALIDATION_FAILED",
             "content": {
@@ -4157,7 +4119,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "description": "STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4177,7 +4139,10 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4186,13 +4151,45 @@
               }
             }
           },
-          "503": {
-            "description": "AI_UNAVAILABLE",
+          "200": {
+            "description": "처리 완료",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DirectInvitationView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectInvitationDecision"
               }
             }
           }
@@ -4201,19 +4198,18 @@
     },
     "/api/v1/invitations/{invitationId}/cancel": {
       "post": {
-        "operationId": "post_api_v1_invitations_invitationId_cancel",
-        "summary": "요청 취소",
+        "operationId": "post__api_v1_invitations_invitationId_cancel",
+        "summary": "보낸 직접 초대 취소",
         "tags": [
-          "기존 유지"
+          "최신 핵심"
         ],
-        "description": "PENDING, 지원 제출/초대수락 전",
+        "description": "발신 의뢰자만 유효 대기 초대 취소. 이미 수락한 초대 취소로 계약 공간을 지우지 않음.",
         "x-requirements": [
-          "FR-25",
-          "FR-28"
+          "FR-25"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DIRECT_INVITATION_12",
         "security": [
           {
             "SessionCookie": [],
@@ -4227,8 +4223,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]{0,18}$"
             }
           },
           {
@@ -4237,47 +4232,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "description": "same actor+operation+key/body returns stored result; changed body=409"
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
           }
         ],
         "responses": {
-          "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ResourceView"
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
           "400": {
             "description": "VALIDATION_FAILED",
             "content": {
@@ -4319,7 +4278,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "description": "STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4339,7 +4298,10 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4348,13 +4310,45 @@
               }
             }
           },
-          "503": {
-            "description": "AI_UNAVAILABLE",
+          "200": {
+            "description": "처리 완료",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DirectInvitationView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectInvitationDecision"
               }
             }
           }
@@ -4363,18 +4357,18 @@
     },
     "/api/v1/drafts/{draftId}/direct-invitations": {
       "post": {
-        "operationId": "post_api_v1_drafts_draftId_direct_invitations",
-        "summary": "직접 상대 초대",
+        "operationId": "post__api_v1_drafts_draftId_direct-invitations",
+        "summary": "아는 개발자에게 의뢰 초안 직접 초대",
         "tags": [
-          "기존 유지"
+          "최신 핵심"
         ],
-        "description": "자기초대 금지; 대상ID 고정; 공개 모집과 충돌 금지",
+        "description": "의뢰자 본인. 정확한 개발자 로그인 ID·현재 초안 버전/해시. 기본48시간·미래 기한 직접 지정 가능. 비공개 프로필/AI 추천 동의 없이도 일반 회원끼리 초대 가능. 의뢰당 대기 초대1개. 공개 공고·지원서 생성 없음.",
         "x-requirements": [
           "FR-25"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DIRECT_INVITATION_12",
         "security": [
           {
             "SessionCookie": [],
@@ -4388,8 +4382,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]{0,18}$"
             }
           },
           {
@@ -4398,47 +4391,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "description": "same actor+operation+key/body returns stored result; changed body=409"
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
           }
         ],
         "responses": {
-          "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ResourceView"
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
           "400": {
             "description": "VALIDATION_FAILED",
             "content": {
@@ -4480,7 +4437,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "description": "STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4500,7 +4457,10 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4509,12 +4469,34 @@
               }
             }
           },
-          "503": {
-            "description": "AI_UNAVAILABLE",
+          "201": {
+            "description": "처리 완료",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DirectInvitationView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -4525,7 +4507,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LegacyInput22"
+                "$ref": "#/components/schemas/DirectInvitationInput"
               }
             }
           }
@@ -4534,18 +4516,18 @@
     },
     "/api/v1/invitations/{invitationId}/accept": {
       "post": {
-        "operationId": "post_api_v1_invitations_invitationId_accept",
-        "summary": "직접 초대 수락",
+        "operationId": "post__api_v1_invitations_invitationId_accept",
+        "summary": "직접 초대 수락·계약 협의 시작",
         "tags": [
-          "기존 유지"
+          "최신 핵심"
         ],
-        "description": "DIRECT·PENDING·기한·양측 ACTIVE; 공동 공간 원자 생성",
+        "description": "초대받은 개발자·최신 유효 초안과 초대 원문 해시·미래 기한 확인. 작업 공간 NEGOTIATING/epoch1·양측 역할 생성. 원본 초안 잠금. 수락은 계약 확정이 아니며 공고·지원서·선정 요청을 만들지 않음.",
         "x-requirements": [
           "FR-25"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DIRECT_INVITATION_12",
         "security": [
           {
             "SessionCookie": [],
@@ -4559,8 +4541,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]{0,18}$"
             }
           },
           {
@@ -4569,47 +4550,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "description": "same actor+operation+key/body returns stored result; changed body=409"
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
           }
         ],
         "responses": {
-          "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ResourceView"
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
           "400": {
             "description": "VALIDATION_FAILED",
             "content": {
@@ -4651,7 +4596,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "description": "STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4671,7 +4616,10 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -4680,13 +4628,45 @@
               }
             }
           },
-          "503": {
-            "description": "AI_UNAVAILABLE",
+          "200": {
+            "description": "처리 완료",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DirectInvitationView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
                 }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectInvitationDecision"
               }
             }
           }
@@ -12524,60 +12504,56 @@
     },
     "/api/v1/members/me/invitations": {
       "get": {
-        "operationId": "get_api_v1_members_me_invitations",
-        "summary": "받고 보낸 초대/지원 요청",
+        "operationId": "get__api_v1_members_me_invitations",
+        "summary": "내 직접 초대 보낸함·받은함",
         "tags": [
-          "기존 유지"
+          "최신 핵심"
         ],
-        "description": "수락 전 최소 DTO",
+        "description": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
         "x-requirements": [
-          "FR-25",
-          "FR-28"
+          "FR-25"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DIRECT_INVITATION_12",
         "security": [
           {
             "SessionCookie": []
           }
         ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ResourceView"
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
+        "parameters": [
+          {
+            "name": "box",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SENT",
+                "RECEIVED"
+              ],
+              "default": "RECEIVED"
             }
           },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
           "400": {
             "description": "VALIDATION_FAILED",
             "content": {
@@ -12619,7 +12595,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "description": "STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -12639,7 +12615,10 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -12648,12 +12627,34 @@
               }
             }
           },
-          "503": {
-            "description": "AI_UNAVAILABLE",
+          "200": {
+            "description": "처리 완료",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DirectInvitationPage"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -12799,19 +12800,18 @@
     },
     "/api/v1/invitations/{invitationId}": {
       "get": {
-        "operationId": "get_api_v1_invitations_invitationId",
-        "summary": "초대 응답 상세",
+        "operationId": "get__api_v1_invitations_invitationId",
+        "summary": "직접 초대와 원문 확인",
         "tags": [
-          "기존 유지"
+          "최신 핵심"
         ],
-        "description": "DIRECT 미수락은 제목/초대자/역할만",
+        "description": "초대 발신자·수신자만. 초대 당시 전체 의뢰·해시·기한·현재 유효 여부·수락 후 작업 공간 ID. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
         "x-requirements": [
-          "FR-25",
-          "FR-28"
+          "FR-25"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DIRECT_INVITATION_12",
         "security": [
           {
             "SessionCookie": []
@@ -12824,46 +12824,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]{0,18}$"
             }
           }
         ],
         "responses": {
-          "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ResourceView"
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
           "400": {
             "description": "VALIDATION_FAILED",
             "content": {
@@ -12905,7 +12870,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "description": "STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -12925,7 +12890,10 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -12934,12 +12902,34 @@
               }
             }
           },
-          "503": {
-            "description": "AI_UNAVAILABLE",
+          "200": {
+            "description": "처리 완료",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DirectInvitationView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -23704,6 +23694,165 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/direct-contract-draft": {
+      "put": {
+        "operationId": "put__api_v1_workspaces_workspaceId_direct-contract-draft",
+        "summary": "직접 초대 계약 초안 저장·조건 편집",
+        "tags": [
+          "최신 핵심"
+        ],
+        "description": "직접 초대 계약의 의뢰자만. 초대 원문의 모든 항목을 고유 draftItemId로 포함/제외/미정 정리. 명시적 제안 금액·기간 전체 교체, 금액 누적 없음. 편집 시 기존 검수·지급 세부 조건 재보완 필요. 제출 후 변경은 기존 copy API로 새 초안 작성·이전 동의 무효. 양측 동일 계약본 동의 후 기존 변경/납품/검수/정산/완료 API 사용.",
+        "x-requirements": [
+          "FR-25"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_DIRECT_INVITATION_12",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / AI_ALREADY_RUNNING / NO_ELIGIBLE_CANDIDATES / INVITATION_NOT_PENDING / INVITATION_ALREADY_PENDING / APPLICATION_EXISTS / DEVELOPER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED"
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ContractDraftView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectContractSave"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -29807,16 +29956,37 @@
         "type": "object",
         "properties": {
           "expectedApplicationVersion": {
-            "type": "integer",
-            "minimum": 0
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "postingRevisionId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "applicationRevisionId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "expectedEpoch": {
             "type": "integer",
@@ -29824,12 +29994,10 @@
           }
         },
         "required": [
-          "expectedApplicationVersion",
-          "postingRevisionId",
-          "applicationRevisionId",
           "expectedEpoch"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "공고·지원서 경로는 기존 expectedApplicationVersion/postingRevisionId/applicationRevisionId가 모두 필수. 직접 초대 경로는 세 필드를 생략하고 expectedEpoch로 잠금 검사. 초대 원문은 수락 시 고정됩니다. ContractDraftCreate는 직접 초대에서 복사 용도만 허용하고 첫 저장은 direct-contract-draft 사용."
       },
       "ContractConditionSelection": {
         "type": "object",
@@ -29871,8 +30039,15 @@
             "pattern": "^[1-9][0-9]{0,18}$"
           },
           "postingItemId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "type": "string",
@@ -29892,12 +30067,15 @@
             ]
           },
           "originalAnswerState": {
+            "type": "string",
             "enum": [
               "INCLUDED",
               "EXCLUDED",
               "DISCUSS",
-              "UNANSWERED"
-            ]
+              "UNANSWERED",
+              ""
+            ],
+            "description": "직접 초대는 공개 지원서 답변이 없으므로 빈 문자열. terms.basisFormat으로 직접 초대 여부를 판단하고 원본 지원서 상태 표시는 생략합니다."
           },
           "threadId": {
             "anyOf": [
@@ -29973,12 +30151,26 @@
             "minimum": 0
           },
           "postingRevisionId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "applicationRevisionId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "applicationVersion": {
             "type": "integer",
@@ -30094,16 +30286,37 @@
             "minimum": 0
           },
           "expectedApplicationVersion": {
-            "type": "integer",
-            "minimum": 0
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "postingRevisionId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "applicationRevisionId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "taxType": {
             "type": "string",
@@ -30208,9 +30421,6 @@
         "required": [
           "expectedDraftVersion",
           "expectedEpoch",
-          "expectedApplicationVersion",
-          "postingRevisionId",
-          "applicationRevisionId",
           "taxType",
           "startMode",
           "reviewDays",
@@ -30223,7 +30433,8 @@
           "cancellationClause",
           "criteria"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "공고·지원서 경로는 기존 expectedApplicationVersion/postingRevisionId/applicationRevisionId가 모두 필수. 직접 초대 경로는 세 필드를 생략하고 expectedEpoch로 잠금 검사. 초대 원문은 수락 시 고정됩니다. ContractDraftCreate는 직접 초대에서 복사 용도만 허용하고 첫 저장은 direct-contract-draft 사용."
       },
       "AgreementProposalCreate": {
         "type": "object",
@@ -33112,6 +33323,245 @@
           "sourceInvitationId",
           "items",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "DirectInvitationInput": {
+        "type": "object",
+        "properties": {
+          "developerLoginId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedDraftVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scopeHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "developerLoginId",
+          "expectedDraftVersion",
+          "scopeHash"
+        ],
+        "additionalProperties": false
+      },
+      "DirectInvitationDecision": {
+        "type": "object",
+        "properties": {
+          "snapshotHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "snapshotHash"
+        ],
+        "additionalProperties": false
+      },
+      "DirectInvitationView": {
+        "type": "object",
+        "properties": {
+          "invitationId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "kind": {
+            "const": "DIRECT"
+          },
+          "senderId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "recipientId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "draftId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "draftVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "DECLINED",
+              "CANCELED",
+              "EXPIRED"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshotHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "basisCurrent": {
+            "type": "boolean"
+          },
+          "workspaceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stateEpoch": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draftSnapshot": {
+            "$ref": "#/components/schemas/DraftView"
+          }
+        },
+        "required": [
+          "invitationId",
+          "kind",
+          "senderId",
+          "recipientId",
+          "draftId",
+          "draftVersion",
+          "status",
+          "expiresAt",
+          "snapshotHash",
+          "basisCurrent",
+          "workspaceId",
+          "stateEpoch",
+          "draftSnapshot"
+        ],
+        "additionalProperties": false
+      },
+      "DirectInvitationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectInvitationView"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "DirectContractItem": {
+        "type": "object",
+        "properties": {
+          "draftItemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "scopeType": {
+            "type": "string",
+            "enum": [
+              "INCLUDED",
+              "EXCLUDED",
+              "DEFERRED"
+            ]
+          }
+        },
+        "required": [
+          "draftItemId",
+          "text",
+          "scopeType"
+        ],
+        "additionalProperties": false
+      },
+      "DirectContractSave": {
+        "type": "object",
+        "properties": {
+          "expectedEpoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expectedDraftVersion": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amountWon": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999999999
+          },
+          "durationDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 36500
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/DirectContractItem"
+            }
+          }
+        },
+        "required": [
+          "expectedEpoch",
+          "amountWon",
+          "durationDays",
+          "items"
         ],
         "additionalProperties": false
       }

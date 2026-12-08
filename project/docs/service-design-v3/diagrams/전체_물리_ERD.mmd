@@ -906,3 +906,6 @@ erDiagram
  members ||--o{ idempotency_keys : "actor_id"
  members ||--o{ request_quotas : "member_id"
  deliveries |o--o{ ai_runs : "workspace_id,base_revision_id,delivery_id"
+
+  invitations ||--o| direct_invitation_bases : immutable_scope
+  invitations ||--o| workspaces : direct_acceptance

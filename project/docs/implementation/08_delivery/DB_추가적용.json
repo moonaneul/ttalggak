@@ -1,5 +1,5 @@
 {
-  "status": "APPLIED",
+  "status": "ALREADY_APPLIED",
   "database": "ddalkkak_dev_v3",
   "tables": 62,
   "added_columns": 3,

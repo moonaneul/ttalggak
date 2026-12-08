@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 152,
+  "total": 153,
   "endpoints": [
     {
       "method": "POST",
@@ -517,15 +517,14 @@
     {
       "method": "POST",
       "path": "/api/v1/invitations/{invitationId}/decline",
-      "summary": "지원 요청/직접 초대 거절",
+      "summary": "직접 초대 거절",
       "actor": "수신자",
-      "preconditions": "PENDING·기한·종류 검사",
-      "request": {},
+      "preconditions": "초대받은 개발자만 유효 대기 초대 거절. 계약 협의 공간 생성 없음.",
+      "request": {
+        "schema": "DirectInvitationDecision"
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DirectInvitationView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -538,20 +537,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
     },
     {
       "method": "POST",
       "path": "/api/v1/invitations/{invitationId}/cancel",
-      "summary": "요청 취소",
+      "summary": "보낸 직접 초대 취소",
       "actor": "발신자",
-      "preconditions": "PENDING, 지원 제출/초대수락 전",
-      "request": {},
+      "preconditions": "발신 의뢰자만 유효 대기 초대 취소. 이미 수락한 초대 취소로 계약 공간을 지우지 않음.",
+      "request": {
+        "schema": "DirectInvitationDecision"
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DirectInvitationView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -564,24 +562,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
     },
     {
       "method": "POST",
       "path": "/api/v1/drafts/{draftId}/direct-invitations",
-      "summary": "직접 상대 초대",
+      "summary": "아는 개발자에게 의뢰 초안 직접 초대",
       "actor": "초안 작성자",
-      "preconditions": "자기초대 금지; 대상ID 고정; 공개 모집과 충돌 금지",
+      "preconditions": "의뢰자 본인. 정확한 개발자 로그인 ID·현재 초안 버전/해시. 기본48시간·미래 기한 직접 지정 가능. 비공개 프로필/AI 추천 동의 없이도 일반 회원끼리 초대 가능. 의뢰당 대기 초대1개. 공개 공고·지원서 생성 없음.",
       "request": {
-        "recipientNickname": "",
-        "senderSide": "CLIENT",
-        "entryMode": "REGISTER_EXISTING"
+        "schema": "DirectInvitationInput"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DirectInvitationView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -593,20 +586,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
     },
     {
       "method": "POST",
       "path": "/api/v1/invitations/{invitationId}/accept",
-      "summary": "직접 초대 수락",
+      "summary": "직접 초대 수락·계약 협의 시작",
       "actor": "지정 수신자",
-      "preconditions": "DIRECT·PENDING·기한·양측 ACTIVE; 공동 공간 원자 생성",
-      "request": {},
+      "preconditions": "초대받은 개발자·최신 유효 초안과 초대 원문 해시·미래 기한 확인. 작업 공간 NEGOTIATING/epoch1·양측 역할 생성. 원본 초안 잠금. 수락은 계약 확정이 아니며 공고·지원서·선정 요청을 만들지 않음.",
+      "request": {
+        "schema": "DirectInvitationDecision"
+      },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DirectInvitationView"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -618,7 +610,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
     },
     {
       "method": "POST",
@@ -1781,17 +1773,16 @@
     {
       "method": "GET",
       "path": "/api/v1/members/me/invitations",
-      "summary": "받고 보낸 초대/지원 요청",
+      "summary": "내 직접 초대 보낸함·받은함",
       "actor": "본인",
-      "preconditions": "수락 전 최소 DTO",
-      "request": {},
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+      "preconditions": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
+      "request": {
+        "schema": null
       },
-      "transaction": false,
+      "response": {
+        "schema": "DirectInvitationPage"
+      },
+      "transaction": true,
       "idempotency_required": false,
       "requirements": [
         "FR-25",
@@ -1802,7 +1793,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
     },
     {
       "method": "GET",
@@ -1831,17 +1822,16 @@
     {
       "method": "GET",
       "path": "/api/v1/invitations/{invitationId}",
-      "summary": "초대 응답 상세",
+      "summary": "직접 초대와 원문 확인",
       "actor": "발신자/수신자",
-      "preconditions": "DIRECT 미수락은 제목/초대자/역할만",
-      "request": {},
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+      "preconditions": "초대 발신자·수신자만. 초대 당시 전체 의뢰·해시·기한·현재 유효 여부·수락 후 작업 공간 ID. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
+      "request": {
+        "schema": null
       },
-      "transaction": false,
+      "response": {
+        "schema": "DirectInvitationView"
+      },
+      "transaction": true,
       "idempotency_required": false,
       "requirements": [
         "FR-25",
@@ -1852,7 +1842,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
     },
     {
       "method": "GET",
@@ -3300,6 +3290,21 @@
       },
       "implementation_status": "IMPLEMENTED_LIFECYCLE_11",
       "idempotency_required": false,
+      "transaction": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/workspaces/{workspaceId}/direct-contract-draft",
+      "summary": "직접 초대 계약 초안 저장·조건 편집",
+      "preconditions": "직접 초대 계약의 의뢰자만. 초대 원문의 모든 항목을 고유 draftItemId로 포함/제외/미정 정리. 명시적 제안 금액·기간 전체 교체, 금액 누적 없음. 편집 시 기존 검수·지급 세부 조건 재보완 필요. 제출 후 변경은 기존 copy API로 새 초안 작성·이전 동의 무효. 양측 동일 계약본 동의 후 기존 변경/납품/검수/정산/완료 API 사용.",
+      "request": {
+        "schema": "DirectContractSave"
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      },
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12",
+      "idempotency_required": true,
       "transaction": true
     }
   ]

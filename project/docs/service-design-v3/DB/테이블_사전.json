@@ -1,8 +1,8 @@
 {
   "version": "v3",
   "base_tables": 46,
-  "new_tables": 16,
-  "total_tables": 62,
+  "new_tables": 17,
+  "total_tables": 63,
   "tables": [
     {
       "table": "members",
@@ -4244,12 +4244,52 @@
           "generated_expression": ""
         }
       ]
+    },
+    {
+      "table": "direct_invitation_bases",
+      "new_in_v3": true,
+      "description": "직접 초대 당시 의뢰 원문·버전·전체 해시. 수락 후 계약 협의의 불변 출처.",
+      "columns": [
+        {
+          "name": "invitation_id",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "draft_version",
+          "type": "bigint",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_json",
+          "type": "json",
+          "nullable": false,
+          "generated_expression": ""
+        },
+        {
+          "name": "snapshot_hash",
+          "type": "char(64)",
+          "nullable": false,
+          "generated_expression": ""
+        }
+      ]
     }
   ],
   "additive_migrations": [
     "04_matching_delta.sql",
     "05_review_delta.sql",
-    "06_change_delta.sql"
+    "06_change_delta.sql",
+    "07_delivery_delta.sql",
+    "08_direct_invitation_delta.sql"
   ],
-  "delivery_migration": "07_delivery_delta.sql: exact correction observation FK, inspection AI binding, submitted hash immutable; 62 tables unchanged"
+  "delivery_migration": "07_delivery_delta.sql: exact correction observation FK, inspection AI binding, submitted hash immutable; 62 tables unchanged",
+  "direct_invitation_migration": {
+    "file": "08_direct_invitation_delta.sql",
+    "new_tables": [
+      "direct_invitation_bases"
+    ],
+    "immutable_update_delete_triggers": 2
+  }
 }

@@ -4,7 +4,13 @@ import com.ssafy.scope.auth.*;import com.ssafy.scope.common.*;import com.ssafy.s
 import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Service;
 @Service @Profile("db")
 public class ReviewAccess {
-    public record Basis(Member actor,MatchingMapper.Posting posting,ReviewMapper.Head head,MatchingDtos.Application application) {}
+    public record Direct(long invitationId,long clientId,long developerId,long draftVersion,String snapshotHash,String snapshotJson,java.time.LocalDateTime dbNow) {}
+    public record Basis(Member actor,MatchingMapper.Posting posting,ReviewMapper.Head head,MatchingDtos.Application application,Direct direct) {
+      public Basis(Member a,MatchingMapper.Posting p,ReviewMapper.Head h,MatchingDtos.Application x){this(a,p,h,x,null);}
+      public long clientId(){return direct==null?posting.ownerId():direct.clientId();}
+      public long developerId(){return direct==null?head.applicantId():direct.developerId();}
+      public java.time.LocalDateTime dbNow(){return direct==null?posting.dbNow():direct.dbNow();}
+    }
     private final MatchingAccess access;private final MatchingMapper matching;private final ReviewMapper rows;private final MemberMapper members;private final MatchingService applications;
     public ReviewAccess(MatchingAccess access,MatchingMapper matching,ReviewMapper rows,MemberMapper members,MatchingService applications){this.access=access;this.matching=matching;this.rows=rows;this.members=members;this.applications=applications;}
     public Basis authorize(long id,boolean ownerOnly,boolean write){var actor=access.actor(write);var b=load(id,actor);if(b==null||(actor.id()!=b.posting().ownerId()&&actor.id()!=b.head().applicantId())||(ownerOnly&&actor.id()!=b.posting().ownerId()))throw ApiException.hidden();return b;}
