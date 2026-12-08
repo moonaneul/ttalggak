@@ -3582,7 +3582,7 @@
         "tags": [
           "구현 완료 · AI 상담"
         ],
-        "description": "CONSULT/RECOMMEND/COMPARE/CHANGE 작업 지원. CHANGE 결과는 같은 작업 공간 당사자 조회, 동의 철회는 요청한 사장님만. 현재 계약·요청·epoch·동의 재검사. 유효 성공 결과만 반환. REVIEW_GUIDE 지원: 당사자 조회·요청 사장님만 동의 철회. 최신 계약·납품·검수/증빙 버전과 동의 재검사. REVIEW_GUIDE 지원: 당사자 조회·요청 사장님만 동의 철회. 최신 계약·납품·검수/증빙 버전과 동의 재검사.",
+        "description": "CONSULT/RECOMMEND/COMPARE/CHANGE/REVIEW_GUIDE 지원. 작업의 권한 있는 당사자가 조회하고, 동의 철회는 요청자만 가능. 현재 초안/공고/지원서/계약/납품/검수·증빙 기준과 동의를 작업별로 재검사해 유효한 성공 결과만 반환.",
         "x-requirements": [
           "FR-03"
         ],
@@ -12936,7 +12936,7 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역.",
+        "description": "계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역. 정상 프로젝트 완료 후에도 최종 납품은 현재 기준으로 조회. 완료 후 변경은 차단.",
         "x-requirements": [
           "FR-16"
         ],
@@ -18285,7 +18285,7 @@
         "tags": [
           "구현 완료 · AI 상담"
         ],
-        "description": "CONSULT/RECOMMEND/COMPARE/CHANGE 작업 지원. CHANGE 결과는 같은 작업 공간 당사자 조회, 동의 철회는 요청한 사장님만. 현재 계약·요청·epoch·동의 재검사. 유효 성공 결과만 반환. REVIEW_GUIDE 지원: 당사자 조회·요청 사장님만 동의 철회. 최신 계약·납품·검수/증빙 버전과 동의 재검사. REVIEW_GUIDE 지원: 당사자 조회·요청 사장님만 동의 철회. 최신 계약·납품·검수/증빙 버전과 동의 재검사.",
+        "description": "CONSULT/RECOMMEND/COMPARE/CHANGE/REVIEW_GUIDE 지원. 작업의 권한 있는 당사자가 조회하고, 동의 철회는 요청자만 가능. 현재 초안/공고/지원서/계약/납품/검수·증빙 기준과 동의를 작업별로 재검사해 유효한 성공 결과만 반환.",
         "x-requirements": [
           "FR-03"
         ],
@@ -21848,7 +21848,7 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록.",
+        "description": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음.",
         "x-requirements": [
           "FR-18"
         ],

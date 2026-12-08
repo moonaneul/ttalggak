@@ -1,17 +1,17 @@
 딸깍 DB·API·AI 연동 최신 설계 v3 / 2026-12-08
 
-문하늘: DB/DB설계서.html → API/openapi.json → ../implementation/09_settlement/API_사용법.txt
+문하늘: DB/DB설계서.html → API/openapi.json → ../implementation/10_integration/검증_사용법.txt
 신수빈: integration/Java_AI_연동규격.html → contracts/v3 공유 모델
 
-현재 Java09 외부 지급 기록·수령 확인·정산·프로젝트 완료까지 구현했습니다.
+현재 Java10 로그인부터 프로젝트 완료까지 전체 백엔드 흐름을 통합 검증했습니다.
 로그인·프로필 → 초안·AI 상담 → 공고·매칭·지원 → 조건 협의·계약 확정
  → 추가 요청·변경 합의 → 최종 계약 납품·검수로 이어집니다.
-API 명세의 IMPLEMENTED 상태와 설계 상태를 구분합니다. 전체150개 명세 경로 중 이번 정산·완료8개를 구현했습니다. 구 설계의 중복 경로는 API_구경로_대체표.json에 정리했습니다.
+API 명세의 IMPLEMENTED 상태와 설계 상태를 구분합니다. 전체150개 명세 경로의 구현 상태를 구분하고, 같은 프로젝트 정상150건·차단10건을 이어서 검증했습니다. 구 설계의 중복 경로는 API_구경로_대체표.json에 정리했습니다.
 3가지 매칭 경로를 설계에 유지합니다. 직접 초안 초대·계약 경로는 후속 구현입니다.
 실제 모델 연결은 신수빈 담당입니다. AI 성공 응답·fixture는 별도 합성 검증 자료입니다.
 공유 java-ai-handoff-v3.0.0 파일41개는 이전 기능 브랜치와 동일합니다.
 
-Java212개 통과·구형 고정 검사1개 제외. 기존 회귀+정산 환경 보완 후 독립 재검증 결과입니다. REVIEW_GUIDE 요청/응답2쌍과 완료 해시·이력을 검증합니다.
+Java214개 전체 회귀 통과·구형 고정 검사1개 제외. 5종 AI 요청/응답7쌍을 같은 프로젝트로 검증했습니다. 과거 검수 기한·완료 후 최종 납품 표시를 보완했습니다.
 실행: python3 scripts/dev.py java-v3 / 별도 ddalkkak_dev_v3 62테이블
 원본 scope_dev 41테이블 행 수 보존. 이번 검증용 계정은 합성·탈퇴, 이력 보존.
 빈 DB:01_schema_mysql84.sql →03_immutability.sql →04_matching_delta.sql
@@ -22,5 +22,10 @@ Java212개 통과·구형 고정 검사1개 제외. 기존 회귀+정산 환경 
 검수 완료 REVIEW_ACCEPTED → 정산 OPEN/COMPLETE → 프로젝트 CLOSED_NORMAL로 이어집니다.
 완료 조회에서 최종 계약·계약 변경·수정/재검수·지급/수령 기록을 불변 요약으로 제공합니다.
 이번 추가 DDL 없음. 기존 settlements/payment_records/payment_receipt_events/completion_snapshots를 사용합니다.
-상세: ../implementation/09_settlement/API_사용법.txt
+상세: ../implementation/10_integration/검증_사용법.txt
 수정·재납품에 추가 비용이 자동 붙지 않으며, 실제 송금·에스크로는 후속 범위입니다.
+
+통합 재현: ai-service/.venv/bin/python scripts/check_backend_flow.py
+전체 회귀: python3 scripts/check_backend_regression.py
+AI·완료 기준: ai-service/.venv/bin/python scripts/check_backend_contract.py
+성공 AI는 합성 규격 검증 서버입니다. 실제 모델 연결 후 품질·화면 통합을 추가 확인합니다.

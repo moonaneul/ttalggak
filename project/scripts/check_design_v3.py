@@ -10,6 +10,8 @@ for side in ['request','response']:
  for task in ['CONSULT','RECOMMEND','COMPARE','CHANGE','REVIEW_GUIDE']:v.validate(load(C/'examples'/f'{task}_{side}.json'))
 for row in load(O/'API/API_요청예시.json'):
  schema={'$ref':'#/components/schemas/'+row['body_schema'],'components':spec['components']};Draft202012Validator(schema).validate(row['body'])
+completion=R/'docs/implementation/10_integration/합성_연동검증/completion.json'
+if completion.exists():Draft202012Validator({'$ref':'#/components/schemas/ProjectCompletionView','components':spec['components']}).validate(load(completion))
 trace=load(O/'요구사항_DB_API_추적표.json');tables={t['table'] for t in load(O/'DB/테이블_사전.json')['tables']};reqids={r['id'] for r in load(R/'docs/planning-v2/requirements/요구사항명세서.json')['requirements']};ids=set()
 assert {r['requirement_id'] for r in trace}==reqids
 for x in trace:assert set(x['tables'])<=tables,(x['requirement_id'],set(x['tables'])-tables)
@@ -24,5 +26,5 @@ for p in O.rglob('*.html'):
 assert not missing,missing
 lock=load(C/'contract-lock.json')
 for path,sha in lock['sha256'].items():assert hashlib.sha256((C/path).read_bytes()).hexdigest()==sha
-report={'status':'PASS','openapi_validator':'openapi-spec-validator 0.7.2','openapi_version':spec['openapi'],'operations':len(ids),'json_schema_validator':'jsonschema Draft202012Validator','ai_examples':10,'java_api_examples':len(load(O/'API/API_요청예시.json')),'requirements_traced':len(trace),'table_references_valid':True,'local_html_links_valid':True,'contract_lock_valid':True}
+report={'status':'PASS','openapi_validator':'openapi-spec-validator 0.7.2','openapi_version':spec['openapi'],'operations':len(ids),'json_schema_validator':'jsonschema Draft202012Validator','ai_examples':10,'java_api_examples':len(load(O/'API/API_요청예시.json')),'requirements_traced':len(trace),'table_references_valid':True,'local_html_links_valid':True,'synthetic_completion_response_validated':completion.exists(),'contract_lock_valid':True}
 (O/'verification/spec_trace_links.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(report)

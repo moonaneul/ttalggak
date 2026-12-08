@@ -35,12 +35,12 @@ s['ReviewGuideView']=obj({'inspectionId':ident,'deliveryId':ident,'inspectionVer
 routes=[
 ('post','/workspaces/{workspaceId}/deliveries','개발자 납품 초안','DeliveryCreate','DeliveryView','201','개발 진행 중·현재 확정 계약/epoch. 전체 검수 기준 자체 확인과 증빙 링크 필수. 재납품은 이전 수정 요청 전체를 연결. 자체 확인은 사장님 검수 결과를 대신하지 않음.'),
 ('get','/workspaces/{workspaceId}/deliveries','납품 이력',None,'DeliveryPage','200','당사자만·cursor·limit1~50.'),
-('get','/deliveries/{deliveryId}','납품 상세',None,'DeliveryView','200','계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역.'),
+('get','/deliveries/{deliveryId}','납품 상세',None,'DeliveryView','200','계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역. 정상 프로젝트 완료 후에도 최종 납품은 현재 기준으로 조회. 완료 후 변경은 차단.'),
 ('post','/deliveries/{deliveryId}/submit','납품본 제출','DeliveryProof','DeliveryView','200','개발자·최신 초안·계약/epoch/해시 검사. 제출 후 본문·증빙·자체 확인 불변. 최신 납품 기준선 갱신.'),
 ('post','/deliveries/{deliveryId}/request-review','검수 요청','DeliveryProof','InspectionView','201','개발자·현재 제출본만 검수 시작. 계약 검수/재검수 기간 적용. 기한 경과 자동 승인 없음.'),
 ('post','/deliveries/{deliveryId}/access-confirmation','사장님 접근 확인','DeliveryProof','DeliveryView','200','사장님이 테스트 사이트 접근을 확인. ACCESS_CONFIRMED 계약에서만 이 시각부터 검수 기한 계산.'),
 ('get','/inspections/{inspectionId}','검수 화면 데이터',None,'InspectionView','200','항목별 계약 확인 방법·예상 결과·개발자 증빙·사장님 결과·수정 요청 연결. 이전 검수는 이력으로 조회.'),
-('get','/workspaces/{workspaceId}/inspections','검수·재검수 이력',None,'InspectionPage','200','당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록.'),
+('get','/workspaces/{workspaceId}/inspections','검수·재검수 이력',None,'InspectionPage','200','당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음.'),
 ('post','/inspections/{inspectionId}/observations','사장님 결과 기록','InspectionRecord','InspectionView','200','현재 OPEN 검수/버전/epoch. 미확인·정상·문제·확인 어려움·증빙 대기·재확인 선택. 미확인 외 실제 확인 내용 필수. 결과는 순서별 추가 저장.'),
 ('post','/inspections/{inspectionId}/changes-request','수정 요청','InspectionCorrectionRequest','InspectionView','200','사장님·현재 FAIL/RECHECK 항목 전체 선택. 원계약 항목·문제·관찰 순번 고정. 추가 비용0. 개발 진행으로 전환해 수정 후 새 납품·재검수.'),
 ('post','/inspections/{inspectionId}/accept','검수 완료','InspectionAccept','InspectionView','200','사장님·현재 계약/납품/버전. 필수 항목 모두PASS·전체FAIL/RECHECK 없음. 명시적 확인 후 REVIEW_ACCEPTED. 정산·프로젝트 완료는 다음09.'),
@@ -62,7 +62,7 @@ for method,short,title,inp,out,status,desc in routes:
  x['responses']={k:v for k,v in base['responses'].items() if k not in ['200','201','202']};x['responses'][status]={'description':'처리 완료','content':{'application/json':{'schema':obj({'data':ref(out),'meta':obj({'requestId':{'type':'string'}})})}}}
  if status in ['201','202']:x['responses'][status]['headers']={'Location':{'schema':{'type':'string'}}}
  d['paths'].setdefault(path,{})[method]=x
-for path,method in [('/api/v1/ai-runs/{aiRunId}','get'),('/api/v1/ai-runs/{aiRunId}/consent','delete')]:d['paths'][path][method]['description']+=' REVIEW_GUIDE 지원: 당사자 조회·요청 사장님만 동의 철회. 최신 계약·납품·검수/증빙 버전과 동의 재검사.'
+for path,method in [('/api/v1/ai-runs/{aiRunId}','get'),('/api/v1/ai-runs/{aiRunId}/consent','delete')]:d['paths'][path][method]['description']='CONSULT/RECOMMEND/COMPARE/CHANGE/REVIEW_GUIDE 지원. 작업의 권한 있는 당사자가 조회하고, 동의 철회는 요청자만 가능. 현재 초안/공고/지원서/계약/납품/검수·증빙 기준과 동의를 작업별로 재검사해 유효한 성공 결과만 반환.'
 (A/'openapi.json').write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
 cat=json.loads((A/'API_목록과_권한.json').read_text())
 for method,path,title,inp,out,status,desc in routes:

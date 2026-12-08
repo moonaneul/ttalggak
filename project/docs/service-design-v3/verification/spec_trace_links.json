@@ -9,5 +9,6 @@
   "requirements_traced": 52,
   "table_references_valid": true,
   "local_html_links_valid": true,
+  "synthetic_completion_response_validated": true,
   "contract_lock_valid": true
 }

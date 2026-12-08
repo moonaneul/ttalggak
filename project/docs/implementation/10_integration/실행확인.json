@@ -1,0 +1,670 @@
+{
+  "status": "PASS",
+  "phase": "10",
+  "database": "ddalkkak_dev_v3",
+  "classification": "SYNTHETIC_RUNTIME_SMOKE",
+  "http_events": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/members/me/profile",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings/11/applications",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/applications/10/clarifications",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/clarifications/9/replies",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/clarifications/9",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10/clarifications",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings/11/selection-offers",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/selection-offers/8/accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/revisions",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/clarification-applications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/clarification-applications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/clarifications/9/replies",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/revisions/21",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/clarification-applications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/clarification-applications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/revisions/21",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/clarification-applications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/workspaces/8/revisions/21",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/proposals",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/19/submit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/clarifications/9/replies",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/proposals/19",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/revisions/21/copy",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/clarification-applications",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/10",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/workspaces/8/revisions/22",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/proposals",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/20/submit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/proposals/20",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/20/accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/work-requests",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/work-requests/12/analyses",
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/12",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/12",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/work-requests/12/change-drafts",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/21/submit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/proposals/21",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/21/accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/work-requests",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/work-requests/13/change-drafts",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/22/submit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/proposals/22",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/22/accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/deliveries",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/deliveries/7/submit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/deliveries/7/request-review",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/inspections/7/guides",
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/13",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/13",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/inspections/7/observations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/inspections/7/changes-request",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/deliveries",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/deliveries/8/submit",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/deliveries/8/request-review",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/inspections/8/observations",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/inspections/8/accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/inspections",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/inspections/8",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/settlement",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/settlements/2/payments",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/payment-records/2/receipt",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/settlements/2/complete",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/8/completion",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8/completion",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/8",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/inspections/7",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/deliveries/8",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/ai-runs/13/consent",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/ai-runs/12/consent",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/members/me/profile",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "real_model_configured": false,
+  "actual_model_calls": 0,
+  "ai_change_failure_visible": "MODEL_UNAVAILABLE",
+  "confirmed_amounts": [
+    3007000,
+    3207000,
+    3257000
+  ],
+  "confirmed_duration_days": [
+    23,
+    26,
+    28
+  ],
+  "confirmed_versions": [
+    1,
+    2,
+    3
+  ],
+  "each_change_uses_latest_confirmed_base": true,
+  "same_full_change_contract_dual_consent": true,
+  "original_contract_hash_preserved": true,
+  "synthetic_owner_id": 24,
+  "synthetic_developer_id": 25,
+  "synthetic_posting_id": 11,
+  "synthetic_workspace_id": 8,
+  "settlement_completion": {
+    "settlement_id": "2",
+    "payment_record_id": "2",
+    "completion_snapshot_hash": "ba462a96aeebebffcdf6358299e6ecdfd596b8fb3aa621bcb970ac2248782005",
+    "agreed_total_won": 3257000,
+    "received_total_won": 3257000,
+    "contract_history_count": 3,
+    "inspection_history_count": 2,
+    "same_summary_for_both_parties": true,
+    "actual_bank_transfers": 0
+  },
+  "delivery_review": {
+    "confirmed_revision_id": "24",
+    "contract_amount_before": 3257000,
+    "contract_amount_after": 3257000,
+    "inspection_ids": [
+      "7",
+      "8"
+    ],
+    "delivery_ids": [
+      "7",
+      "8"
+    ],
+    "same_final_contract_hash": true,
+    "redelivery_observations_reset": true,
+    "final_phase": "CLOSED_NORMAL",
+    "ai_guide_failure_visible": "MODEL_UNAVAILABLE"
+  },
+  "cleanup": "SYNTHETIC_ACCOUNTS_WITHDRAWN_WORKSPACE_MEMBERS_ARCHIVED_CONFIRMED_HISTORY_RETAINED",
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true,
+  "legacy_database_modified": false
+}

@@ -2032,7 +2032,7 @@
       "path": "/api/v1/deliveries/{deliveryId}",
       "summary": "납품 상세",
       "actor": "공동 참여자",
-      "preconditions": "계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역.",
+      "preconditions": "계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역. 정상 프로젝트 완료 후에도 최종 납품은 현재 기준으로 조회. 완료 후 변경은 차단.",
       "request": {
         "schema": null
       },
@@ -3142,7 +3142,7 @@
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/inspections",
       "summary": "검수·재검수 이력",
-      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록.",
+      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음.",
       "request": {
         "schema": null
       },

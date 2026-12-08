@@ -1,7 +1,7 @@
 {
-  "version": "implementation-9",
+  "version": "implementation-10",
   "date": "2026-12-08",
-  "completed_step": "09",
+  "completed_step": "10",
   "steps": [
     {
       "order": "01",
@@ -78,14 +78,14 @@
     {
       "order": "10",
       "title": "통합 시연·마무리",
-      "status": "예정",
-      "work": "정상·예외 흐름, 실제 수집/합성 자료 분리, 문서·발표 데이터 점검",
-      "acceptance": "사장님·개발자·제삼자·관리자, 동시 변경·오래된 AI 결과 검증",
+      "status": "백엔드 통합 검증 완료 · 실제 AI·화면 통합 대기",
+      "work": "로그인부터 완료까지 동일 프로젝트 HTTP 통합 ·5종 AI 규격·권한/오래된 결과·금액·계약/납품 이력 검증",
+      "acceptance": "전체 회귀214개·정상150건+차단10건·AI 요청/응답7쌍·맥 현재 서버 저장 확인. 과거 검수 기한과 완료 후 최종 납품 현재 표시 보완.",
       "owner": "함께"
     }
   ],
   "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
-  "next_step": "10",
+  "next_step": "PAIR_AI_MODEL_AND_FRONTEND_INTEGRATION",
   "collection_in_parallel": [
     "동의 받은 개인 프리랜서 프로필·작업 경험",
     "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
@@ -176,6 +176,16 @@
     "same_final_contract_delivery_and_inspection_basis": "COMPLETE",
     "schema_migration_required": false,
     "shared_ai_contract": "UNCHANGED_V3",
+    "bank_transfer_or_escrow": "FOLLOW_UP"
+  },
+  "phase_10": {
+    "single_project_full_http_flow": "VERIFIED_SYNTHETIC_AI",
+    "five_ai_tasks_shared_v3": "VERIFIED_7_REQUEST_RESPONSE_PAIRS",
+    "historical_inspection_deadline": "FIXED_PER_DELIVERY_CONTRACT_BASIS",
+    "completed_current_delivery_basis": "FIXED_READ_ONLY_CURRENT_BASIS",
+    "closed_project_write_guards": "PRESERVED",
+    "real_ai_model": "PEER_CONNECTION_PENDING",
+    "remaining_design_routes": "DIRECT_DRAFT_INVITE_CONTRACT_PENDING",
     "bank_transfer_or_escrow": "FOLLOW_UP"
   }
 }
