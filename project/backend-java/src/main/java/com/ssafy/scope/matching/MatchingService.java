@@ -34,15 +34,7 @@ public class MatchingService {
             if(input.invitationId()!=null){invitation=rows.lockInvitation(MatchingAccess.id(input.invitationId()));if(invitation==null||invitation.postingId()!=postingId||invitation.recipientId()!=developer.id())throw ApiException.hidden();pending(invitation,p);}
             else {rows.expirePosting(postingId);var previous=rows.pending(postingId,developer.id());if(previous!=null){rows.expireOne(previous.id());previous=rows.lockInvitation(previous.id());if(previous.status().equals("PENDING")){pending(previous,p);invitation=previous;}}}
             String route=invitation==null?"DIRECT_APPLICATION":invitation.aiRunId()==null?"DIRECT_INVITE":"AI_RECOMMENDATION_INVITE";
-            var posting=postings.get(postingId);var byId=new HashMap<String,PostingDtos.Item>();posting.items().forEach(i->byId.put(i.itemId(),i));var supplied=new HashMap<String,Answer>();
-            for(var answer:input.answers()){
-                if(!byId.containsKey(answer.itemId())||supplied.putIfAbsent(answer.itemId(),answer)!=null)throw MatchingAccess.invalid("현재 공고의 서로 다른 항목에 답변해 주세요.");
-                if(answer.state()==AnswerState.INCLUDED&&(answer.text()==null||answer.text().isBlank()))throw MatchingAccess.invalid("포함할 항목은 구현 내용을 적어 주세요.");
-                if(answer.state()==AnswerState.UNANSWERED&&answer.text()!=null)throw MatchingAccess.invalid("미답변 항목의 내용은 비워 주세요.");
-                if(answer.text()!=null&&answer.text().isBlank())throw MatchingAccess.invalid("답변을 작성하거나 null로 보내 주세요.");
-                if(byId.get(answer.itemId()).state()==com.ssafy.scope.draft.DraftDtos.State.EXCLUDED&&answer.state()==AnswerState.INCLUDED)throw MatchingAccess.invalid("공고에서 제외한 기능을 포함한다고 답변할 수 없습니다.");
-            }
-            var answers=posting.items().stream().map(i->supplied.getOrDefault(i.itemId(),new Answer(i.itemId(),AnswerState.UNANSWERED,null))).toList();
+            var answers=normalizeAnswers(postings.get(postingId),input.answers());
             var scope=new Scope(input.postingRevisionId(),input.workPlan(),input.additionalCosts(),answers);var profileSnapshot=json.valueToTree(profileService.mine());String invitationId=invitation==null?null:Long.toString(invitation.id());
             var frozen=new FrozenProposal(input.postingRevisionId(),Long.toString(developer.id()),invitationId,route,input.quoteAmountWon(),input.durationDays(),input.availableStartDate(),scope,profileSnapshot);
             rows.insertApplication(postingId,developer.id(),invitation==null?null:invitation.id(),route);long application=rows.lastId();
@@ -52,6 +44,17 @@ public class MatchingService {
             if(invitation!=null&&rows.respond(invitation.id(),invitation.rowVersion(),"APPLIED")!=1)throw staleInvitation();
             return application(rows.application(application));
         });
+    }
+    List<Answer> normalizeAnswers(PostingDtos.Detail posting,List<Answer> inputAnswers){
+        var byId=new HashMap<String,PostingDtos.Item>();posting.items().forEach(i->byId.put(i.itemId(),i));var supplied=new HashMap<String,Answer>();
+            for(var answer:inputAnswers){
+                if(!byId.containsKey(answer.itemId())||supplied.putIfAbsent(answer.itemId(),answer)!=null)throw MatchingAccess.invalid("현재 공고의 서로 다른 항목에 답변해 주세요.");
+                if(answer.state()==AnswerState.INCLUDED&&(answer.text()==null||answer.text().isBlank()))throw MatchingAccess.invalid("포함할 항목은 구현 내용을 적어 주세요.");
+                if(answer.state()==AnswerState.UNANSWERED&&answer.text()!=null)throw MatchingAccess.invalid("미답변 항목의 내용은 비워 주세요.");
+                if(answer.text()!=null&&answer.text().isBlank())throw MatchingAccess.invalid("답변을 작성하거나 null로 보내 주세요.");
+                if(byId.get(answer.itemId()).state()==com.ssafy.scope.draft.DraftDtos.State.EXCLUDED&&answer.state()==AnswerState.INCLUDED)throw MatchingAccess.invalid("공고에서 제외한 기능을 포함한다고 답변할 수 없습니다.");
+            }
+            return posting.items().stream().map(i->supplied.getOrDefault(i.itemId(),new Answer(i.itemId(),AnswerState.UNANSWERED,null))).toList();
     }
     @Transactional(isolation=Isolation.READ_COMMITTED) public Application getApplication(long id){var actor=access.actor(false);var r=rows.application(id);if(r==null)throw ApiException.hidden();var p=access.posting(r.postingId(),null,false);if(actor.id()!=r.applicantId()&&actor.id()!=p.ownerId())throw ApiException.hidden();return application(r);}
     @Transactional(isolation=Isolation.READ_COMMITTED) public ApplicationPage received(long postingId,Long cursor,int limit){var actor=access.actor(false);access.posting(postingId,actor.id(),false);MatchingAccess.page(cursor,limit);return applicationPage(rows.receivedApplications(postingId,cursor,limit+1),limit);}

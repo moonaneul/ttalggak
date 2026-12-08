@@ -29,3 +29,9 @@ Java214개 전체 회귀 통과·구형 고정 검사1개 제외. 5종 AI 요청
 전체 회귀: python3 scripts/check_backend_regression.py
 AI·완료 기준: ai-service/.venv/bin/python scripts/check_backend_contract.py
 성공 AI는 합성 규격 검증 서버입니다. 실제 모델 연결 후 품질·화면 통합을 추가 확인합니다.
+
+Java11: 공고 수정·모집 취소/재모집, 지원 수정·철회·버전 이력 구현.
+현재 API152개 중 구현 상태는 API명세를 확인합니다. 새 변경/이력7개 API.
+현재 사용법: ../implementation/11_recruitment/API_사용법.txt
+새로운 전체 회귀: python3 scripts/check_java_lifecycle.py
+추가 DDL 없음. 기존 매칭3경로·공유 AI v3 유지.

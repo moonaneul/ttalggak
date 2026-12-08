@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.*;import org.springframework
 import tools.jackson.databind.JsonNode;import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.profiles.active=db"})
+@org.springframework.test.annotation.DirtiesContext
 @EnabledIfEnvironmentVariable(named="RUN_MATCHING_INTEGRATION",matches="true")
 class MatchingHttpIntegrationTest {
     static final JsonMapper JSON=JsonMapper.builder().build();static final HttpServer AI;static final Path SNAPSHOTS;

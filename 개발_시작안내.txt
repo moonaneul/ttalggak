@@ -1,33 +1,32 @@
-딸깍 Java 최신 소스 ·10 전체 백엔드 흐름 통합 검증
+딸깍 Java 최신 소스 ·11 공고·지원 변경 관리
 
-먼저 project/docs/implementation/백엔드통합_검증결과.pdf를 읽으세요.
-재현·수빈 연동: project/docs/implementation/10_integration/검증_사용법.txt
+먼저 project/docs/implementation/공고지원_변경관리_구현결과.pdf를 읽으세요.
+현재 API·수빈 연동: project/docs/implementation/11_recruitment/API_사용법.txt
 
-로그인·의뢰 상담·공고·AI 추천/지원 요청·지원서 분석·협의·계약·변경
- → 납품·검수·수정/재납품/재검수 → 지급 기록·수령 확인·정산·프로젝트 완료.
-같은 프로젝트에서 정상150건과 차단10건을 확인했습니다.
-상담 답변과 선택 기능, 최종 계약·납품·검수·지급 기준을 끝까지 연결했습니다.
-최종 계약325만7천원 유지·수정 자동 추가 비용0·지급 재확인 중복 합산 없음.
-과거 검수 기한이 새 재검수 기한으로 바뀌던 표시를 수정했습니다.
-정상 완료 후 최종 납품·검수를 현재 기준으로 조회하며 완료 후 쓰기는 차단합니다.
+공고 수정 → 새 조건본·기존 지원 RECONFIRM → 개발자의 최신 조건 재제출.
+모집 취소 → 지원 CLOSED → 새 미래 마감·새 공고 버전으로 재모집.
+지원서 수정은 전체 견적·기간·답변을 새 버전으로 저장합니다.
+지원 철회는 사유와 원문을 보존하고 WITHDRAWN으로 처리합니다.
+선정 응답·계약 협의가 시작된 건은 현재 선정 절차를 먼저 정리합니다.
+이전 추천·분석·대기 초대 무효. 늦게 도착한 AI 결과도 최신 기준을 다시 검사합니다.
+직접 지원·AI 추천 요청·직접 요청의3경로와 초대 출처를 유지합니다.
+공고·지원 버전 이력 조회를 함께 제공합니다.
 
-Java214개 전체 회귀 통과·구형 고정 검사1개 제외.
-다섯 AI 작업의 실제 전송 요청/응답7쌍을 공유 Python 모델로 검사했습니다.
-AI 성공 응답은 합성 규격 검증 서버입니다. 실제 모델 연결은 신수빈 담당입니다.
-맥 현재 서버에서는 모델 미연결 실패 표시와 사람이 합의·검수·정산·완료하는 경로를 확인했습니다.
-합성 자료는 실제 수집·학습·평가 정답과 구분합니다.
+Java238개 통과·구형 고정 검사1개 제외. 이번 새 변경 관리24개.
+변경 전후 RECOMMEND/COMPARE 전송 요청/응답5쌍을 공유 Python 모델로 검증했습니다.
+공유 java-ai-handoff-v3.0.0 유지. 성공 AI 응답·실행 계정은 합성 검증 자료입니다.
+실제 모델 연결은 신수빈 담당입니다. 합성은 실제 수집·학습·평가 정답과 구분합니다.
+맥 서버에서 공고1→2→3·지원 재확인/수정/철회와 원문 이력·기존 DB 보존을 확인했습니다.
 
 DB62테이블 유지·이번 추가 DDL 없음.07_delivery_delta.sql까지 사용합니다.
-빈 DB:01_schema_mysql84.sql →03_immutability.sql →04_matching_delta.sql
- →05_review_delta.sql →06_change_delta.sql →07_delivery_delta.sql.
-준비: project에서 python3 scripts/dev.py db-v3-prepare. 원본 scope_dev 보존.
 서버: python3 scripts/dev.py java-v3
-전체 회귀: python3 scripts/check_backend_regression.py
-단일 프로젝트 전체 흐름: ai-service/.venv/bin/python scripts/check_backend_flow.py
-AI/완료 기준 검사: ai-service/.venv/bin/python scripts/check_backend_contract.py
+전체 검증: python3 scripts/check_java_lifecycle.py
+새 기능만: python3 scripts/check_java_lifecycle.py --lifecycle-only
+AI규격: ai-service/.venv/bin/python scripts/check_lifecycle_ai_contract.py
 .env·비밀키·실행 DB·storage·도구/빌드 파일 제외.
 실제 수집 자료는 별도 Java_자료_최신_통합.zip.
 
-기능 브랜치: feature/java-10-backend-integration
-기반: feature/java-09-settlement-completion
-후속: 수빈의 실제 AI 모델·프런트 화면 통합. 직접 계약 초대 경로의 후속 구현 상태는 Java_구현순서.json 참고.
+기능 브랜치: feature/java-11-recruitment-lifecycle
+기반: feature/java-10-backend-integration
+후속: 수빈의 수정/재확인 화면 연결·실제 AI 모델 통합.
+직접 계약 초대 경로의 후속 구현 상태는 Java_구현순서.json 참고.

@@ -1,0 +1,78 @@
+딸깍 Java11 · 공고·지원 변경 / 2026-12-08
+
+사장님 공고 수정
+POST /api/v1/postings/{id}/revisions →201
+ expectedPostingVersion(공고 rowVersion), basePostingRevisionId(현재 postingRevisionId),
+ title, brief, items, budgetMode, budgetAmountWon, deadlineMode, desiredCompletionDate
+ items:[{itemKey,kind,audience,title,text,state}] · 최대50개
+ 기존 항목의 itemKey는 GET 공고에서 받은 값을 유지합니다.
+ 새 항목의 내부 key는 프런트에서 영문자로 시작하는 고유 키를 만듭니다. 사용자 입력칸으로 노출하지 않습니다.
+공고 새 버전·새 항목 ID를 만들고 기존 지원서는 RECONFIRM으로 표시합니다.
+마감·중지·취소 상태는 유지합니다. 조건 수정만으로 모집이 다시 열리지 않습니다.
+예산은 협의 또는 양수 정수 금액, 희망일은 협의 또는 날짜 한 가지로 보냅니다.
+sourceDraftVersion/sourceScopeHash는 최초 발행 초안의 출처입니다. 현재 공고 해시는 snapshotHash입니다.
+
+사장님 모집 취소
+POST /api/v1/postings/{id}/cancel
+ expectedPostingVersion, basePostingRevisionId
+공고 CANCELED·활성 지원 CLOSED(사유 POSTING_CANCELED). 대기 초대와 이전 추천/분석을 무효화합니다.
+원문·지원·초대·협의·감사 이력을 보존합니다.
+
+사장님 재모집
+POST /api/v1/postings/{id}/reopen
+ expectedPostingVersion, basePostingRevisionId, recruitDeadline(미래 날짜·시간)
+마감·중지·취소 상태에서만 가능합니다. 내용이 같아도 새 공고 버전을 만듭니다.
+취소로 닫힌 지원만 RECONFIRM으로 돌립니다. 철회한 지원은 복구하지 않습니다.
+기존 지원자가 현재 조건을 직접 확인해 다시 제출하기 전에는 선정할 수 없습니다.
+공고 수정·취소·재모집은 선정 응답 대기나 계약 협의/작업 공간 생성 전에만 가능합니다.
+대기 선정 요청이 있으면 기존 선정 취소/거절 절차를 먼저 처리합니다.
+
+개발자 지원서 수정·재확인
+POST /api/v1/applications/{id}/revisions →201
+ expectedApplicationVersion(현재 지원 rowVersion), baseApplicationRevisionId,
+ postingRevisionId(현재 공고), confirmCurrentPosting:true,
+ quoteAmountWon, durationDays, availableStartDate,
+ answers:[{itemId,state,text}], workPlan, additionalCosts
+견적·기간·답변은 수정분이 아니라 최종 전체값입니다. 이전 금액에 누적하지 않습니다.
+공고 변경 뒤에는 새 itemId로 답합니다. 누락 항목은 UNANSWERED로 남습니다.
+원본을 유지하고 새 지원서 버전을 SUBMITTED로 저장합니다.
+3경로 DIRECT_APPLICATION / AI_RECOMMENDATION_INVITE / DIRECT_INVITE와 원초대 ID를 유지합니다.
+옛 질문·답변을 새 지원서에 자동 적용하지 않습니다. 필요한 조건은 최신 기준으로 다시 협의합니다.
+모집 OPEN·지원 SUBMITTED/RECONFIRM·선정 응답 전만 수정 가능합니다.
+
+개발자 지원 철회
+POST /api/v1/applications/{id}/withdraw
+ expectedApplicationVersion, baseApplicationRevisionId, reason(1~900자)
+지원 WITHDRAWN·사유 감사 기록·이전 AI 무효. 과거 제출본은 조회 가능합니다.
+철회 후 일반 수정·자동 재지원은 허용하지 않습니다.
+선정 응답 중이면 일반 철회 대신 선정 거절 절차를 이용합니다.
+
+이력 조회
+GET /api/v1/postings/{id}/revisions →공고주 본인만
+GET /api/v1/applications/{id}/revisions →지원자·해당 공고주
+cursor·limit(기본20, 최대50). 현재 상태와 버전별 current·해시·내용을 구분합니다.
+공고 이력 snapshot은 당시 공개 조건본, 지원 이력은 당시 견적·기간·답변·프로필입니다.
+지원 이력 answers는 해당 공고 버전 snapshot.items 순서와 대응합니다.
+수정 제출에는 항상 현재 GET 공고 items의 실제 itemId를 사용합니다.
+
+AI·동시 변경
+공고 수정/취소/재모집: 이전 RECOMMEND·COMPARE 모두 STALE.
+지원 수정/철회: 해당 지원 COMPARE, 해당 공고 RECOMMEND를 STALE 처리합니다.
+이미 실행 중인 응답이 늦게 도착해도 현재 버전·상태를 재검사하고 저장하지 않습니다.
+예전 결과로 지원 요청을 보내거나 확인 조건을 적용할 수 없습니다.
+공유 java-ai-handoff-v3.0.0·내부 요청/응답 규격은 변경하지 않습니다.
+
+공통
+모든 변경에 세션·X-CSRF-TOKEN·Idempotency-Key 필요.
+응답 rowVersion과 postingRevisionId/applicationRevisionId를 후속 요청에 사용합니다.
+같은 키 재전송은 기존 응답을 반환하므로 다음 변경 전 GET으로 최신 값을 읽습니다.
+오래된 기준409, 타인 접근404, 잘못된 입력400. 선정/계약 단계 충돌은409.
+추가 DDL 없음·62테이블 유지. 감사와 과거 스냅샷은 불변으로 보존합니다.
+
+검증·실행
+서버: python3 scripts/dev.py java-v3
+새 기능 독립: python3 scripts/check_java_lifecycle.py --lifecycle-only
+전체 회귀: python3 scripts/check_java_lifecycle.py
+AI 공유 모델: ai-service/.venv/bin/python scripts/check_lifecycle_ai_contract.py
+현재 맥 서버: python3 scripts/smoke_java_lifecycle.py
+성공 AI 응답과 실행 계정은 합성 검증 자료입니다. 실제 모델은 수빈 연결 후 확인합니다.

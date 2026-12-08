@@ -5,6 +5,7 @@ import org.junit.jupiter.api.*;import org.junit.jupiter.api.condition.EnabledIfE
 import tools.jackson.databind.JsonNode;import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.profiles.active=db"})
+@org.springframework.test.annotation.DirtiesContext
 @EnabledIfEnvironmentVariable(named="RUN_REVIEW_INTEGRATION",matches="true")
 class ReviewHttpIntegrationTest {
     static final JsonMapper JSON=JsonMapper.builder().build();static final HttpServer AI;static final Path SNAPSHOTS;static final Map<String,byte[]> REQUESTS=new ConcurrentHashMap<>(),RESPONSES=new ConcurrentHashMap<>();static final Map<String,Integer> CALLS=new ConcurrentHashMap<>();static final Map<Long,String> MODES=new ConcurrentHashMap<>();static volatile CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);

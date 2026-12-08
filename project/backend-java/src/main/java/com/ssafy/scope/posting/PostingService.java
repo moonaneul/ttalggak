@@ -34,6 +34,7 @@ public class PostingService {
     @Transactional(readOnly=true) public Page mine(Long cursor,int limit){page(cursor,limit);return page(postings.mine(actor(false).id(),cursor,limit+1),limit);}
     private Page page(List<PostingMapper.Row> rows,int limit){boolean more=rows.size()>limit;var list=rows.stream().limit(limit).map(r->new Summary(Long.toString(r.id()),Long.toString(r.revisionId()),r.title(),r.effectiveStatus(),r.budgetType().equals("NEGOTIABLE")?DraftDtos.BudgetMode.NEGOTIABLE:DraftDtos.BudgetMode.AMOUNT,r.budgetMin(),DraftDtos.DeadlineMode.valueOf(r.deadlineMode()),r.desiredCompletionDate(),r.recruitDeadline().atOffset(ZoneOffset.UTC))).toList();return new Page(list,more?list.getLast().postingId():null);}
     private void page(Long cursor,int limit){if(limit<1||limit>50||(cursor!=null&&cursor<=0))throw invalid("조회 수는1~50, 커서는 양수로 입력해 주세요.");}
+    public Detail decodeSnapshot(PostingMapper.Row r){return detail(r);}
     private Detail detail(PostingMapper.Row r){
         var snapshot=json.readValue(r.publicScopeJson(),Snapshot.class);if(!"posting-public-v1".equals(snapshot.schemaVersion())||!hashes.canonical(snapshot).equals(r.snapshotHash()))throw new ApiException(409,"POSTING_CONTENT_UNSUPPORTED","공고 저장 내용을 확인해야 합니다.");
         var rows=postings.items(r.revisionId());if(rows.size()!=snapshot.items().size())throw new IllegalStateException("Posting snapshot item mismatch");var items=new ArrayList<Item>();

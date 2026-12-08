@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 150,
+  "total": 152,
   "endpoints": [
     {
       "method": "POST",
@@ -369,76 +369,14 @@
     {
       "method": "POST",
       "path": "/api/v1/postings/{postingId}/revisions",
-      "summary": "중요 조건 수정",
+      "summary": "공고 조건 수정·지원 재확인",
       "actor": "공고주",
-      "preconditions": "OPEN/EXPIRED 등 수정 가능 단계; 선정 협의 중 중요 수정 차단",
+      "preconditions": "사장님·현재 공고 버전/기준. 선정 대기·작업 공간 없음. 새 조건본·항목 저장, 활성 지원 RECONFIRM, 이전 추천/분석 STALE·대기 초대 취소. 모집 마감/중지/취소 상태는 유지하고 자동 재모집하지 않음. sourceDraftVersion/sourceScopeHash는 최초 초안 출처이고 현재 공고 내용은 snapshotHash로 확인.",
       "request": {
-        "basePostingRevisionId": 1,
-        "publicScope": {},
-        "budgetType": "FIXED",
-        "budgetMin": 3000000,
-        "budgetMax": 3000000
+        "schema": "PostingRevisionInput"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
-      },
-      "transaction": true,
-      "idempotency_required": false,
-      "requirements": [
-        "FR-05"
-      ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
-      "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/postings/{postingId}/reopen",
-      "summary": "모집 재개",
-      "actor": "공고주",
-      "preconditions": "활성 선정·협의 없음, 새 마감 명시",
-      "request": {
-        "recruitDeadline": "",
-        "expectedRowVersion": 0
-      },
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
-      },
-      "transaction": true,
-      "idempotency_required": false,
-      "requirements": [
-        "FR-05"
-      ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
-      "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/postings/{postingId}/cancel",
-      "summary": "모집 취소",
-      "actor": "공고주",
-      "preconditions": "V1 전, 활성 선정/협의 처리 후 가능",
-      "request": {
-        "expectedRowVersion": 0
-      },
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "PostingDetail"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -450,7 +388,55 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/reopen",
+      "summary": "새 버전으로 재모집",
+      "actor": "공고주",
+      "preconditions": "사장님·마감/중지/취소·활성 선정/작업 공간 없음·새 미래 마감일 필수. 내용이 같아도 새 공고 버전 생성. 취소로 닫힌 지원만 RECONFIRM 복구, 개발자 최신 조건 재제출 전 선정 불가. 철회한 지원은 복구하지 않음.",
+      "request": {
+        "schema": "PostingReopenInput"
+      },
+      "response": {
+        "schema": "PostingDetail"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-05"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/cancel",
+      "summary": "모집 취소",
+      "actor": "공고주",
+      "preconditions": "사장님·선정/계약 협의 전. CANCELED·활성 지원 CLOSED(POSTING_CANCELED), 이전 AI와 대기 초대 무효. 이력 보존. 제한 계정도 본인 모집 정리 가능.",
+      "request": {
+        "schema": "PostingLifecycleProof"
+      },
+      "response": {
+        "schema": "PostingDetail"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-05"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
     },
     {
       "method": "POST",
@@ -709,46 +695,14 @@
     {
       "method": "POST",
       "path": "/api/v1/applications/{applicationId}/revisions",
-      "summary": "지원 수정·재확인",
+      "summary": "지원서 수정·최신 공고 재확인",
       "actor": "지원자",
-      "preconditions": "OPEN·SUBMITTED/RECONFIRM·현재 P·OFFERED 아님",
+      "preconditions": "개발자 본인·모집 OPEN·SUBMITTED/RECONFIRM·선정 응답/계약 전. 현재 공고·지원 버전, confirmCurrentPosting:true 필요. 새 견적/기간/항목 답변 전체로 제출, 누락 답변 UNANSWERED. 원본과3경로·초대 출처 보존. 이전 추천/분석 무효·옛 협의 답변 자동 적용 없음.",
       "request": {
-        "postingRevisionId": 1,
-        "quoteAmount": 3000000,
-        "durationDays": 30,
-        "availableStart": "",
-        "scope": {}
+        "schema": "ApplicationRevisionInput"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
-      },
-      "transaction": true,
-      "idempotency_required": false,
-      "requirements": [
-        "FR-06"
-      ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
-      "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/applications/{applicationId}/withdraw",
-      "summary": "지원 철회",
-      "actor": "지원자",
-      "preconditions": "유효 지원; 선정 응답 중에는 선정 거절 절차",
-      "request": {},
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "SubmittedApplication"
       },
       "transaction": true,
       "idempotency_required": true,
@@ -760,7 +714,31 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/withdraw",
+      "summary": "지원 철회",
+      "actor": "지원자",
+      "preconditions": "개발자 본인·SUBMITTED/RECONFIRM·선정 응답 전. 버전·사유 기록 후 WITHDRAWN, 원본·출처 보존·이전 추천/분석 무효. 철회 후 일반 수정/자동 재지원 없음. 선정 대기 중이면 먼저 선정 거절/취소 절차.",
+      "request": {
+        "schema": "ApplicationWithdrawInput"
+      },
+      "response": {
+        "schema": "SubmittedApplication"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-06"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
     },
     {
       "method": "POST",
@@ -3293,6 +3271,36 @@
         "schema": "ProjectCompletionView"
       },
       "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}/revisions",
+      "summary": "공고 변경 이력",
+      "preconditions": "사장님 본인만. 최초/변경/재모집 조건본·내용 해시·현재 여부. cursor·limit1~50. 이력 상태는 현재 공고 상태.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "PostingRevisionHistory"
+      },
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11",
+      "idempotency_required": false,
+      "transaction": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}/revisions",
+      "summary": "지원서 제출·수정 이력",
+      "preconditions": "지원자·해당 공고주만. 버전별 공고 기준·견적·기간·답변·프로필·해시·제출 시각. cursor·limit1~50. status는 현재 지원 상태, 각 버전 current로 구분.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ApplicationRevisionHistory"
+      },
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11",
+      "idempotency_required": false,
+      "transaction": true
     }
   ]
 }

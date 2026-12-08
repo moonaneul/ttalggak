@@ -1,7 +1,7 @@
 {
-  "version": "implementation-10",
+  "version": "implementation-11",
   "date": "2026-12-08",
-  "completed_step": "10",
+  "completed_step": "11",
   "steps": [
     {
       "order": "01",
@@ -82,10 +82,18 @@
       "work": "로그인부터 완료까지 동일 프로젝트 HTTP 통합 ·5종 AI 규격·권한/오래된 결과·금액·계약/납품 이력 검증",
       "acceptance": "전체 회귀214개·정상150건+차단10건·AI 요청/응답7쌍·맥 현재 서버 저장 확인. 과거 검수 기한과 완료 후 최종 납품 현재 표시 보완.",
       "owner": "함께"
+    },
+    {
+      "order": "11",
+      "title": "공고·지원 변경 관리",
+      "status": "Java 구현 완료 · 전체 회귀 검증",
+      "work": "공고 새 조건본·모집 취소/재모집 → 지원 재확인·수정/철회 → 과거 AI·초대 무효·원문 이력 보존",
+      "acceptance": "현재 공고/지원 버전·선정/계약 단계 검사. 3경로 출처 유지·동시 수정·지연 AI 응답 차단. 새24개와 기존214개 검증.",
+      "owner": "문하늘"
     }
   ],
   "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
-  "next_step": "PAIR_AI_MODEL_AND_FRONTEND_INTEGRATION",
+  "next_step": "PAIR_FRONTEND_AND_MODEL_INTEGRATION",
   "collection_in_parallel": [
     "동의 받은 개인 프리랜서 프로필·작업 경험",
     "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
@@ -118,12 +126,13 @@
       "DIRECT_INVITE"
     ],
     "actual_applications": "COMPLETE",
-    "posting_revision_reopen_cancel": "PENDING",
+    "posting_revision_reopen_cancel": "COMPLETE_11",
     "schema_migration_required": true,
     "recommendation_job_and_validated_results": "COMPLETE_MODEL_CONNECTION_PENDING",
     "support_invitation_48h_adjust_expire": "COMPLETE",
     "direct_draft_invite_accept_contract": "DESIGN_PRESERVED_PENDING",
-    "additive_migration": "04_matching_delta.sql (6 columns; 62 tables unchanged)"
+    "additive_migration": "04_matching_delta.sql (6 columns; 62 tables unchanged)",
+    "application_revision_reconfirmation_withdrawal": "COMPLETE_11"
   },
   "phase_05": {
     "compare_job_snapshot_and_validated_results": "COMPLETE_MODEL_CONNECTION_PENDING",
@@ -187,5 +196,16 @@
     "real_ai_model": "PEER_CONNECTION_PENDING",
     "remaining_design_routes": "DIRECT_DRAFT_INVITE_CONTRACT_PENDING",
     "bank_transfer_or_escrow": "FOLLOW_UP"
+  },
+  "phase_11": {
+    "posting_revisions_cancel_reopen": "COMPLETE",
+    "application_revisions_reconfirmation_withdraw": "COMPLETE",
+    "prior_recommend_compare_jobs": "STALE",
+    "old_pending_invitations": "CANCELED_OR_EXPIRED",
+    "immutable_revision_histories": "PRESERVED",
+    "matching_routes": "UNCHANGED_3_ROUTES",
+    "shared_ai_contract": "UNCHANGED_V3",
+    "schema_migration_required": false,
+    "direct_draft_invite_contract": "DESIGN_PRESERVED_PENDING"
   }
 }

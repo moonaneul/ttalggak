@@ -739,5 +739,92 @@
       "basisHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "confirmComplete": true
     }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/revisions",
+    "body_schema": "PostingRevisionInput",
+    "body": {
+      "expectedPostingVersion": 1,
+      "basePostingRevisionId": "201",
+      "title": "메뉴·예약 웹사이트 변경 의뢰",
+      "brief": "가격·예약 조건을 보완합니다.",
+      "items": [
+        {
+          "itemKey": "menu",
+          "kind": "FEATURE",
+          "audience": "CUSTOMER",
+          "title": "메뉴 소개",
+          "text": "메뉴와 가격 표시",
+          "state": "KNOWN"
+        }
+      ],
+      "budgetMode": "NEGOTIABLE",
+      "budgetAmountWon": null,
+      "deadlineMode": "NEGOTIABLE",
+      "desiredCompletionDate": null
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/cancel",
+    "body_schema": "PostingLifecycleProof",
+    "body": {
+      "expectedPostingVersion": 1,
+      "basePostingRevisionId": "201"
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/reopen",
+    "body_schema": "PostingReopenInput",
+    "body": {
+      "expectedPostingVersion": 1,
+      "basePostingRevisionId": "201",
+      "recruitDeadline": "2026-12-20T09:00:00Z"
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/revisions",
+    "body_schema": "ApplicationRevisionInput",
+    "body": {
+      "expectedApplicationVersion": 2,
+      "baseApplicationRevisionId": "301",
+      "postingRevisionId": "202",
+      "confirmCurrentPosting": true,
+      "quoteAmountWon": 3100000,
+      "durationDays": 23,
+      "availableStartDate": null,
+      "answers": [
+        {
+          "itemId": "401",
+          "state": "INCLUDED",
+          "text": "변경한 메뉴 조건을 구현합니다."
+        }
+      ],
+      "workPlan": "최신 조건에 따라 개발합니다.",
+      "additionalCosts": "서버 비용 별도 합의"
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/withdraw",
+    "body_schema": "ApplicationWithdrawInput",
+    "body": {
+      "expectedApplicationVersion": 2,
+      "baseApplicationRevisionId": "301",
+      "reason": "참여 일정이 맞지 않습니다."
+    }
   }
 ]

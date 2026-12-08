@@ -230,24 +230,25 @@
       {
         "method": "POST",
         "path": "/api/v1/postings/{postingId}/revisions",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/postings/{postingId}/revisions",
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/postings/{postingId}/reopen",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/postings/{postingId}/cancel",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
-        "method": "POST",
-        "path": "/api/v1/postings/{postingId}/applications",
         "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
   },
   {
     "requirement_id": "FR-06",
@@ -279,24 +280,30 @@
       {
         "method": "GET",
         "path": "/api/v1/applications/{applicationId}",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/applications/{applicationId}/revisions",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/applications/{applicationId}/revisions",
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/applications/{applicationId}/withdraw",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/members/me/applications",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
   },
   {
     "requirement_id": "FR-07",
