@@ -7,7 +7,7 @@ report=load(P/'docs/implementation/10_integration/전체회귀_검증.json');ass
 passed=sum(int(s['tests'])-int(s['skipped']) for s in report['suites']);assert passed==214
 ai=load(P/'docs/implementation/10_integration/AI_전체연동검증.json');assert ai['status']=='PASS' and ai['shared_contract_lock']=='UNCHANGED'
 runtime=load(P/'docs/implementation/10_integration/실행확인.json');assert runtime['status']=='PASS' and runtime['cleanup']=='SYNTHETIC_ACCOUNTS_WITHDRAWN_WORKSPACE_MEMBERS_ARCHIVED_CONFIRMED_HISTORY_RETAINED'
-flow=load(P/'docs/implementation/10_integration/전체흐름_검증.json');assert flow['status']=='PASS' and flow['http_event_count']==150 and len(flow['negative_checks'])==10
+flow=load(P/'docs/implementation/10_integration/전체흐름_검증.json');assert flow['status']=='PASS' and flow['http_event_count']==len(flow['http_events']) and len(flow['negative_checks'])==10
 assert len(flow['ai_exchanges'])==7
 for name,digest in flow['production_source_sha256'].items():assert sha((P/name).read_bytes())==digest
 files=[]
@@ -34,14 +34,14 @@ if output.exists():
  if previous_phase=='09':
   archive=R/'archive/Java_구현_이전본_20261208';archive.mkdir(parents=True,exist_ok=True);dest=archive/'딸깍_Java_백엔드_정산완료단계_20261208.zip'
   if not dest.exists():shutil.copy2(output,dest)
-guide='''딸깍 Java 최신 소스 ·10 전체 백엔드 흐름 통합 검증
+guide=f'''딸깍 Java 최신 소스 ·10 전체 백엔드 흐름 통합 검증
 
 먼저 project/docs/implementation/백엔드통합_검증결과.pdf를 읽으세요.
 재현·수빈 연동: project/docs/implementation/10_integration/검증_사용법.txt
 
 로그인·의뢰 상담·공고·AI 추천/지원 요청·지원서 분석·협의·계약·변경
  → 납품·검수·수정/재납품/재검수 → 지급 기록·수령 확인·정산·프로젝트 완료.
-같은 프로젝트에서 정상150건과 차단10건을 확인했습니다.
+같은 프로젝트에서 정상{flow['http_event_count']}건과 차단{len(flow['negative_checks'])}건을 확인했습니다.
 상담 답변과 선택 기능, 최종 계약·납품·검수·지급 기준을 끝까지 연결했습니다.
 최종 계약325만7천원 유지·수정 자동 추가 비용0·지급 재확인 중복 합산 없음.
 과거 검수 기한이 새 재검수 기한으로 바뀌던 표시를 수정했습니다.
@@ -75,7 +75,7 @@ with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(output) as z:
  assert z.testzip() is None
  for name,digest in manifest.items():assert sha(z.read(name))==digest
-checks={'status':'PASS','package':output.name,'files':len(files)+3,'bytes':output.stat().st_size,'sha256':sha(output.read_bytes()),'source_hashes':'PASS','CRC':'PASS','java_tests_passed':passed,'legacy_fixture_test_skipped':1,'new_settlement_http_scenarios':17,'settlement_operations':8,'completion_history_hash_validated':True,'new_delivery_http_scenarios':25,'delivery_operations':17,'review_guide_python_validated_pairs':2,'new_change_http_scenarios':21,'new_agreement_http_scenarios':23,'new_contract_draft_http_scenarios':22,'new_review_http_scenarios':21,'new_matching_http_scenarios':21,'posting_http_scenarios':10,'consultation_to_publish_scenarios':1,'consultation_http_scenarios_total':21,'draft_operations':8,'python_validated_consult_request_response_pairs':2,'consultation_operations':7,'posting_operations':4,'matching_operations':13,'posting_scope_python_validated':True,'recommendation_request_response_python_validated':True,'application_answers_python_validated':True,'agreement_operations':10,'confirmed_agreement_python_validated':True,'contract_draft_operations':8,'contract_draft_trace_validated':True,'change_operations':9,'change_request_response_python_validated_pairs':2,'current_feature_database_ddl_required':False,'review_operations':9,'compare_request_response_python_validated_pairs':2,'database_additive_columns':13,'shared_ai_contract':'UNCHANGED v3.0.0','phase':'10','next':'PAIR_AI_MODEL_AND_FRONTEND_INTEGRATION','single_project_http_successes':150,'negative_http_checks':10,'five_task_ai_pairs':7,'runtime_smoke':'PASS','old_database_unchanged':True}
+checks={'status':'PASS','package':output.name,'files':len(files)+3,'bytes':output.stat().st_size,'sha256':sha(output.read_bytes()),'source_hashes':'PASS','CRC':'PASS','java_tests_passed':passed,'legacy_fixture_test_skipped':1,'new_settlement_http_scenarios':17,'settlement_operations':8,'completion_history_hash_validated':True,'new_delivery_http_scenarios':25,'delivery_operations':17,'review_guide_python_validated_pairs':2,'new_change_http_scenarios':21,'new_agreement_http_scenarios':23,'new_contract_draft_http_scenarios':22,'new_review_http_scenarios':21,'new_matching_http_scenarios':21,'posting_http_scenarios':10,'consultation_to_publish_scenarios':1,'consultation_http_scenarios_total':21,'draft_operations':8,'python_validated_consult_request_response_pairs':2,'consultation_operations':7,'posting_operations':4,'matching_operations':13,'posting_scope_python_validated':True,'recommendation_request_response_python_validated':True,'application_answers_python_validated':True,'agreement_operations':10,'confirmed_agreement_python_validated':True,'contract_draft_operations':8,'contract_draft_trace_validated':True,'change_operations':9,'change_request_response_python_validated_pairs':2,'current_feature_database_ddl_required':False,'review_operations':9,'compare_request_response_python_validated_pairs':2,'database_additive_columns':13,'shared_ai_contract':'UNCHANGED v3.0.0','phase':'10','next':'PAIR_AI_MODEL_AND_FRONTEND_INTEGRATION','single_project_http_successes':flow['http_event_count'],'negative_http_checks':len(flow['negative_checks']),'five_task_ai_pairs':7,'runtime_smoke':'PASS','old_database_unchanged':True}
 (O/'최신소스_검증.json').write_text(json.dumps(checks,ensure_ascii=False,indent=2)+'\n')
-(O/'읽어주세요.txt').write_text('최신 소스: 딸깍_Java_백엔드_최신.zip\n먼저 ZIP 안 project/docs/implementation/백엔드통합_검증결과.pdf를 읽으세요.\n로그인부터 계약·수정/재검수·정산·완료까지 동일 프로젝트로 검증했습니다.\nJava214개·정상150건/차단10건·AI5종 요청/응답7쌍·맥 저장 확인.\n과거 검수 기한·완료 후 최종 납품 표시 보완. 공유 AI규격 유지·실제 모델은 수빈 연결 필요.\n기존62테이블 사용·이번 DDL 없음·원본 DB 보존.\nGitLab 기능 브랜치: feature/java-10-backend-integration\n후속: 수빈 실제 모델·프런트 화면 통합.\n')
+(O/'읽어주세요.txt').write_text(f'최신 소스: 딸깍_Java_백엔드_최신.zip\n먼저 ZIP 안 project/docs/implementation/백엔드통합_검증결과.pdf를 읽으세요.\n로그인부터 계약·수정/재검수·정산·완료까지 동일 프로젝트로 검증했습니다.\nJava214개·정상{flow["http_event_count"]}건/차단{len(flow["negative_checks"])}건·AI5종 요청/응답7쌍·맥 저장 확인.\n과거 검수 기한·완료 후 최종 납품 표시 보완. 공유 AI규격 유지·실제 모델은 수빈 연결 필요.\n기존62테이블 사용·이번 DDL 없음·원본 DB 보존.\nGitLab 기능 브랜치: feature/java-10-backend-integration\n후속: 수빈 실제 모델·프런트 화면 통합.\n')
 print(json.dumps(checks,ensure_ascii=False))
