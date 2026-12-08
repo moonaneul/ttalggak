@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 153,
+  "total": 150,
   "endpoints": [
     {
       "method": "POST",
@@ -1387,34 +1387,6 @@
       "implementation_status": "IMPLEMENTED_DELIVERY_08"
     },
     {
-      "method": "PUT",
-      "path": "/api/v1/deliveries/{deliveryId}/content",
-      "summary": "결과물과 항목별 수정·증빙",
-      "actor": "개발자",
-      "preconditions": "DRAFT·권한·문서/URL·항목/계약/납품 일치 검사",
-      "request": {
-        "artifacts": [],
-        "developerChecks": []
-      },
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
-      },
-      "transaction": true,
-      "idempotency_required": true,
-      "requirements": [
-        "FR-16"
-      ],
-      "body_schema": "DeliveryContent",
-      "response_schema": "ResourceView",
-      "source": "final requirements v19",
-      "contract_level": "V3_TYPED",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
       "method": "POST",
       "path": "/api/v1/deliveries/{deliveryId}/submit",
       "summary": "납품본 제출",
@@ -1440,31 +1412,6 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/deliveries/{deliveryId}/access-confirm",
-      "summary": "접근 확인",
-      "actor": "의뢰인",
-      "preconditions": "SUBMITTED·현재 D",
-      "request": {},
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
-      },
-      "transaction": true,
-      "idempotency_required": true,
-      "requirements": [
-        "FR-16"
-      ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
-      "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "POST",
       "path": "/api/v1/deliveries/{deliveryId}/request-review",
       "summary": "검수 요청",
       "actor": "개발자",
@@ -1486,38 +1433,6 @@
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "implementation_status": "IMPLEMENTED_DELIVERY_08"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/inspections/{inspectionId}/results",
-      "summary": "항목별 직접 검수 결과",
-      "actor": "의뢰인",
-      "preconditions": "공간 잠금·현재 검사·기준 ID·관찰 sequence·FAIL 문제 내용 필수",
-      "request": {
-        "criterionId": 1,
-        "expectedRevisionId": 1,
-        "expectedDeliveryId": 1,
-        "result": "FAIL",
-        "actualResult": "",
-        "evidence": []
-      },
-      "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
-      },
-      "transaction": true,
-      "idempotency_required": true,
-      "requirements": [
-        "FR-18"
-      ],
-      "body_schema": "Observation",
-      "response_schema": "ResourceView",
-      "source": "final requirements v19",
-      "contract_level": "V3_TYPED",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
     },
     {
       "method": "POST",
@@ -2669,24 +2584,6 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/inspections/{inspectionId}/guide-analyses",
-      "summary": "현재 자료의 AI 검수 안내",
-      "body_schema": "AiJobRequest",
-      "response_schema": "AiJobView",
-      "requirements": [
-        "FR-30"
-      ],
-      "actor": "의뢰인",
-      "preconditions": "현재 계약·납품·evidenceEpoch·criterion별 최종 예상값",
-      "idempotency_required": true,
-      "source": "final requirements v19",
-      "contract_level": "V3_TYPED",
-      "priority": "P0",
-      "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "POST",
       "path": "/api/v1/inspections/{inspectionId}/help-requests",
       "summary": "확인 어려움 도움 요청",
       "body_schema": "HelpRequest",
@@ -2710,117 +2607,57 @@
       }
     },
     {
-      "method": "POST",
-      "path": "/api/v1/inspection-help-requests/{helpRequestId}/responses",
-      "summary": "설명·증빙 보완",
-      "body_schema": "HelpResponse",
-      "response_schema": "ResourceView",
-      "requirements": [
-        "FR-34"
-      ],
-      "actor": "개발자",
-      "preconditions": "같은 납품본·요청 항목만 UNCHECKED 관찰 추가, 다른 결과 보존·evidenceEpoch 증가",
-      "idempotency_required": true,
-      "source": "final requirements v19",
-      "contract_level": "V3_TYPED",
-      "priority": "P0",
-      "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/settlement",
-      "summary": "최종 금액과 정산 상태",
+      "summary": "프로젝트 정산 현황",
       "body_schema": null,
       "response_schema": "SettlementView",
       "requirements": [
         "FR-35"
       ],
       "actor": "양측",
-      "preconditions": "최종 확정 revision.total_amount 사용·버전 금액 중복 합산 금지",
+      "preconditions": "당사자만. 계약 총액·수령 확인 합계·대기 금액·잔액·미해결 재확인·지급 기록과 개발자 확인 이력.",
       "idempotency_required": false,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": false,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      }
     },
     {
       "method": "POST",
       "path": "/api/v1/settlements/{settlementId}/payments",
-      "summary": "외부 지급 내역 기록",
+      "summary": "사장님 외부 지급 기록",
       "body_schema": "PaymentRecord",
       "response_schema": "PaymentView",
       "requirements": [
         "FR-35"
       ],
       "actor": "의뢰인",
-      "preconditions": "settlement FOR UPDATE·잔액 내 양의 원·오늘 이하 날짜·활성 요청 1개·외부 이체 실행 없음",
+      "preconditions": "사장님·OPEN·정산 버전/epoch/basisHash. 오늘까지 실제 지급 날짜·금액·방법 메모. 수령 미확인 잔액 이내·대기 기록1개. DISPUTED 기록 보완은 supersedesRecordId 필수. 실제 송금·에스크로 기능 아님. 비밀번호·전체 계좌번호 입력 금지.",
       "idempotency_required": true,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/settlements/{settlementId}/payments",
-      "summary": "지급·수령·재확인 이력",
-      "body_schema": null,
-      "response_schema": "ResourceView",
-      "requirements": [
-        "FR-35"
-      ],
-      "actor": "양측",
-      "preconditions": "미확인·재확인 요청 금액은 수령 합계 제외",
-      "idempotency_required": false,
-      "source": "final requirements v19",
-      "contract_level": "V3_TYPED",
-      "priority": "P0",
-      "transaction": false,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/payments/{paymentId}/receipt-decisions",
-      "summary": "개발자 수령 확인·재확인",
-      "body_schema": "ReceiptDecision",
-      "response_schema": "SettlementView",
-      "requirements": [
-        "FR-35"
-      ],
-      "actor": "개발자",
-      "preconditions": "같은 정산 잠금·PENDING·expectedVersion·유일 결정, 전액/잔액0/미처리0이면 COMPLETE",
-      "idempotency_required": true,
-      "source": "final requirements v19",
-      "contract_level": "V3_TYPED",
-      "priority": "P0",
-      "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/workspaces/{workspaceId}/complete",
-      "summary": "프로젝트 완료 확정",
-      "body_schema": "ContextGuard",
-      "response_schema": "CompletionView",
-      "requirements": [
-        "FR-20"
-      ],
-      "actor": "양측",
-      "preconditions": "최종 검사 ACCEPTED·정산 COMPLETE·미처리0·공간 잠금·완료 스냅샷 1개",
-      "idempotency_required": true,
-      "source": "final requirements v19",
-      "contract_level": "V3_TYPED",
-      "priority": "P0",
-      "transaction": true,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09",
+      "request": {
+        "schema": "SettlementPaymentInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      }
     },
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/completion",
-      "summary": "읽기 전용 완료 기록",
+      "summary": "완료 화면 전체 요약",
       "body_schema": null,
       "response_schema": "CompletionView",
       "requirements": [
@@ -2828,13 +2665,19 @@
         "FR-35"
       ],
       "actor": "양측",
-      "preconditions": "현재 당사자 조회 권한·실제 스냅샷·과거 기록 보존",
+      "preconditions": "두 당사자만. 최종 계약·정산 요약과 contracts/deliveries/inspections/observations/requests/inspectionHelp 그룹 제공. snapshotHash로 불변 내용 확인. 미완료 프로젝트는404. 수정 추가 비용0·AI 공유 v3 유지.",
       "idempotency_required": false,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",
       "priority": "P0",
       "transaction": false,
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ProjectCompletionView"
+      }
     },
     {
       "method": "GET",
@@ -3385,6 +3228,71 @@
         "schema": "ReviewGuideView"
       },
       "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/settlement",
+      "summary": "검수 완료 납품본으로 정산 시작",
+      "preconditions": "사장님·REVIEW_ACCEPTED. 최신 확정 계약 전체 SHA/금액·현재 제출 납품 해시·검수 완료 버전/epoch 확인. 금액은 서버가 계약 총액에서 읽으며 사용자 금액을 받지 않음.",
+      "request": {
+        "schema": "SettlementOpenInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settlements/{settlementId}",
+      "summary": "정산 상세",
+      "preconditions": "당사자만·완료 후에도 조회. 계약/납품/검수·지급/수령 근거 검사.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payment-records/{paymentId}/receipt",
+      "summary": "개발자 수령 확인·재확인 요청",
+      "preconditions": "개발자·현재 정산/지급 버전·PENDING만. CONFIRM 수령 확인 / DISPUTE 이유 필수. 같은 지급 기록에1회 응답·이력 불변. DISPUTED/대기 금액은 수령 합계 제외.",
+      "request": {
+        "schema": "SettlementReceiptInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settlements/{settlementId}/complete",
+      "summary": "정산 완료",
+      "preconditions": "사장님·최종 계약/검수 완료 납품 기준 유지. 개발자 수령 확인 합계=계약 총액, 대기0·미해결 재확인0, 명시 동의 필요. 프로젝트 완료는 다음 버튼으로 별도 처리.",
+      "request": {
+        "schema": "SettlementFinishInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/completion",
+      "summary": "프로젝트 완료",
+      "preconditions": "사장님·정산 COMPLETE·현재 계약/납품/검수 버전 재확인. 전체 계약/변경 동의·납품·관찰/수정/재검수·지급/수령 이력을 서버가 불변 스냅샷으로 저장하고 CLOSED_NORMAL 전환. 이력2MiB 초과 시413·임의 누락 없음.",
+      "request": {
+        "schema": "SettlementFinishInput"
+      },
+      "response": {
+        "schema": "ProjectCompletionView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
     }
   ]
 }

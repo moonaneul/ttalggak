@@ -1,7 +1,7 @@
 {
-  "version": "implementation-8",
+  "version": "implementation-9",
   "date": "2026-12-08",
-  "completed_step": "08",
+  "completed_step": "09",
   "steps": [
     {
       "order": "01",
@@ -70,9 +70,9 @@
     {
       "order": "09",
       "title": "정산·완료",
-      "status": "예정",
-      "work": "외부 지급 기록 → 개발자 수령 확인·재확인 → 완료 요약",
-      "acceptance": "최신 계약 금액·확인 합계 일치 / 실제 송금·에스크로는 후속",
+      "status": "완료",
+      "work": "최종 계약/검수 완료 납품 정산 → 외부 지급 기록 → 개발자 수령 확인·재확인 → 정산 완료 → 불변 프로젝트 완료 이력",
+      "acceptance": "수령 확인 합계=최종 계약 총액·대기/미해결0. 중복/동시성·역할·버전 검사. 계약·수정·재검수·지급/수령 이력 보존. 실제 이체·에스크로 후속.",
       "owner": "문하늘"
     },
     {
@@ -85,7 +85,7 @@
     }
   ],
   "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
-  "next_step": "09",
+  "next_step": "10",
   "collection_in_parallel": [
     "동의 받은 개인 프리랜서 프로필·작업 경험",
     "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
@@ -165,5 +165,17 @@
     "schema_migration": "07_delivery_delta.sql (3 nullable columns; 62 tables unchanged)",
     "shared_ai_contract": "UNCHANGED_V3",
     "next_phase": "REVIEW_ACCEPTED →09 정산·완료"
+  },
+  "phase_09": {
+    "settlement_from_latest_accepted_delivery": "COMPLETE",
+    "external_payment_record": "COMPLETE",
+    "developer_receipt_or_dispute": "COMPLETE",
+    "superseding_disputed_record_without_double_count": "COMPLETE",
+    "fully_received_settlement_complete": "COMPLETE",
+    "immutable_completion_history_snapshot": "COMPLETE",
+    "same_final_contract_delivery_and_inspection_basis": "COMPLETE",
+    "schema_migration_required": false,
+    "shared_ai_contract": "UNCHANGED_V3",
+    "bank_transfer_or_escrow": "FOLLOW_UP"
   }
 }

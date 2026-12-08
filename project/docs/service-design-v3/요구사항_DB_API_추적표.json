@@ -809,8 +809,8 @@
         "contract_level": "V3_TYPED"
       },
       {
-        "method": "PUT",
-        "path": "/api/v1/deliveries/{deliveryId}/content",
+        "method": "GET",
+        "path": "/api/v1/workspaces/{workspaceId}/deliveries",
         "contract_level": "V3_TYPED"
       },
       {
@@ -819,21 +819,12 @@
         "contract_level": "V3_TYPED"
       },
       {
-        "method": "POST",
-        "path": "/api/v1/deliveries/{deliveryId}/access-confirm",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
-        "method": "GET",
-        "path": "/api/v1/workspaces/{workspaceId}/deliveries",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
         "method": "GET",
         "path": "/api/v1/deliveries/{deliveryId}",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   },
   {
     "requirement_id": "FR-17",
@@ -867,11 +858,12 @@
         "contract_level": "V3_TYPED"
       },
       {
-        "method": "GET",
-        "path": "/api/v1/inspections/{inspectionId}",
-        "contract_level": "BASELINE_REFERENCE"
+        "method": "POST",
+        "path": "/api/v1/deliveries/{deliveryId}/access-confirmation",
+        "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   },
   {
     "requirement_id": "FR-18",
@@ -903,25 +895,26 @@
     "apis": [
       {
         "method": "POST",
-        "path": "/api/v1/workspaces/{workspaceId}/requests",
-        "contract_level": "V3_TYPED"
-      },
-      {
-        "method": "POST",
-        "path": "/api/v1/inspections/{inspectionId}/results",
-        "contract_level": "V3_TYPED"
-      },
-      {
-        "method": "POST",
         "path": "/api/v1/inspections/{inspectionId}/changes-request",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/inspections/{inspectionId}",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/workspaces/{workspaceId}/inspections",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/inspections/{inspectionId}/observations",
+        "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   },
   {
     "requirement_id": "FR-19",
@@ -954,7 +947,8 @@
         "path": "/api/v1/inspections/{inspectionId}/accept",
         "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   },
   {
     "requirement_id": "FR-20",
@@ -990,41 +984,17 @@
     "shared_or_backend_rule": false,
     "apis": [
       {
-        "method": "POST",
-        "path": "/api/v1/workspaces/{workspaceId}/proposals",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
-        "method": "POST",
-        "path": "/api/v1/proposals/{proposalId}/submit",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
-        "method": "POST",
-        "path": "/api/v1/proposals/{proposalId}/reject",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
-        "method": "POST",
-        "path": "/api/v1/proposals/{proposalId}/withdraw",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
-        "method": "GET",
-        "path": "/api/v1/proposals/{proposalId}",
-        "contract_level": "BASELINE_REFERENCE"
-      },
-      {
-        "method": "POST",
-        "path": "/api/v1/workspaces/{workspaceId}/complete",
-        "contract_level": "V3_TYPED"
-      },
-      {
         "method": "GET",
         "path": "/api/v1/workspaces/{workspaceId}/completion",
         "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/workspaces/{workspaceId}/completion",
+        "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   },
   {
     "requirement_id": "FR-21",
@@ -1465,15 +1435,21 @@
     "apis": [
       {
         "method": "GET",
-        "path": "/api/v1/ai-runs/{aiRunId}",
+        "path": "/api/v1/ai-review-guide-policy",
         "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
-        "path": "/api/v1/inspections/{inspectionId}/guide-analyses",
+        "path": "/api/v1/inspections/{inspectionId}/guides",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/inspections/{inspectionId}/guides",
         "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   },
   {
     "requirement_id": "FR-31",
@@ -1991,12 +1967,6 @@
     "use_cases": [
       "UC-34"
     ],
-    "planning_note": "신규 세부 작업량·기술 설계 확인 필요",
-    "proposed_entities": [
-      "inspection_help_requests",
-      "inspection_help_responses",
-      "evidence_supplements"
-    ],
     "apis": [
       {
         "method": "POST",
@@ -2004,11 +1974,17 @@
         "contract_level": "V3_TYPED"
       },
       {
+        "method": "GET",
+        "path": "/api/v1/inspection-help/{helpId}",
+        "contract_level": "V3_TYPED"
+      },
+      {
         "method": "POST",
-        "path": "/api/v1/inspection-help-requests/{helpRequestId}/responses",
+        "path": "/api/v1/inspection-help/{helpId}/responses",
         "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   },
   {
     "requirement_id": "FR-35",
@@ -2032,14 +2008,14 @@
     "use_cases": [
       "UC-35"
     ],
-    "planning_note": "신규 세부 작업량·기술 설계 확인 필요",
-    "proposed_entities": [
-      "payment_records",
-      "payment_receipt_confirmations"
-    ],
     "apis": [
       {
         "method": "GET",
+        "path": "/api/v1/workspaces/{workspaceId}/settlement",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "POST",
         "path": "/api/v1/workspaces/{workspaceId}/settlement",
         "contract_level": "V3_TYPED"
       },
@@ -2050,19 +2026,20 @@
       },
       {
         "method": "GET",
-        "path": "/api/v1/settlements/{settlementId}/payments",
+        "path": "/api/v1/settlements/{settlementId}",
         "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
-        "path": "/api/v1/payments/{paymentId}/receipt-decisions",
+        "path": "/api/v1/payment-records/{paymentId}/receipt",
         "contract_level": "V3_TYPED"
       },
       {
-        "method": "GET",
-        "path": "/api/v1/workspaces/{workspaceId}/completion",
+        "method": "POST",
+        "path": "/api/v1/settlements/{settlementId}/complete",
         "contract_level": "V3_TYPED"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_08_09"
   }
 ]

@@ -52,7 +52,7 @@ routes=[
 ('get','/inspections/{inspectionId}/guides','AI 검수 안내 조회',None,'ReviewGuideView','200','당사자 조회. 최종 계약 예상 결과와 정확히 같은 기준의 안내만 표시. 기준/증빙/관찰/동의 변경 시 이전 결과 숨김. 모델 실패해도 수동 검수 가능.')]
 base=copy.deepcopy(d['paths']['/api/v1/work-requests/{requestId}/analyses']['post'])
 for method,short,title,inp,out,status,desc in routes:
- path='/api/v1'+short;x=copy.deepcopy(base);x.update(operationId=method+'_'+path.replace('/','_').replace('{','').replace('}',''),summary=title,description=desc,**{'x-implementation-status':'IMPLEMENTED_DELIVERY_08','x-contract-level':'V3_TYPED','x-requirements':['FR-23'] if 'guide' in path else ['FR-13']});x['parameters']=[];x['security']=[{'SessionCookie':[]}] if method=='get' else [{'SessionCookie':[],'CsrfHeader':[]}]
+ path='/api/v1'+short;x=copy.deepcopy(base);x.update(operationId=method+'_'+path.replace('/','_').replace('{','').replace('}',''),summary=title,description=desc,**{'x-implementation-status':'IMPLEMENTED_DELIVERY_08','x-contract-level':'V3_TYPED','x-requirements':['FR-30'] if 'guide' in path else ['FR-34'] if 'help' in path else ['FR-19'] if path.endswith('/accept') else ['FR-18'] if '/inspections' in path else ['FR-17'] if path.endswith('/request-review') or path.endswith('/access-confirmation') else ['FR-16']});x['parameters']=[];x['security']=[{'SessionCookie':[]}] if method=='get' else [{'SessionCookie':[],'CsrfHeader':[]}]
  import re
  for name in re.findall(r'{(\w+)}',path):x['parameters'].append({'name':name,'in':'path','required':True,'schema':ident})
  if method!='get':x['parameters'].append({'name':'Idempotency-Key','in':'header','required':True,'schema':{'type':'string','minLength':1,'maxLength':100,'pattern':'^[A-Za-z0-9._:-]+$'}})

@@ -679,5 +679,65 @@
       "allowAiUse": true,
       "consentVersion": "review-guide-dev-v1"
     }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/settlement",
+    "body_schema": "SettlementOpenInput",
+    "body": {
+      "revisionId": "801",
+      "deliveryId": "1002",
+      "inspectionId": "1102",
+      "expectedAgreementHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedDeliveryHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expectedInspectionVersion": 2,
+      "expectedEpoch": 20
+    }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/settlements/{settlementId}/payments",
+    "body_schema": "SettlementPaymentInput",
+    "body": {
+      "expectedVersion": 0,
+      "expectedEpoch": 21,
+      "basisHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "amountWon": 3210000,
+      "paidOn": "2026-12-08",
+      "methodMemo": "외부 계좌 이체 · 지급일 확인",
+      "supersedesRecordId": null
+    }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/payment-records/{paymentId}/receipt",
+    "body_schema": "SettlementReceiptInput",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 22,
+      "basisHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "expectedPaymentVersion": 0,
+      "decision": "CONFIRM",
+      "reason": null
+    }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/settlements/{settlementId}/complete",
+    "body_schema": "SettlementFinishInput",
+    "body": {
+      "expectedVersion": 2,
+      "expectedEpoch": 23,
+      "basisHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "confirmComplete": true
+    }
   }
 ]
