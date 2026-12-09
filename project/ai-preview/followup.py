@@ -1,0 +1,195 @@
+"""Read-only AI drafts from inputs that Java has already authorized."""
+from datetime import date
+from decimal import Decimal
+from functools import partial
+import re
+
+from pipeline import analyze, ask_model
+from fr22_scope_matching import SCOPE_MATCHING, compare_sentences
+from quantity_conditions import allowed_upload_failure, changed_quantity
+from result_conditions import direct_result_clause
+from time_conditions import decide_window
+
+
+GROUNDING = """\nA concrete feature request may still need clarification. If the current evidence neither
+supports the requested behavior nor explicitly excludes it or specifies the condition being changed,
+choose UNCLEAR with no refs. Related subject matter is not sufficient evidence. A request to add an
+action is not a defect report. Distinguish each exact action and output: viewing a list on screen does
+not establish whether downloading a file is included. These rules also apply to terminology such as Excel and XLSX."""
+
+GROUNDING += """\nFor defect reports, compare who acts, the exact action, the promised result and any
+explicit prerequisite. Equivalent wording is enough. If the reported facts satisfy the prerequisite and
+the promised result fails, choose IN_SCOPE. If a decisive prerequisite is missing from the request,
+choose UNCLEAR. Never assume a deadline, time window, role or limit has been met because a button fails.
+Do not cite an exclusion for a different action, even if it shares the same words. A failed existing
+action does not ask for a related excluded automation to be added. For example, when editing is allowed
+only within a stated time window, 'I cannot edit' alone does not establish that editing should be allowed.
+Failure to transition to the promised status after a documented trigger is a defect candidate."""
+
+GROUNDING += """\nTreat a promised field reported blank, missing from the user's result, or invisible after
+the agreed action as a defect report when the record names that same field and situation. Distinguish
+the user's result from a separate operator's records even when both use words such as receipt or status.
+Cite the minimum clauses that prove the classification. A related record with a different actor or
+different displayed field is not supporting evidence. A mixed request needs evidence for both parts.
+For a request specifying a new number, first match the affected object and unit to the agreed limit.
+If the user asks to allow a different maximum, this is a change whenever the agreed limit concerns
+the same object and unit, even if the request uses wording such as maintain, accept, or register and
+never explicitly says 'change'. Distinguish this from a reported failure at an already permitted value."""
+
+
+def review_scope_model(prompt, count, labels, port):
+    return compare_sentences(prompt, count, labels, port, classifier=ask_model,
+                             supplement=GROUNDING + SCOPE_MATCHING, review_mixed=True, review_outputs=True)
+
+
+def compare_request(payload, *, port, model_call=None):
+    project = payload["project_id"]
+    version = payload["active_version"]
+    evidence = payload["evidence"]
+    if len(evidence) > 40 or len({row["id"] for row in evidence}) != len(evidence):
+        raise ValueError("evidence size or duplicate ID")
+    if any(
+        (row["project_id"], row["version"]) != (project, version)
+        or row["scope"] not in {"included", "excluded", "condition"}
+        or not 0 < len(row["text"].strip()) <= 1000
+        or not isinstance(row["related_requirement_ids"], list)
+        or any(not isinstance(value, str) for value in row["related_requirement_ids"])
+        for row in evidence
+    ):
+        raise ValueError("invalid evidence scope or shape")
+    selected = payload.get("selected_requirements", [])
+    if not isinstance(selected, list) or len(selected) > 30 or any(not isinstance(x, str) for x in selected):
+        raise ValueError("invalid selected requirements")
+    user_text = payload["user_text"]
+    task = payload.get("task", "change")
+    scope_review = payload.get("scope_review", False)
+    if type(scope_review) is not bool:
+        raise ValueError("invalid scope review option")
+    window = None
+    finding = None
+    if task == "change" and project and version and payload["requested_version"] == version and 0 < len(user_text.strip()) <= 2000:
+        window = decide_window(user_text, evidence)
+        if window is None:
+            quantity = changed_quantity(user_text, evidence)
+            if quantity is not None:
+                finding = (
+                    quantity, "contract_change_candidate", "explicit_quantity_rule",
+                    "요청한 수치는 현재 계약 조건을 바꾸는 후보입니다. 인용한 합의와 변경 범위를 확인해 주세요.",
+                )
+            elif (upload := allowed_upload_failure(user_text, evidence)) is not None:
+                finding = (
+                    upload, "existing_work_candidate", "permitted_upload_rule",
+                    "신고한 파일 크기는 합의 한도 안에 있습니다. 파일 형식과 다른 첨부의 합산 용량도 확인해 주세요.",
+                )
+            elif (field := direct_result_clause(user_text, evidence)) is not None:
+                finding = (
+                    field, "existing_work_candidate", "direct_result_rule",
+                    "나오지 않았다고 신고한 항목은 현재 계약에 표시 또는 조회 대상으로 명시돼 있습니다.",
+                )
+    if finding is not None:
+        clause, classification, source, answer = finding
+        result = {
+            "status": "draft", "classification": classification, "handling": None,
+            "components": [], "version": version, "evidence_ids": [clause["id"]],
+            "citations": [{"id": clause["id"], "text": clause["text"]}],
+            "answer": answer, "model_used": False, "decision_source": source,
+        }
+    elif window is None:
+        compare = review_scope_model if scope_review and task == "change" else partial(ask_model, supplement=GROUNDING)
+        result = analyze(
+            evidence, project_id=project, requested_version=payload["requested_version"],
+            active_version=version, user_text=user_text, selected_requirements=selected, task=task, port=port,
+            model_call=model_call if model_call is not None else compare,
+        )
+    else:
+        check, row = window
+        answer = {
+            "within_time": "신고한 시각은 합의한 허용 범위에 들어갑니다. 인용 근거와 실제 동작을 확인해 주세요.",
+            "missing_time": "문제가 발생했을 때 기준 시각까지 얼마나 남았는지 확인해 주세요.",
+            "outside_time": "신고한 시각이 합의한 허용 범위 밖입니다. 시각과 변경 의도를 확인해 주세요.",
+        }[check]
+        result = {
+            "status": "draft",
+            "classification": "existing_work_candidate" if row else "needs_clarification",
+            "handling": None, "components": [], "version": version,
+            "evidence_ids": [row["id"]] if row else [],
+            "citations": [{"id": row["id"], "text": row["text"]}] if row else [],
+            "answer": answer, "model_used": False, "decision_source": "relative_time_rule",
+        }
+    by_id = {row["id"]: row for row in evidence}
+    cited = [by_id[key] for key in result["evidence_ids"]]
+    for citation in result["citations"]:
+        citation.update(start=0, end=len(citation["text"]), offset_unit="unicode_code_point")
+    result["related_requirement_ids"] = sorted({
+        value for row in cited for value in row["related_requirement_ids"]
+    })
+    result["reason"] = result["answer"]
+    result["questions"] = {
+        "existing_work_candidate": ["어떤 입력과 순서로 같은 문제가 발생했나요?"],
+        "contract_change_candidate": ["바꿀 결과와 영향받는 납품 기준을 양쪽이 확인했나요?"],
+    }.get(result["classification"], ["바꾸려는 동작과 관련 계약 조건을 알려 주세요."]
+          if result["classification"] == "needs_clarification" else [])
+    if window and window[0] == "missing_time":
+        result["questions"] = ["문제가 발생했을 때 기준 시각까지 몇 분, 몇 시간 또는 며칠 남았나요?"]
+    if window and window[0] == "outside_time":
+        result["questions"] = ["허용 시간 안에서도 같은 문제가 발생했나요, 아니면 허용 시간을 바꾸고 싶나요?"]
+    return result
+
+
+FIELD_NAMES = {"금액": "amount", "일정": "schedule", "범위": "scope"}
+CONDITION = re.compile(r"(?m)^[ \t]*(금액|일정|범위)[ \t]*[:：][ \t]*([^\r\n]+)")
+KRW = re.compile(r"(?P<number>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?P<unit>만원|원)")
+KOREAN_DATE = re.compile(r"(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일")
+ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+
+
+def extract_conditions(payload):
+    fields = {field: [] for field in FIELD_NAMES.values()}
+    for document in payload["documents"]:
+        text = document["text"]
+        for hit in CONDITION.finditer(text):
+            start, end = hit.span(2)
+            end = start + len(text[start:end].rstrip())
+            if start != end:
+                fields[FIELD_NAMES[hit[1]]].append({
+                    "value": text[start:end], "document_id": document["id"], "start": start, "end": end,
+                    "offset_unit": "unicode_code_point",
+                })
+    return {"status": "draft", "fields": fields,
+            "missing_fields": [field for field, items in fields.items() if not items]}
+
+
+def compare_conditions(payload):
+    extracted = extract_conditions(payload)
+    return {**extracted, "conflicts": [
+        field for field, items in extracted["fields"].items()
+        if len({condition_key(field, item["value"]) for item in items}) > 1
+    ]}
+
+
+def condition_key(field, raw):
+    """Normalize only unambiguous standalone values and preserve original citations."""
+    if field == "amount":
+        match = KRW.fullmatch(raw)
+        if match and len(match["number"]) <= 24:
+            number = Decimal(match["number"].replace(",", ""))
+            won = number * (10000 if match["unit"] == "만원" else 1)
+            if won == won.to_integral_value():
+                return ("KRW", int(won))
+    if field == "schedule":
+        match = ISO_DATE.fullmatch(raw) or KOREAN_DATE.fullmatch(raw)
+        if match:
+            try:
+                return ("date", date(*map(int, match.groups())).isoformat())
+            except ValueError:
+                pass
+    return ("original", raw)
+
+
+def acceptance_guide(payload):
+    return {"status": "draft", "checks": [{
+        "criterion_id": item["id"], "expected_result": item["expected_result"],
+        "input": item.get("test_input"), "procedure": item.get("procedure"),
+        "missing": [field for field in ("test_input", "procedure", "environment") if not item.get(field)],
+        "environment": item.get("environment"),
+    } for item in payload["criteria"]]}
