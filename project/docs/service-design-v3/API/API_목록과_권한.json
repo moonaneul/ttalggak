@@ -1456,17 +1456,14 @@
     {
       "method": "GET",
       "path": "/api/v1/members/me/tasks",
-      "summary": "내 할 일/상대 대기",
+      "summary": "내 할 일·상대 응답 대기",
       "actor": "본인",
-      "preconditions": "원본 상태 기반 조회; 읽음/보관과 별개",
+      "preconditions": "현재 업무 원본에서 계산한 프로젝트별 myTasks/waitingForOther와 응답 대기 초대·선정 요청. 생성 시각·종류·ID 순의 불투명 커서. 완료/종료 프로젝트 제외. 개인 보관은 할 일 완료가 아님. 페이지 단위 개수이며 전체 건수 아님. 읽기 전용 일관된 시점 조회, 상태·동의·알림 읽음·AI 작업 변경 없음. detailApi는 GET 상세 이동, 변경 명령은 상세 화면의 최신 버전으로 실행.",
       "request": {},
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DashboardTasks"
       },
-      "transaction": false,
+      "transaction": "READ_ONLY_REPEATABLE_READ",
       "idempotency_required": false,
       "requirements": [
         "FR-21"
@@ -1476,22 +1473,19 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DASHBOARD_14"
     },
     {
       "method": "GET",
       "path": "/api/v1/members/me/workspaces",
-      "summary": "공동 공간 목록",
+      "summary": "내 프로젝트 목록",
       "actor": "본인",
-      "preconditions": "phase/side/archive 필터",
+      "preconditions": "본인이 현재 참여하는 프로젝트만 ID 내림차순으로 조회. 역할은 프로젝트별 CLIENT/DEVELOPER. 계약 협의 전 초대·선정 응답은 tasks에 별도 표시. 제목·상대방·진행 단계·최신 계약 금액/버전·다음 행동 제공. 완료 이력은 목록에 유지.",
       "request": {},
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "DashboardProjects"
       },
-      "transaction": false,
+      "transaction": "READ_ONLY_REPEATABLE_READ",
       "idempotency_required": false,
       "requirements": [
         "FR-08",
@@ -1502,7 +1496,7 @@
       "source": "v2 baseline",
       "contract_level": "BASELINE_REFERENCE",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DASHBOARD_14"
     },
     {
       "method": "PUT",

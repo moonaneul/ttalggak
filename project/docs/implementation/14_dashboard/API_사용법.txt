@@ -1,0 +1,99 @@
+딸깍 Java14 · 내 프로젝트 / 내 할 일·상대 응답 대기
+문하늘(Java·DB·보안) / 신수빈(AI·프런트)
+
+1. 내 프로젝트 목록
+GET /api/v1/members/me/workspaces?side=ALL&phase=ALL&archive=EXCLUDE&limit=20
+현재 로그인한 회원이 참여하는 계약 협의 공간만 조회합니다.
+같은 회원도 프로젝트마다 사장님(CLIENT) 또는 개발자(DEVELOPER)가 될 수 있습니다.
+다른 사람의 회원 번호를 받지 않습니다. 화면에서 별도 회원 번호를 보내지 마세요.
+
+필터
+side: ALL(기본), CLIENT, DEVELOPER
+phase: ALL(기본), NEGOTIATING, DEVELOPING, REVIEWING, REVIEW_ACCEPTED,
+       CLOSED_NORMAL, CLOSED_EARLY, NEGOTIATION_CLOSED
+archive: EXCLUDE(기본), ONLY, ALL
+cursor: 이전 응답의 nextCursor. 프로젝트 번호 내림차순. limit1~50.
+응답 nextCursor=null이면 마지막 페이지입니다.
+
+카드 표시
+제목 / 내 역할 / 상대방 닉네임 / 현재 단계 / 현재 확정 계약 금액·버전 / 다음 행동
+계약 확정 전 agreedAmountWon·contractVersion은 null입니다. ‘협의 중’으로 표시합니다.
+nextAction.label을 버튼·안내로 표시하고 nextAction.detailApi의 상세 화면으로 이동합니다.
+완료 프로젝트는 목록에 남고 VIEW_HISTORY로 완료 이력을 봅니다.
+계약 전 초대·선정 응답은 아직 프로젝트 공간이 없으므로 아래 할 일에서 확인합니다.
+
+2. 내 할 일·상대 응답 대기
+GET /api/v1/members/me/tasks?side=ALL&limit=20
+GET /api/v1/members/me/tasks?workspaceId=123
+GET /api/v1/members/me/tasks?cursor=이전응답의nextCursor&limit=20
+
+items 한 건은 프로젝트 또는 계약 전 응답 요청 한 건입니다.
+scopeKind: WORKSPACE / DIRECT_INVITATION / SUPPORT_INVITATION / SELECTION_OFFER
+scopeId: 해당 종류의 번호. workspaceId는 계약 협의 전이면 null.
+myTasks: 내 역할이 처리해야 하는 일.
+waitingForOther: 상대 역할이 처리할 일. 진행 확인용으로 보여줍니다.
+notices: 계정 제한·오래된 계약 등 먼저 확인할 사항.
+pageMyTaskCount/pageWaitingCount: 현재 페이지의 행동 개수. 전체 건수가 아닙니다.
+생성 시각 → 종류 → 번호 내림차순의 불투명 커서를 사용합니다.
+커서는 직접 만들지 않고 서버가 준 값을 그대로 다음 요청에 보냅니다.
+workspaceId를 지정하면 그 프로젝트만 조회하고 남의 프로젝트는404입니다.
+
+3. 역할별 대표 안내
+초대·선정 요청: 개발자 응답 / 사장님 상대 응답 대기
+계약 협의: 사장님 초안 작성 / 개발자 계약 제출 대기
+계약안 제출: 개발자 확인·응답 / 사장님 동의 응답 대기
+변경 요청: 개발자 조건 제안 / 사장님 개발자 제안 대기
+변경안 제출: 사장님 변경 금액·기간 확인 / 개발자 응답 대기
+개발 중: 개발자 개발·납품 / 사장님 납품 대기
+납품 제출 후: 개발자 검수 요청 / 사장님 요청 대기
+검수 중: 사장님 확인 / 개발자 검수 결과 대기
+확인 어려움: 개발자 설명·증빙 보완 / 사장님 보완 대기
+보완 답변 후: 사장님 다시 확인 / 개발자 확인 결과 대기
+수정 요청 후: 개발자 재납품 / 사장님 수정·재납품 대기
+검수 통과: 사장님 정산 시작·지급 기록 / 개발자 지급 대기
+지급 기록 후: 개발자 수령 확인·재확인 / 사장님 응답 대기
+재확인 요청 후: 사장님 지급 기록 보완 / 개발자 보완 대기
+수령 확인 후: 사장님 정산 완료·프로젝트 완료 / 개발자 완료 처리 대기
+완료·종료: 할 일에서 제외하고 프로젝트 목록의 이력 조회로 연결
+
+4. 버튼 연결 규칙
+Action 필드: code, label, responsibleSide, targetType, targetId, detailApi,
+             canAct, dueAt, overdue, blockedReason.
+detailApi는 모두 GET 상세 주소입니다. 실제 프런트 경로는 수빈 화면에 매핑합니다.
+canAct=false인 상대 대기 항목에 승인·완료 버튼을 표시하지 않습니다.
+canAct=true도 현재 역할 안내입니다. 상세를 새로 조회한 뒤 최신 버전·해시로 변경 요청합니다.
+대시보드 응답만으로 계약 동의·검수 승인·수령 확인을 자동 처리하지 않습니다.
+한 프로젝트에 도움 요청·검수 등 여러 할 일이 동시에 있을 수 있습니다.
+nextAction은 내 할 일을 우선하며, 없으면 상대 대기의 첫 안내입니다.
+
+주요 code
+PREPARE_CONTRACT / REVIEW_CONTRACT / PREPARE_CHANGE / REVIEW_CHANGE
+REVISE_EXPIRED_OR_STALE_PROPOSAL / DISCUSS_REQUEST
+DEVELOP_AND_DELIVER / FINISH_DELIVERY / REQUEST_REVIEW / REDELIVER
+CONFIRM_DELIVERY_ACCESS / INSPECT_DELIVERY / REQUEST_CORRECTION / ACCEPT_INSPECTION
+PROVIDE_REVIEW_HELP / RECHECK_AFTER_HELP
+START_SETTLEMENT / RECORD_PAYMENT / CONFIRM_RECEIPT / CORRECT_PAYMENT
+COMPLETE_SETTLEMENT / COMPLETE_PROJECT / VIEW_HISTORY
+RESPOND_DIRECT_INVITATION / RESPOND_SELECTION_OFFER / SUBMIT_APPLICATION
+
+5. 상태·기한·보안
+원본 업무 상태에서 매번 계산합니다. 읽음·개인 보관으로 업무를 완료하지 않습니다.
+프로젝트 목록은 기본적으로 보관 항목을 숨기지만 할 일은 보관 여부와 무관합니다.
+만료·수정된 초대 및 옛 선정 요청은 새 응답할 일로 표시하지 않습니다.
+계약안의 기한·버전·협의 기준이 바뀌면 이전 동의 대신 재협의로 안내합니다.
+검수 기한 경과는 overdue 표시이며 자동 합격·자동 완료가 아닙니다.
+날짜 단위 납기는 한국 시간 당일23:59:59를 표시 기준으로 사용합니다.
+제한 계정은 본인 자료를 볼 수 있지만 변경할 일을 활성화하지 않습니다.
+상대 계정이 비활성화된 경우 상태 확인 안내를 표시합니다.
+조회는 읽기 전용의 일관된 DB 시점으로 처리합니다. 알림·동의·AI 작업을 변경하지 않습니다.
+실제 변경 API의 권한·버전·해시 검사는 기존대로 적용합니다.
+
+6. 수빈 AI 및 실행
+기존 java-ai-handoff-v3.0.0 공유 규격 유지. 조회 중 AI 호출 없음.
+DB63테이블 유지, 추가 DDL 없음.
+서버: python scripts/dev.py java-v3
+신규 검증: python scripts/check_java_lifecycle.py --dashboard-only
+통합 직접 초대: ai-service/.venv/bin/python scripts/check_dashboard_flow.py
+통합 공고 경로: ai-service/.venv/bin/python scripts/check_dashboard_flow.py --public
+요청·응답·완료 대조: ai-service/.venv/bin/python scripts/check_dashboard_contract.py
+모든 실행 검증 계정·AI 응답·지급 기록은 합성 자료입니다. 실제 모델은 수빈 담당입니다.

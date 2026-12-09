@@ -1,3 +1,6 @@
+딸깍 Java14 · 내 프로젝트·할 일·상대 응답 대기 / 2026-12-09
+현재 연결 방법: ../implementation/14_dashboard/API_사용법.txt
+
 딸깍 Java13 · 직접 초대 전체 흐름 통합 검증 / 2026-12-09
 현재 검증·실행 방법: ../implementation/13_direct_integration/검증_사용법.txt
 

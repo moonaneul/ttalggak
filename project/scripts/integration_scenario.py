@@ -2,9 +2,9 @@
 import json,urllib.request,http.cookiejar,time,secrets,uuid
 from datetime import datetime,timedelta,timezone
 
-def run(base_url,fixture_dir,entry="PUBLIC"):
+def run(base_url,fixture_dir,entry="PUBLIC",dashboard=False):
  assert entry in ("PUBLIC","DIRECT")
- password=secrets.token_urlsafe(28);prefix='e2_'+uuid.uuid4().hex[:10];events=[];negative_checks=[];owner=dev=draft_id=posting_id=workspace_id=None
+ password=secrets.token_urlsafe(28);prefix='e2_'+uuid.uuid4().hex[:10];events=[];negative_checks=[];owner=dev=draft_id=posting_id=workspace_id=None;dashboard_checks=[]
  def browser():return {'http':urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),'csrf':None}
  def call(b,method,path,body=None,key=None,write=False,expected_status=None):
   headers={'Content-Type':'application/json'}
@@ -42,6 +42,27 @@ def run(base_url,fixture_dir,entry="PUBLIC"):
     assert result['status']=='SUCCEEDED',result;return result
    time.sleep(.1)
   raise AssertionError('AI job did not finish')
+ def dashboard_checkpoint(stage,client_code=None,developer_code=None,closed=False):
+  if not dashboard:return
+  before=call(client,'GET','/workspaces/'+str(workspace_id))['data']
+  for b,side,code in [(client,'CLIENT',client_code),(developer,'DEVELOPER',developer_code)]:
+   projects=call(b,'GET','/members/me/workspaces')['data'];mine=[p for p in projects['items'] if p['workspaceId']==str(workspace_id)]
+   assert len(mine)==1 and mine[0]['mySide']==side
+   page=call(b,'GET','/members/me/tasks?workspaceId='+str(workspace_id))['data']
+   if closed:assert page['items']==[] and mine[0]['nextAction']['code']=='VIEW_HISTORY'
+   else:
+    assert len(page['items'])==1 and page['items'][0]['workspaceId']==str(workspace_id) and page['items'][0]['mySide']==side
+    if code is not None:assert code in [a['code'] for a in page['items'][0]['myTasks']],(stage,side,page)
+    other=developer_code if side=='CLIENT' else client_code
+    if other is not None:assert other in [a['code'] for a in page['items'][0]['waitingForOther']],(stage,side,page)
+   fixture_dir.mkdir(parents=True,exist_ok=True)
+   if not closed and side=='CLIENT':
+    (fixture_dir/'DashboardProjects.json').write_text(json.dumps(projects,ensure_ascii=False,indent=2)+'\n')
+    (fixture_dir/'DashboardTasks.json').write_text(json.dumps(page,ensure_ascii=False,indent=2)+'\n')
+  assert call(client,'GET','/workspaces/'+str(workspace_id))['data']['stateEpoch']==before['stateEpoch']
+  assert call(outsider,'GET','/members/me/workspaces')['data']['items']==[]
+  assert call(outsider,'GET','/members/me/tasks')['data']['items']==[]
+  dashboard_checks.append({'stage':stage,'client_action':client_code,'developer_action':developer_code,'closed':closed,'own_scope_only':True,'read_did_not_advance_epoch':True})
  consult=call(client,'POST','/drafts/'+str(draft_id)+'/consultations',{'expectedVersion':draft['rowVersion'],'allowAiUse':True,'consentVersion':'consult-dev-v1'},write=True)['data'];first_consult=wait_job(client,consult['aiRunId'])
  draft=call(client,'POST','/drafts/'+str(draft_id)+'/consultation-answers',{'expectedDraftVersion':draft['rowVersion'],'aiRunId':consult['aiRunId'],'answers':[{'questionId':'q-slot','answerText':'30분 간격으로 예약받습니다.'}]},write=True)['data']
  assert call(client,'GET','/ai-runs/'+consult['aiRunId'])['data']['status']=='STALE'
@@ -143,6 +164,7 @@ def run(base_url,fixture_dir,entry="PUBLIC"):
   fixture_dir.mkdir(parents=True,exist_ok=True)
   for name,value in [('direct_invitation',accepted),('initial_confirmed_contract',confirmed)]:
    (fixture_dir/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n')
+ dashboard_checkpoint('INITIAL_CONFIRMED',developer_code='DEVELOP_AND_DELIVER')
  initial_confirmed=confirmed
  def current_agreement():return call(client,'GET',wp+'/agreement')['data']
  def current_epoch():return call(client,'GET',wp)['data']['stateEpoch']
@@ -167,6 +189,7 @@ def run(base_url,fixture_dir,entry="PUBLIC"):
  assert len(third_contract['decisions'])==2 and all(x['snapshotHash']==third_contract['snapshotHash'] for x in third_contract['decisions'])
  assert current_agreement()['versionNo']==3
 
+ dashboard_checkpoint('CHANGED_CONTRACT',developer_code='DEVELOP_AND_DELIVER')
  # Carry the latest changed contract through a failed inspection and a new delivery.
  base=third_contract;amount_before=base['contract']['amountWon'];criteria=base['contract']['criteria']
  def create_delivery(previous=None,fixes=None):
@@ -178,6 +201,7 @@ def run(base_url,fixture_dir,entry="PUBLIC"):
  def observe(i,bad=False):
   return call(client,'POST','/inspections/'+i['inspectionId']+'/observations',{'expectedVersion':i['rowVersion'],'expectedEpoch':current_epoch(),'observations':[{'criterionId':c['criterionId'],'result':'FAIL' if bad and n==0 else 'PASS','actualResult':'합성 확인: 계약 예상 결과와 다름' if bad and n==0 else '합성 확인: 계약 예상 결과와 같음','evidenceArtifactIds':[]} for n,c in enumerate(i['criteria'])]},write=True)['data']
  first=start_review(create_delivery());assert all(c['result']=='UNCHECKED' for c in first['criteria'])
+ dashboard_checkpoint('INSPECTION_OPEN',client_code='INSPECT_DELIVERY')
  job=call(client,'POST','/inspections/'+first['inspectionId']+'/guides',{'expectedVersion':first['rowVersion'],'expectedEpoch':current_epoch(),'revisionId':base['revisionId'],'deliveryId':first['deliveryId'],'expectedEvidenceEpoch':0,'allowAiUse':True,'consentVersion':'review-guide-dev-v1'},write=True)['data']
  for _ in range(180):
   guide_result=call(client,'GET','/ai-runs/'+job['aiRunId'])['data']
@@ -186,34 +210,45 @@ def run(base_url,fixture_dir,entry="PUBLIC"):
  else:raise AssertionError('Review guide worker did not finish')
  assert guide_result['status']=='SUCCEEDED' and guide_result['result']['overall_acceptance']=='NOT_DECIDED'
  failed=observe(first,True)
+ dashboard_checkpoint('INSPECTION_FAILED',client_code='REQUEST_CORRECTION')
  fixed=call(client,'POST','/inspections/'+first['inspectionId']+'/changes-request',{'expectedVersion':failed['rowVersion'],'expectedEpoch':current_epoch(),'criterionIds':[failed['criteria'][0]['criterionId']],'message':'합성 확인: 계약대로 수정해 주세요.'},write=True)['data']
+ dashboard_checkpoint('CORRECTION_REQUESTED',developer_code='REDELIVER')
  fix=fixed['correctionRequests'][0]
  second=start_review(create_delivery(first['deliveryId'],[{'criterionId':fix['criterionId'],'workRequestId':fix['workRequestId'],'correctionText':'계약 조건대로 수정했습니다.','verificationText':'동일한 검수 기준으로 확인했습니다.','evidenceArtifactIndex':0}]))
  assert all(c['result']=='UNCHECKED' for c in second['criteria']) and second['revisionId']==base['revisionId']
  assert second['delivery']['corrections'][0]['originInspectionId']==first['inspectionId']
+ dashboard_checkpoint('REINSPECTION_OPEN',client_code='INSPECT_DELIVERY')
  job2=call(client,'POST','/inspections/'+second['inspectionId']+'/guides',{'expectedVersion':second['rowVersion'],'expectedEpoch':current_epoch(),'revisionId':base['revisionId'],'deliveryId':second['deliveryId'],'expectedEvidenceEpoch':0,'allowAiUse':True,'consentVersion':'review-guide-dev-v1'},write=True)['data'];guide2=wait_job(client,job2['aiRunId']);assert guide2['result']['execution_status']=='NOT_EXECUTED'
  passed=observe(second)
  accepted=call(client,'POST','/inspections/'+second['inspectionId']+'/accept',{'expectedVersion':passed['rowVersion'],'expectedEpoch':current_epoch(),'confirmAcceptance':True},write=True)['data']
  assert accepted['status']=='ACCEPTED' and call(client,'GET',wp)['data']['phase']=='REVIEW_ACCEPTED'
+ dashboard_checkpoint('INSPECTION_ACCEPTED',client_code='START_SETTLEMENT')
  amount_after=current_agreement()['contract']['amountWon'];assert amount_after==amount_before and current_agreement()['snapshotHash']==base['snapshotHash']
  history=call(client,'GET',wp+'/inspections')['data']['items'];assert len(history)==2 and {i['status'] for i in history}=={'ACCEPTED','CHANGES_REQUESTED'}
  assert call(developer,'GET','/inspections/'+accepted['inspectionId'])['data']==accepted
 
  # The same accepted delivery and final contract become the settlement basis.
  settlement=call(client,'POST',wp+'/settlement',{'revisionId':base['revisionId'],'deliveryId':accepted['deliveryId'],'inspectionId':accepted['inspectionId'],'expectedAgreementHash':base['snapshotHash'],'expectedDeliveryHash':accepted['delivery']['deliveryHash'],'expectedInspectionVersion':accepted['rowVersion'],'expectedEpoch':current_epoch()},write=True)['data']
+ dashboard_checkpoint('SETTLEMENT_OPEN',client_code='RECORD_PAYMENT')
  def finance_proof(s):return {'expectedVersion':s['rowVersion'],'expectedEpoch':s['stateEpoch'],'basisHash':s['basisHash']}
  call(client,'POST','/settlements/'+settlement['settlementId']+'/complete',{**finance_proof(settlement),'confirmComplete':True},write=True,expected_status=409)
  call(developer,'POST','/settlements/'+settlement['settlementId']+'/payments',{**finance_proof(settlement),'amountWon':amount_before,'paidOn':datetime.now(timezone(timedelta(hours=9))).date().isoformat(),'methodMemo':'합성 잘못된 역할 검사'},write=True,expected_status=403)
  call(client,'POST','/settlements/'+settlement['settlementId']+'/payments',{**finance_proof(settlement),'amountWon':amount_before+1,'paidOn':datetime.now(timezone(timedelta(hours=9))).date().isoformat(),'methodMemo':'합성 금액 초과 검사'},write=True,expected_status=400)
  paid=call(client,'POST','/settlements/'+settlement['settlementId']+'/payments',{**finance_proof(settlement),'amountWon':amount_before,'paidOn':datetime.now(timezone(timedelta(hours=9))).date().isoformat(),'methodMemo':'합성 실행 검증 · 실제 송금 없음'},write=True)['data']
  assert paid['receivedTotalWon']==0 and paid['pendingTotalWon']==amount_before
+ dashboard_checkpoint('PAYMENT_RECORDED',developer_code='CONFIRM_RECEIPT')
  payment=paid['payments'][-1]
  disputed=call(developer,'POST','/payment-records/'+payment['paymentRecordId']+'/receipt',{**finance_proof(paid),'expectedPaymentVersion':payment['rowVersion'],'decision':'DISPUTE','reason':'합성 검증: 지급 날짜를 다시 확인해 주세요.'},write=True)['data'];assert disputed['receivedTotalWon']==0
+ dashboard_checkpoint('PAYMENT_DISPUTED',client_code='CORRECT_PAYMENT')
  paid=call(client,'POST','/settlements/'+settlement['settlementId']+'/payments',{**finance_proof(disputed),'amountWon':amount_before,'paidOn':datetime.now(timezone(timedelta(hours=9))).date().isoformat(),'methodMemo':'합성 검증 · 지급 날짜 보완','supersedesRecordId':payment['paymentRecordId']},write=True)['data'];payment=paid['payments'][-1]
+ dashboard_checkpoint('PAYMENT_REPLACED',developer_code='CONFIRM_RECEIPT')
  received=call(developer,'POST','/payment-records/'+payment['paymentRecordId']+'/receipt',{**finance_proof(paid),'expectedPaymentVersion':payment['rowVersion'],'decision':'CONFIRM'},write=True)['data']
  assert received['receivedTotalWon']==amount_before and received['remainingWon']==0
+ dashboard_checkpoint('RECEIPT_CONFIRMED',client_code='COMPLETE_SETTLEMENT')
  settled=call(client,'POST','/settlements/'+settlement['settlementId']+'/complete',{**finance_proof(received),'confirmComplete':True},write=True)['data']
+ dashboard_checkpoint('SETTLEMENT_COMPLETE',client_code='COMPLETE_PROJECT')
  completion=call(client,'POST',wp+'/completion',{**finance_proof(settled),'confirmComplete':True},write=True)['data']
+ dashboard_checkpoint('PROJECT_COMPLETE',closed=True)
  assert completion==call(developer,'GET',wp+'/completion')['data']
  summary=completion['summary'];assert summary['finalAgreement']['snapshotHash']==base['snapshotHash'] and summary['settlement']['agreedTotalWon']==amount_before and summary['settlement']['receivedTotalWon']==amount_before
  assert len(summary['contracts'])==3 and len(summary['inspections'])==2 and len(summary['deliveries'])==2 and summary['automaticCorrectionFeeWon']==0
@@ -231,4 +266,4 @@ def run(base_url,fixture_dir,entry="PUBLIC"):
  call(client,'DELETE','/sessions/current',write=True);call(developer,'DELETE','/sessions/current',write=True)
  call(client,'GET',wp+'/completion',expected_status=401)
  report={'negative_checks':negative_checks,'status':'PASS','phase':'13' if entry=='DIRECT' else '10','database':'isolated ddalkkak_auth_test','classification':'SYNTHETIC_RUNTIME_SMOKE','http_events':events,'real_model_configured':False,'actual_model_calls':0,'ai_change_status':ai_result['status'],'confirmed_amounts':[3007000,3207000,3257000],'confirmed_duration_days':[23,26,28],'confirmed_versions':[1,2,3],'each_change_uses_latest_confirmed_base':True,'same_full_change_contract_dual_consent':True,'original_contract_hash_preserved':True,'synthetic_owner_id':owner,'synthetic_developer_id':dev,'synthetic_posting_id':posting_id,'synthetic_workspace_id':workspace_id,'settlement_completion':{'settlement_id':settlement['settlementId'],'payment_record_id':payment['paymentRecordId'],'completion_snapshot_hash':completion['snapshotHash'],'agreed_total_won':amount_before,'received_total_won':received['receivedTotalWon'],'contract_history_count':len(summary['contracts']),'inspection_history_count':len(summary['inspections']),'same_summary_for_both_parties':True,'actual_bank_transfers':0},'delivery_review':{'confirmed_revision_id':base['revisionId'],'contract_amount_before':amount_before,'contract_amount_after':amount_after,'inspection_ids':[first['inspectionId'],second['inspectionId']],'delivery_ids':[first['deliveryId'],second['deliveryId']],'same_final_contract_hash':True,'redelivery_observations_reset':True,'final_phase':'CLOSED_NORMAL','ai_guide_status':guide_result['status']},'cleanup':'ISOLATED_DATABASE_DISCARDED_BY_RUNNER'}
- fixture_dir.mkdir(parents=True,exist_ok=True);(fixture_dir/'completion.json').write_text(json.dumps(completion,ensure_ascii=False,indent=2)+'\n');report['http_event_count']=len(events);report['entry_route']=entry;report['consultation_to_posting_lineage']=entry=='PUBLIC';report['recommendation_invitation_application_lineage']=entry=='PUBLIC';report['comparison_clarification_contract_lineage']=entry=='PUBLIC';report['consultation_to_direct_invitation_contract_lineage']=entry=='DIRECT';return report
+ fixture_dir.mkdir(parents=True,exist_ok=True);(fixture_dir/'completion.json').write_text(json.dumps(completion,ensure_ascii=False,indent=2)+'\n');report['http_event_count']=len(events);report['dashboard_checkpoints']=dashboard_checks;report['entry_route']=entry;report['consultation_to_posting_lineage']=entry=='PUBLIC';report['recommendation_invitation_application_lineage']=entry=='PUBLIC';report['comparison_clarification_contract_lineage']=entry=='PUBLIC';report['consultation_to_direct_invitation_contract_lineage']=entry=='DIRECT';return report

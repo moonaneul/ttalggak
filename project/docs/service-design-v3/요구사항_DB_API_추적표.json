@@ -1019,9 +1019,15 @@
     ],
     "tables": [
       "deliveries",
+      "inspection_help_requests",
       "inspections",
+      "invitations",
+      "payment_receipt_events",
+      "payment_records",
       "proposals",
+      "selection_offers",
       "work_requests",
+      "workspace_members",
       "workspaces"
     ],
     "scenario_ids": [],
@@ -1037,7 +1043,8 @@
         "path": "/api/v1/members/me/workspaces",
         "contract_level": "BASELINE_REFERENCE"
       }
-    ]
+    ],
+    "implementation_status": "IMPLEMENTED_DASHBOARD_14"
   },
   {
     "requirement_id": "FR-22",

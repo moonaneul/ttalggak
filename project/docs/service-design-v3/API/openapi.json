@@ -10865,41 +10865,78 @@
     "/api/v1/members/me/tasks": {
       "get": {
         "operationId": "get_api_v1_members_me_tasks",
-        "summary": "내 할 일/상대 대기",
+        "summary": "내 할 일·상대 응답 대기",
         "tags": [
           "기존 유지"
         ],
-        "description": "원본 상태 기반 조회; 읽음/보관과 별개",
+        "description": "현재 업무 원본에서 계산한 프로젝트별 myTasks/waitingForOther와 응답 대기 초대·선정 요청. 생성 시각·종류·ID 순의 불투명 커서. 완료/종료 프로젝트 제외. 개인 보관은 할 일 완료가 아님. 페이지 단위 개수이며 전체 건수 아님. 읽기 전용 일관된 시점 조회, 상태·동의·알림 읽음·AI 작업 변경 없음. detailApi는 GET 상세 이동, 변경 명령은 상세 화면의 최신 버전으로 실행.",
         "x-requirements": [
           "FR-21"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DASHBOARD_14",
         "security": [
           {
             "SessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "side",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "ALL",
+                "CLIENT",
+                "DEVELOPER"
+              ],
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "현재 시점 목록",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/DashboardTasks"
                     },
                     "meta": {
                       "type": "object",
                       "properties": {
                         "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -11003,42 +11040,99 @@
     "/api/v1/members/me/workspaces": {
       "get": {
         "operationId": "get_api_v1_members_me_workspaces",
-        "summary": "공동 공간 목록",
+        "summary": "내 프로젝트 목록",
         "tags": [
           "기존 유지"
         ],
-        "description": "phase/side/archive 필터",
+        "description": "본인이 현재 참여하는 프로젝트만 ID 내림차순으로 조회. 역할은 프로젝트별 CLIENT/DEVELOPER. 계약 협의 전 초대·선정 응답은 tasks에 별도 표시. 제목·상대방·진행 단계·최신 계약 금액/버전·다음 행동 제공. 완료 이력은 목록에 유지.",
         "x-requirements": [
-          "FR-08",
           "FR-21"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DASHBOARD_14",
         "security": [
           {
             "SessionCookie": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "side",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "ALL",
+                "CLIENT",
+                "DEVELOPER"
+              ],
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "ALL",
+                "NEGOTIATING",
+                "NEGOTIATION_CLOSED",
+                "DEVELOPING",
+                "REVIEWING",
+                "REVIEW_ACCEPTED",
+                "CLOSED_NORMAL",
+                "CLOSED_EARLY"
+              ],
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "archive",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "EXCLUDE",
+                "ONLY",
+                "ALL"
+              ],
+              "default": "EXCLUDE"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "현재 시점 목록",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/DashboardProjects"
                     },
                     "meta": {
                       "type": "object",
                       "properties": {
                         "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -33563,6 +33657,342 @@
           "amountWon",
           "durationDays",
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardAction": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "responsibleSide": {
+            "enum": [
+              "CLIENT",
+              "DEVELOPER"
+            ]
+          },
+          "targetType": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "detailApi": {
+            "type": "string",
+            "pattern": "^/api/v1/"
+          },
+          "canAct": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "blockedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "responsibleSide",
+          "targetType",
+          "targetId",
+          "detailApi",
+          "canAct",
+          "dueAt",
+          "overdue",
+          "blockedReason"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardProject": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "entryRoute": {
+            "enum": [
+              "POSTING",
+              "DIRECT_INVITATION"
+            ]
+          },
+          "mySide": {
+            "enum": [
+              "CLIENT",
+              "DEVELOPER"
+            ]
+          },
+          "phase": {
+            "type": "string"
+          },
+          "stateEpoch": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "counterpartId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "counterpartNickname": {
+            "type": "string"
+          },
+          "currentRevisionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contractVersion": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agreedAmountWon": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currentDeliveryId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextAction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "workspaceId",
+          "title",
+          "entryRoute",
+          "mySide",
+          "phase",
+          "stateEpoch",
+          "archived",
+          "counterpartId",
+          "counterpartNickname",
+          "currentRevisionId",
+          "contractVersion",
+          "agreedAmountWon",
+          "durationDays",
+          "currentDeliveryId",
+          "nextAction"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardProjects": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardProject"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "evaluatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardTaskGroup": {
+        "type": "object",
+        "properties": {
+          "scopeKind": {
+            "enum": [
+              "WORKSPACE",
+              "DIRECT_INVITATION",
+              "SUPPORT_INVITATION",
+              "SELECTION_OFFER"
+            ]
+          },
+          "scopeId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "workspaceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "mySide": {
+            "enum": [
+              "CLIENT",
+              "DEVELOPER"
+            ]
+          },
+          "phase": {
+            "type": "string"
+          },
+          "myTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardAction"
+            }
+          },
+          "waitingForOther": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardAction"
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "scopeKind",
+          "scopeId",
+          "workspaceId",
+          "title",
+          "mySide",
+          "phase",
+          "myTasks",
+          "waitingForOther",
+          "notices"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardTasks": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardTaskGroup"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pageMyTaskCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pageWaitingCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "pageMyTaskCount",
+          "pageWaitingCount",
+          "evaluatedAt"
         ],
         "additionalProperties": false
       }

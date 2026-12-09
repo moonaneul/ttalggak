@@ -1,7 +1,7 @@
 """Verify one project's five AI tasks through its immutable final completion snapshot."""
 from pathlib import Path
 import json,hashlib,sys
-P=Path(__file__).resolve().parents[1];C=P/'contracts/v3';O=P/'docs/implementation/10_integration';F=O/'합성_연동검증';sys.path.insert(0,str(C/'adapters'))
+P=Path(__file__).resolve().parents[1];C=P/'contracts/v3';O=P/('docs/implementation/14_dashboard/public' if '--dashboard' in sys.argv else 'docs/implementation/10_integration');F=O/'합성_연동검증';sys.path.insert(0,str(C/'adapters'))
 from models import Request,Response,validate_pair
 from pydantic import TypeAdapter
 load=lambda p:json.loads(p.read_text());canonical=lambda x:hashlib.sha256(json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()

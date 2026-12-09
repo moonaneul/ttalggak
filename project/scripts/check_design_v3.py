@@ -23,6 +23,16 @@ for direct_phase in ['12_direct_invitation','13_direct_integration']:
   (direct.parent/'API_응답검증.json').write_text(json.dumps(direct_report,ensure_ascii=False,indent=2)+'\n')
 direct_completion=R/'docs/implementation/13_direct_integration/합성_연동검증/completion.json'
 if direct_completion.exists():Draft202012Validator({'$ref':'#/components/schemas/ProjectCompletionView','components':spec['components']}).validate(load(direct_completion))
+dashboard=R/'docs/implementation/14_dashboard'
+if (dashboard/'합성_API_검증').exists():
+ responses=[]
+ for f in (dashboard/'합성_API_검증').glob('*.json'):
+  name={'ProjectsView':'DashboardProjects','TasksView':'DashboardTasks'}[f.stem];responses.append((f,name))
+ for folder in [dashboard/'합성_연동검증',dashboard/'public/합성_연동검증']:
+  for name in ['DashboardProjects','DashboardTasks']:responses.append((folder/(name+'.json'),name))
+ for f,name in responses:Draft202012Validator({'$ref':'#/components/schemas/'+name,'components':spec['components']}).validate(load(f))
+ for folder in [dashboard/'합성_연동검증',dashboard/'public/합성_연동검증']:Draft202012Validator({'$ref':'#/components/schemas/ProjectCompletionView','components':spec['components']}).validate(load(folder/'completion.json'))
+ (dashboard/'API_응답검증.json').write_text(json.dumps({'status':'PASS','classification':'SYNTHETIC_NATIVE_HTTP_RESPONSES','responses_validated':len(responses),'schemas':['DashboardProjects','DashboardTasks'],'completion_responses_validated':2},ensure_ascii=False,indent=2)+'\n')
 trace=load(O/'요구사항_DB_API_추적표.json');tables={t['table'] for t in load(O/'DB/테이블_사전.json')['tables']};reqids={r['id'] for r in load(R/'docs/planning-v2/requirements/요구사항명세서.json')['requirements']};ids=set()
 assert {r['requirement_id'] for r in trace}==reqids
 for x in trace:assert set(x['tables'])<=tables,(x['requirement_id'],set(x['tables'])-tables)

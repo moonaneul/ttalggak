@@ -2426,7 +2426,7 @@
         "FR-10",
         "FR-17"
       ],
-      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "verification_status": "현재 업무 상태·본인 권한·역할별 행동·상대 대기·페이지·개인 보관 독립 검증",
       "presentation_scope": "일부 우선",
       "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
       "technical_details": {
@@ -2462,7 +2462,8 @@
       "owner_display": "문하늘(Java·DB·보안)",
       "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
       "demo_scope_note": "",
-      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "implementation_status": "IMPLEMENTED_DASHBOARD_14"
     },
     {
       "id": "FR-22",

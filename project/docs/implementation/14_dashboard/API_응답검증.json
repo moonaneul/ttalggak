@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_NATIVE_HTTP_RESPONSES",
+  "responses_validated": 6,
+  "schemas": [
+    "DashboardProjects",
+    "DashboardTasks"
+  ],
+  "completion_responses_validated": 2
+}
