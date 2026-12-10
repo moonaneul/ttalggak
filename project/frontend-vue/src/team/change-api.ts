@@ -58,6 +58,16 @@ async function post<T>(path: string, body: unknown, key?: string) {
 export const currentMember = () => api<{ nickname: string }>('/members/me')
 export const login = (loginId: string, password: string) =>
   post<{ nickname: string }>('/sessions', { loginId, password })
+export const socialStatus = () => api<{
+  kakaoEnabled: boolean; naverEnabled: boolean; pendingProvider: 'kakao' | 'naver' | null
+}>('/social/status')
+export const registrationPolicy = () => api<{ terms: Policy; privacy: Policy }>('/registration-policy')
+export const cancelSocialSignup = () => post<boolean>('/social/cancel', {})
+export const socialSignup = (nickname: string, termsVersion: string, privacyVersion: string,
+  termsAgreed: boolean, privacyAgreed: boolean) =>
+  post<{ nickname: string }>('/social/signup', {
+    nickname, termsVersion, privacyVersion, termsAgreed, privacyAgreed,
+  })
 export const projectList = (cursor?: string) =>
   api<{ items: Project[]; nextCursor: string | null }>(
     '/members/me/workspaces' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),

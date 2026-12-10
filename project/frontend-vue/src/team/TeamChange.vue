@@ -6,6 +6,7 @@ import {
 } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
 import ReviewPanel from './ReviewPanel.vue'
+import SocialSignup from './SocialSignup.vue'
 
 const member = ref('')
 const loginId = ref('')
@@ -146,11 +147,14 @@ function analyze() {
     <h1>계약 변경 비교</h1>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
 
-    <form v-if="!member" class="panel fields" @submit.prevent="signIn">
-      <label>아이디<input v-model="loginId" required autocomplete="username"></label>
-      <label>비밀번호<input v-model="password" type="password" required autocomplete="current-password"></label>
-      <button :disabled="busy" type="submit">로그인</button>
-    </form>
+    <template v-if="!member">
+      <form class="panel fields" @submit.prevent="signIn">
+        <label>아이디<input v-model="loginId" required autocomplete="username"></label>
+        <label>비밀번호<input v-model="password" type="password" required autocomplete="current-password"></label>
+        <button :disabled="busy" type="submit">로그인</button>
+      </form>
+      <SocialSignup @signed-in="name => { member = name; act(loadProjects) }" />
+    </template>
     <template v-else>
       <div class="panel fields">
         <label>내 프로젝트
