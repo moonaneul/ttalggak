@@ -7,6 +7,7 @@ import {
 } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
 import ReviewPanel from './ReviewPanel.vue'
+import DeliveryPanel from './DeliveryPanel.vue'
 
 const route = useRoute()
 const projects = ref<Project[]>([])
@@ -21,6 +22,14 @@ const job = ref<Job | null>(null)
 const busy = ref(false)
 const error = ref('')
 const pending = new AbortController()
+const reviewRefresh = ref(0)
+const deliveryRefresh = ref(0)
+function reviewRefreshAfterDecision() { deliveryRefresh.value++ }
+const openedInspection = ref<string | null>(null)
+function refreshReview(id: string | null) {
+  openedInspection.value = id
+  reviewRefresh.value++
+}
 let registerAttempt: { body: string; key: string } | null = null
 let analysisKey: string | null = null
 
@@ -84,6 +93,7 @@ onMounted(async () => {
 onUnmounted(() => pending.abort())
 
 function openProject() {
+  openedInspection.value = null
   agreement.value = null
   policy.value = null
   job.value = null
@@ -160,7 +170,7 @@ function analyze() {
             <label>요청 내용<textarea v-model="description" required maxlength="4000" rows="4"></textarea></label>
             <button type="submit" :disabled="busy || !description.trim()">변경 요청 등록</button>
           </form>
-          <p v-else-if="!canRequest">읽기 전용 프로젝트입니다.</p>
+          <p v-else-if="!canRequest">현재 프로젝트에서는 변경 요청을 등록할 수 없어요.</p>
           <template v-else-if="request">
             <p>{{ description }}</p>
             <p>요청 #{{ request.workRequestId }}</p>
@@ -187,8 +197,11 @@ function analyze() {
           </div>
         </section>
       </div>
-      <ReviewPanel v-if="agreement && selected" :key="selectedId" :workspace-id="selectedId"
-                   :client="selected.mySide === 'CLIENT'" :archived="selected.archived" />
+      <DeliveryPanel v-if="agreement && selected" :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
+                     :side="selected.mySide" :archived="selected.archived" @review-changed="refreshReview" />
+      <ReviewPanel v-if="agreement && selected" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
+                   :client="selected.mySide === 'CLIENT'" :archived="selected.archived" :initial-inspection="openedInspection"
+                   @inspection-updated="reviewRefreshAfterDecision" />
   </main>
 </template>
 

@@ -4,7 +4,8 @@ import { getInspection, getReviewPolicy, latestReview, listInspections, readRevi
 import type { Guide, Inspection, Job, Policy } from './change-api'
 import ManualInspection from './ManualInspection.vue'
 
-const props = defineProps<{ workspaceId: string; client: boolean; archived: boolean }>()
+const props = defineProps<{ workspaceId: string; client: boolean; archived: boolean; initialInspection: string | null }>()
+const emit = defineEmits<{ inspectionUpdated: [] }>()
 const inspections = ref<Inspection[]>([])
 const selected = ref('')
 const cursor = ref<string | null>(null)
@@ -42,7 +43,13 @@ async function load(append = false) {
   }
 }
 
-onMounted(() => act(load))
+onMounted(async () => {
+  await act(load)
+  if (props.initialInspection && inspections.value.some(item => item.inspectionId === props.initialInspection)) {
+    selected.value = props.initialInspection
+    await openInspection()
+  }
+})
 
 function inspectionUpdated(updated: Inspection) {
   guideGeneration++
@@ -51,6 +58,7 @@ function inspectionUpdated(updated: Inspection) {
   consent.value = false
   key = ''
   inspections.value = inspections.value.map(item => item.inspectionId === updated.inspectionId ? updated : item)
+  if (updated.status !== 'OPEN') emit('inspectionUpdated')
 }
 
 function openInspection() {
@@ -120,6 +128,9 @@ function guide() {
     <button v-if="selected && !current && info" type="button" :disabled="busy" @click="openInspection">검수 다시 불러오기</button>
     <template v-if="current">
       <p>계약 리비전 {{ current.revisionId }} · 납품 {{ current.delivery.deliveryNo }}차</p>
+      <p v-if="current.reviewDeadlineAt">시스템에 표시된 검수 기한
+        {{ new Date(current.reviewDeadlineAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)
+      </p>
       <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
                         @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
       <p v-if="!current.basisCurrent">이전 납품본의 검수 기록입니다.</p>

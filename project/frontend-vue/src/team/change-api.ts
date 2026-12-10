@@ -30,6 +30,24 @@ export type Job<T = DraftResult> = {
   result: T | null; error: { code: string } | null
 }
 
+export type DeliveryCheck = { criterionId: string; result: 'PASS' | 'FAIL' | 'NOT_RUN'; evidence: string }
+export type DeliveryCorrection = {
+  criterionId: string; workRequestId: string; correctionText: string; verificationText: string
+}
+export type Delivery = {
+  deliveryId: string; revisionId: string; deliveryNo: number; status: string; releaseRef: string; notes: string
+  previousDeliveryId: string | null; deliveryHash: string; evidenceEpoch: number; stateEpoch: number
+  basisCurrent: boolean; submittedAt: string | null; accessConfirmedAt: string | null
+  artifacts: { artifactId: string; label: string; url: string }[]
+  checks: DeliveryCheck[]
+  corrections: (DeliveryCorrection & { observedProblem: string; artifactId: string | null })[]
+}
+export type DeliveryInput = {
+  revisionId: string; expectedEpoch: number; previousDeliveryId: string | null; releaseRef: string; notes: string
+  artifacts: { label: string; url: string }[]; checks: DeliveryCheck[]
+  corrections: (DeliveryCorrection & { evidenceArtifactIndex: number | null })[]
+}
+type Workspace = { phase: string; currentRevisionId: string | null; currentDeliveryId: string | null; stateEpoch: number }
 export type InspectionResult = 'UNCHECKED' | 'PASS' | 'FAIL' | 'BLOCKED' | 'EVIDENCE_PENDING' | 'RECHECK'
 export type InspectionObservation = {
   criterionId: string; result: InspectionResult; actualResult: string; evidenceArtifactIds: string[]
@@ -39,8 +57,9 @@ export type Inspection = {
   rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean
   criteria: (InspectionObservation & { title: string; expectedResult: string; method: string; required: boolean;
     environmentNote: string; developerResult: string | null; developerEvidence: string | null })[]
-  delivery: { evidenceEpoch: number; deliveryNo: number; previousDeliveryId: string | null;
-    artifacts: { artifactId: string; label: string; url: string }[] };
+  delivery: Delivery
+  reviewDeadlineAt: string | null
+  correctionRequests: { workRequestId: string; criterionId: string; status: string }[]
 }
 export type Guide = {
   guide_items: { criterion_id: string; expected_result: string; steps: string[]; source_ids: string[] }[];
@@ -129,7 +148,7 @@ export const projectList = (cursor?: string) =>
 export const taskList = (cursor?: string) => api<{ items: TaskGroup[]; nextCursor: string | null }>(
   '/members/me/tasks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
 )
-export const currentProject = (id: string) => api<{ stateEpoch: number }>('/workspaces/' + id)
+export const currentProject = (id: string) => api<Workspace>('/workspaces/' + id)
 export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement')
 export const getPolicy = () => api<Policy>('/ai-change-policy')
 export const registerRequest = (id: string, baseRevisionId: string, expectedEpoch: number,
@@ -143,6 +162,19 @@ export const startAnalysis = (request: ChangeRequest, consentVersion: string, ke
     baseRevisionId: request.baseRevisionId, allowAiUse: true, consentVersion,
   }, key)
 export const readAnalysis = (id: string, signal: AbortSignal) => api<Job>('/ai-runs/' + id, { signal })
+export const listDeliveries = (workspace: string, cursor?: string) =>
+  api<{ items: Delivery[]; nextCursor: string | null }>('/workspaces/' + workspace + '/deliveries'
+    + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
+export const getDelivery = (id: string) => api<Delivery>('/deliveries/' + id)
+export const createDelivery = (workspace: string, input: DeliveryInput, key: string) =>
+  post<Delivery>('/workspaces/' + workspace + '/deliveries', input, key)
+export function advanceDelivery(row: Delivery, action: 'request-review', key: string): Promise<Inspection>
+export function advanceDelivery(row: Delivery, action: 'submit' | 'access-confirmation', key: string): Promise<Delivery>
+export function advanceDelivery(row: Delivery, action: string, key: string) {
+  return post<Delivery | Inspection>('/deliveries/' + row.deliveryId + '/' + action, {
+    revisionId: row.revisionId, expectedEpoch: row.stateEpoch, expectedDeliveryHash: row.deliveryHash,
+  }, key)
+}
 export const listInspections = (workspace: string, cursor?: string) =>
   api<{ items: Inspection[]; nextCursor: string | null }>('/workspaces/' + workspace + '/inspections'
     + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
