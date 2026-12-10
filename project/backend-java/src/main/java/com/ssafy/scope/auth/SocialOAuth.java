@@ -27,6 +27,8 @@ import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorH
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.registration.*;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
+import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
+import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -35,6 +37,7 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.endpoint.DefaultMapOAuth2AccessTokenResponseConverter;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -53,6 +56,7 @@ public class SocialOAuth {
     private static final String START = "/api/v1/social/authorization";
     private static final String CALLBACK = "/api/v1/social/callback";
     private static final String TEAM = "/team/";
+    private static final String SIGNUP_INTENT = SocialOAuth.class.getName() + ".SIGNUP_INTENT";
     private final SocialSignupService signup;
     private final MemberSession sessions;
 
@@ -114,7 +118,8 @@ public class SocialOAuth {
         });
         var tokenClient = tokenClient(RestClient.builder());
         http.oauth2Login(oauth -> oauth
-                .authorizationEndpoint(endpoint -> endpoint.baseUri(START))
+                .authorizationEndpoint(endpoint -> endpoint.baseUri(START)
+                        .authorizationRequestRepository(new SocialAuthorizationRequests()))
                 .redirectionEndpoint(endpoint -> endpoint.baseUri(CALLBACK + "/*"))
                 .tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(tokenClient))
                 .authorizedClientRepository(new DiscardedTokens())
@@ -133,8 +138,9 @@ public class SocialOAuth {
                         response.sendRedirect(TEAM);
                         return;
                     }
-                    if (request.getSession(false) != null) {
-                        request.getSession(false).removeAttribute(SocialSignupController.PENDING_SESSION_KEY);
+                    var session = request.getSession(false);
+                    if (path.startsWith(START + "/") && session != null) {
+                        session.removeAttribute(SocialSignupController.PENDING_SESSION_KEY);
                     }
                 }
                 chain.doFilter(request, response);
@@ -212,7 +218,7 @@ public class SocialOAuth {
         return fallback;
     }
 
-    private void success(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
+    void success(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
         // An OAuth assertion alone never becomes a Ttalkkak member session.
         SecurityContextHolder.clearContext();
@@ -220,9 +226,18 @@ public class SocialOAuth {
             var social = (OAuth2AuthenticationToken) authentication;
             var identity = new SocialSignupService.Identity(social.getAuthorizedClientRegistrationId(), social.getName());
             Member member = signup.findAccount(identity);
+            boolean registering = Boolean.TRUE.equals(request.getAttribute(SIGNUP_INTENT));
             if (member != null) {
+                if (registering) {
+                    response.sendRedirect(TEAM + "?social=already_registered");
+                    return;
+                }
                 sessions.start(member, request, response);
                 response.sendRedirect(TEAM);
+                return;
+            }
+            if (!registering) {
+                response.sendRedirect(TEAM + "?social=not_registered");
                 return;
             }
             request.getSession().setAttribute(SocialSignupController.PENDING_SESSION_KEY,
@@ -234,6 +249,38 @@ public class SocialOAuth {
         } catch (IllegalArgumentException exception) {
             log.warn("Social login stopped: stage=profile");
             response.sendRedirect(TEAM + "?social=profile");
+        }
+    }
+
+    // Bind the button choice to the same server-side authorization request as OAuth state.
+    static final class SocialAuthorizationRequests
+            implements AuthorizationRequestRepository<OAuth2AuthorizationRequest> {
+        private final HttpSessionOAuth2AuthorizationRequestRepository delegate =
+                new HttpSessionOAuth2AuthorizationRequestRepository();
+
+        @Override
+        public OAuth2AuthorizationRequest loadAuthorizationRequest(HttpServletRequest request) {
+            return delegate.loadAuthorizationRequest(request);
+        }
+
+        @Override
+        public void saveAuthorizationRequest(OAuth2AuthorizationRequest authorization,
+                HttpServletRequest request, HttpServletResponse response) {
+            if (authorization != null && "signup".equals(request.getParameter("intent"))) {
+                authorization = OAuth2AuthorizationRequest.from(authorization)
+                        .attributes(attributes -> attributes.put(SIGNUP_INTENT, true)).build();
+            }
+            delegate.saveAuthorizationRequest(authorization, request, response);
+        }
+
+        @Override
+        public OAuth2AuthorizationRequest removeAuthorizationRequest(HttpServletRequest request,
+                HttpServletResponse response) {
+            var authorization = delegate.removeAuthorizationRequest(request, response);
+            if (authorization != null) {
+                request.setAttribute(SIGNUP_INTENT, authorization.getAttribute(SIGNUP_INTENT));
+            }
+            return authorization;
         }
     }
 
