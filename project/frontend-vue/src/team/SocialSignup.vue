@@ -66,7 +66,13 @@ async function submit() {
       SOCIAL_ACCOUNT_EXISTS: '이미 가입된 계정이에요. 소셜 로그인을 다시 시작해 주세요.',
       SOCIAL_SIGNUP_EXPIRED: '가입 요청이 만료됐어요. 소셜 로그인을 다시 시작해 주세요.',
       POLICY_VERSION_CHANGED: '약관이 바뀌었어요. 바뀐 내용을 확인해 주세요.',
-    } as Record<string, string>)[code] ?? '가입을 완료하지 못했어요. 입력 내용을 확인해 주세요.'
+      CSRF_INVALID: '가입 요청을 확인하지 못했어요. 화면을 새로고침하고 다시 시도해 주세요.',
+      SOCIAL_CONSENT_REQUIRED: '이용약관과 개인정보처리방침에 모두 동의해 주세요.',
+      VALIDATION_FAILED: '닉네임은 앞뒤 공백 없이 2~20자로 입력해 주세요.',
+      DATABASE_UNAVAILABLE: '가입 정보를 저장하는 중 서버 오류가 발생했어요.',
+      ALREADY_AUTHENTICATED: '이미 로그인되어 있어요. 화면을 새로고침해 주세요.',
+      INTERNAL_ERROR: '서버에서 가입 요청을 처리하지 못했어요.',
+    } as Record<string, string>)[code] ?? '가입 요청 결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'
   } finally {
     busy.value = false
   }
