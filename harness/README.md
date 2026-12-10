@@ -25,6 +25,8 @@ start-all은 개발 시연 서버를 영구적으로 띄우는 기능이 아닌 
 
 팀 Java 21, Maven 3.10.2와 기존 Maven cache, Python venv, MySQL 8.4.13, Node/pnpm, Qwen GGUF/llama.cpp 경로를 local.json에 지정한다. 예제는 null이며 값은 외부 전송하지 않는다. Chrome/Playwright는 선택이다.
 
+공유 계약의 SHA-256은 바이트 기준이다. Windows의 core.autocrlf 설정과 무관하게 .gitattributes가 project/contracts의 체크아웃 줄바꿈을 LF로 보존한다. 이전 CRLF 복제본은 변경 중 소스를 보존한 뒤 새 checkout에서 다시 검증한다. 계약 원본이나 잠금 해시를 임의 변경하지 않는다.
+
 ## Drive 캐시
 
 기존 파일 ID 8개가 context.py에 고정돼 있으며 Work의 승인된 읽기 검증 결과로 최초 캐시를 seed한다. 독립 실행: 필요한 경우 승인된 Drive OAuth 액세스 토큰을 환경 변수 DDALKKAK_DRIVE_ACCESS_TOKEN으로 설정하고 sync-context --mode check, pull --apply, push --local <공통 문서 폴더> --apply를 사용한다. 토큰이 없으면 offline만 이용한다. 새 OAuth 가입·권한 설정은 별도다. 변경 시 원격 re-read, 같은 ID, MD5, marker, 양방향 충돌, 조건부 쓰기 ETag 확인을 적용한다. ETag가 없으면 write는 중단된다. 실제 독립 API 인증/쓰기 검증은 실행 결과에 따른다. 캐시는 generation과 pointer를 사용해 이전 검증본을 유지한다.

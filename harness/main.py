@@ -116,7 +116,10 @@ def test_runner(repo, cfg, profile, *, browser=False):
     if profile in {'smoke','contract','full'}:
         static=validate(repo)
         write_json(run_dir/'trace-check.json',static)
-        results.append({'name':'static-trace','status':'PASS' if not static['errors'] else 'FAIL','findings':len(static['findings'])})
+        snapshot=read_json(repo/'specs/trace.json')
+        stale=any(static[key]!=snapshot.get(key) for key in ('source_files','requirements','summary','findings'))
+        results.append({'name':'static-trace','status':'PASS' if not static['errors'] and not stale else 'FAIL',
+                        'findings':len(static['findings']),'snapshot_stale':stale})
         run('v3',[python,'-B','-m','pytest','-q','tests'],p/'contracts/v3')
     if profile in {'contract','full'}:
         if cache and java:

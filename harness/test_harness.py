@@ -126,6 +126,9 @@ class TraceTests(unittest.TestCase):
         report=trace_validate(ROOT)
         self.assertEqual(report['summary']['requirements'],52)
         self.assertFalse(report['errors'],report['errors'])
+        snapshot=json.loads((ROOT/'specs/trace.json').read_text(encoding='utf-8'))
+        for key in ('source_files','requirements','summary','findings'):
+            self.assertEqual(report[key],snapshot[key],f'stale trace snapshot: {key}')
         row=next(x for x in report['requirements'] if x['id']=='FR-22')
         self.assertTrue(row['acceptance_ids'] and row['apis'] and row['tables'] and row['test_candidates'])
 
