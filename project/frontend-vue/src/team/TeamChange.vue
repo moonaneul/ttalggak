@@ -8,6 +8,7 @@ import {
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
 import ReviewPanel from './ReviewPanel.vue'
 import DeliveryPanel from './DeliveryPanel.vue'
+import SettlementPanel from './SettlementPanel.vue'
 
 const route = useRoute()
 const projects = ref<Project[]>([])
@@ -24,7 +25,11 @@ const error = ref('')
 const pending = new AbortController()
 const reviewRefresh = ref(0)
 const deliveryRefresh = ref(0)
-function reviewRefreshAfterDecision() { deliveryRefresh.value++ }
+const settlementRefresh = ref(0)
+function reviewRefreshAfterDecision() {
+  deliveryRefresh.value++
+  settlementRefresh.value++
+}
 const openedInspection = ref<string | null>(null)
 function refreshReview(id: string | null) {
   openedInspection.value = id
@@ -202,6 +207,8 @@ function analyze() {
       <ReviewPanel v-if="agreement && selected" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
                    :client="selected.mySide === 'CLIENT'" :archived="selected.archived" :initial-inspection="openedInspection"
                    @inspection-updated="reviewRefreshAfterDecision" />
+      <SettlementPanel v-if="agreement && selected" :key="selectedId + ':' + settlementRefresh"
+                       :workspace-id="selectedId" :agreement="agreement" :side="selected.mySide" :archived="selected.archived" />
   </main>
 </template>
 

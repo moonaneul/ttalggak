@@ -15,6 +15,7 @@ export type Agreement = {
   contract: {
     items: { requirementId: string; name: string; description: string }[];
     criteria: { id: string; requirementId: string; expectedResult: string }[];
+    payments?: { sequenceNo: number; amount: number; conditionText: string; dueDate: string | null }[];
   }
 }
 export type ChangeRequest = {
@@ -194,3 +195,40 @@ export const startReview = (row: Inspection, consentVersion: string, key: string
 export const latestReview = (inspection: string) =>
   api<{ job: Job<Guide> | null; basisCurrent: boolean }>('/inspections/' + inspection + '/guides')
 export const readReview = (id: string, signal: AbortSignal) => api<Job<Guide>>('/ai-runs/' + id, { signal })
+
+export type PaymentRecord = {
+  paymentRecordId: string; rowVersion: number; amountWon: number; paidOn: string; methodMemo: string
+  status: 'PENDING' | 'CONFIRMED' | 'DISPUTED'; supersedesRecordId: string | null; receiptReason: string | null
+  receiptAt: string | null
+}
+export type Settlement = {
+  settlementId: string; basisHash: string; basisCurrent: boolean; rowVersion: number; stateEpoch: number
+  revisionId: string; deliveryId: string; inspectionId: string; agreementHash: string
+  status: 'OPEN' | 'COMPLETE'; agreedTotalWon: number; receivedTotalWon: number; pendingTotalWon: number
+  remainingWon: number; unresolvedDisputes: number; payments: PaymentRecord[]
+}
+export type Completion = { workspaceId: string; snapshotHash: string; completedAt: string }
+const settlementBasis = (row: Settlement) => ({
+  expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, basisHash: row.basisHash,
+})
+export const getSettlement = (workspace: string) => api<Settlement>('/workspaces/' + workspace + '/settlement')
+export const getCompletion = (workspace: string) => api<Completion>('/workspaces/' + workspace + '/completion')
+export const startSettlement = (workspace: string, agreement: Agreement, row: Inspection, key: string) =>
+  post<Settlement>('/workspaces/' + workspace + '/settlement', {
+    revisionId: agreement.revisionId, deliveryId: row.deliveryId, inspectionId: row.inspectionId,
+    expectedAgreementHash: agreement.snapshotHash, expectedDeliveryHash: row.delivery.deliveryHash,
+    expectedInspectionVersion: row.rowVersion, expectedEpoch: row.stateEpoch,
+  }, key)
+export const recordExternalPayment = (row: Settlement, input: {
+  amountWon: number; paidOn: string; methodMemo: string; supersedesRecordId: string | null
+}, key: string) => post<Settlement>('/settlements/' + row.settlementId + '/payments', {
+  ...settlementBasis(row), ...input,
+}, key)
+export const recordReceipt = (row: Settlement, payment: PaymentRecord, decision: 'CONFIRM' | 'DISPUTE', reason: string | null, key: string) =>
+  post<Settlement>('/payment-records/' + payment.paymentRecordId + '/receipt', {
+    ...settlementBasis(row), expectedPaymentVersion: payment.rowVersion, decision, reason,
+  }, key)
+export const completeSettlement = (row: Settlement, key: string) =>
+  post<Settlement>('/settlements/' + row.settlementId + '/complete', { ...settlementBasis(row), confirmComplete: true }, key)
+export const completeProject = (workspace: string, row: Settlement, key: string) =>
+  post<Completion>('/workspaces/' + workspace + '/completion', { ...settlementBasis(row), confirmComplete: true }, key)
