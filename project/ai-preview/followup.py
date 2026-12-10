@@ -42,16 +42,17 @@ def review_scope_model(prompt, count, labels, port):
                              supplement=GROUNDING + SCOPE_MATCHING, review_mixed=True, review_outputs=True)
 
 
-def compare_request(payload, *, port, model_call=None):
+def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence_limit=1000, row_limit=40,
+                    max_full_chars=None):
     project = payload["project_id"]
     version = payload["active_version"]
     evidence = payload["evidence"]
-    if len(evidence) > 40 or len({row["id"] for row in evidence}) != len(evidence):
+    if len(evidence) > row_limit or len({row["id"] for row in evidence}) != len(evidence):
         raise ValueError("evidence size or duplicate ID")
     if any(
         (row["project_id"], row["version"]) != (project, version)
         or row["scope"] not in {"included", "excluded", "condition"}
-        or not 0 < len(row["text"].strip()) <= 1000
+        or not 0 < len(row["text"].strip()) <= evidence_limit
         or not isinstance(row["related_requirement_ids"], list)
         or any(not isinstance(value, str) for value in row["related_requirement_ids"])
         for row in evidence
@@ -67,7 +68,7 @@ def compare_request(payload, *, port, model_call=None):
         raise ValueError("invalid scope review option")
     window = None
     finding = None
-    if task == "change" and project and version and payload["requested_version"] == version and 0 < len(user_text.strip()) <= 2000:
+    if task == "change" and project and version and payload["requested_version"] == version and 0 < len(user_text.strip()) <= text_limit:
         window = decide_window(user_text, evidence)
         if window is None:
             quantity = changed_quantity(user_text, evidence)
@@ -96,10 +97,13 @@ def compare_request(payload, *, port, model_call=None):
         }
     elif window is None:
         compare = review_scope_model if scope_review and task == "change" else partial(ask_model, supplement=GROUNDING)
+        mode = "short_full"
+        if max_full_chars is not None and len(user_text) + sum(len(row["text"]) for row in evidence) > max_full_chars:
+            mode = "retrieve"
         result = analyze(
             evidence, project_id=project, requested_version=payload["requested_version"],
-            active_version=version, user_text=user_text, selected_requirements=selected, task=task, port=port,
-            model_call=model_call if model_call is not None else compare,
+            active_version=version, user_text=user_text, selected_requirements=selected, task=task, port=port, mode=mode,
+            model_call=model_call if model_call is not None else compare, text_limit=text_limit,
         )
     else:
         check, row = window
@@ -138,22 +142,34 @@ def compare_request(payload, *, port, model_call=None):
 
 FIELD_NAMES = {"금액": "amount", "일정": "schedule", "범위": "scope"}
 CONDITION = re.compile(r"(?m)^[ \t]*(금액|일정|범위)[ \t]*[:：][ \t]*([^\r\n]+)")
+EXECUTION_FIELDS = {**FIELD_NAMES, "개발 인력": "staffing", "일수 기준": "day_basis",
+                    "휴일 처리": "holiday_policy", "일정 변경": "schedule_change",
+                    "기획·설계": "planning_design", "제외 기능": "excluded_features",
+                    "사용 기술": "technology", "산출물": "deliverables", "인수인계": "handover",
+                    "중간 점검": "milestones", "착수금": "initial_payment", "중도금": "interim_payment",
+                    "잔금": "final_payment", "검수·수정": "inspection", "중도 종료": "early_termination"}
+EXECUTION_CONDITION = re.compile(
+    r"(?m)^[ \t]*(" + "|".join(map(re.escape, EXECUTION_FIELDS)) + r")[ \t]*[:：][ \t]*([^\r\n]+)"
+)
 KRW = re.compile(r"(?P<number>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?P<unit>만원|원)")
 KOREAN_DATE = re.compile(r"(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일")
 ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
 def extract_conditions(payload):
-    fields = {field: [] for field in FIELD_NAMES.values()}
+    execution = payload.get("profile") == "execution"
+    names = EXECUTION_FIELDS if execution else FIELD_NAMES
+    fields = {field: [] for field in names.values()}
     for document in payload["documents"]:
         text = document["text"]
-        for hit in CONDITION.finditer(text):
+        for hit in (EXECUTION_CONDITION if execution else CONDITION).finditer(text):
             start, end = hit.span(2)
             end = start + len(text[start:end].rstrip())
             if start != end:
-                fields[FIELD_NAMES[hit[1]]].append({
+                fields[names[hit[1]]].append({
                     "value": text[start:end], "document_id": document["id"], "start": start, "end": end,
                     "offset_unit": "unicode_code_point",
+                    **({key: document.get(key) for key in ("revision_id", "source_id", "page_no")} if execution else {}),
                 })
     return {"status": "draft", "fields": fields,
             "missing_fields": [field for field, items in fields.items() if not items]}
@@ -192,4 +208,18 @@ def acceptance_guide(payload):
         "input": item.get("test_input"), "procedure": item.get("procedure"),
         "missing": [field for field in ("test_input", "procedure", "environment") if not item.get(field)],
         "environment": item.get("environment"),
+        **({"evidence_coverage": evidence_coverage(item, payload)} if "required_evidence_types" in item else {}),
     } for item in payload["criteria"]]}
+
+
+def evidence_coverage(criterion, payload):
+    required = set(criterion["required_evidence_types"])
+    if not payload.get("project_id") or not payload.get("revision_id") or not payload.get("delivery_id"):
+        raise ValueError("project, contract revision and delivery required")
+    valid_scope = (payload["project_id"], payload["revision_id"], payload["delivery_id"], criterion["id"])
+    observations = [item for item in payload.get("observations", []) if (
+        item["project_id"], item["revision_id"], item["delivery_id"], item["criterion_id"],
+    ) == valid_scope and item["kind"] in required]
+    missing = sorted(required - {item["kind"] for item in observations})
+    return {"observed_ids": sorted({item["id"] for item in observations}), "missing_types": missing,
+            "status": "incomplete_evidence" if missing else "human_review_required"}

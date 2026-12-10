@@ -1,4 +1,4 @@
-"""Local-only interface bootstrap. Never calls a model or accepts contracts."""
+"""Team AI service. The legacy v2 bootstrap and the v3 CHANGE route are separate."""
 import hashlib
 import os
 import secrets
@@ -8,6 +8,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_validator
+from app.change_v3 import router as change_v3_router
 
 CONTRACT_VERSION = "java-ai-handoff-v2-draft1"
 class StrictModel(BaseModel):
@@ -63,6 +64,7 @@ class AnalysisRequest(StrictModel):
             raise ValueError("Duplicate evidence IDs")
         return self
 app = FastAPI(title="Scope AI environment bootstrap", version="0.0.1")
+app.include_router(change_v3_router)
 @app.exception_handler(RequestValidationError)
 async def invalid_request_handler(request, exc):
     return JSONResponse(status_code=422, content={"error": {"code": "INVALID_REQUEST", "fields": [{"location": list(e["loc"]), "type": e["type"]} for e in exc.errors()]}})

@@ -2,7 +2,7 @@
 from pathlib import Path
 import json
 import re
-from urllib.request import Request, build_opener, ProxyHandler
+from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
 from time import perf_counter
 from validate_retrieval import retrieve
@@ -17,7 +17,12 @@ CHANGE_DRAFT = {
     "UNCLEAR":"현재 정보로는 범위를 판단하기 어렵습니다. 바꾸려는 동작과 관련 합의 기록을 알려 주세요.",
     "MIXED":"보완 후보와 계약 변경 후보를 분리해 인용 근거와 각각 대조해 주세요.",
 }
-OPENER = build_opener(ProxyHandler({}))
+class RejectRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = build_opener(ProxyHandler({}), RejectRedirect())
 DEFAULT_PORT = 17865
 MODEL_TOKENS = {}
 
@@ -47,16 +52,17 @@ def safe(reason, version):
             "answer":"근거 또는 요청을 확인한 뒤 다시 분석해 주세요.","model_used":False}
 
 
-def ask_model(payload, count, labels, port=DEFAULT_PORT, *, supplement=""):
+def ask_model(payload, count, labels, port=DEFAULT_PORT, *, supplement="", timeout=60, token=None):
     schema={"type":"object","properties":{
         "label":{"type":"string","enum":list(labels)},
         "refs":{"type":"array","items":{"type":"integer","minimum":1,"maximum":max(1,count)},"maxItems":4},
         "answer":{"type":"string","maxLength":350}},
         "required":["label","refs","answer"],"additionalProperties":False}
-    return ask_local_json(payload, schema, INSTRUCTIONS + supplement, port, max_tokens=260)
+    return ask_local_json(payload, schema, INSTRUCTIONS + supplement, port,
+                          max_tokens=260, timeout=timeout, token=token)
 
 
-def ask_local_json(payload, schema, instructions, port, *, max_tokens):
+def ask_local_json(payload, schema, instructions, port, *, max_tokens, timeout=60, token=None):
     request={"model":"ssafy-local","temperature":0,"seed":103,"max_tokens":max_tokens,
              "chat_template_kwargs":{"enable_thinking":False},"reasoning_effort":"none",
              "response_format":{"type":"json_object","schema":schema},
@@ -65,8 +71,8 @@ def ask_local_json(payload, schema, instructions, port, *, max_tokens):
     body=json.dumps(request,ensure_ascii=False).encode("utf-8")
     req=Request(f"http://127.0.0.1:{int(port)}/v1/chat/completions",data=body,
                 headers={"Content-Type":"application/json",
-                         "Authorization":"Bearer "+MODEL_TOKENS.get(port,"")})
-    with OPENER.open(req,timeout=60) as response:
+                         "Authorization":"Bearer "+(MODEL_TOKENS.get(port,"") if token is None else token)})
+    with OPENER.open(req,timeout=timeout) as response:
         item=json.load(response)["choices"][0]
     if item["finish_reason"]=="length":
         raise ValueError("truncated output")
@@ -75,11 +81,11 @@ def ask_local_json(payload, schema, instructions, port, *, max_tokens):
 
 def analyze(corpus, *, project_id, requested_version, active_version, user_text,
             selected_requirements=(), mode="short_full", task="change", port=DEFAULT_PORT,
-            model_call=ask_model):
+            model_call=ask_model, text_limit=2000):
     started=perf_counter()
     if requested_version != active_version:
         return safe("stale_baseline_no_apply", active_version)
-    if not project_id or not active_version or not (0 < len(user_text.strip()) <= 2000):
+    if not project_id or not active_version or not (0 < len(user_text.strip()) <= text_limit):
         return safe("invalid_request", active_version)
     scoped=[x for x in corpus if (x["project_id"],x["version"])==(project_id,active_version)]
     if not scoped:

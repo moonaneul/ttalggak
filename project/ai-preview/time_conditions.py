@@ -55,7 +55,7 @@ def decide_window(request, evidence):
         return None
     action = requested_actions[0]
     # Consider every authorized clause for this action. Competing promises require review.
-    candidates = [row for row in evidence if row["scope"] == "included" and action.search(row["text"])]
+    candidates = [row for row in evidence if row["scope"] in {"included", "condition"} and action.search(row["text"])]
     if len(candidates) != 1:
         return None
     row = candidates[0]

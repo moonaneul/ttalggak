@@ -8,14 +8,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class ChangeHttpIntegrationTest {
  static final JsonMapper JSON=JsonMapper.builder().build();static final Map<String,byte[]> REQUESTS=new ConcurrentHashMap<>(),RESPONSES=new ConcurrentHashMap<>();static final Map<Long,String> MODES=new ConcurrentHashMap<>();static final Path SNAPSHOTS;static final HttpServer AI;static volatile CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
  static{try{SNAPSHOTS=Files.createTempDirectory("change-synthetic-snapshots-");AI=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);AI.setExecutor(Executors.newCachedThreadPool());AI.createContext("/internal/v3/analyses",e->{try{byte[] raw=e.getRequestBody().readAllBytes();assertEquals(HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(raw)),e.getRequestHeaders().getFirst("X-Request-SHA256"));assertEquals("synthetic-change-token",e.getRequestHeaders().getFirst("X-Internal-Token"));var q=JSON.readTree(raw);assertEquals("CHANGE",q.path("task").asText());String id=q.path("request_id").asText();REQUESTS.put(id,raw);String mode=MODES.getOrDefault(q.path("context").path("work_request_id").asLong(),"VALID");if(mode.equals("BLOCK")){entered.countDown();release.await(8,TimeUnit.SECONDS);}if(mode.equals("TIMEOUT"))Thread.sleep(3400);var result=new LinkedHashMap<String,Object>();result.put("classification_candidate","CONTRACT_CHANGE_CANDIDATE");result.put("related_requirement_ids",List.of(q.path("payload").path("agreement").path("items").get(0).path("item_id").asText()));result.put("explanation","합성 검증: 기존 계약에 없는 자동 알림 범위입니다.");result.put("questions",List.of("알림 시각과 대상을 확인해 주세요."));result.put("price_delta",null);result.put("source_ids",List.of(q.path("sources").get(0).path("source_id").asText()));if(mode.equals("BAD_PRICE"))result.put("price_delta",200000);if(mode.equals("UNKNOWN_REQUIREMENT"))result.put("related_requirement_ids",List.of("999999999"));if(mode.equals("UNKNOWN_SOURCE"))result.put("source_ids",List.of("invented"));var response=new LinkedHashMap<String,Object>();response.put("schema_version",q.path("schema_version").asText());response.put("request_id",id);response.put("task","CHANGE");response.put("context_echo",JSON.convertValue(q.path("context"),Map.class));response.put("status","OK");response.put("result",result);response.put("error",null);response.put("used_source_ids",q.path("sources").valueStream().map(x->x.path("source_id").asText()).toList());response.put("warnings",List.of("SYNTHETIC_INTEGRATION_TEST"));if(mode.equals("BAD_CONTEXT")){var c=new LinkedHashMap<>(JSON.convertValue(q.path("context"),Map.class));c.put("agreement_revision_id","999999999");response.put("context_echo",c);}int code=200;if(mode.equals("FAIL")){code=503;response.put("status","ERROR");response.put("result",null);response.put("error",Map.of("code","MODEL_NOT_CONFIGURED","message","private-provider-detail","retryable",false));}byte[] bytes=JSON.writeValueAsBytes(response);RESPONSES.put(id,bytes);e.getResponseHeaders().set("Content-Type","application/json");e.sendResponseHeaders(code,bytes.length);e.getResponseBody().write(bytes);}catch(Exception|AssertionError ignored){}finally{e.close();}});AI.start();}catch(Exception ex){throw new ExceptionInInitializerError(ex);}}
- @DynamicPropertySource static void props(DynamicPropertyRegistry r){r.add("app.ai.review-guide-worker.enabled",()->false);r.add("app.ai.base-url",()->"http://127.0.0.1:"+AI.getAddress().getPort());r.add("app.ai.service-token",()->"synthetic-change-token");r.add("app.ai.worker.enabled",()->true);r.add("app.ai.consult-worker.enabled",()->false);r.add("app.ai.recommend-worker.enabled",()->false);r.add("app.ai.compare-worker.enabled",()->false);r.add("app.ai.change-worker.enabled",()->true);r.add("app.ai.snapshot-directory",()->SNAPSHOTS.toString());r.add("app.ai.timeout-seconds",()->3);r.add("app.ai.dispatch-delay-ms",()->30);r.add("app.ai.worker-initial-delay-ms",()->50);}
+ @DynamicPropertySource static void props(DynamicPropertyRegistry r){r.add("app.ai.review-guide-worker.enabled",()->false);r.add("app.ai.base-url",()->System.getenv().getOrDefault("CHANGE_TEST_AI_URL","http://127.0.0.1:"+AI.getAddress().getPort()));r.add("app.ai.service-token",()->System.getenv().getOrDefault("CHANGE_TEST_AI_TOKEN","synthetic-change-token"));r.add("app.ai.worker.enabled",()->true);r.add("app.ai.consult-worker.enabled",()->false);r.add("app.ai.recommend-worker.enabled",()->false);r.add("app.ai.compare-worker.enabled",()->false);r.add("app.ai.change-worker.enabled",()->true);r.add("app.ai.snapshot-directory",()->SNAPSHOTS.toString());r.add("app.ai.timeout-seconds",()->System.getenv("CHANGE_TEST_AI_URL")==null?3:30);r.add("app.ai.dispatch-delay-ms",()->30);r.add("app.ai.worker-initial-delay-ms",()->50);}
  @Value("${local.server.port}")int port;@Autowired JdbcTemplate jdbc;@Autowired JsonMapper json;@Autowired ConfirmedAgreementAiScope aiScope;final List<Long> created=new ArrayList<>();
  @BeforeEach void setup(){entered=new CountDownLatch(1);release=new CountDownLatch(1);assertEquals("ddalkkak_auth_test",jdbc.queryForObject("SELECT DATABASE()",String.class));}
  @AfterEach void cleanup(){release.countDown();for(long id:created)jdbc.update("UPDATE members SET status='WITHDRAWN',auth_version=auth_version+1 WHERE id=?",id);}
-    class Browser {final HttpClient http=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();String token;long id;
+    class Browser {final HttpClient http=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();String token,loginId;long id;
         HttpResponse<String> call(String method,String path,Object body,String key,boolean csrf)throws Exception{var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1"+path)).timeout(java.time.Duration.ofSeconds(20)).header("Content-Type","application/json");if(key!=null)b.header("Idempotency-Key",key);if(csrf&&token!=null)b.header("X-CSRF-TOKEN",token);return http.send(b.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());}
         void token()throws Exception{token=data(call("GET","/csrf",null,null,false)).path("token").asText();}}
-    Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v1"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
+    Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.loginId=login;b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v1"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}String key(){return UUID.randomUUID().toString();}
     Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",List.of(),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
     void profile(Browser b,boolean publicFlag)throws Exception{ok(b.call("PUT","/members/me/profile",profile(0,publicFlag),key(),true));}
@@ -76,6 +76,63 @@ class ChangeHttpIntegrationTest {
  JsonNode approve(Active a,JsonNode p)throws Exception{var x=a.flow().c().owner().call("POST",pp(p)+"/accept",decision(p),key(),true);ok(x);return data(x);}
  JsonNode edit(Active a,JsonNode r)throws Exception{var b=new LinkedHashMap<String,Object>(requestBody(a));b.put("expectedVersion",r.path("rowVersion").asLong());b.put("description","예약2시간 전 자동 알림으로 바꿔 주세요.");var x=a.flow().c().owner().call("PATCH",rp(r),b,key(),true);ok(x);return data(x);}
  @Test void requestIsVersionedPrivateAndOnlyClientCanCreateOrEdit()throws Exception{var a=active();var r=request(a);assertEquals(1,r.path("rowVersion").asInt());error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/work-requests",requestBody(a),key(),true),403,"ACTION_NOT_ALLOWED");error(member().call("GET",rp(r),null,null,false),404,"RESOURCE_NOT_FOUND");assertEquals(2,edit(a,r).path("rowVersion").asInt());error(a.flow().c().owner().call("PATCH",rp(r),new LinkedHashMap<>(Map.of("expectedVersion",1,"baseRevisionId",a.agreement().path("revisionId").asText(),"expectedEpoch",a.epoch(),"description","오래된 요청","targetRequirementIds",List.of())),key(),true),409,"STALE_REVISION");}
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_CHANGE_REAL_MODEL",matches="true")
+ void realModelStoresAndReturnsChangeAnalysis() throws Exception {
+    assertNotNull(System.getenv("CHANGE_TEST_AI_URL"));
+    var active = active();
+    var owner = active.flow().c().owner();
+    var body = new LinkedHashMap<>(requestBody(active));
+    body.put("description", "손님용 화면에 합의한 메뉴와 가격이 표시되지 않아요. 이 문제를 수정해 주세요.");
+    var created = owner.call("POST", space(active.flow().offer()) + "/work-requests", body, key(), true);
+    assertEquals(201, created.statusCode());
+    long run = analyze(active, data(created));
+    JsonNode job = null;
+    for (int i = 0; i < 150; i++) {
+        var response = owner.call("GET", "/ai-runs/" + run, null, null, false);
+        ok(response);
+        job = data(response);
+        if (!Set.of("PENDING", "RUNNING").contains(job.path("status").asText())) break;
+        Thread.sleep(200);
+    }
+    assertNotNull(job);
+    assertEquals("SUCCEEDED", job.path("status").asText(), job.path("error").path("code").asText());
+    var result = job.path("result");
+    assertEquals("IN_SCOPE_CORRECTION_CANDIDATE", result.path("classification_candidate").asText());
+    assertFalse(result.path("source_ids").isEmpty());
+    assertTrue(result.path("price_delta").isNull());
+    var saved = jdbc.queryForObject("SELECT result_json FROM ai_runs WHERE id=?", String.class, run);
+    var envelope = json.readTree(saved);
+    assertEquals(result, envelope.path("result"));
+    assertEquals(active.agreement().path("revisionId"), envelope.path("context_echo").path("agreement_revision_id"));
+    assertEquals(active.agreement().path("snapshotHash"), envelope.path("context_echo").path("scope_hash"));
+    assertFalse(REQUESTS.containsKey(envelope.path("request_id").asText()), "Peer stub received the actual run");
+    System.out.println("CHANGE_REAL_MODEL request_id=" + envelope.path("request_id").asText() + " persisted=true");
+    ok(active.flow().c().developer().call("GET", "/ai-runs/" + run, null, null, false));
+    error(member().call("GET", "/ai-runs/" + run, null, null, false), 404, "RESOURCE_NOT_FOUND");
+    ok(owner.call("DELETE", "/ai-runs/" + run + "/consent", null, key(), true));
+    assertTrue(await(active, run, "STALE").path("result").isNull());
+    assertEquals(active.agreement(), current(active).agreement());
+    if ("true".equals(System.getenv("RUN_CHANGE_CHROME"))) {
+        var frontend = Path.of("..", "frontend-vue");
+        var chrome = new ProcessBuilder("node", "tests/change-live.mjs")
+          .directory(frontend.toFile()).redirectErrorStream(true).start();
+        try {
+            try (var input = chrome.getOutputStream()) {
+                input.write(json.writeValueAsBytes(Map.of("javaOrigin", "http://127.0.0.1:" + port,
+                  "loginId", owner.loginId, "password", "Synthetic-matching-password!",
+                  "workspaceId", active.flow().offer().path("workspaceId").asText())));
+            }
+            assertTrue(chrome.waitFor(65, TimeUnit.SECONDS), "Vue automation timed out");
+            var output = new String(chrome.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(0, chrome.exitValue(), output);
+            assertTrue(output.contains("TEAM_CHANGE_CHROME_PASS"));
+            System.out.println(output.strip());
+        } finally {
+            if (chrome.isAlive()) chrome.destroyForcibly();
+        }
+    }
+ }
  @Test void currentConfirmedAgreementIsComparedWithRealStoredRequestWire()throws Exception{var a=active();var r=request(a);long id=analyze(a,r);var result=await(a,id,"SUCCEEDED");assertTrue(result.path("result").path("price_delta").isNull());String requestId=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);var q=json.readTree(REQUESTS.get(requestId));assertEquals(a.agreement().path("snapshotHash").asText(),q.path("context").path("scope_hash").asText());assertEquals(3010000,q.path("payload").path("agreement").path("total_amount_won").asLong());assertEquals(r.path("description").asText(),q.path("payload").path("request_text").asText());var out=Path.of("target/change-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("CHANGE_request.json"),REQUESTS.get(requestId));Files.write(out.resolve("CHANGE_response.json"),RESPONSES.get(requestId));ok(a.flow().c().developer().call("GET","/ai-runs/"+id,null,null,false));}
  @Test void aiCannotInventPriceRequirementContextOrSources()throws Exception{for(String mode:List.of("BAD_PRICE","UNKNOWN_REQUIREMENT","BAD_CONTEXT","UNKNOWN_SOURCE")){var a=active();var r=request(a);MODES.put(r.path("workRequestId").asLong(),mode);assertEquals("AI_OUTPUT_INVALID",await(a,analyze(a,r),"FAILED").path("error").path("code").asText());}}
  @Test void aiFailureTimeoutAndConsentRevocationAreVisible()throws Exception{for(String mode:List.of("FAIL","TIMEOUT")){var a=active();var r=request(a);MODES.put(r.path("workRequestId").asLong(),mode);var result=await(a,analyze(a,r),"FAILED");assertEquals(mode.equals("FAIL")?"MODEL_NOT_CONFIGURED":"MODEL_TIMEOUT",result.path("error").path("code").asText());assertFalse(result.toString().contains("private-provider-detail"));}var a=active();var r=request(a);long run=analyze(a,r);await(a,run,"SUCCEEDED");ok(a.flow().c().owner().call("DELETE","/ai-runs/"+run+"/consent",null,key(),true));assertTrue(await(a,run,"STALE").path("result").isNull());}
