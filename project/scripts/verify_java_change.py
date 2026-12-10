@@ -17,6 +17,10 @@ from xml.etree import ElementTree
 
 parser = ArgumentParser()
 parser.add_argument('--workspace', type=Path, default=Path('C:/ssafy_workspace/ttalggak'))
+parser.add_argument('--repository', type=Path, help='Explicit checkout to test; defaults to workspace/repository.')
+parser.add_argument('--report-dir', type=Path, help='Separate report directory; defaults to workspace/reports.')
+parser.add_argument('--mysql', type=Path, default=Path('C:/ssafy/.tools/mysql-8.4.13-winx64'))
+parser.add_argument('--java', type=Path, default=Path('C:/ssafy/.tools/jdk-21.0.13+9'))
 parser.add_argument('--runtime', type=Path)
 parser.add_argument('--maven', type=Path, required=True)
 parser.add_argument('--maven-cache', type=Path, required=True)
@@ -27,13 +31,13 @@ if args.suite in ('races', 'review') and not args.runtime:
     parser.error('--runtime is required for real-model suites')
 if args.suite == 'delivery-stub' and args.runtime:
     parser.error('Delivery stub suite does not accept a model runtime')
-root = args.workspace.resolve() / 'reports'
+root = args.report_dir.resolve() if args.report_dir else args.workspace.resolve() / 'reports'
 root.mkdir(parents=True, exist_ok=True)
-project = args.workspace.resolve() / 'repository' / 'project'
+project = (args.repository.resolve(strict=True) if args.repository else args.workspace.resolve() / 'repository') / 'project'
 backend = project / 'backend-java'
 sql_dir = project / 'docs' / 'service-design-v3' / 'DB'
-mysql = Path('C:/ssafy/.tools/mysql-8.4.13-winx64')
-java = Path('C:/ssafy/.tools/jdk-21.0.13+9')
+mysql = args.mysql.resolve(strict=True)
+java = args.java.resolve(strict=True)
 chrome = args.runtime and os.getenv('RUN_CHANGE_CHROME') == 'true'
 run_name = ('java-change-chrome' if chrome else 'java-change-real' if args.runtime else 'java-change-stub'
             ) if args.suite == 'change' else 'java-' + args.suite

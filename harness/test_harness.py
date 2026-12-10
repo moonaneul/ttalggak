@@ -1,0 +1,133 @@
+import hashlib
+import json
+import os
+import subprocess
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from backend import observe, since_start, code_impact
+from common import REMOTE, ROOT, SUBIN, write_json
+from context import IDS, classify, offline, save_cache, synchronize, load_cache
+from guard import validate
+from trace import validate as trace_validate
+
+
+def commit(repo, path, data):
+    p=repo/path; p.parent.mkdir(parents=True,exist_ok=True);p.write_text(data,encoding='utf-8')
+    call(repo,'add',str(path));call(repo,'commit','-m','fixture')
+    return call(repo,'rev-parse','HEAD')
+
+
+def call(repo,*args):
+    return subprocess.check_output(['git','-C',str(repo),*args],stderr=subprocess.PIPE,text=True,encoding='utf-8').strip()
+
+
+def metadata(docs):
+    return {n:{'id':IDS[n],'md5':hashlib.md5(v).hexdigest(),'modified':'fixture','etag':'fixture'} for n,v in docs.items()}
+
+
+class FakeDrive:
+    def __init__(self,docs): self.docs=dict(docs)
+    def snapshot(self): return dict(self.docs),metadata(self.docs)
+    def replace(self,name,data,expected):
+        if metadata(self.docs)[name]!=expected: raise ValueError('changed')
+        self.docs[name]=data
+
+
+class ContextTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name);self.cache=self.root/'cache';self.local=self.root/'local';self.local.mkdir()
+        self.docs={n:b'# fixture\n' for n in IDS};self.docs['PROGRESS.md']='# fixture\n- 갱신 표식: DLK-20261210-120000-KST\n'.encode()
+        self.write_local(self.docs);save_cache(self.cache,self.docs,metadata(self.docs),'fixture')
+
+    def write_local(self,docs):
+        for n,v in docs.items():(self.local/n).write_bytes(v)
+
+    def test_H05_conflict_preserves_both(self):
+        local={**self.docs,'AI.md':b'local'};remote={**self.docs,'AI.md':b'remote'}
+        self.write_local(local);adapter=FakeDrive(remote)
+        report=synchronize(self.cache,self.local,adapter,mode='push',apply=True)
+        self.assertEqual(report['conflicts'],['AI.md']);self.assertFalse(report['applied'])
+        saved=next((self.cache/'conflicts').iterdir());self.assertEqual((saved/'AI.md.local').read_bytes(),b'local');self.assertEqual((saved/'AI.md.remote').read_bytes(),b'remote')
+        self.assertEqual((self.local/'AI.md').read_bytes(),b'local');self.assertEqual(adapter.docs['AI.md'],b'remote')
+
+    def test_H06_verified_offline_cache(self):
+        report=offline(self.cache);self.assertFalse(report['fresh']);self.assertIn('UNCONFIRMED',report['status'])
+        self.assertEqual(report['marker'],'DLK-20261210-120000-KST')
+
+    def test_reviewed_pull_and_push(self):
+        updated={**self.docs,'AI.md':b'new','PROGRESS.md':self.docs['PROGRESS.md'].replace(b'120000',b'120001')}
+        adapter=FakeDrive(updated);result=synchronize(self.cache,self.local,adapter,mode='pull',apply=True)
+        self.assertTrue(result['applied']);self.assertEqual(load_cache(self.cache)[0],updated)
+        latest={**updated,'AI.md':b'newer','PROGRESS.md':updated['PROGRESS.md'].replace(b'120001',b'120002')};self.write_local(latest)
+        result=synchronize(self.cache,self.local,adapter,mode='push',apply=True)
+        self.assertTrue(result['applied']);self.assertEqual(adapter.docs,latest);self.assertEqual(load_cache(self.cache)[0],latest)
+
+
+class GitTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name);self.repo=self.root/'repo';self.repo.mkdir();self.bare=self.root/'remote';self.bare.mkdir()
+        call(self.repo,'init','-b','master');call(self.bare,'init','--bare','-b','master')
+        call(self.repo,'config','user.name','Fixture');call(self.repo,'config','user.email','fixture@example.test')
+        self.base=commit(self.repo,'PROGRESS.md','baseline')
+        call(self.repo,'branch','feature/haneul-java');call(self.repo,'branch','feature/subin-ai-vue')
+        call(self.repo,'remote','add','origin',str(self.bare));call(self.repo,'push','origin','--all');call(self.repo,'remote','set-head','origin','-a')
+        (self.repo/'harness').mkdir();self.cfg={'fixture_remote':True,'peer_branch':'feature/haneul-java','peer_documents':['PROGRESS.md']}
+        self.baseline={'default_branch':'master','default_sha':self.base,'refs':{'master':self.base,'feature/haneul-java':self.base,'feature/subin-ai-vue':self.base},'markdown':{'PROGRESS.md':{'blob':call(self.repo,'rev-parse','HEAD:PROGRESS.md')}},'peer_sha':self.base,'last_integrated_peer_sha':self.base}
+        write_json(self.repo/'harness/baseline.json',self.baseline)
+
+    def test_H01_H02_H03_H10_real_git_fixture(self):
+        initial=observe(self.repo,config=self.cfg,persist=True)
+        self.assertTrue(initial['fresh']);self.assertFalse(initial['markdown']['PROGRESS.md']['changed'])
+        newer=commit(self.repo,'PROGRESS.md','new docs');call(self.repo,'push','origin','master')
+        second=observe(self.repo,config=self.cfg,persist=True)
+        self.assertTrue(second['markdown']['PROGRESS.md']['changed']);self.assertEqual(second['default_sha'],newer);self.assertEqual(second['code_changes'],[])
+        call(self.repo,'checkout','feature/haneul-java')
+        peer=commit(self.repo,'project/contracts/v3/changed.schema.json','{}');call(self.repo,'push','origin','feature/haneul-java')
+        third=observe(self.repo,config=self.cfg,persist=True)
+        self.assertFalse(third['markdown']['PROGRESS.md']['changed']);self.assertEqual(third['peer_sha'],peer)
+        self.assertTrue(third['requires_review']);self.assertEqual(third['impacts'][0]['category'],'D')
+        self.assertTrue(since_start(second,third)['review_required'])
+        self.assertFalse(observe(self.repo,offline=True,config=self.cfg)['fresh'])
+
+    def test_H07_guard_destinations_ancestry_and_history(self):
+        new=commit(self.repo,'safe.txt','safe')
+        allowed=f'HEAD {new} {SUBIN} {self.base}'
+        self.assertEqual(validate(self.repo,'origin',REMOTE,[allowed])['after'],new)
+        for destination in ('refs/heads/master','refs/heads/main','refs/heads/feature/haneul-java'):
+            with self.assertRaises(ValueError): validate(self.repo,'origin',REMOTE,[f'HEAD {new} {destination} {self.base}'])
+        for line in (f'HEAD {"0"*40} {SUBIN} {self.base}',f'HEAD {self.base} {SUBIN} {new}',f'HEAD {new} {SUBIN} {"0"*40}'):
+            with self.assertRaises(ValueError):validate(self.repo,'origin',REMOTE,[line])
+        with self.assertRaises(ValueError):validate(self.repo,'origin',REMOTE,[allowed,allowed])
+        with self.assertRaises(ValueError):validate(self.repo,'origin',str(self.bare),[allowed])
+        # A transient secret-like fixture still fails after its removal from HEAD.
+        forbidden=commit(self.repo,'.env','fixture only');call(self.repo,'rm','.env');call(self.repo,'commit','-m','remove fixture')
+        with self.assertRaises(ValueError):validate(self.repo,'origin',REMOTE,[f'HEAD {call(self.repo,"rev-parse","HEAD")} {SUBIN} {self.base}'])
+        self.assertEqual(call(self.bare,'rev-parse',SUBIN),self.base)
+
+    def test_real_pre_push_hook_against_local_bare(self):
+        for file in ('guard.py','common.py','context.py','backend.py'):
+            shutil.copy2(ROOT/'harness'/file,self.repo/'harness'/file)
+        hook=self.repo/'.git/hooks/pre-push';shutil.copy2(ROOT/'harness/pre-push',hook);hook.chmod(0o755)
+        call(self.repo,'config','ddalkkak.harnessPython',sys.executable)
+        new=commit(self.repo,'safe.txt','safe')
+        result=subprocess.run(['git','-C',str(self.repo),'push','--force','origin','HEAD:'+SUBIN],capture_output=True)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn(b'unapproved destination remote',result.stderr)
+        self.assertEqual(call(self.bare,'rev-parse',SUBIN),self.base)
+
+
+class TraceTests(unittest.TestCase):
+    def test_H09_project_trace_and_lock(self):
+        report=trace_validate(ROOT)
+        self.assertEqual(report['summary']['requirements'],52)
+        self.assertFalse(report['errors'],report['errors'])
+        row=next(x for x in report['requirements'] if x['id']=='FR-22')
+        self.assertTrue(row['acceptance_ids'] and row['apis'] and row['tables'] and row['test_candidates'])
+
+
+if __name__=='__main__':unittest.main()

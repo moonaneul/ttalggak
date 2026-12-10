@@ -1,0 +1,73 @@
+{
+  "checked_at_kst": "2026-12-10T15:31:53+09:00",
+  "default_branch": "master",
+  "default_sha": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
+  "refs": {
+    "feature/haneul-java": "5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245",
+    "feature/java-04b-ai-matching-applications": "a85fabd7bf7989185c58d91dec83cbbd32294894",
+    "feature/java-05a-proposal-review-clarifications": "7866a437727bd8635750fce66da09f00cdaebe80",
+    "feature/java-05b-selected-conditions-contract-draft": "647a5a1cb3f7eddec6d2c84e883fc2fcd373d030",
+    "feature/java-06-agreement-consent-confirmation": "f1e139e0ec01d96e1f52cb5544da1cff03182437",
+    "feature/java-07-change-request-agreement": "e3bd1e056715c0a2910acfa069ea5bb6630e265f",
+    "feature/java-08-delivery-review": "6dae49c49e79f9678b6442fa617c16aca29a81ed",
+    "feature/java-09-settlement-completion": "395688c301bff0b67ca5e0a8ebbef68d775cf726",
+    "feature/java-10-backend-integration": "7d9b936249164f22a5a852bf8e169375686e4c02",
+    "feature/java-11-recruitment-lifecycle": "395b8bb3465d087362ffe34d5f7820f54732d92c",
+    "feature/java-12-direct-draft-invitation": "3e1f523627b0d10d30c051a08b176e8271afec6d",
+    "feature/java-13-direct-project-integration": "1c72cbd462febfbf4385250ca40f0ad85c65350c",
+    "feature/java-14-project-dashboard": "a61712ed1c733dc22ee54b24e9513b05c7b27041",
+    "feature/subin-ai-vue": "735759b74fb8cf72a2d108562e7bf13346b1a151",
+    "integration/review-20261210": "39c0c7121c9231393e4a2bed1955c71efc0a49b3",
+    "master": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2"
+  },
+  "markdown": {
+    "AGENTS.md": {
+      "blob": "629222b473053c73e5d7b0febcf70b32c1ff5021",
+      "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
+      "updated": "2026-12-10T15:08:01+09:00"
+    },
+    "AI.md": {
+      "blob": "30402ec04733b2761de3d65de3072b2e20b0804b",
+      "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
+      "updated": "2026-12-10T15:31:47+09:00"
+    },
+    "CHANGELOG.md": {
+      "blob": "312901b3544ce3a5f606d9b2783b24687c5ec4c9",
+      "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
+      "updated": "2026-12-10T15:08:01+09:00"
+    },
+    "DESIGN.md": {
+      "blob": "79c1ee85f709fca9dbc99915100f1f12fccac5df",
+      "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
+      "updated": "2026-12-10T15:31:47+09:00"
+    },
+    "PLAN.md": {
+      "blob": "5203285b302975c754b72ebdf4a9b406c3c4fe05",
+      "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
+      "updated": "2026-12-10T15:31:47+09:00"
+    },
+    "PROGRESS.md": {
+      "blob": "cfbe3248adbda7f42473b40592a92b70c8e7bba4",
+      "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
+      "updated": "2026-12-10T15:31:47+09:00"
+    },
+    "README.md": {
+      "blob": "8e01be792f09b9af9fa0262adcecdba4bd877b93",
+      "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
+      "updated": "2026-12-10T15:31:47+09:00"
+    },
+    "REQUIREMENTS.md": {
+      "blob": "41e6e5f07b49478464e7ebf13ff7d15c6c572011",
+      "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
+      "updated": "2026-12-10T15:08:01+09:00"
+    },
+    "SECURITY.md": {
+      "blob": "07225385ae2d99d778cfba5bd83170ca5fcb43a9",
+      "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
+      "updated": "2026-12-10T15:08:01+09:00"
+    }
+  },
+  "peer_sha": "5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245",
+  "last_integrated_peer_sha": "5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245",
+  "integration_method": "project/ code delta a61712e..5d71b7c equals checker patch 729a479 cherry-picked as ed995e9; root docs read via refs, no merge ancestry assertion"
+}

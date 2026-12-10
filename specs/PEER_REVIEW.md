@@ -1,0 +1,8 @@
+# 2026-12-10 팀 설계 검토의 연결
+
+- 기본 브랜치 master 22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2의 PROGRESS.md, CHANGELOG.md, REQUIREMENTS.md, DESIGN.md, AI.md, SECURITY.md, PLAN.md, AGENTS.md, README.md를 읽었다.
+- 최신 Java 브랜치는 feature/haneul-java 5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245. a61712ed 이후 project/ 변경은 검증용 scripts/check_ai_contract_v3.py의 정확한 Jackson 바이너리 경로 선택뿐이다. 수빈의 실제 Worker 오류 처리, Vue·FastAPI, DDL/계약 파일을 보존한다.
+- integration/review-20261210 39c0c71에는 동일 체크 수정과 문서 안내가 있다. 새로운 업무 코드가 없어 별도 병합하지 않는다. 공유 문서의 이전 루프백 테스트 실패는 페어 환경의 증거이며 우리 환경의 재시험과 구분한다.
+- R-01 단일 계정·프로젝트별 역할 → FR-01, FR-08, FR-23, NFR-01. R-02 통합 마이페이지 → FR-08, FR-21. R-03 모집·추천·직접 초대 → FR-04~08, FR-25, FR-28. R-04 질문 선택 반영 → FR-09, FR-24, FR-29. R-05 계약 동의 및 이력 → FR-10, FR-11, FR-13, NFR-02. R-06 납품·검수 → FR-14, FR-16~19, FR-30, FR-34. R-07 지급·완료 → FR-20, FR-35. R-08 거래별 기한 → FR-09, FR-17~20, FR-35, NFR-10(추가 설계). R-09 후기는 미확정 신규 후보.
+- v2.4.1 계약 36개/회원 12개 정책 번호별 승인 원문은 팀 기록에서 확보되지 않았다. 승인 대화의 존재와 원문·예외·적용 조건 검증을 구분한다. 새로운 업무 제한, 법 적용 분기, 후기·태그·배지·공개·신고는 팀 확정 후 진행한다.
+- CHANGE 및 REVIEW_GUIDE를 발표 필수 실모델 경로로 유지한다. CONSULT는 DraftController·ConsultationController의 현재 초안, 포함/제외, consultation_turns 및 ai_runs, 명시 반영 경로가 있고 독립 AI intake가 있으므로 다음 실제 연결 우선 후보. RECOMMEND는 공개 프로필/경험 및 기준 버전·제외된 후보, COMPARE는 실제 제출 및 타 개발자의 자료 격리와 명시 반영을 먼저 확인한다. EXTRACT는 v3 후속 역할이며 근거 위치와 사람 확인 경로를 확보한다.

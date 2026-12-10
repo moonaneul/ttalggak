@@ -19,3 +19,6 @@ verification/local-*.json
 # Future service-specific secret files remain local.
 .env.*
 !.env.example
+
+# Local Harness caches, configuration, logs and agent state.
+.harness/

@@ -1,0 +1,4465 @@
+{
+  "schema_version": "java-ai-handoff-v3.0.0",
+  "peer_acknowledged": false,
+  "source_files": {
+    "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
+    "project/docs/service-design-v3/API/openapi.json": "4c7b2db35bb15f4cd1d338b05b21007ac794f1a8b3df912841020644073c4c07"
+  },
+  "requirements": [
+    {
+      "id": "FR-01",
+      "title": "회원가입·로그인·로그아웃",
+      "priority": "P0",
+      "approval": "IMPLEMENTED_AND_VERIFIED",
+      "acceptance_ids": [
+        "FR-01-AC01",
+        "FR-01-AC02"
+      ],
+      "use_cases": [
+        "UC-01"
+      ],
+      "screens": [
+        "C-01",
+        "C-02",
+        "C-03"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/members",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/sessions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/sessions/current",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+          ]
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/members/me/password",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/registration-policy",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "consent_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-01-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-01-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-02",
+      "title": "개인 프리랜서 프로필 작성",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-02-AC01",
+        "FR-02-AC02"
+      ],
+      "use_cases": [
+        "UC-02"
+      ],
+      "screens": [
+        "C-03",
+        "S-03-PROFILE"
+      ],
+      "apis": [
+        {
+          "method": "PUT",
+          "path": "/api/v1/members/me/profile",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/skills",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-profiles/{memberId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/members/me/experiences",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/members/me/experiences/{experienceId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/members/me/experiences/{experienceId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "developer_experiences": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "developer_profiles": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "profile_skills": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "skills": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-02-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-02-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-03",
+      "title": "개인 의뢰 초안 작성",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-03-AC01",
+        "FR-03-AC02"
+      ],
+      "use_cases": [
+        "UC-03"
+      ],
+      "screens": [
+        "S-02-DRAFT",
+        "S-10-HOME"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/draft/DraftController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/drafts/{draftId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/draft/DraftController.java"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/drafts/{draftId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/draft/DraftController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/drafts",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/draft/DraftController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultation-results/apply",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "posting_items": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "project_drafts": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/draft/DraftController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-03-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-03-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-04",
+      "title": "의뢰 게시·검색·상세 보기",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-04-AC01",
+        "FR-04-AC02"
+      ],
+      "use_cases": [
+        "UC-04"
+      ],
+      "screens": [
+        "S-01-DETAIL",
+        "S-01-LIST",
+        "S-02-PUBLISH"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/postings",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/postings/{postingId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "posting_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "project_drafts": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-04-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-04-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-05",
+      "title": "공고 수정·재모집·취소",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-05-AC01",
+        "FR-05-AC02"
+      ],
+      "use_cases": [
+        "UC-05"
+      ],
+      "screens": [
+        "S-01-DETAIL",
+        "S-02-PUBLISH"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/revisions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/postings/{postingId}/revisions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/reopen",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/cancel",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "application_item_answers": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "applications": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "posting_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-05-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-05-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-06",
+      "title": "개발자 지원서 제출·수정·철회",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-06-AC01",
+        "FR-06-AC02"
+      ],
+      "use_cases": [
+        "UC-06"
+      ],
+      "screens": [
+        "S-01-DETAIL",
+        "S-04-APPLICATION",
+        "S-04-APPLY",
+        "S-10-HOME"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/revisions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}/revisions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/withdraw",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/applications",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "application_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "applications": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "developer_profiles": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-06-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-06-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-07",
+      "title": "제안 비교·개발자 선택",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-07-AC01",
+        "FR-07-AC02"
+      ],
+      "use_cases": [
+        "UC-07"
+      ],
+      "screens": [
+        "S-04-COMPARE",
+        "S-04-OFFER",
+        "S-10-HOME"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/postings/{postingId}/applications",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/selection-offers",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/selection-offers/{offerId}/accept",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/selection-offers/{offerId}/decline",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/selection-offers/{offerId}/cancel",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/selection-offers/{offerId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "application_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "applications": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "selection_offers": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspace_members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-07-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-07-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-08",
+      "title": "역할별 공동 프로젝트 현황",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-08-AC01",
+        "FR-08-AC02"
+      ],
+      "use_cases": [
+        "UC-08"
+      ],
+      "screens": [
+        "S-04-OFFER",
+        "S-06-HOME",
+        "S-09-CLOSE"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/negotiation-close",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/workspaces",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "selection_offers": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspace_members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-08-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-08-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-09",
+      "title": "작업 조건 전체안 작성",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-09-AC01",
+        "FR-09-AC02"
+      ],
+      "use_cases": [
+        "UC-09"
+      ],
+      "screens": [
+        "S-06-EDIT"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/clarifications/{threadId}/replies",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/clarification-applications",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "acceptance_criteria": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "clarification_replies": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "clarification_threads": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_terms": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "requirements": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "revision_item_origins": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "revision_requirements": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-09-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-09-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-10",
+      "title": "합의 내용 제출·상대 동의",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-10-AC01",
+        "FR-10-AC02"
+      ],
+      "use_cases": [
+        "UC-10"
+      ],
+      "screens": [
+        "S-06-AGREE"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/submit",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/accept",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/reject",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/withdraw",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/proposals/{proposalId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "applications": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposal_decisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposals": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "revision_item_origins": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-10-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-10-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-11",
+      "title": "합의·동의 이력 조회",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-11-AC01",
+        "FR-11-AC02"
+      ],
+      "use_cases": [
+        "UC-11"
+      ],
+      "screens": [
+        "S-06-AGREE",
+        "S-06-HISTORY",
+        "S-06-HOME"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/versions",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/history",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/proposals/{proposalId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposal_decisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-11-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-11-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-12",
+      "title": "업무 요청 작성·유형 확인",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-12-AC01",
+        "FR-12-AC02"
+      ],
+      "use_cases": [
+        "UC-12"
+      ],
+      "screens": [
+        "S-07-DETAIL",
+        "S-07-LIST"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/requests",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/requests",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/requests/{requestId}/classification",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/requests/{requestId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/work-requests",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/work-requests",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/work-requests/{requestId}",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/work-requests/{requestId}",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
+      "tables": {
+        "request_targets": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "requirements": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-12-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-12-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-13",
+      "title": "변경 조건 합의",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-13-AC01",
+        "FR-13-AC02"
+      ],
+      "use_cases": [
+        "UC-13"
+      ],
+      "screens": [
+        "S-06-AGREE",
+        "S-06-EDIT",
+        "S-07-CHANGE"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/submit",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/reject",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/withdraw",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/proposals/{proposalId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_terms": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposal_decisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposals": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "revision_requirements": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-13-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-13-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-14",
+      "title": "보완 진행·상대 확인",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-14-AC01",
+        "FR-14-AC02"
+      ],
+      "use_cases": [
+        "UC-14"
+      ],
+      "screens": [
+        "S-07-DETAIL",
+        "S-07-LIST",
+        "S-08-REVIEW"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/requests/{requestId}/events",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/changes-request",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "inspection_results": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-14-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-14-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-15",
+      "title": "문서 업로드·공유·다운로드",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-15-AC01",
+        "FR-15-AC02"
+      ],
+      "use_cases": [
+        "UC-15"
+      ],
+      "screens": [
+        "S-02-DRAFT",
+        "S-06-DOCS",
+        "S-06-EDIT"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/documents",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/documents/{documentId}/grants/{workspaceId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/documents/{documentId}/content",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/documents",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/documents",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "document_grants": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "revision_documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "FR-15-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-15-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "FR-16",
+      "title": "결과물·확인 증빙 제출",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-16-AC01",
+        "FR-16-AC02"
+      ],
+      "use_cases": [
+        "UC-16"
+      ],
+      "screens": [
+        "S-08-DELIVERY"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/deliveries/{deliveryId}/submit",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/deliveries/{deliveryId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "deliveries": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "delivery_artifacts": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "delivery_corrections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "developer_checks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-16-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-16-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-17",
+      "title": "결과물 확인 요청",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-17-AC01",
+        "FR-17-AC02"
+      ],
+      "use_cases": [
+        "UC-17"
+      ],
+      "screens": [
+        "S-08-DELIVERY"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/deliveries/{deliveryId}/request-review",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/deliveries/{deliveryId}/access-confirmation",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "acceptance_criteria": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "deliveries": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "delivery_corrections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "developer_checks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-17-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-17-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-18",
+      "title": "쉬운 항목별 검수·수정 요청",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-18-AC01",
+        "FR-18-AC02"
+      ],
+      "use_cases": [
+        "UC-18"
+      ],
+      "screens": [
+        "S-08-HELP",
+        "S-08-REVIEW"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/changes-request",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/inspections/{inspectionId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/inspections",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/observations",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "acceptance_criteria": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "delivery_corrections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspection_help_items": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspection_results": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-18-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-18-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-19",
+      "title": "의뢰인의 검수 완료",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-19-AC01",
+        "FR-19-AC02"
+      ],
+      "use_cases": [
+        "UC-19"
+      ],
+      "screens": [
+        "S-08-REVIEW",
+        "S-09-SETTLEMENT"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/accept",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "inspection_results": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-19-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-19-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-20",
+      "title": "검수·정산 확인 후 프로젝트 종료",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-20-AC01",
+        "FR-20-AC02"
+      ],
+      "use_cases": [
+        "UC-20"
+      ],
+      "screens": [
+        "S-09-CLOSE",
+        "S-09-SETTLEMENT"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/completion",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/completion",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "completion_snapshots": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_receipt_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_records": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposal_decisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposals": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "settlements": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-20-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-20-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-21",
+      "title": "내 프로젝트·할 일 조회",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-21-AC01",
+        "FR-21-AC02"
+      ],
+      "use_cases": [
+        "UC-21"
+      ],
+      "screens": [
+        "S-06-HOME",
+        "S-10-HOME"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/tasks",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/workspaces",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "deliveries": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspection_help_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "invitations": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_receipt_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_records": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposals": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "selection_offers": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspace_members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-21-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-21-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-22",
+      "title": "추가 요청과 기존 합의 AI 비교",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-22-AC01",
+        "FR-22-AC02"
+      ],
+      "use_cases": [
+        "UC-22"
+      ],
+      "screens": [
+        "S-07-CHANGE",
+        "S-07-DETAIL"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/requests/{requestId}/analysis",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [
+        {
+          "method": "POST",
+          "path": "/api/v1/work-requests/{requestId}/analyses",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/work-requests/{requestId}/analyses",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
+      "tables": {
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "document_chunks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "request_targets": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-service/app/change_v3.py",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java",
+        "project/frontend-vue/src/team/TeamChange.vue",
+        "project/frontend-vue/src/team/change-api.ts"
+      ],
+      "test_candidates": [
+        "project/ai-service/tests/test_change_v3.py",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+        "project/frontend-vue/tests/change-live.mjs"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-22-AC01",
+          "test_candidates": [
+            "project/ai-service/tests/test_change_v3.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/frontend-vue/tests/change-live.mjs"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified",
+          "evidence": {
+            "report": "reports/sdd2-20261210/reports/java-change-real.json",
+            "scope": "normal CHANGE integration only",
+            "tested_code_revision": "ed995e9"
+          }
+        },
+        {
+          "id": "FR-22-AC02",
+          "test_candidates": [
+            "project/ai-service/tests/test_change_v3.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/frontend-vue/tests/change-live.mjs"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified",
+          "evidence": {
+            "report": "reports/sdd2-20261210/reports/java-races.json",
+            "tested_code_revision": "ed995e9",
+            "scope": "version/consent/failure/timeout only"
+          }
+        }
+      ],
+      "verification_scope": "INTEGRATED_EVIDENCE",
+      "evidence": {
+        "report": "reports/sdd2-20261210/reports/java-change-real.json",
+        "scope": "normal CHANGE integration only",
+        "tested_code_revision": "ed995e9"
+      }
+    },
+    {
+      "id": "FR-23",
+      "title": "내 정보·비밀번호 변경",
+      "priority": "P1",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-23-AC01",
+        "FR-23-AC02"
+      ],
+      "use_cases": [
+        "UC-23"
+      ],
+      "screens": [
+        "C-03",
+        "S-03-PROFILE"
+      ],
+      "apis": [
+        {
+          "method": "PATCH",
+          "path": "/api/v1/members/me",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-23-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-23-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-24",
+      "title": "지원 문의·답변",
+      "priority": "P1",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-24-AC01",
+        "FR-24-AC02"
+      ],
+      "use_cases": [
+        "UC-24"
+      ],
+      "screens": [
+        "S-04-APPLICATION"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/messages",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}/messages",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
+      "tables": {
+        "applications": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "messages": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-24-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-24-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-25",
+      "title": "알고 있는 상대 직접 초대",
+      "priority": "P1",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-25-AC01",
+        "FR-25-AC02"
+      ],
+      "use_cases": [
+        "UC-25"
+      ],
+      "screens": [
+        "S-05-INVITE",
+        "S-10-HOME"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/decline",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/cancel",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/direct-invitations",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/accept",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/invitations",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/invitations/{invitationId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/workspaces/{workspaceId}/direct-contract-draft",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "direct_invitation_bases": [
+          "project/docs/service-design-v3/DB/08_direct_invitation_delta.sql"
+        ],
+        "invitations": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "project_drafts": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspace_members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-25-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-25-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-26",
+      "title": "문서에서 조건 추출",
+      "priority": "P1",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-26-AC01",
+        "FR-26-AC02"
+      ],
+      "use_cases": [
+        "UC-26"
+      ],
+      "screens": [
+        "S-06-DOCS",
+        "S-06-EXTRACT"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/documents/{documentId}/extractions",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "document_chunks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-preview/followup.py",
+        "project/ai-preview/pdf_ingestion.py"
+      ],
+      "test_candidates": [
+        "project/ai-preview/verify_followup.py"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-26-AC01",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-26-AC02",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "INDEPENDENT_AI_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-27",
+      "title": "공고 작성 AI 상담·조건 정리",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-27-AC01",
+        "FR-27-AC02"
+      ],
+      "use_cases": [
+        "UC-27"
+      ],
+      "screens": [
+        "S-02-CONSULT",
+        "S-02-DRAFT"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultations",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultation-answers",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultation-results/apply",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "ai_request_snapshots": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "consultation_turns": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "posting_items": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "project_drafts": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-preview/intake.py",
+        "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+      ],
+      "test_candidates": [
+        "project/ai-preview/verify_followup.py",
+        "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-27-AC01",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-27-AC02",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "INDEPENDENT_AI_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-28",
+      "title": "AI 개발자 추천·지원 요청",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-28-AC01",
+        "FR-28-AC02"
+      ],
+      "use_cases": [
+        "UC-28"
+      ],
+      "screens": [
+        "S-03-RECOMMEND",
+        "S-04-COMPARE",
+        "S-05-INVITE"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/recommendations",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/support-invitations",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/decline",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/cancel",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/invitations",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/invitations/{invitationId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-profiles/{memberId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "ai_request_snapshots": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "developer_experiences": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "developer_profiles": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "invitations": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "recommendation_candidates": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "request_quotas": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-preview/semantic_recommendation.py",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/matching/MatchingController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+      ],
+      "test_candidates": [
+        "project/ai-preview/verify_followup.py",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-28-AC01",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-28-AC02",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "INDEPENDENT_AI_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-29",
+      "title": "AI 제안서 누락·차이 분석",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-29-AC01",
+        "FR-29-AC02"
+      ],
+      "use_cases": [
+        "UC-29"
+      ],
+      "screens": [
+        "S-04-COMPARE",
+        "S-06-EXTRACT"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/analyses",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/analyses",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/analyses",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}/analyses",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
+      "tables": {
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "ai_request_snapshots": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "application_item_answers": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "application_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "clarification_threads": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "document_chunks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/review/ReviewController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-29-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-29-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-30",
+      "title": "AI 검수 안내 자동 생성",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-30-AC01",
+        "FR-30-AC02"
+      ],
+      "use_cases": [
+        "UC-30"
+      ],
+      "screens": [
+        "S-08-GUIDE",
+        "S-08-HELP",
+        "S-08-REVIEW"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-review-guide-policy",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/guides",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/inspections/{inspectionId}/guides",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/guides",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/inspections/{inspectionId}/guides",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
+      "tables": {
+        "acceptance_criteria": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "ai_request_snapshots": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "delivery_corrections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "document_chunks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-service/app/review_v3.py",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java",
+        "project/frontend-vue/src/team/ReviewPanel.vue",
+        "project/frontend-vue/src/team/change-api.ts"
+      ],
+      "test_candidates": [
+        "project/ai-service/tests/test_phase2.py",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+        "project/frontend-vue/tests/change-live.mjs"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-30-AC01",
+          "test_candidates": [
+            "project/ai-service/tests/test_phase2.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/frontend-vue/tests/change-live.mjs"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified",
+          "evidence": {
+            "report": "reports/sdd2-20261210/reports/java-review.json",
+            "scope": "initial and corrected delivery guide only",
+            "tested_code_revision": "ed995e9"
+          }
+        },
+        {
+          "id": "FR-30-AC02",
+          "test_candidates": [
+            "project/ai-service/tests/test_phase2.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/frontend-vue/tests/change-live.mjs"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified",
+          "evidence": {
+            "report": "reports/sdd2-20261210/reports/java-review.json",
+            "scope": "initial and corrected delivery guide only",
+            "tested_code_revision": "ed995e9"
+          }
+        }
+      ],
+      "verification_scope": "INTEGRATED_EVIDENCE",
+      "evidence": {
+        "report": "reports/sdd2-20261210/reports/java-review.json",
+        "scope": "initial and corrected delivery guide only",
+        "tested_code_revision": "ed995e9"
+      }
+    },
+    {
+      "id": "FR-31",
+      "title": "개인 보관·알림 읽음",
+      "priority": "P1",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-31-AC01",
+        "FR-31-AC02"
+      ],
+      "use_cases": [
+        "UC-31"
+      ],
+      "screens": [
+        "S-10-ARCHIVE",
+        "S-10-HOME"
+      ],
+      "apis": [
+        {
+          "method": "PUT",
+          "path": "/api/v1/workspaces/{workspaceId}/my-archive",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/notifications/read",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "notifications": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspace_members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "FR-31-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-31-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "FR-32",
+      "title": "신고 처리·운영 제한",
+      "priority": "P1",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-32-AC01",
+        "FR-32-AC02"
+      ],
+      "use_cases": [
+        "UC-32"
+      ],
+      "screens": [
+        "S-11-ADMIN",
+        "S-11-REPORT"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/reports",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/reports",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/reports/{reportId}/resolve",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/restrictions",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "admin_actions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reports": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "FR-32-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-32-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "NFR-01",
+      "title": "프로젝트별 접근 권한",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-01-AC01",
+        "NFR-01-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/csrf",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/CsrfController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "document_grants": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspace_members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/CsrfController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-01-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-01-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-02",
+      "title": "중복 처리·동시 변경·이력 보호",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-02-AC01",
+        "NFR-02-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "deliveries": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "idempotency_keys": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspection_results": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "proposals": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeWorker.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideWorker.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-02-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-02-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-03",
+      "title": "세션·비밀번호·비밀정보 보호",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-03-AC01",
+        "NFR-03-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [
+        {
+          "method": "PUT",
+          "path": "/api/v1/members/me/password",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "members": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-03-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-03-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-04",
+      "title": "금액·날짜·번호·오류 형식 통일",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-04-AC01",
+        "NFR-04-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "deliveries": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_terms": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/common/ApiExceptionHandler.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/common/ApiResponse.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-04-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-04-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-05",
+      "title": "Java–AI 연결·근거·실패 처리",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-05-AC01",
+        "NFR-05-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "document_chunks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-service/app/change_v3.py",
+        "project/ai-service/app/review_v3.py",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeWorker.java"
+      ],
+      "test_candidates": [
+        "project/ai-service/tests/test_contract_boundary.py",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-05-AC01",
+          "test_candidates": [
+            "project/ai-service/tests/test_contract_boundary.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-05-AC02",
+          "test_candidates": [
+            "project/ai-service/tests/test_contract_boundary.py",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-06",
+      "title": "파일·링크 검사",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-06-AC01",
+        "NFR-06-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "delivery_artifacts": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-preview/pdf_ingestion.py",
+        "project/ai-preview/pdf_layout.py"
+      ],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "NFR-06-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-06-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-07",
+      "title": "Mac·Windows 개발 환경 재현",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-07-AC01",
+        "NFR-07-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {},
+      "implementation_candidates": [
+        "harness/main.py",
+        "project/scripts/verify_java_change.py"
+      ],
+      "test_candidates": [
+        "harness/test_harness.py"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-07-AC01",
+          "test_candidates": [
+            "harness/test_harness.py"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-07-AC02",
+          "test_candidates": [
+            "harness/test_harness.py"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-08",
+      "title": "전체 흐름·예외 검증",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-08-AC01",
+        "NFR-08-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/scripts/verify_java_change.py"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+        "project/frontend-vue/tests/restaurant-demo.mjs"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-08-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/frontend-vue/tests/restaurant-demo.mjs"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-08-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/frontend-vue/tests/restaurant-demo.mjs"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-09",
+      "title": "입력 범위·목록 조회·응답 성능",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-09-AC01",
+        "NFR-09-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "applications": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "postings": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "NFR-09-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-09-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "NFR-10",
+      "title": "개인정보·보존·운영 정책 정리",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "NFR-10-AC01",
+        "NFR-10-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "consent_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/RegistrationPolicy.java",
+        "project/backend-java/src/main/resources/policies/privacy-dev.txt"
+      ],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "NFR-10-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "NFR-10-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "DR-01",
+      "title": "실제 자료·시연 데이터·AI 평가 분리",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "DR-01-AC01",
+        "DR-01-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-preview/pipeline.py"
+      ],
+      "test_candidates": [
+        "project/ai-preview/verify_followup.py"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "DR-01-AC01",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "DR-01-AC02",
+          "test_candidates": [
+            "project/ai-preview/verify_followup.py"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "DR-02",
+      "title": "같은 사업의 자료 연결",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "DR-02-AC01",
+        "DR-02-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "DR-02-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "DR-02-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "DR-03",
+      "title": "AI 데이터·실험 기록 인수",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "DR-03-AC01",
+        "DR-03-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "ai_runs": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/ai-preview/README.md",
+        "project/scripts/evaluate_phase2.py"
+      ],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "DR-03-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "DR-03-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-33",
+      "title": "과거 개발 사업 참고 사례 조회",
+      "priority": "P0",
+      "approval": "PLANNED_NOT_IMPLEMENTED",
+      "acceptance_ids": [
+        "FR-33-AC01",
+        "FR-33-AC02"
+      ],
+      "use_cases": [
+        "UC-33"
+      ],
+      "screens": [
+        "S-01-REFERENCE-DETAIL",
+        "S-01-REFERENCE-LIST"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/reference-projects",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/reference-projects/{referenceProjectId}",
+          "contract_level": "BASELINE_REFERENCE",
+          "openapi": true,
+          "java_controllers": []
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "reference_documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_evidence_links": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_import_batches": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_projects": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_sources": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "FR-33-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-33-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "DR-04",
+      "title": "원자료 인수·출처·중복 확인",
+      "priority": "P0",
+      "approval": "PLANNED_NOT_IMPLEMENTED",
+      "acceptance_ids": [
+        "DR-04-AC01",
+        "DR-04-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "reference_documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_evidence_links": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_sources": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "DR-04-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "DR-04-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "DR-05",
+      "title": "자료 이용 범위·공개 항목 검토",
+      "priority": "P0",
+      "approval": "PLANNED_NOT_IMPLEMENTED",
+      "acceptance_ids": [
+        "DR-05-AC01",
+        "DR-05-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "reference_documents": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_evidence_links": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "DR-05-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "DR-05-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "DR-06",
+      "title": "예산·세금·기간 값 정리",
+      "priority": "P0",
+      "approval": "PLANNED_NOT_IMPLEMENTED",
+      "acceptance_ids": [
+        "DR-06-AC01",
+        "DR-06-AC02"
+      ],
+      "use_cases": [],
+      "screens": [
+        "S-01-REFERENCE-DETAIL",
+        "S-01-REFERENCE-LIST"
+      ],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "reference_evidence_links": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_projects": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [],
+      "test_candidates": [],
+      "acceptance_trace": [
+        {
+          "id": "DR-06-AC01",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "DR-06-AC02",
+          "test_candidates": [],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "evidence": null
+    },
+    {
+      "id": "DR-07",
+      "title": "초기 적재·건수·재실행 검증",
+      "priority": "P0",
+      "approval": "PLANNED_NOT_IMPLEMENTED",
+      "acceptance_ids": [
+        "DR-07-AC01",
+        "DR-07-AC02"
+      ],
+      "use_cases": [],
+      "screens": [],
+      "apis": [],
+      "runtime_api_candidates": [],
+      "tables": {
+        "reference_evidence_links": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_import_batches": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "reference_projects": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/scripts/prepare_v3_db.py"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/MySqlFixtureIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "DR-07-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/MySqlFixtureIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "DR-07-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/MySqlFixtureIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-34",
+      "title": "확인 어려움·설명·증빙 보완",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-34-AC01",
+        "FR-34-AC02"
+      ],
+      "use_cases": [
+        "UC-34"
+      ],
+      "screens": [
+        "S-08-HELP",
+        "S-08-REVIEW"
+      ],
+      "apis": [
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/help-requests",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/inspection-help/{helpId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspection-help/{helpId}/responses",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "inspection_help_items": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspection_help_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspection_help_responses": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspection_results": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspections": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "work_requests": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-34-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-34-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    },
+    {
+      "id": "FR-35",
+      "title": "외부 지급 기록·수령 확인·정산 완료",
+      "priority": "P0",
+      "approval": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "acceptance_ids": [
+        "FR-35-AC01",
+        "FR-35-AC02"
+      ],
+      "use_cases": [
+        "UC-35"
+      ],
+      "screens": [
+        "S-09-CLOSE",
+        "S-09-SETTLEMENT"
+      ],
+      "apis": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/settlement",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/settlement",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/settlements/{settlementId}/payments",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/settlements/{settlementId}",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/payment-records/{paymentId}/receipt",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/settlements/{settlementId}/complete",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+          ]
+        }
+      ],
+      "runtime_api_candidates": [],
+      "tables": {
+        "completion_snapshots": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_receipt_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "payment_records": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "settlements": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "workspaces": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ]
+      },
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/SettlementController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+      ],
+      "acceptance_trace": [
+        {
+          "id": "FR-35-AC01",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        },
+        {
+          "id": "FR-35-AC02",
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+          ],
+          "scope": "candidate links; item-level coverage not yet certified"
+        }
+      ],
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
+      "evidence": null
+    }
+  ],
+  "summary": {
+    "requirements": 52,
+    "acceptance_ids": 104,
+    "use_cases": 35,
+    "screens": 36,
+    "api_operations": 153,
+    "static_java_routes": 125,
+    "tables": 63,
+    "with_code_candidates": 44,
+    "with_test_candidates": 41
+  },
+  "errors": [],
+  "findings": [
+    {
+      "requirement": "FR-08",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/workspaces/{workspaceId}/negotiation-close"
+    },
+    {
+      "requirement": "FR-11",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/workspaces/{workspaceId}/versions"
+    },
+    {
+      "requirement": "FR-11",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/workspaces/{workspaceId}/history"
+    },
+    {
+      "requirement": "FR-12",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/workspaces/{workspaceId}/requests"
+    },
+    {
+      "requirement": "FR-12",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/workspaces/{workspaceId}/requests"
+    },
+    {
+      "requirement": "FR-12",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "PATCH /api/v1/requests/{requestId}/classification"
+    },
+    {
+      "requirement": "FR-12",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/requests/{requestId}"
+    },
+    {
+      "requirement": "FR-14",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/requests/{requestId}/events"
+    },
+    {
+      "requirement": "FR-15",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/workspaces/{workspaceId}/documents"
+    },
+    {
+      "requirement": "FR-15",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "PUT /api/v1/documents/{documentId}/grants/{workspaceId}"
+    },
+    {
+      "requirement": "FR-15",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/documents/{documentId}/content"
+    },
+    {
+      "requirement": "FR-15",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/workspaces/{workspaceId}/documents"
+    },
+    {
+      "requirement": "FR-15",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/drafts/{draftId}/documents"
+    },
+    {
+      "requirement": "FR-22",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/requests/{requestId}/analysis"
+    },
+    {
+      "requirement": "FR-23",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "PATCH /api/v1/members/me"
+    },
+    {
+      "requirement": "FR-24",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/applications/{applicationId}/messages"
+    },
+    {
+      "requirement": "FR-24",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/applications/{applicationId}/messages"
+    },
+    {
+      "requirement": "FR-26",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/documents/{documentId}/extractions"
+    },
+    {
+      "requirement": "FR-29",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/workspaces/{workspaceId}/analyses"
+    },
+    {
+      "requirement": "FR-31",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "PUT /api/v1/workspaces/{workspaceId}/my-archive"
+    },
+    {
+      "requirement": "FR-31",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/notifications"
+    },
+    {
+      "requirement": "FR-31",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/notifications/read"
+    },
+    {
+      "requirement": "FR-32",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/reports"
+    },
+    {
+      "requirement": "FR-32",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/admin/reports"
+    },
+    {
+      "requirement": "FR-32",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/admin/reports/{reportId}/resolve"
+    },
+    {
+      "requirement": "FR-32",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "POST /api/v1/admin/restrictions"
+    },
+    {
+      "requirement": "FR-33",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/reference-projects"
+    },
+    {
+      "requirement": "FR-33",
+      "type": "NO_STATIC_JAVA_ROUTE",
+      "ref": "GET /api/v1/reference-projects/{referenceProjectId}"
+    }
+  ]
+}

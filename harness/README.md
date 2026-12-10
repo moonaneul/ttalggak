@@ -1,0 +1,43 @@
+# 딸깍 개발 Harness
+
+Python 3.13 표준 라이브러리 기반 진입점이다. Windows PowerShell에서 저장소 루트로 이동한 뒤 기존 venv Python을 사용한다. .\harness.ps1 check-environment처럼 wrapper를 호출해 설정된 Python으로 실행할 수도 있다. 로컬 환경 경로는 .harness/local.json 또는 DDALKKAK_<이름> 환경 변수에서 읽는다. 설정에 비밀번호나 API 키를 기록하지 않는다.
+
+## 작업 순서
+
+- python -B harness/main.py check-environment
+- python -B harness/main.py sync-context --mode offline
+- python -B harness/main.py check-backend-updates --record
+- python -B harness/main.py start-task --purpose "변경 분석" --feature FR-22
+- python -B harness/main.py trace --id FR-22
+- python -B harness/main.py run-tests --profile smoke
+- python -B harness/main.py restore
+- python -B harness/main.py finish-task --require smoke --completed "실제 시험 확인" --next-command "다음 명령"
+- python -B harness/main.py safe-push --expected <검토한 HEAD> (미리보기)
+- 승인된 명시적 쓰기: 위 명령에 --apply. 해당 HEAD에서 검증한 finish 기록과 원격 최신 일치가 필수다.
+
+변경 감지는 Git fetch 및 ref 읽기만 수행하며 checkout, merge, rebase, reset을 하지 않는다. default branch 및 peer branch를 독립 확인하고 문서 blob/내용 변화, code diff, 신규 브랜치 후보, 계약 파일 위험을 .harness/backend-report.json에 기록한다. D 분류는 자동 확정 판단 대신 팀 리뷰 후보이다. baseline.json의 last_integrated_peer_sha는 담당자가 실제 통합 검증 후 변경한다. 작업 중 발견한 신규 ref 변경은 다시 검토한다. --offline에서는 캐시를 읽고 원격 미검증으로 처리하며 Push가 차단된다.
+
+## 실행 및 검증
+
+run-tests는 smoke(정적 요구 추적, v3, FastAPI), contract(정적+Java/Python 왕복), java(기본과 모의 연동), ai, security, vue, real, harness, full을 지원한다. 결과 로그와 JSON은 .harness/test-runs에 저장하고 커밋하지 않는다. 실행 시각·HEAD·결과를 기록한다.
+
+start-all은 개발 시연 서버를 영구적으로 띄우는 기능이 아닌 소유한 임시 MySQL, FastAPI, 로컬 Qwen, Java 통합 시험을 실행하고 종료하는 안전한 smoke 진입점이다. --browser를 지정하고 Chrome/Playwright를 설정하면 실제 /team/ 및 Vue 테스트를 실행할 수 있다. 기존 DB 및 프로세스를 종료하지 않는다. 실제 사용자는 project/scripts/start_local_ai.py --repository <repo> --runtime <runtime>와 Spring db 프로필 및 Vite /team/을 사용하되 허용된 전용 DB만 사용한다. 상세는 project/INTEGRATION.md.
+
+팀 Java 21, Maven 3.10.2와 기존 Maven cache, Python venv, MySQL 8.4.13, Node/pnpm, Qwen GGUF/llama.cpp 경로를 local.json에 지정한다. 예제는 null이며 값은 외부 전송하지 않는다. Chrome/Playwright는 선택이다.
+
+## Drive 캐시
+
+기존 파일 ID 8개가 context.py에 고정돼 있으며 Work의 승인된 읽기 검증 결과로 최초 캐시를 seed한다. 독립 실행: 필요한 경우 승인된 Drive OAuth 액세스 토큰을 환경 변수 DDALKKAK_DRIVE_ACCESS_TOKEN으로 설정하고 sync-context --mode check, pull --apply, push --local <공통 문서 폴더> --apply를 사용한다. 토큰이 없으면 offline만 이용한다. 새 OAuth 가입·권한 설정은 별도다. 변경 시 원격 re-read, 같은 ID, MD5, marker, 양방향 충돌, 조건부 쓰기 ETag 확인을 적용한다. ETag가 없으면 write는 중단된다. 실제 독립 API 인증/쓰기 검증은 실행 결과에 따른다. 캐시는 generation과 pointer를 사용해 이전 검증본을 유지한다.
+
+git hook은 install-hook으로 기존 active hook 및 hooksPath의 존재를 먼저 확인하고 로컬에 설치한다. safe-push는 명시 Git ref 및 승인 URL만 허용하고 fast-forward와 새 커밋 전체의 Blob을 검사한다. 일반 pre-push 훅은 Git의 --force 플래그 자체를 볼 수 없으나 비 fast-forward를 거절한다. GitLab 보호정책을 자동 변경하지 않는다.
+
+## 에이전트 생명주기
+
+Codex의 AGENTS.md 자동 검색 및 Claude의 CLAUDE.md 가져오기를 사용한다. 공식 가이드에서 SessionStart/PreCompact/Stop 지원을 확인했다. hooks.example.json과 agent_hook.py는 프로젝트 루트에서 실행하는 선택형 템플릿이다. 실제 Python 경로와 작업 디렉터리를 확인하여 Codex 프로젝트 hooks.json 또는 Claude 프로젝트 settings.json의 hooks 항목에 병합하고 에이전트의 신뢰 검토를 거쳐야 한다. 기존 설정이나 신뢰 상태는 변경하지 않는다. 스크립트는 입력 이벤트의 대화·원본 로그를 저장하지 않고 현재 SHA, 선택 기능, 작업 상태만 체크포인트로 기록한다. 일반 CLI의 start-task/restore/finish-task를 언제나 사용할 수 있다.
+
+- Codex https://developers.openai.com/docs/hooks
+- Claude https://code.claude.com/docs/en/hooks
+
+## 명세와 상태
+
+specs/reference-index.json은 원본 v19 ZIP의 화면/UC 식별자와 해시만 포함한다. specs/trace.json은 기존 v19 요구 JSON과 v3 추적표에서 생성한 검증용 스냅샷이며 trace 명령은 현재 코드·DDL·API로 재계산한다. 정적 후보와 실제 AC 검증은 구분한다. 최신 팀 원문 R-*·정책 48개는 specs/PEER_REVIEW.md에서 별도로 관리한다. 일시적인 세션 상태, 보고서, 환경 설정 및 공통 Drive 사본은 .harness에 보관하고 조회 명령으로 복원한다.

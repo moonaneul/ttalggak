@@ -1,0 +1,23 @@
+{
+  "peer_branch": "feature/haneul-java",
+  "peer_documents": [
+    "PROGRESS.md",
+    "CHANGELOG.md",
+    "REQUIREMENTS.md",
+    "DESIGN.md",
+    "AI.md",
+    "SECURITY.md",
+    "PLAN.md",
+    "AGENTS.md"
+  ],
+  "python": null,
+  "java": null,
+  "maven": null,
+  "maven_cache": null,
+  "mysql": null,
+  "runtime": null,
+  "node": null,
+  "pnpm": null,
+  "chrome": null,
+  "playwright": null
+}
