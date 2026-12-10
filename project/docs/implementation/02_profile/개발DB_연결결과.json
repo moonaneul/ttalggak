@@ -1,0 +1,24 @@
+{
+  "status": "ALREADY_PREPARED",
+  "database": "ddalkkak_dev_v3",
+  "tables": 63,
+  "skill_master_rows": 12,
+  "members": 27,
+  "legacy_database": "scope_dev",
+  "legacy_tables_preserved": 41,
+  "legacy_row_counts_preserved": true,
+  "legacy_data_replaced": false,
+  "synthetic_profiles_imported": false,
+  "application_privileges": [
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE"
+  ],
+  "run": "python3 scripts/dev.py java-v3",
+  "input_hashes": {
+    "docs/service-design-v3/DB/01_schema_mysql84.sql": "b66e4b046ed1a83b2c9046d68d72db3b0cf7ddb2c6ccda091b660f2522dc433a",
+    "docs/service-design-v3/DB/03_immutability.sql": "fc6d62fbe82e58c7e5a2f5f62c06c63cd917d897624ed36e30ef98c0aa5f8a61",
+    "docs/implementation/02_profile/기술_기준데이터.sql": "6e70bc91e479b99b6e457c98ab667068ae748f321ecddf4108cd99b3b4425865"
+  }
+}

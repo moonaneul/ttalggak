@@ -1,0 +1,871 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/inspections/1101/results",
+    "body_schema": "Observation",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<unique-user-action-key>"
+    },
+    "body": {
+      "expectedEpoch": 6,
+      "criterionId": "902",
+      "expectedSequence": 0,
+      "result": "DIFFICULT",
+      "actualResult": "시간 조건을 바꿔 시험하는 방법을 모르겠습니다.",
+      "documentIds": []
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/settlements/1201/payments",
+    "body_schema": "PaymentRecord",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<unique-user-action-key>"
+    },
+    "body": {
+      "expectedVersion": 0,
+      "agreementHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "amountWon": 3030000,
+      "paidOn": "2026-12-07",
+      "methodMemo": "외부 계좌 이체",
+      "supersedesRecordId": null
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/payments/1301/receipt-decisions",
+    "body_schema": "ReceiptDecision",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<unique-user-action-key>"
+    },
+    "body": {
+      "expectedVersion": 0,
+      "decision": "CONFIRM",
+      "reason": null
+    }
+  },
+  {
+    "implementation_step": "02",
+    "is_synthetic": true,
+    "method": "PUT",
+    "path": "/api/v1/members/me/profile",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<new-user-action-key>"
+    },
+    "body": {
+      "headline": "작은 가게 웹 개발",
+      "bio": "합성 사용 예시",
+      "field": "WEB",
+      "skills": [
+        {
+          "skillId": "1"
+        }
+      ],
+      "matchingOptIn": false,
+      "isPublic": false,
+      "availableForNewWork": false,
+      "expectedRowVersion": 0,
+      "consentVersion": "profile-dev-v1"
+    },
+    "body_schema": "ProfileSave"
+  },
+  {
+    "implementation_step": "02",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/members/me/experiences",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<new-user-action-key>"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "title": "카페 예약 웹",
+      "roleName": "백엔드",
+      "summary": "예약 API 구현",
+      "startMonth": "2026-01",
+      "endMonth": "2026-02",
+      "ongoing": false,
+      "portfolioUrl": "https://example.com/work"
+    },
+    "body_schema": "Experience"
+  },
+  {
+    "implementation_step": "03A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/drafts",
+    "body_schema": "DraftCreate",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<new-action-key>"
+    },
+    "body": {
+      "title": "레스토랑 메뉴·예약 사이트",
+      "brief": "손님이 메뉴를 보고 예약하는 웹사이트를 만들고 싶습니다.",
+      "items": [
+        {
+          "kind": "FEATURE",
+          "audience": "CUSTOMER",
+          "title": "메뉴 소개",
+          "text": "메뉴와 가격·품절 여부를 보여 줍니다.",
+          "state": "KNOWN"
+        },
+        {
+          "kind": "CONDITION",
+          "audience": "CUSTOMER",
+          "title": "취소 가능 시간",
+          "text": "",
+          "state": "UNDECIDED"
+        }
+      ],
+      "budgetMode": "NEGOTIABLE",
+      "budgetAmountWon": null,
+      "deadlineMode": "NEGOTIABLE",
+      "desiredCompletionDate": null
+    }
+  },
+  {
+    "implementation_step": "03B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/drafts/{draftId}/consultations",
+    "body_schema": "ConsultationStart",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<new-action-key>"
+    },
+    "body": {
+      "expectedVersion": 1,
+      "allowAiUse": true,
+      "consentVersion": "consult-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "03C",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/drafts/{draftId}/consultation-answers",
+    "body_schema": "ConsultAnswer",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<new-action-key>"
+    },
+    "body": {
+      "expectedDraftVersion": 1,
+      "aiRunId": "123",
+      "answers": [
+        {
+          "questionId": "q-1",
+          "answerText": "예약 간격은30분입니다."
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "03C",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/drafts/{draftId}/consultation-results/apply",
+    "body_schema": "ConsultApply",
+    "headers": {
+      "X-CSRF-TOKEN": "<session-csrf>",
+      "Idempotency-Key": "<new-action-key>"
+    },
+    "body": {
+      "expectedDraftVersion": 1,
+      "aiRunId": "123",
+      "selectedItems": [
+        {
+          "itemId": "ai-proposed-item",
+          "audience": "CUSTOMER"
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "04A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings",
+    "body_schema": "PostPublish",
+    "body": {
+      "draftId": "123",
+      "expectedDraftVersion": 3,
+      "recruitDeadline": "2026-12-20T23:59:00+09:00",
+      "confirmPublicContent": true
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/recommendations",
+    "body_schema": "RecommendationStart",
+    "body": {
+      "expectedVersion": 1,
+      "allowAiUse": true,
+      "consentVersion": "recommend-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/support-invitations",
+    "body_schema": "SupportInvite",
+    "body": {
+      "postingRevisionId": "123",
+      "recipientId": "456",
+      "message": "공고를 보고 제안해 주세요.",
+      "aiRunId": "789"
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "PATCH",
+    "path": "/api/v1/support-invitations/{invitationId}",
+    "body_schema": "SupportAdjust",
+    "body": {
+      "expectedVersion": 1,
+      "responseHours": 72
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/support-invitations/{invitationId}/decline",
+    "body_schema": "SupportDecision",
+    "body": {
+      "expectedVersion": 1
+    }
+  },
+  {
+    "implementation_step": "04B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/applications",
+    "body_schema": "ApplicationSubmit",
+    "body": {
+      "postingRevisionId": "123",
+      "invitationId": "999",
+      "quoteAmountWon": 3000000,
+      "durationDays": 21,
+      "availableStartDate": null,
+      "answers": [
+        {
+          "itemId": "777",
+          "state": "INCLUDED",
+          "text": "메뉴 화면을 구현합니다."
+        }
+      ],
+      "workPlan": "메뉴와 관리 화면 개발",
+      "additionalCosts": "서버 비용 별도"
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/analyses",
+    "body_schema": "ComparisonStart",
+    "body": {
+      "expectedVersion": 1,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "allowAiUse": true,
+      "consentVersion": "compare-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/clarifications",
+    "body_schema": "ClarificationAsk",
+    "body": {
+      "expectedApplicationVersion": 1,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "itemId": "789",
+      "question": "예약 간격을 어떻게 관리하나요?",
+      "aiRunId": null
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/clarifications/{threadId}/replies",
+    "body_schema": "ClarificationReply",
+    "body": {
+      "expectedVersion": 1,
+      "expectedApplicationVersion": 1,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "answer": "사장님이 관리합니다.",
+      "proposedTerm": "30분 간격 예약과 사장님 승인",
+      "additionalAmountWon": 10000,
+      "additionalDays": 2
+    }
+  },
+  {
+    "implementation_step": "05A",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/clarifications/{threadId}/cancel",
+    "body_schema": "ClarificationCancel",
+    "body": {
+      "expectedVersion": 1
+    }
+  },
+  {
+    "implementation_step": "05B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/selection-offers",
+    "body_schema": "SelectionOfferInput",
+    "body": {
+      "expectedApplicationVersion": 3,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "applicationId": "25",
+      "expectedPostingVersion": 1,
+      "expiresAt": "2026-12-09T10:00:00Z"
+    }
+  },
+  {
+    "implementation_step": "05B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/selection-offers/{offerId}/accept",
+    "body_schema": "SelectionAccept",
+    "body": {
+      "expectedApplicationVersion": 3,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456"
+    }
+  },
+  {
+    "implementation_step": "05B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/revisions",
+    "body_schema": "ContractDraftCreate",
+    "body": {
+      "expectedApplicationVersion": 3,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "expectedEpoch": 1
+    }
+  },
+  {
+    "implementation_step": "05B",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/clarification-applications",
+    "body_schema": "ClarificationApply",
+    "body": {
+      "expectedApplicationVersion": 3,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "candidateRevisionId": "45",
+      "expectedDraftVersion": 1,
+      "expectedEpoch": 2,
+      "selections": [
+        {
+          "replyId": "567",
+          "expectedThreadVersion": 2,
+          "finalText": "예약 간격30분과 사장님 승인",
+          "scopeType": "INCLUDED"
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "PATCH",
+    "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+    "body_schema": "AgreementSupplement",
+    "body": {
+      "expectedDraftVersion": 3,
+      "expectedEpoch": 4,
+      "expectedApplicationVersion": 3,
+      "postingRevisionId": "123",
+      "applicationRevisionId": "456",
+      "taxType": "INCLUDED",
+      "startMode": "AGREED_START",
+      "startDate": null,
+      "reviewDays": 3,
+      "recheckDays": 2,
+      "reviewStartRule": "SUBMISSION",
+      "explicitReviewDate": null,
+      "paymentClause": "검수 완료 후 계약 총액 지급",
+      "paymentDueDate": null,
+      "additionalCosts": "문자·서버 비용 별도 협의",
+      "sourceCodeClause": "소스코드와 운영 안내 전달",
+      "defectSupportClause": "납품 오류30일 수정",
+      "cancellationClause": "종료 시 진행 범위·지급액 별도 합의",
+      "criteria": [
+        {
+          "requirementId": "678",
+          "inspectorType": "CLIENT",
+          "method": "메뉴 화면을 엽니다.",
+          "expectedResult": "가격과 메뉴가 보입니다.",
+          "environmentNote": "검수용 PC와 휴대폰"
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/proposals",
+    "body_schema": "AgreementProposalCreate",
+    "body": {
+      "candidateRevisionId": "801",
+      "expectedDraftVersion": 4,
+      "expectedEpoch": 5,
+      "expectedPreviewHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/proposals/{proposalId}/submit",
+    "body_schema": "AgreementSubmit",
+    "body": {
+      "expectedCandidateRevisionId": "801",
+      "expectedCandidateRowVersion": 4,
+      "expectedEpoch": 5,
+      "expectedPreviewHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "confirmAgreement": true,
+      "expiresAt": "2026-12-10T10:00:00Z"
+    }
+  },
+  {
+    "implementation_step": "06",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/proposals/{proposalId}/accept",
+    "body_schema": "AgreementDecision",
+    "body": {
+      "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedEpoch": 6,
+      "confirmAgreement": true
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/work-requests",
+    "body_schema": "WorkRequestCreate",
+    "body": {
+      "baseRevisionId": "801",
+      "expectedEpoch": 6,
+      "description": "예약 전날 자동 알림을 추가해 주세요.",
+      "targetRequirementIds": [
+        "901"
+      ]
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "PATCH",
+    "path": "/api/v1/work-requests/{requestId}",
+    "body_schema": "WorkRequestEdit",
+    "body": {
+      "baseRevisionId": "801",
+      "expectedEpoch": 6,
+      "description": "예약 전날 자동 알림을 추가해 주세요.",
+      "targetRequirementIds": [
+        "901"
+      ],
+      "expectedVersion": 1
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/work-requests/{requestId}/cancel",
+    "body_schema": "WorkRequestCancel",
+    "body": {
+      "expectedVersion": 1
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/work-requests/{requestId}/analyses",
+    "body_schema": "ChangeAnalysisStart",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 6,
+      "baseRevisionId": "801",
+      "allowAiUse": true,
+      "consentVersion": "change-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "07",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/work-requests/{requestId}/change-drafts",
+    "body_schema": "ChangeDraftInput",
+    "body": {
+      "expectedRequestVersion": 1,
+      "expectedEpoch": 6,
+      "baseRevisionId": "801",
+      "requestKind": "CHANGE",
+      "classificationReason": "원계약에 없는 알림 기능 추가",
+      "amountDeltaWon": 200000,
+      "durationDeltaDays": 3,
+      "patches": [
+        {
+          "title": "전날 자동 알림",
+          "text": "확정 예약 손님에게 전날 알림을 한 번 보낸다.",
+          "kind": "FUNCTION",
+          "scopeType": "INCLUDED",
+          "criteria": [
+            {
+              "inspectorType": "CLIENT",
+              "method": "테스트 예약 알림을 확인한다.",
+              "expectedResult": "대상 손님에게 알림이 한 번 전송된다.",
+              "environmentNote": "검수용 문자 계정"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+    "body_schema": "DeliveryCreate",
+    "body": {
+      "revisionId": "801",
+      "expectedEpoch": 12,
+      "releaseRef": "release-1",
+      "notes": "검수용 사이트와 자체 확인 결과",
+      "artifacts": [
+        {
+          "label": "검수용 사이트",
+          "url": "https://example.com/demo"
+        }
+      ],
+      "checks": [
+        {
+          "criterionId": "901",
+          "result": "PASS",
+          "evidence": "테스트 계정으로 확인"
+        }
+      ],
+      "corrections": []
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/deliveries/{deliveryId}/submit",
+    "body_schema": "DeliveryProof",
+    "body": {
+      "revisionId": "801",
+      "expectedEpoch": 13,
+      "expectedDeliveryHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/observations",
+    "body_schema": "InspectionRecord",
+    "body": {
+      "expectedVersion": 0,
+      "expectedEpoch": 14,
+      "observations": [
+        {
+          "criterionId": "901",
+          "result": "BLOCKED",
+          "actualResult": "문자 확인 방법을 모르겠습니다.",
+          "evidenceArtifactIds": []
+        }
+      ]
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/accept",
+    "body_schema": "InspectionAccept",
+    "body": {
+      "expectedVersion": 2,
+      "expectedEpoch": 16,
+      "confirmAcceptance": true
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/changes-request",
+    "body_schema": "InspectionCorrectionRequest",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 15,
+      "criterionIds": [
+        "901"
+      ],
+      "message": "계약대로 문자 안내가 오지 않습니다."
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/help-requests",
+    "body_schema": "InspectionHelpCreate",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 15,
+      "criterionIds": [
+        "901"
+      ]
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspection-help/{helpId}/responses",
+    "body_schema": "InspectionHelpReply",
+    "body": {
+      "expectedVersion": 0,
+      "expectedInspectionVersion": 2,
+      "expectedEpoch": 15,
+      "instructions": "안내한 테스트 번호로 예약한 뒤 문자함을 확인해 주세요.",
+      "evidenceText": "테스트 번호 전송 기록을 확인했습니다."
+    }
+  },
+  {
+    "implementation_step": "08",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/inspections/{inspectionId}/guides",
+    "body_schema": "ReviewGuideStart",
+    "body": {
+      "expectedVersion": 0,
+      "expectedEpoch": 14,
+      "revisionId": "801",
+      "deliveryId": "1001",
+      "expectedEvidenceEpoch": 0,
+      "allowAiUse": true,
+      "consentVersion": "review-guide-dev-v1"
+    }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/workspaces/{workspaceId}/settlement",
+    "body_schema": "SettlementOpenInput",
+    "body": {
+      "revisionId": "801",
+      "deliveryId": "1002",
+      "inspectionId": "1102",
+      "expectedAgreementHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedDeliveryHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expectedInspectionVersion": 2,
+      "expectedEpoch": 20
+    }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/settlements/{settlementId}/payments",
+    "body_schema": "SettlementPaymentInput",
+    "body": {
+      "expectedVersion": 0,
+      "expectedEpoch": 21,
+      "basisHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "amountWon": 3210000,
+      "paidOn": "2026-12-08",
+      "methodMemo": "외부 계좌 이체 · 지급일 확인",
+      "supersedesRecordId": null
+    }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/payment-records/{paymentId}/receipt",
+    "body_schema": "SettlementReceiptInput",
+    "body": {
+      "expectedVersion": 1,
+      "expectedEpoch": 22,
+      "basisHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "expectedPaymentVersion": 0,
+      "decision": "CONFIRM",
+      "reason": null
+    }
+  },
+  {
+    "implementation_step": "09",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/settlements/{settlementId}/complete",
+    "body_schema": "SettlementFinishInput",
+    "body": {
+      "expectedVersion": 2,
+      "expectedEpoch": 23,
+      "basisHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "confirmComplete": true
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/revisions",
+    "body_schema": "PostingRevisionInput",
+    "body": {
+      "expectedPostingVersion": 1,
+      "basePostingRevisionId": "201",
+      "title": "메뉴·예약 웹사이트 변경 의뢰",
+      "brief": "가격·예약 조건을 보완합니다.",
+      "items": [
+        {
+          "itemKey": "menu",
+          "kind": "FEATURE",
+          "audience": "CUSTOMER",
+          "title": "메뉴 소개",
+          "text": "메뉴와 가격 표시",
+          "state": "KNOWN"
+        }
+      ],
+      "budgetMode": "NEGOTIABLE",
+      "budgetAmountWon": null,
+      "deadlineMode": "NEGOTIABLE",
+      "desiredCompletionDate": null
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/cancel",
+    "body_schema": "PostingLifecycleProof",
+    "body": {
+      "expectedPostingVersion": 1,
+      "basePostingRevisionId": "201"
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/postings/{postingId}/reopen",
+    "body_schema": "PostingReopenInput",
+    "body": {
+      "expectedPostingVersion": 1,
+      "basePostingRevisionId": "201",
+      "recruitDeadline": "2026-12-20T09:00:00Z"
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/revisions",
+    "body_schema": "ApplicationRevisionInput",
+    "body": {
+      "expectedApplicationVersion": 2,
+      "baseApplicationRevisionId": "301",
+      "postingRevisionId": "202",
+      "confirmCurrentPosting": true,
+      "quoteAmountWon": 3100000,
+      "durationDays": 23,
+      "availableStartDate": null,
+      "answers": [
+        {
+          "itemId": "401",
+          "state": "INCLUDED",
+          "text": "변경한 메뉴 조건을 구현합니다."
+        }
+      ],
+      "workPlan": "최신 조건에 따라 개발합니다.",
+      "additionalCosts": "서버 비용 별도 합의"
+    }
+  },
+  {
+    "implementation_step": "11",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/applications/{applicationId}/withdraw",
+    "body_schema": "ApplicationWithdrawInput",
+    "body": {
+      "expectedApplicationVersion": 2,
+      "baseApplicationRevisionId": "301",
+      "reason": "참여 일정이 맞지 않습니다."
+    }
+  },
+  {
+    "implementation_step": "12",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/drafts/{draftId}/direct-invitations",
+    "body_schema": "DirectInvitationInput",
+    "body": {
+      "developerLoginId": "synthetic_developer",
+      "expectedDraftVersion": 3,
+      "scopeHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "implementation_step": "12",
+    "is_synthetic": true,
+    "method": "POST",
+    "path": "/api/v1/invitations/{invitationId}/accept",
+    "body_schema": "DirectInvitationDecision",
+    "body": {
+      "snapshotHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  {
+    "implementation_step": "12",
+    "is_synthetic": true,
+    "method": "PUT",
+    "path": "/api/v1/workspaces/{workspaceId}/direct-contract-draft",
+    "body_schema": "DirectContractSave",
+    "body": {
+      "expectedEpoch": 1,
+      "amountWon": 3000000,
+      "durationDays": 21,
+      "items": [
+        {
+          "draftItemId": "00000000-0000-4000-8000-000000000001",
+          "text": "메뉴와 가격 표시",
+          "scopeType": "INCLUDED"
+        }
+      ]
+    }
+  }
+]

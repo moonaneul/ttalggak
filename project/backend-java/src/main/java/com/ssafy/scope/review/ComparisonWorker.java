@@ -1,0 +1,23 @@
+package com.ssafy.scope.review;
+import com.ssafy.scope.consultation.AiConsultHttpClient;
+import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Component;import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;import org.springframework.boot.context.event.ApplicationReadyEvent;import org.springframework.context.event.EventListener;import org.springframework.scheduling.annotation.Scheduled;
+@Component @Profile("db") @ConditionalOnProperty(prefix="app.ai",name={"worker.enabled","compare-worker.enabled"},havingValue="true",matchIfMissing=true)
+public class ComparisonWorker {
+    private volatile boolean ready=false;private final ComparisonMapper runs;private final ComparisonService service;private final AiConsultHttpClient http;private final ComparisonResponseValidator validator;
+    public ComparisonWorker(ComparisonMapper runs,ComparisonService service,AiConsultHttpClient http,ComparisonResponseValidator validator){this.runs=runs;this.service=service;this.http=http;this.validator=validator;}
+    @EventListener(ApplicationReadyEvent.class) public void recover(){service.recover();ready=true;}
+    @Scheduled(fixedDelayString="${app.ai.dispatch-delay-ms:250}",initialDelayString="${app.ai.worker-initial-delay-ms:1000}") public void dispatch(){
+        if(!ready)return;Long id=runs.nextPending();if(id==null)return;
+        try{
+            var claimed=service.claim(id);if(claimed==null)return;
+            AiConsultHttpClient.Reply reply;
+            try{reply=http.execute(claimed.bytes(),claimed.hash());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
+            if(reply.httpStatus()!=200&&reply.httpStatus()!=503){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
+            ComparisonResponseValidator.Validated value;
+            try{value=validator.validate(reply.body(),claimed.request());}catch(RuntimeException ex){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
+            if(reply.httpStatus()!=200&&value.failureCode()==null){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
+            service.finish(id,value,null);
+        }
+        catch(RuntimeException ex){try{service.failStorage(id);}catch(RuntimeException ignored){}org.slf4j.LoggerFactory.getLogger(getClass()).warn("Comparison worker failed runId={} type={}",id,ex.getClass().getSimpleName());}
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_DB_INTEGRATION_TEST",
+  "is_training_or_gold": false,
+  "contract_version": "java-ai-handoff-v3.0.0",
+  "shared_contract_lock": "UNCHANGED",
+  "persisted_request_response_pairs": 2,
+  "latest_changed_contract_amount_won": 3210000,
+  "criterion_expected_result_and_sources_exact": true,
+  "redelivery_correction_history_included": true,
+  "source_sha256_unicode_offsets": "PASS",
+  "ai_execution": "NOT_EXECUTED",
+  "ai_acceptance": "NOT_DECIDED",
+  "real_model_calls": 0
+}

@@ -1,0 +1,206 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-review_guide",
+  "task": "REVIEW_GUIDE",
+  "context": {
+    "workspace_id": "4",
+    "draft_id": null,
+    "posting_revision_id": null,
+    "base_revision_id": "4",
+    "delivery_id": "6",
+    "state_epoch": 10,
+    "base_snapshot_hash": "8524585f626cbbda462c7988909505ffeec5f103c49e08ead8e89534ac201197"
+  },
+  "payload": {
+    "current_agreement": {
+      "id": "4",
+      "revision_no": 1,
+      "version_no": 1,
+      "status": "CONFIRMED",
+      "total_amount": 25000000,
+      "tax_type": "INCLUDED",
+      "start_date": "2026-09-01",
+      "delivery_due_date": "2026-11-30",
+      "review_days": 7,
+      "recheck_days": 3,
+      "review_start_rule": "SUBMISSION",
+      "snapshot_hash": "8524585f626cbbda462c7988909505ffeec5f103c49e08ead8e89534ac201197"
+    },
+    "delivery": {
+      "id": "6",
+      "revision_id": "4",
+      "delivery_no": 1,
+      "status": "SUBMITTED",
+      "release_ref": "synthetic-w4-d1"
+    },
+    "criteria": [
+      {
+        "id": "31",
+        "criterion_key": "AC-001",
+        "requirement_id": "37",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 회원가입 정상·금지 입력을 확인한다.",
+        "expected_result": "중복 식별자 가입을 차단한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "32",
+        "criterion_key": "AC-002",
+        "requirement_id": "38",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 로그인 정상·금지 입력을 확인한다.",
+        "expected_result": "정상 회원만 로그인하며 계정 상태를 확인한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "33",
+        "criterion_key": "AC-003",
+        "requirement_id": "39",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 내 정보 정상·금지 입력을 확인한다.",
+        "expected_result": "본인 정보만 수정한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "34",
+        "criterion_key": "AC-004",
+        "requirement_id": "40",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 검색 정상·금지 입력을 확인한다.",
+        "expected_result": "이름·카테고리로 검색하고 페이지당 20개를 반환한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "35",
+        "criterion_key": "AC-005",
+        "requirement_id": "41",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 상세 조회 정상·금지 입력을 확인한다.",
+        "expected_result": "조회 권한을 확인하고 상세 정보를 제공한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "36",
+        "criterion_key": "AC-006",
+        "requirement_id": "42",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 등록·수정 정상·금지 입력을 확인한다.",
+        "expected_result": "작성자만 내용을 등록·수정하며 필수 입력을 검증한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "37",
+        "criterion_key": "AC-007",
+        "requirement_id": "43",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 신청·취소 정상·금지 입력을 확인한다.",
+        "expected_result": "동일 대상을 중복 신청하지 않고 본인 신청만 취소한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "38",
+        "criterion_key": "AC-008",
+        "requirement_id": "44",
+        "inspector_type": "EXTERNAL_REPORT",
+        "method": "가상 데이터로 첨부파일 정상·금지 입력을 확인한다.",
+        "expected_result": "허용된 파일 형식·크기·열람 권한을 확인한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "AGREED_TECH_REPORT",
+          "report_is_not_independent_verification": true,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "39",
+        "criterion_key": "AC-009",
+        "requirement_id": "45",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 관리자 처리 정상·금지 입력을 확인한다.",
+        "expected_result": "관리 등급별 허용된 상태 변경만 수행한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      },
+      {
+        "id": "40",
+        "criterion_key": "AC-010",
+        "requirement_id": "46",
+        "inspector_type": "CLIENT",
+        "method": "가상 데이터로 통계 정상·금지 입력을 확인한다.",
+        "expected_result": "일별·상태별 처리 건수를 조회한다.",
+        "environment": {
+          "environment": "분리된 테스트 환경",
+          "evidence_type": "MANUAL_OBSERVATION",
+          "report_is_not_independent_verification": false,
+          "role": "본인/타인 계정",
+          "synthetic": true
+        },
+        "is_required": 1
+      }
+    ],
+    "execution_status": "NOT_EXECUTED"
+  },
+  "evidence_chunks": [],
+  "restrictions": {
+    "read_only": true,
+    "evidence_allowlist_only": true,
+    "external_fetch_allowed": false
+  }
+}

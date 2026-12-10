@@ -1,0 +1,215 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-recommend",
+  "task": "RECOMMEND",
+  "context": {
+    "workspace_id": null,
+    "draft_id": null,
+    "posting_revision_id": "11",
+    "base_revision_id": null,
+    "delivery_id": null,
+    "state_epoch": null,
+    "base_snapshot_hash": null
+  },
+  "payload": {
+    "posting": {
+      "id": "11",
+      "posting_id": "11",
+      "title": "[합성] 업무 자동화 구축",
+      "public_scope": {
+        "description": "업무 자동화 구축",
+        "required_skills": [
+          "JAVA",
+          "SPRING"
+        ],
+        "requirements": [
+          {
+            "key": "REQ-001",
+            "name": "회원가입",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-002",
+            "name": "로그인",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-003",
+            "name": "내 정보",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-004",
+            "name": "검색",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-005",
+            "name": "상세 조회",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-006",
+            "name": "등록·수정",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-007",
+            "name": "신청·취소",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-008",
+            "name": "첨부파일",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-009",
+            "name": "관리자 처리",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-010",
+            "name": "통계",
+            "scope": "REQUIRED"
+          },
+          {
+            "key": "REQ-011",
+            "name": "이미지 검색",
+            "scope": "EXCLUDED"
+          },
+          {
+            "key": "REQ-012",
+            "name": "개인화 추천",
+            "scope": "UNDECIDED"
+          }
+        ],
+        "synthetic": true
+      }
+    },
+    "eligible_profiles": [
+      {
+        "profile_id": "4",
+        "member_id": "9",
+        "field": "BACKEND",
+        "experience": [
+          {
+            "project": "가상 예약/주문 시스템",
+            "role": "백엔드",
+            "skills": [
+              "Java",
+              "Spring",
+              "MySQL"
+            ],
+            "synthetic": true
+          }
+        ],
+        "declared_skill_codes": [
+          "JAVA",
+          "SPRING",
+          "MYSQL",
+          "SECURITY"
+        ]
+      },
+      {
+        "profile_id": "5",
+        "member_id": "10",
+        "field": "BACKEND",
+        "experience": [
+          {
+            "project": "가상 예약/주문 시스템",
+            "role": "백엔드",
+            "skills": [
+              "Java",
+              "Spring",
+              "MySQL"
+            ],
+            "synthetic": true
+          }
+        ],
+        "declared_skill_codes": [
+          "JAVA",
+          "SPRING",
+          "MYSQL",
+          "VUE"
+        ]
+      },
+      {
+        "profile_id": "7",
+        "member_id": "12",
+        "field": "BACKEND",
+        "experience": [
+          {
+            "project": "가상 예약/주문 시스템",
+            "role": "백엔드",
+            "skills": [
+              "Java",
+              "Spring",
+              "MySQL"
+            ],
+            "synthetic": true
+          }
+        ],
+        "declared_skill_codes": [
+          "JAVA",
+          "SPRING",
+          "MYSQL",
+          "VUE"
+        ]
+      },
+      {
+        "profile_id": "8",
+        "member_id": "13",
+        "field": "BACKEND",
+        "experience": [
+          {
+            "project": "가상 예약/주문 시스템",
+            "role": "백엔드",
+            "skills": [
+              "Java",
+              "Spring",
+              "MySQL"
+            ],
+            "synthetic": true
+          }
+        ],
+        "declared_skill_codes": [
+          "JAVA",
+          "SPRING",
+          "MYSQL",
+          "SECURITY"
+        ]
+      },
+      {
+        "profile_id": "9",
+        "member_id": "14",
+        "field": "BACKEND",
+        "experience": [
+          {
+            "project": "가상 예약/주문 시스템",
+            "role": "백엔드",
+            "skills": [
+              "Java",
+              "Spring",
+              "MySQL"
+            ],
+            "synthetic": true
+          }
+        ],
+        "declared_skill_codes": [
+          "JAVA",
+          "SPRING",
+          "MYSQL",
+          "VUE"
+        ]
+      }
+    ],
+    "max_candidates": 5
+  },
+  "evidence_chunks": [],
+  "restrictions": {
+    "read_only": true,
+    "evidence_allowlist_only": true,
+    "external_fetch_allowed": false
+  }
+}

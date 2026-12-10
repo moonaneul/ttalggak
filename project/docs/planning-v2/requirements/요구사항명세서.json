@@ -1,0 +1,5341 @@
+{
+  "metadata": {
+    "version": "DDALKKAK-PLANNING-v19",
+    "counts": {
+      "requirements": 52,
+      "types": {
+        "FUNCTIONAL": 35,
+        "NON_FUNCTIONAL": 10,
+        "DATA": 7
+      },
+      "team_priority": {
+        "P0": 46,
+        "P1": 6
+      },
+      "mapped_baseline_api_endpoints": 89,
+      "mapped_business_rules": 42,
+      "existing_core_tables": 41,
+      "target_tables": 62,
+      "current_design_api_endpoints": 112
+    },
+    "status": "TEAM_REVIEW_DRAFT_NOT_IMPLEMENTED",
+    "school_classification": "16기공식명세/양식/기본추가심화미정.팀P0/P1과구분",
+    "source": "사용자와 정한 소상공인·개인 프리랜서·레스토랑 시나리오·검수 방식 및 기존 전체 설계",
+    "changed_existing_ids": [
+      "FR-04",
+      "DR-01",
+      "DR-03"
+    ],
+    "new_ids": [
+      "FR-33",
+      "DR-04",
+      "DR-05",
+      "DR-06",
+      "DR-07"
+    ],
+    "data_preparation_in_schedule": true,
+    "presentation_date": "2026-12-24",
+    "presentation_scope_document": "presentation/발표범위_요구사항연결.json",
+    "service_name": "딸깍",
+    "readability_revision": "v19",
+    "members": {
+      "문하늘": "Java 백엔드·DB·보안",
+      "신수빈": "AI"
+    },
+    "revision_date": "2026-12-05",
+    "primary_actors": [
+      "소상공인 의뢰인",
+      "개인 프리랜서 개발자"
+    ],
+    "demo_matching_route": "AI 추천 → 지원 요청(기본 48시간) → 응답 대기 → 실제 제출 → 받은 제안 확인·계약",
+    "retained_matching_routes": [
+      "공고를 보고 직접 지원",
+      "AI 추천 후 지원 요청",
+      "알고 있는 상대 직접 초대"
+    ],
+    "acceptance_result_labels": [
+      "확인 전",
+      "정상",
+      "문제 있음",
+      "확인 어려움"
+    ],
+    "prototype_scope": "클릭 시연. 업무 API·실제 모델·실제 결제 구현 증거와 구분",
+    "technical_followups": [
+      "검수 결과 표시값과 기존 저장 상태 매핑",
+      "확인 도움 요청·응답·증빙 보완의 API/저장 구조",
+      "외부 지급 기록·수령 확인·정산 완료의 API/저장 구조",
+      "지원 요청 발송·마감 시각 저장, 서버 시각 만료 검사·스케줄러·동시 제출 처리",
+      "검색 가능한 기술 목록과 프로필 다중 선택값 저장",
+      "공고 예산·날짜·협의 구분과 프로젝트별 작업 경험 저장 필드 확정",
+      "CONSULT·COMPARE·REVIEW_GUIDE 실제 AI 연동·최신 자료/근거 검증·실패와 시간 초과 처리"
+    ],
+    "payment_scope": {
+      "current": "외부 지급 기록·수령 확인·정산 완료",
+      "later": [
+        "실제 결제",
+        "에스크로",
+        "자동 지급·환불"
+      ]
+    },
+    "core_ai_requirements": [
+      "FR-27",
+      "FR-28",
+      "FR-29",
+      "FR-22",
+      "FR-30"
+    ],
+    "technical_design": "../../service-design-v3/설계서.html",
+    "implementation_summary": {
+      "FR-01": "구현·격리 MySQL HTTP 검증 완료",
+      "NFR-01": "프로젝트 기본 조회·공통 역할 검사 구현, 다른 업무·문서·AI 경로는 후속 적용",
+      "NFR-03": "세션·해시·CSRF·버전 무효화 구현; 운영 배포 검증은 후속"
+    }
+  },
+  "requirements": [
+    {
+      "id": "FR-01",
+      "title": "회원가입·로그인·로그아웃",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "비회원",
+        "회원"
+      ],
+      "screens": [
+        "C-01",
+        "C-02",
+        "C-03"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/members",
+          "summary": "회원 가입"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/sessions",
+          "summary": "로그인"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/sessions/current",
+          "summary": "로그아웃"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me",
+          "summary": "내 정보"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/members/me/password",
+          "summary": "비밀번호 변경"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/registration-policy",
+          "summary": "현재 가입 안내·필수 동의 버전"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-01",
+        "BR-02"
+      ],
+      "tables": [
+        "consent_events",
+        "members"
+      ],
+      "preconditions": "비회원, 회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "아이디·닉네임·비밀번호와 필수 동의를 입력합니다. 로그인한 회원의 정보와 계정 상태를 확인합니다. 로그아웃하면 기존 접속 정보를 종료합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-01-AC01",
+          "expected": "회원가입과 로그인 후 본인 정보가 표시되고, 로그아웃한 접속 정보로는 보호된 기능에 접근할 수 있어야 합니다."
+        },
+        {
+          "id": "FR-01-AC02",
+          "expected": "잠긴 계정·탈퇴 계정은 보호된 기능에 접근할 수 없습니다. 거래 제한 회원은 새 거래와 기존 업무를 구분해 처리합니다."
+        }
+      ],
+      "dependencies": [],
+      "verification_status": "회원가입·로그인·로그아웃·계정 상태·비밀번호 변경: ../implementation/로그인_권한_검증결과.json 참조",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "공개 가입에서 관리자 종류 선택 불가. 회원 보호 경로는 인증 필요.",
+        "behavior": "서버 세션으로 본인 정보 조회 및 로그아웃. 계정 상태/auth_version을 요청마다 검사. 비밀번호는 검증 가능한 단방향 해시로 저장.",
+        "business_rule_ids": [
+          "BR-01",
+          "BR-02"
+        ],
+        "dependencies": [],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-01-AC01",
+            "expected": "다른 두 계정이 각각 로그인되고 로그아웃한 세션은 보호 경로 접근 불가. 본인 정보만 반환."
+          },
+          {
+            "id": "FR-01-AC02",
+            "expected": "LOCKED/WITHDRAWN·만료 세션은 보호 요청 차단. RESTRICTED는 신규 거래 차단하되 기존 공동 업무 허용."
+          }
+        ]
+      },
+      "category": "회원·프로필",
+      "reader_actor": "비회원, 회원",
+      "purpose": "자신의 계정으로 프로젝트를 이용합니다.",
+      "processing_steps": [
+        "아이디·닉네임·비밀번호와 필수 동의를 입력합니다.",
+        "로그인한 회원의 정보와 계정 상태를 확인합니다.",
+        "로그아웃하면 기존 접속 정보를 종료합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-02",
+      "title": "개인 프리랜서 프로필 작성",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "C-03",
+        "S-03-PROFILE"
+      ],
+      "api_refs": [
+        {
+          "method": "PUT",
+          "path": "/api/v1/members/me/profile",
+          "summary": "프로필·추천 설정"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/skills",
+          "summary": "기술 목록 검색"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-profiles/{memberId}",
+          "summary": "공개 프로필·경험"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/members/me/experiences",
+          "summary": "프로젝트별 경험 등록"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/members/me/experiences/{experienceId}",
+          "summary": "프로젝트별 경험 수정"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/members/me/experiences/{experienceId}",
+          "summary": "경험 삭제"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-03",
+        "BR-07"
+      ],
+      "tables": [
+        "developer_experiences",
+        "developer_profiles",
+        "profile_skills",
+        "skills"
+      ],
+      "preconditions": "회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "개인 프리랜서가 소개·기술·대표 작업·본인이 맡은 일을 작성합니다. 프로필 공개·AI 추천 참여·새 작업 가능 여부를 각각 설정합니다. 의뢰인은 공개된 프로필과 추천 근거를 읽고, 개발자는 지원할 때 당시 프로필을 함께 제출합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-02-AC01",
+          "expected": "여러 작업 경험의 추가·수정·삭제·저장과 공개 상세 연결이 가능해야 합니다. 기술 검색·다중 선택 결과와 다른 프로필 입력값을 보존합니다."
+        },
+        {
+          "id": "FR-02-AC02",
+          "expected": "프로젝트명·담당 역할·구현 내용 누락, 종료 월이 시작 월보다 빠른 기간, 형식이 잘못된 링크는 저장하지 않습니다. 기술·작업 경험이 없거나 미저장 편집이 남으면 공개를 막습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "본인 프로필만 변경 가능.",
+        "behavior": "활동명·소개를 입력하고 사용 기술을 검색·다중 선택합니다. 작업 경험은 프로젝트별로 추가합니다. 프로젝트명·담당 역할·구현 내용과 선택 기간·작업 링크를 기록합니다. 등록한 작업 경험은 건별 수정·삭제할 수 있습니다. 작성 중인 경험은 저장하거나 취소한 뒤 프로필을 공개합니다.",
+        "business_rule_ids": [
+          "BR-03",
+          "BR-07"
+        ],
+        "dependencies": [
+          "FR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-02-AC01",
+            "expected": "프로필을 저장해 지원할 수 있고 공개 OFF/추천 OFF가 서로를 자동 변경하지 않음."
+          },
+          {
+            "id": "FR-02-AC02",
+            "expected": "다른 회원의 프로필 변경을 차단. 추천 OFF만을 이유로 직접 지원을 차단하지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-02-AC01",
+            "expected": "여러 작업 경험의 추가·수정·삭제·저장과 공개 상세 연결이 가능해야 합니다. 기술 검색·다중 선택 결과와 다른 프로필 입력값을 보존합니다."
+          },
+          {
+            "id": "FR-02-AC02",
+            "expected": "프로젝트명·담당 역할·구현 내용 누락, 종료 월이 시작 월보다 빠른 기간, 형식이 잘못된 링크는 저장하지 않습니다. 기술·작업 경험이 없거나 미저장 편집이 남으면 공개를 막습니다."
+          }
+        ]
+      },
+      "category": "회원·프로필",
+      "reader_actor": "개인 프리랜서 개발자",
+      "purpose": "기술·작업 경험·포트폴리오를 공개하고 의뢰에 제안합니다.",
+      "processing_steps": [
+        "활동명·소개를 입력하고 사용 기술을 검색·다중 선택합니다.",
+        "작업 경험은 프로젝트별로 추가합니다. 프로젝트명·담당 역할·구현 내용과 선택 기간·작업 링크를 기록합니다.",
+        "등록한 작업 경험은 건별 수정·삭제할 수 있습니다. 작성 중인 경험은 저장하거나 취소한 뒤 프로필을 공개합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "",
+      "revision": "v9 · 2026-12-05",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-03",
+      "title": "개인 의뢰 초안 작성",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인"
+      ],
+      "screens": [
+        "S-02-DRAFT",
+        "S-10-HOME"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts",
+          "summary": "개인 초안"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/drafts/{draftId}",
+          "summary": "개인 초안 조회"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/drafts/{draftId}",
+          "summary": "의뢰 초안 수정"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings",
+          "summary": "공고 게시"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/drafts",
+          "summary": "내 개인 초안 목록"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultation-results/apply",
+          "summary": "상담 결과 명시적 초안 반영"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-05"
+      ],
+      "tables": [
+        "posting_items",
+        "project_drafts"
+      ],
+      "preconditions": "의뢰를 준비하는 회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "제목·목적·필요 기능·예산·기간을 작성합니다. 포함할 일, 제외할 일, 협의할 일을 구분합니다. 본인의 초안을 저장하고 다시 수정합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-03-AC01",
+          "expected": "AI가 제안한 기능과 확인한 조건이 실제 공고·개발자 제안 확인·계약에 같은 값으로 이어져야 합니다. 직접 작성 경로도 동일하게 제공해야 합니다. 기능 개수가 달라져도 개발자 제안의 포함 여부·누락 분석·계약 기능 목록에 같은 구성을 유지합니다."
+        },
+        {
+          "id": "FR-03-AC02",
+          "expected": "협의 값을 확정값으로 만들지 않고 조건을 누락·중복 입력시키지 않습니다. 기능 수정·날짜·금액 형식을 재검사하며 레스토랑 예약 조건과 플랫폼 공통 정책을 구분합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "ACTIVE 일반 회원, 초안 소유자.",
+        "behavior": "AI로 설명을 정리하거나 직접 공고를 작성하는 시작 경로를 고릅니다. 기능은 손님·사장님·공통으로 나눠 확인하고 각 기능의 구현 내용을 수정합니다. 예산은 원 단위 정수 또는 협의, 희망 완료일은 달력 날짜 또는 협의로 입력합니다. 예약 조건과 운영 조건을 확인한 뒤 미리보기에서 검토하고 공고를 등록합니다.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-05"
+        ],
+        "dependencies": [
+          "FR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-03-AC01",
+            "expected": "내 초안 목록/상세/수정을 수행하고 예산 미정이 NULL로 유지됨."
+          },
+          {
+            "id": "FR-03-AC02",
+            "expected": "타인의 초안·상담은 조회 불가. 동시 수정 충돌 시 기존 변경을 덮어쓰지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-03-AC01",
+            "expected": "AI가 제안한 기능과 확인한 조건이 실제 공고·개발자 제안 확인·계약에 같은 값으로 이어져야 합니다. 직접 작성 경로도 동일하게 제공해야 합니다. 기능 개수가 달라져도 개발자 제안의 포함 여부·누락 분석·계약 기능 목록에 같은 구성을 유지합니다."
+          },
+          {
+            "id": "FR-03-AC02",
+            "expected": "협의 값을 확정값으로 만들지 않고 조건을 누락·중복 입력시키지 않습니다. 기능 수정·날짜·금액 형식을 재검사하며 레스토랑 예약 조건과 플랫폼 공통 정책을 구분합니다."
+          }
+        ]
+      },
+      "category": "의뢰·공고",
+      "reader_actor": "소상공인 의뢰인",
+      "purpose": "필요한 기능과 조건을 공개 전에 정리합니다.",
+      "processing_steps": [
+        "AI로 설명을 정리하거나 직접 공고를 작성하는 시작 경로를 고릅니다.",
+        "입력에서 도출한 실제 기능 개수만 손님·사장님·공통으로 나눠 확인하고 수정합니다. 예약 기능이 있을 때만 해당 사이트의 예약 조건을 표시합니다.",
+        "예산은 원 단위 정수 또는 협의, 희망 완료일은 달력 날짜 또는 협의로 입력합니다.",
+        "예약 조건과 운영 조건을 확인한 뒤 미리보기에서 검토하고 공고를 등록합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "revision": "v12 · 2026-12-05",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-04",
+      "title": "의뢰 게시·검색·상세 보기",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "비회원",
+        "소상공인 의뢰인",
+        "개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "S-01-LIST",
+        "S-01-DETAIL",
+        "S-02-PUBLISH"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/postings",
+          "summary": "공개 검색"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/postings/{postingId}",
+          "summary": "공고 공개 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-05",
+        "BR-08"
+      ],
+      "tables": [
+        "posting_revisions",
+        "postings",
+        "project_drafts"
+      ],
+      "preconditions": "의뢰인, 외주 개발자, 비회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "의뢰인이 공개할 내용과 모집 마감을 확인합니다. 공개 의뢰를 검색·정렬하고 상세 내용을 봅니다. 현재 모집과 과거 참고 사례를 구분해 표시합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-04-AC01",
+          "expected": "게시한 글을 목록·상세에서 찾을 수 있고, 협의할 예산과 확정된 금액이 구분되어야 합니다."
+        },
+        {
+          "id": "FR-04-AC02",
+          "expected": "개인 원문·상담·다른 지원자의 견적은 공개하지 않습니다. 제한된 공고는 공개 목록에서 제외합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-03"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "소유자가 공개 필드·최소 요구사항·모집마감을 확인.",
+        "behavior": "비공개 초안에서 확인한 필드만 공고로 게시. 예산 유형·범위·미정을 분리하고 공개 목록 검색/빈 결과/상세 제공. 실제 모집 목록은 참고 공고 목록과 분리한다. 과거 공공 사업을 OPEN 모집으로 게시하지 않는다.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-05",
+          "BR-08"
+        ],
+        "dependencies": [
+          "FR-03"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-04-AC01",
+            "expected": "게시한 공고가 공개 검색에 나타나며 예산 미정이 0원으로 보이지 않음."
+          },
+          {
+            "id": "FR-04-AC02",
+            "expected": "공개 응답에 개인 상담·지원 견적·원본 저장키가 없음. 제한 공고는 공개 목록에서 제외."
+          }
+        ]
+      },
+      "category": "의뢰·공고",
+      "reader_actor": "소상공인 의뢰인, 개인 프리랜서 개발자, 비회원",
+      "purpose": "의뢰를 공개하고 필요한 외주를 찾습니다.",
+      "processing_steps": [
+        "의뢰인이 공개할 내용과 모집 마감을 확인합니다.",
+        "공개 의뢰를 검색·정렬하고 상세 내용을 봅니다.",
+        "현재 모집과 과거 참고 사례를 구분해 표시합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-05",
+      "title": "공고 수정·재모집·취소",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인"
+      ],
+      "screens": [
+        "S-01-DETAIL",
+        "S-02-PUBLISH"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/revisions",
+          "summary": "중요 조건 수정"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/reopen",
+          "summary": "모집 재개"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/cancel",
+          "summary": "모집 취소"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/applications",
+          "summary": "실제 지원 제출"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-06",
+        "BR-08",
+        "BR-12"
+      ],
+      "tables": [
+        "application_item_answers",
+        "applications",
+        "posting_revisions",
+        "postings"
+      ],
+      "preconditions": "해당 의뢰인의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "수정 가능한 상태인지 확인합니다. 중요 조건을 바꾸면 새 공고 기준을 만들고 기존 지원자에게 재확인을 요구합니다. 재모집은 새 마감일을 정하고, 취소는 관련 이력을 남깁니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-05-AC01",
+          "expected": "중요 조건이 바뀐 뒤 재확인하지 않은 지원자는 선정할 수 없어야 합니다."
+        },
+        {
+          "id": "FR-05-AC02",
+          "expected": "선정 협의 중에는 중요한 조건 수정을 막습니다. 기한이 지난 공고를 새 마감 확인 없이 다시 모집 상태로 바꾸지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-04"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "공고 소유자, 상태/선정 슬롯/마감 재검사.",
+        "behavior": "중요 조건 변경 시 P 증가 및 지원 RECONFIRM을 원자 처리. 재모집은 새 기한을 명시. V1 전 허용 상태에서만 취소.",
+        "business_rule_ids": [
+          "BR-06",
+          "BR-08",
+          "BR-12"
+        ],
+        "dependencies": [
+          "FR-04"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-05-AC01",
+            "expected": "P1 지원자가 있는 공고를 P2로 변경하면 해당 지원은 재확인 전 선정 불가."
+          },
+          {
+            "id": "FR-05-AC02",
+            "expected": "선정 협의 중 중요 수정/충돌한 재모집을 차단. 마감 후 신규 지원 허용으로 자동 복귀하지 않음."
+          }
+        ]
+      },
+      "category": "의뢰·공고",
+      "reader_actor": "해당 소상공인 의뢰인",
+      "purpose": "모집 조건을 바꾸더라도 기존 제안과 혼동되지 않게 합니다.",
+      "processing_steps": [
+        "수정 가능한 상태인지 확인합니다.",
+        "중요 조건을 바꾸면 새 공고 기준을 만들고 기존 지원자에게 재확인을 요구합니다.",
+        "재모집은 새 마감일을 정하고, 취소는 관련 이력을 남깁니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "implementation_status": "JAVA_IMPLEMENTED_LIFECYCLE_11",
+      "implementation_evidence": "docs/implementation/공고_지원변경_검증결과.json"
+    },
+    {
+      "id": "FR-06",
+      "title": "개발자 지원서 제출·수정·철회",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "개인 프리랜서 개발자",
+        "소상공인 의뢰인"
+      ],
+      "screens": [
+        "S-01-DETAIL",
+        "S-04-APPLY",
+        "S-04-APPLICATION",
+        "S-10-HOME"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}",
+          "summary": "지원 상세"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/revisions",
+          "summary": "지원 수정·재확인"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/withdraw",
+          "summary": "지원 철회"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/applications",
+          "summary": "내 지원 목록"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-07",
+        "BR-08"
+      ],
+      "tables": [
+        "application_revisions",
+        "applications",
+        "developer_profiles",
+        "postings"
+      ],
+      "preconditions": "외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "개발자는 공고를 직접 찾거나 AI 추천 후 받은 지원 요청에서 공고를 확인합니다. 포함할 기능·견적·기간·별도 비용을 적어 지원서를 제출합니다. 공고 조건이 바뀌면 재확인하고, 유효한 상태에서는 수정·철회할 수 있습니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-06-AC01",
+          "expected": "직접 지원과 지원 요청 후 지원의 출처를 구분하고 실제 제출한 개발자의 제안만 목록에 표시합니다."
+        },
+        {
+          "id": "FR-06-AC02",
+          "expected": "요청만으로 지원서를 생성하거나 다른 후보의 예시 제안을 자동 추가하지 않습니다. 만료 요청을 통한 제출은 차단합니다. 공개 공고 직접 지원은 공고 모집 상태로 별도 검사합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-02",
+        "FR-04"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "OPEN·현재 P·최소 프로필·본인 공고 아님.",
+        "behavior": "개발자는 공개 공고를 직접 보거나 유효한 지원 요청에서 지원서를 작성합니다. 작업 범위·금액·기간·별도 비용을 입력하고 명시적으로 제출합니다. 서버가 자격·공고 상태와 요청의 대상·기한을 재검사하고 실제 제출만 저장합니다.",
+        "business_rule_ids": [
+          "BR-07",
+          "BR-08"
+        ],
+        "dependencies": [
+          "FR-02",
+          "FR-04"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-06-AC01",
+            "expected": "지원 후 공고주와 지원자가 같은 A를 조회. 공고 변경 후 새 A로 재확인 가능."
+          },
+          {
+            "id": "FR-06-AC02",
+            "expected": "자기 공고 지원·중복 지원·PAUSED/마감 신규 지원 차단. 선정 응답 중 일반 철회는 선정 거절 절차로 안내."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-06-AC01",
+            "expected": "직접 지원과 지원 요청 후 지원의 출처를 구분하고 실제 제출한 개발자의 제안만 목록에 표시합니다."
+          },
+          {
+            "id": "FR-06-AC02",
+            "expected": "요청만으로 지원서를 생성하거나 다른 후보의 예시 제안을 자동 추가하지 않습니다. 만료 요청을 통한 제출은 차단합니다. 공개 공고 직접 지원은 공고 모집 상태로 별도 검사합니다."
+          }
+        ]
+      },
+      "category": "지원·선정",
+      "reader_actor": "개인 프리랜서 개발자",
+      "purpose": "공고에 맡을 범위·견적·기간을 제안합니다.",
+      "processing_steps": [
+        "개발자는 공개 공고를 직접 보거나 유효한 지원 요청에서 지원서를 작성합니다.",
+        "작업 범위·금액·기간·별도 비용을 입력하고 명시적으로 제출합니다.",
+        "서버가 자격·공고 상태와 요청의 대상·기한을 재검사하고 실제 제출만 저장합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "시연에서는 AI 추천 후 지원 요청을 사용하며 전체 설계의 직접 지원·직접 초대도 유지합니다.",
+      "revision": "v8 · 2026-12-05",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "implementation_status": "JAVA_IMPLEMENTED_LIFECYCLE_11",
+      "implementation_evidence": "docs/implementation/공고_지원변경_검증결과.json"
+    },
+    {
+      "id": "FR-07",
+      "title": "제안 비교·개발자 선택",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인",
+        "지정 개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "S-04-COMPARE",
+        "S-04-OFFER",
+        "S-10-HOME"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/postings/{postingId}/applications",
+          "summary": "지원 비교"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/selection-offers",
+          "summary": "선정 요청"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/selection-offers/{offerId}/accept",
+          "summary": "선정 accept"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/selection-offers/{offerId}/decline",
+          "summary": "선정 decline"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/selection-offers/{offerId}/cancel",
+          "summary": "선정 cancel"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/selection-offers/{offerId}",
+          "summary": "선정 응답 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-11",
+        "BR-12",
+        "BR-18"
+      ],
+      "tables": [
+        "application_revisions",
+        "applications",
+        "postings",
+        "selection_offers",
+        "workspace_members",
+        "workspaces"
+      ],
+      "preconditions": "의뢰인, 지정된 외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "의뢰인이 유효한 제안들을 비교합니다. 선정 요청을 보내고 지정 개발자가 수락·거절합니다. 취소·거절·만료되면 모집 조건에 맞게 상태를 돌립니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-07-AC01",
+          "expected": "한 명에게 요청하고 그 한 명만 제출했다면 1건만 표시합니다. 다른 후보의 요청·제출을 진행한 경우에만 추가 제안을 비교합니다."
+        },
+        {
+          "id": "FR-07-AC02",
+          "expected": "추천이나 요청만으로 제안을 생성하지 않습니다. 미제출 개발자를 선택하거나 선택만으로 계약을 확정하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-05",
+        "FR-06"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "유효한 현재 P/A, 활성 선정 슬롯 없음.",
+        "behavior": "실제 제출된 제안을 확인합니다. 0건은 대기, 1건은 해당 제안 확인, 2건 이상은 비교 화면으로 표시합니다. 지원 출처·포함 기능·금액·기간·별도 비용을 확인합니다. 제출된 제안 중 한 명을 골라 계약 조건 협의로 이동합니다.",
+        "business_rule_ids": [
+          "BR-11",
+          "BR-12",
+          "BR-18"
+        ],
+        "dependencies": [
+          "FR-05",
+          "FR-06"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-07-AC01",
+            "expected": "선정 수락은 공동공간을 1개 만들고 아직 MATCHED로 처리하지 않음. V1 확정까지 다른 지원은 조기 종료하지 않음."
+          },
+          {
+            "id": "FR-07-AC02",
+            "expected": "동시 두 선정/중복 수락은 공간 중복을 만들지 않음. RECONFIRM·만료·비지정 상대 수락 차단."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-07-AC01",
+            "expected": "한 명에게 요청하고 그 한 명만 제출했다면 1건만 표시합니다. 다른 후보의 요청·제출을 진행한 경우에만 추가 제안을 비교합니다."
+          },
+          {
+            "id": "FR-07-AC02",
+            "expected": "추천이나 요청만으로 제안을 생성하지 않습니다. 미제출 개발자를 선택하거나 선택만으로 계약을 확정하지 않습니다."
+          }
+        ]
+      },
+      "category": "지원·선정",
+      "reader_actor": "소상공인 의뢰인, 지정된 개인 프리랜서 개발자",
+      "purpose": "기능·견적·기간을 비교해 맡길 사람을 정합니다.",
+      "processing_steps": [
+        "실제 제출된 제안을 확인합니다. 0건은 대기, 1건은 해당 제안 확인, 2건 이상은 비교 화면으로 표시합니다.",
+        "지원 출처·포함 기능·금액·기간·별도 비용을 확인합니다.",
+        "제출된 제안 중 한 명을 골라 계약 조건 협의로 이동합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "주 시연은 한 명의 실제 제출 제안만 확인합니다. 다른 후보의 요청·제출을 추가 진행했을 때만 비교합니다.",
+      "revision": "v8 · 2026-12-05",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-08",
+      "title": "역할별 공동 프로젝트 현황",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-04-OFFER",
+        "S-06-HOME",
+        "S-09-CLOSE"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/negotiation-close",
+          "summary": "V1 전 협의 종료"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/workspaces",
+          "summary": "공동 공간 목록"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-11",
+        "BR-12",
+        "BR-14",
+        "BR-32"
+      ],
+      "tables": [
+        "postings",
+        "selection_offers",
+        "workspace_members",
+        "workspaces"
+      ],
+      "preconditions": "프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "두 사람에게 현재 합의 버전·금액·일정·최신 납품본·대기 업무를 보여줍니다. 개발자는 진행 상황을 공유하고 받은 요청을 검토하거나 결과물을 납품합니다. 의뢰인은 진행 기록을 읽고 기능 추가·검수·지급 확인 등 본인 업무를 처리합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-08-AC01",
+          "expected": "의뢰인에게 추가 요청·검수·지급 기록을, 개발자에게 진행 공유·납품·수령 확인을 역할에 맞게 표시해야 합니다."
+        },
+        {
+          "id": "FR-08-AC02",
+          "expected": "발표용 시점 전환을 실제 권한 변경으로 사용하지 않으며 서버도 참여자·역할·상태를 재검사합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-07"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "해당 공간 참여자.",
+        "behavior": "공동 현황 조회·개발자 진행 공유와 거래 행동의 역할을 구분한다. 의뢰인이 개발자 대신 납품하거나 개발자가 의뢰인 검수 결과를 쓰지 못한다. 현재 V/D와 대기 주체를 표시한다.",
+        "business_rule_ids": [
+          "BR-11",
+          "BR-12",
+          "BR-14",
+          "BR-32"
+        ],
+        "dependencies": [
+          "FR-07"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-08-AC01",
+            "expected": "같은 공간의 두 참여자가 동일 현황을 조회하고 협의 종료 시 공고가 조건에 맞는 상태로 복귀."
+          },
+          {
+            "id": "FR-08-AC02",
+            "expected": "미선정 지원자·관리자·미수락 초대자는 비공개 공동 자료 접근 불가. 기존 기준 등록을 새 법률계약 체결로 표시하지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-08-AC01",
+            "expected": "의뢰인에게 추가 요청·검수·지급 기록을, 개발자에게 진행 공유·납품·수령 확인을 역할에 맞게 표시해야 합니다."
+          },
+          {
+            "id": "FR-08-AC02",
+            "expected": "발표용 시점 전환을 실제 권한 변경으로 사용하지 않으며 서버도 참여자·역할·상태를 재검사합니다."
+          }
+        ]
+      },
+      "category": "지원·선정",
+      "reader_actor": "프로젝트 참여자",
+      "purpose": "의뢰인과 개발자가 현재 합의·진행 기록·각자의 할 일을 확인합니다.",
+      "processing_steps": [
+        "두 사람에게 현재 합의 버전·금액·일정·최신 납품본·대기 업무를 보여줍니다.",
+        "개발자는 진행 상황을 공유하고 받은 요청을 검토하거나 결과물을 납품합니다.",
+        "의뢰인은 진행 기록을 읽고 기능 추가·검수·지급 확인 등 본인 업무를 처리합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-09",
+      "title": "작업 조건 전체안 작성",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-06-EDIT"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions",
+          "summary": "계약·변경 후보 초안"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "summary": "후보 기준선 수정"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "summary": "합의 후보/확정 상세"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "summary": "계약 전 조건 질문"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "summary": "조건 질문·답변 이력"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/clarifications/{threadId}/replies",
+          "summary": "개발자 조건 답변"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/clarification-applications",
+          "summary": "답변의 계약 초안 반영"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-14",
+        "BR-15",
+        "BR-17"
+      ],
+      "tables": [
+        "acceptance_criteria",
+        "agreement_revisions",
+        "clarification_replies",
+        "clarification_threads",
+        "payment_terms",
+        "requirements",
+        "revision_item_origins",
+        "revision_requirements"
+      ],
+      "preconditions": "프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "작업 범위·납품물·검수 기준을 작성합니다. 총액·세금·지급 방식·일정·권리와 비용 조건을 확인합니다. 핵심 미정 항목과 금액 합계를 검증합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-09-AC01",
+          "expected": "기능별 수정 내용이 동일 계약 버전에 저장되고 개발자가 확인하는 계약에도 같게 보여야 합니다. 제안서의 확인 필요 항목에서 조건을 선택해 질문하고, 개발자가 답변·계약에 넣을 구체적 조건·추가 비용·기간을 제안합니다. 의뢰인은 반영 전후와 총액·기간을 확인해 계약 초안에 반영하거나 다시 질문합니다. 반영된 입력칸을 표시하고 이동 버튼을 제공합니다."
+        },
+        {
+          "id": "FR-09-AC02",
+          "expected": "계약 판단에 필요한 규칙·금액·일정·지급 조건을 접힌 영역에 숨기지 않습니다. 필수 항목 누락과 정수가 아닌 금액·기간을 검사합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-08"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "같은 공간, DRAFT 후보만 편집, 현재 기준 재검사.",
+        "behavior": "계약 기능을 손님 화면·사장님 화면·공통으로 나누고 기능별 구현 내용을 입력합니다. 예약 운영 규칙과 계약 금액·제작 기간·지급 조건·별도 비용·완료 기준을 상시 표시합니다. 전체 조건을 확인하고 명시적으로 제출합니다. 제안서의 확인 필요 항목에서 조건을 선택해 질문하고, 개발자가 답변·계약에 넣을 구체적 조건·추가 비용·기간을 제안합니다. 의뢰인은 반영 전후와 총액·기간을 확인해 계약 초안에 반영하거나 다시 질문합니다. 반영된 입력칸을 표시하고 이동 버튼을 제공합니다.",
+        "business_rule_ids": [
+          "BR-14",
+          "BR-15",
+          "BR-17"
+        ],
+        "dependencies": [
+          "FR-08"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-09-AC01",
+            "expected": "총액과 분할금 합계가 일치하고 포함 REQ별 필수 기준이 갖춰진 후보만 제출 가능."
+          },
+          {
+            "id": "FR-09-AC02",
+            "expected": "총액 미정·지급합계 불일치·필수 검수기준 누락을 막고 FROZEN/확정 후보 직접 수정 차단."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-09-AC01",
+            "expected": "기능별 수정 내용이 동일 계약 버전에 저장되고 개발자가 확인하는 계약에도 같게 보여야 합니다. 제안서의 확인 필요 항목에서 조건을 선택해 질문하고, 개발자가 답변·계약에 넣을 구체적 조건·추가 비용·기간을 제안합니다. 의뢰인은 반영 전후와 총액·기간을 확인해 계약 초안에 반영하거나 다시 질문합니다. 반영된 입력칸을 표시하고 이동 버튼을 제공합니다."
+          },
+          {
+            "id": "FR-09-AC02",
+            "expected": "계약 판단에 필요한 규칙·금액·일정·지급 조건을 접힌 영역에 숨기지 않습니다. 필수 항목 누락과 정수가 아닌 금액·기간을 검사합니다."
+          }
+        ]
+      },
+      "category": "합의·변경",
+      "reader_actor": "프로젝트 참여자",
+      "purpose": "만들 기능과 금액·일정·완료 조건을 빠짐없이 정리합니다.",
+      "processing_steps": [
+        "계약 기능을 손님 화면·사장님 화면·공통으로 나누고 기능별 구현 내용을 입력합니다.",
+        "예약 운영 규칙과 계약 금액·제작 기간·지급 조건·별도 비용·완료 기준을 상시 표시합니다.",
+        "전체 조건을 확인하고 명시적으로 제출합니다.",
+        "제안서의 확인 필요 항목에서 조건을 선택해 질문하고, 개발자가 답변·계약에 넣을 구체적 조건·추가 비용·기간을 제안합니다. 의뢰인은 반영 전후와 총액·기간을 확인해 계약 초안에 반영하거나 다시 질문합니다. 반영된 입력칸을 표시하고 이동 버튼을 제공합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "revision": "v14 · 2026-12-05",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-10",
+      "title": "합의 내용 제출·상대 동의",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "제안자",
+        "지정 상대"
+      ],
+      "screens": [
+        "S-06-AGREE"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "summary": "최초·변경·종료안 저장"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/submit",
+          "summary": "전체 제안 명시 제출"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/accept",
+          "summary": "동일 전체안에 상대방 동의"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/reject",
+          "summary": "제안 reject"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/withdraw",
+          "summary": "제안 withdraw"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "summary": "제안 목록"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/proposals/{proposalId}",
+          "summary": "동일안 확인 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-15",
+        "BR-16",
+        "BR-18",
+        "BR-38"
+      ],
+      "tables": [
+        "agreement_revisions",
+        "applications",
+        "audit_events",
+        "postings",
+        "proposal_decisions",
+        "proposals",
+        "revision_item_origins",
+        "workspaces"
+      ],
+      "preconditions": "제안한 사람, 지정된 상대방의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "제안자가 전체 내용을 확인해 제출합니다. 지정 상대가 제출된 내용을 확인하고 수락·거절합니다. 최초 수락 시 합의와 프로젝트·공고·지원 상태를 함께 갱신합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-10-AC01",
+          "expected": "최초 합의가 한 번만 확정되고 관련 상태가 모두 함께 저장되어야 합니다. 조건 답변을 초안에 반영한 뒤에도 양측은 기능·조건·금액·기간을 포함한 같은 전체 계약을 검토하고 별도로 동의합니다."
+        },
+        {
+          "id": "FR-10-AC02",
+          "expected": "임시저장과 AI 제안은 동의로 보지 않습니다. 자기 수락·내용 불일치·처리 중 오류는 확정을 막고, 거절·철회 시 기존 합의를 유지합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-09"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "제출 직전 previewHash/rowVersion, 수락 직전 동일 snapshotHash·기한·역할 검사.",
+        "behavior": "제안자가 전체 내용을 확인해 제출합니다. 지정 상대가 제출된 내용을 확인하고 수락·거절합니다. 최초 수락 시 합의와 프로젝트·공고·지원 상태를 함께 갱신합니다. 조건 답변을 초안에 반영한 뒤에도 양측은 기능·조건·금액·기간을 포함한 같은 전체 계약을 검토하고 별도로 동의합니다.",
+        "business_rule_ids": [
+          "BR-15",
+          "BR-16",
+          "BR-18",
+          "BR-38"
+        ],
+        "dependencies": [
+          "FR-09"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-10-AC01",
+            "expected": "최초 수락 후 V1이 1개 생기고 현재 포인터/공고/지원 상태가 함께 갱신됨."
+          },
+          {
+            "id": "FR-10-AC02",
+            "expected": "임시저장·AI 제안은 동의가 아님. 다른 지문/제안자 자기 수락/부분 실패는 확정되지 않음. 거절·철회는 현행 기준 유지."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-10-AC01",
+            "expected": "최초 합의가 한 번만 확정되고 관련 상태가 모두 함께 저장되어야 합니다. 조건 답변을 초안에 반영한 뒤에도 양측은 기능·조건·금액·기간을 포함한 같은 전체 계약을 검토하고 별도로 동의합니다."
+          },
+          {
+            "id": "FR-10-AC02",
+            "expected": "임시저장과 AI 제안은 동의로 보지 않습니다. 자기 수락·내용 불일치·처리 중 오류는 확정을 막고, 거절·철회 시 기존 합의를 유지합니다."
+          }
+        ]
+      },
+      "category": "합의·변경",
+      "reader_actor": "제안한 사람, 지정된 상대방",
+      "purpose": "두 사람이 같은 전체 내용에 동의했음을 기록합니다.",
+      "processing_steps": [
+        "제안자가 전체 내용을 확인해 제출합니다.",
+        "지정 상대가 제출된 내용을 확인하고 수락·거절합니다.",
+        "최초 수락 시 합의와 프로젝트·공고·지원 상태를 함께 갱신합니다.",
+        "조건 답변을 초안에 반영한 뒤에도 양측은 기능·조건·금액·기간을 포함한 같은 전체 계약을 검토하고 별도로 동의합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "revision": "v14 · 2026-12-05",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-11",
+      "title": "합의·동의 이력 조회",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-06-HOME",
+        "S-06-AGREE",
+        "S-06-HISTORY"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/versions",
+          "summary": "확정 V 이력"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/history",
+          "summary": "내 공동 업무 이력"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "summary": "합의 후보/확정 상세"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/proposals/{proposalId}",
+          "summary": "동일안 확인 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-15",
+        "BR-18",
+        "BR-23",
+        "BR-41"
+      ],
+      "tables": [
+        "agreement_revisions",
+        "audit_events",
+        "proposal_decisions",
+        "workspaces"
+      ],
+      "preconditions": "프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "현재 확정된 내용과 작성 중 후보를 구분합니다. 과거 합의·동의·변경 기록을 조회합니다. 각 합의에 연결된 결과물과 확인 기록을 봅니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-11-AC01",
+          "expected": "새 합의가 생겨도 이전 내용과 동의 기록이 그대로 남고 현재 합의는 하나로 표시되어야 합니다."
+        },
+        {
+          "id": "FR-11-AC02",
+          "expected": "다른 프로젝트의 합의나 자료를 섞지 않습니다. 작성 중 후보를 확정 이력처럼 표시하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-10"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "공간별 권한 검사.",
+        "behavior": "확정 V와 후보를 구분하고 버전별 전체 조건·동의 근거·변경 관계를 조회. 과거 확정 내용은 불변.",
+        "business_rule_ids": [
+          "BR-15",
+          "BR-18",
+          "BR-23",
+          "BR-41"
+        ],
+        "dependencies": [
+          "FR-10"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-11-AC01",
+            "expected": "V2가 생겨도 V1 원문/지문/동의 이력이 동일하게 남고 현재 V는 하나만 가리킴."
+          },
+          {
+            "id": "FR-11-AC02",
+            "expected": "타 공간 V/문서/제안 ID를 섞어 조회·저장하지 못함. 후보에 확정 V 번호를 붙이지 않음."
+          }
+        ]
+      },
+      "category": "합의·변경",
+      "reader_actor": "프로젝트 참여자",
+      "purpose": "처음 정한 내용과 이후 변경을 다시 찾아봅니다.",
+      "processing_steps": [
+        "현재 확정된 내용과 작성 중 후보를 구분합니다.",
+        "과거 합의·동의·변경 기록을 조회합니다.",
+        "각 합의에 연결된 결과물과 확인 기록을 봅니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-12",
+      "title": "업무 요청 작성·유형 확인",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-07-LIST",
+        "S-07-DETAIL"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/requests",
+          "summary": "추가 기능 또는 수정 요청"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/requests",
+          "summary": "업무 요청 목록"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/requests/{requestId}/classification",
+          "summary": "요청 유형 협의"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/requests/{requestId}",
+          "summary": "업무 요청 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-19",
+        "BR-20",
+        "BR-31"
+      ],
+      "tables": [
+        "request_targets",
+        "requirements",
+        "work_requests"
+      ],
+      "preconditions": "프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "현재 합의에 관련된 요청을 작성합니다. 관련 기능·결과물·문제 기록을 연결합니다. 사람이 질문·보완·변경·확인 중으로 유형을 정합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-12-AC01",
+          "expected": "AI 없이도 등록·조회·분류할 수 있고, 기존 작업 보완만으로 합의 내용이 바뀌지 않아야 합니다."
+        },
+        {
+          "id": "FR-12-AC02",
+          "expected": "AI의 후보만으로 유형·금액·책임을 확정하지 않습니다. 여러 종류가 섞인 요청은 나누어 확인합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-10"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "현재 V, 해당 공간 참여자.",
+        "behavior": "질문/보완/변경/모름 유형과 처리 상태를 별도로 관리. 대상 REQ와 V/D/검수 출처를 연결하고 혼합 요청은 분리 확인.",
+        "business_rule_ids": [
+          "BR-19",
+          "BR-20",
+          "BR-31"
+        ],
+        "dependencies": [
+          "FR-10"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-12-AC01",
+            "expected": "AI 없이 요청을 등록·조회·분류하고 보완은 현재 V를 유지함."
+          },
+          {
+            "id": "FR-12-AC02",
+            "expected": "AI 후보 분류만으로 확정 유형·계약·유무상·귀책이 자동 변경되지 않음. 종료 후 새 기능 변경 요청은 기존 보완과 구분해 차단/안내."
+          }
+        ]
+      },
+      "category": "합의·변경",
+      "reader_actor": "프로젝트 참여자",
+      "purpose": "질문·수정 요청·추가 기능을 구분해 협의합니다.",
+      "processing_steps": [
+        "현재 합의에 관련된 요청을 작성합니다.",
+        "관련 기능·결과물·문제 기록을 연결합니다.",
+        "사람이 질문·보완·변경·확인 중으로 유형을 정합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-13",
+      "title": "변경 조건 합의",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-06-EDIT",
+        "S-06-AGREE",
+        "S-07-CHANGE"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions",
+          "summary": "계약·변경 후보 초안"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+          "summary": "후보 기준선 수정"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "summary": "최초·변경·종료안 저장"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/submit",
+          "summary": "전체 제안 명시 제출"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/reject",
+          "summary": "제안 reject"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/withdraw",
+          "summary": "제안 withdraw"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "summary": "제안 목록"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/proposals/{proposalId}",
+          "summary": "동일안 확인 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-21",
+        "BR-22",
+        "BR-23",
+        "BR-31"
+      ],
+      "tables": [
+        "agreement_revisions",
+        "payment_terms",
+        "proposal_decisions",
+        "proposals",
+        "revision_requirements",
+        "workspaces"
+      ],
+      "preconditions": "프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "현재 합의를 바탕으로 새 전체안을 작성합니다. 추가·감소·동일 금액과 일정·지급 조건을 함께 확인합니다. 양측 동의 후 새 합의를 적용하고 이전 내용은 보존합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-13-AC01",
+          "expected": "같은 기준으로 여러 안이 있어도 하나가 먼저 확정되면 나머지는 최신 기준으로 다시 작성하도록 안내해야 합니다."
+        },
+        {
+          "id": "FR-13-AC02",
+          "expected": "과거 합의를 덮어쓰거나 지급액을 자동 비율 조정하지 않습니다. 거절·철회하면 현재 합의를 유지합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-11",
+        "FR-12"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "현재 V 기반 전체 후보, 새 총액 양수, 최종검수수락 전.",
+        "behavior": "금액 증가/감소/유지·무상 변경·일정/지급조건 변경을 새 전체 스냅샷으로 합의. 현재 V를 잠그고 순차 적용. 거절/철회는 현재 V 유지.",
+        "business_rule_ids": [
+          "BR-21",
+          "BR-22",
+          "BR-23",
+          "BR-31"
+        ],
+        "dependencies": [
+          "FR-11",
+          "FR-12"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-13-AC01",
+            "expected": "동일 금액 기간 변경을 합의하면 새 V 생성. V1 기반 동시안 중 한 건이 V2가 되면 나머지는 STALE."
+          },
+          {
+            "id": "FR-13-AC02",
+            "expected": "이전 V 덮어쓰기·자동 비율 지급액 변경·구 V안 수락을 차단. 최종 검수 수락 후 새 기능은 새 프로젝트로 안내."
+          }
+        ]
+      },
+      "category": "합의·변경",
+      "reader_actor": "프로젝트 참여자",
+      "purpose": "추가 작업 전에 새 범위·금액·일정을 맞춥니다.",
+      "processing_steps": [
+        "현재 합의를 바탕으로 새 전체안을 작성합니다.",
+        "추가·감소·동일 금액과 일정·지급 조건을 함께 확인합니다.",
+        "양측 동의 후 새 합의를 적용하고 이전 내용은 보존합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-14",
+      "title": "보완 진행·상대 확인",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "개인 프리랜서 개발자",
+        "소상공인 의뢰인"
+      ],
+      "screens": [
+        "S-07-LIST",
+        "S-07-DETAIL",
+        "S-08-REVIEW"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/requests/{requestId}/events",
+          "summary": "보완 진행·확인"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/changes-request",
+          "summary": "보완 요청"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-20",
+        "BR-26",
+        "BR-27"
+      ],
+      "tables": [
+        "inspection_results",
+        "inspections",
+        "work_requests"
+      ],
+      "preconditions": "외주 개발자, 의뢰인의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "기존 기준에 대한 문제와 보완 요청을 연결합니다. 개발자가 수정한 내용과 자료를 등록합니다. 의뢰인이 다시 확인하고 완료하거나 추가 보완을 요청합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-14-AC01",
+          "expected": "수정 결과 등록 뒤에는 상대 확인 대기로 남고, 확인 후에 완료되어야 합니다."
+        },
+        {
+          "id": "FR-14-AC02",
+          "expected": "개발자가 수정했다고 표시한 것만으로 검수 합격이 되지 않습니다. 같은 문제는 기존 요청과 연결합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-12"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "기존 기준 보완, 원 V/D/검수 문제 연결.",
+        "behavior": "개발자 수정 중/결과 등록과 상대 확인/재검수를 분리. 동일 문제는 기존 요청과 연결.",
+        "business_rule_ids": [
+          "BR-20",
+          "BR-26",
+          "BR-27"
+        ],
+        "dependencies": [
+          "FR-12"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-14-AC01",
+            "expected": "수정 결과 등록 후 AWAITING_CHECK로 남고 의뢰인 확인/재검수 후 DONE."
+          },
+          {
+            "id": "FR-14-AC02",
+            "expected": "개발자가 수정 완료 표시만 해서 문제 해결/검수 합격으로 처리되지 않음."
+          }
+        ]
+      },
+      "category": "합의·변경",
+      "reader_actor": "개인 프리랜서 개발자, 소상공인 의뢰인",
+      "purpose": "수정 완료와 의뢰인의 확인을 구분합니다.",
+      "processing_steps": [
+        "기존 기준에 대한 문제와 보완 요청을 연결합니다.",
+        "개발자가 수정한 내용과 자료를 등록합니다.",
+        "의뢰인이 다시 확인하고 완료하거나 추가 보완을 요청합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-15",
+      "title": "문서 업로드·공유·다운로드",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "문서 소유자",
+        "허용 참여자"
+      ],
+      "screens": [
+        "S-02-DRAFT",
+        "S-06-EDIT",
+        "S-06-DOCS"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/documents",
+          "summary": "원문 업로드"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/documents/{documentId}/grants/{workspaceId}",
+          "summary": "공유/AI 허용 설정"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/documents/{documentId}/content",
+          "summary": "보호 다운로드"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/documents",
+          "summary": "공유 자료 목록"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/documents",
+          "summary": "개인 문서 업로드"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-32",
+        "BR-34",
+        "BR-39"
+      ],
+      "tables": [
+        "document_grants",
+        "documents",
+        "revision_documents"
+      ],
+      "preconditions": "문서 소유자, 허용된 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "개인 초안이나 공동 공간에 허용된 문서를 올립니다. 공동 열람과 AI 전송 허용을 따로 설정합니다. 자료를 열 때마다 현재 권한을 확인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-15-AC01",
+          "expected": "공유 전에는 소유자만, 공유 후에는 허용된 참여자만 접근하고 원본 정보가 보존되어야 합니다."
+        },
+        {
+          "id": "FR-15-AC02",
+          "expected": "파일 형식·내용·크기를 검사하고 미권한 다운로드는 차단합니다. 저장 위치를 공개하지 않고 외부 링크를 서버가 임의로 가져오지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-03",
+        "FR-08"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "업로드 문서 기본 비공개. 개인 초안 또는 공동공간 scope 검사.",
+        "behavior": "PDF/TXT 형식·내용·크기를 검증하고 원문 해시 저장. 공동 공유와 외부 AI 허용을 독립 기록. 다운로드마다 인가. 첨부 연결에 문서/원문 근거 보존.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-32",
+          "BR-34",
+          "BR-39"
+        ],
+        "dependencies": [
+          "FR-03",
+          "FR-08"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-15-AC01",
+            "expected": "공유 전 소유자만 접근, 공유 후 허용 참여자만 접근. AI 허용 OFF에서도 허용된 공동 열람은 가능."
+          },
+          {
+            "id": "FR-15-AC02",
+            "expected": "미권한 다운로드 404. 경로 조작·허용 외 형식·초안10MiB 초과를 차단. 외부 URL은 http/https만 표시하고 서버 임의 fetch 금지."
+          }
+        ]
+      },
+      "category": "문서·결과물",
+      "reader_actor": "문서 소유자, 허용된 참여자",
+      "purpose": "자료를 필요한 사람에게만 전달합니다.",
+      "processing_steps": [
+        "개인 초안이나 공동 공간에 허용된 문서를 올립니다.",
+        "공동 열람과 AI 전송 허용을 따로 설정합니다.",
+        "자료를 열 때마다 현재 권한을 확인합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-16",
+      "title": "결과물·확인 증빙 제출",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "개인 프리랜서 개발자",
+        "소상공인 의뢰인"
+      ],
+      "screens": [
+        "S-08-DELIVERY"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+          "summary": "최초·수정 납품 초안"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/deliveries/{deliveryId}/content",
+          "summary": "결과물과 항목별 수정·증빙"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/deliveries/{deliveryId}/submit",
+          "summary": "납품 사실 확정"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/deliveries/{deliveryId}/access-confirm",
+          "summary": "접근 확인"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+          "summary": "납품 D 목록"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/deliveries/{deliveryId}",
+          "summary": "납품 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-24",
+        "BR-25",
+        "BR-39"
+      ],
+      "tables": [
+        "deliveries",
+        "delivery_artifacts",
+        "delivery_corrections",
+        "developer_checks"
+      ],
+      "preconditions": "해당 외주 개발자, 의뢰인의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "사이트 주소·릴리스·소스코드·운영 안내·계정 인수 방법을 등록합니다. 계약의 각 확인 항목에 시험 환경·입력·관찰 결과와 캡처·영상·기록 등 증빙을 연결합니다. 제출 사실을 보존하고, 의뢰인의 접근 확인과 검수 요청 가능 여부를 별도로 표시합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-16-AC01",
+          "expected": "결과물·자체 확인·항목별 증빙은 해당 합의 버전과 납품본에 연결되고 이후 보완·재제출 이력이 남아야 합니다. 수정본은 문제 항목 ID별 수정 내용·시험 입력·관찰 결과·증빙과 함께 새 납품 버전으로 제출합니다. 원래 최종 계약 조건·금액·기간은 유지하며 새 증빙을 해당 항목과 납품본에 연결합니다."
+        },
+        {
+          "id": "FR-16-AC02",
+          "expected": "필수 자료가 부족해도 제출 사실은 남길 수 있으나 검수 요청은 조건을 확인해야 합니다. URL이나 증빙만으로 의뢰인의 합격을 저장하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-10",
+        "FR-15"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "해당 개발자, 현재 V 기준 DRAFT.",
+        "behavior": "사이트 주소·릴리스·소스코드·운영 안내·계정 인수 방법을 등록합니다. 계약의 각 확인 항목에 시험 환경·입력·관찰 결과와 캡처·영상·기록 등 증빙을 연결합니다. 제출 사실을 보존하고, 의뢰인의 접근 확인과 검수 요청 가능 여부를 별도로 표시합니다. 수정본은 문제 항목 ID별 수정 내용·시험 입력·관찰 결과·증빙과 함께 새 납품 버전으로 제출합니다. 원래 최종 계약 조건·금액·기간은 유지하며 새 증빙을 해당 항목과 납품본에 연결합니다.",
+        "business_rule_ids": [
+          "BR-24",
+          "BR-25",
+          "BR-39"
+        ],
+        "dependencies": [
+          "FR-10",
+          "FR-15"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-16-AC01",
+            "expected": "필수 자체검사가 부족해도 제출 사실은 기록되고 검수요청 가능 여부/부족 사유는 별도로 반환."
+          },
+          {
+            "id": "FR-16-AC02",
+            "expected": "제출된 D 직접 수정·타 V 기준 혼용을 차단. URL 존재만으로 접근 확인/검수 PASS를 만들지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-16-AC01",
+            "expected": "결과물·자체 확인·항목별 증빙은 해당 합의 버전과 납품본에 연결되고 이후 보완·재제출 이력이 남아야 합니다. 수정본은 문제 항목 ID별 수정 내용·시험 입력·관찰 결과·증빙과 함께 새 납품 버전으로 제출합니다. 원래 최종 계약 조건·금액·기간은 유지하며 새 증빙을 해당 항목과 납품본에 연결합니다."
+          },
+          {
+            "id": "FR-16-AC02",
+            "expected": "필수 자료가 부족해도 제출 사실은 남길 수 있으나 검수 요청은 조건을 확인해야 합니다. URL이나 증빙만으로 의뢰인의 합격을 저장하지 않습니다."
+          }
+        ]
+      },
+      "category": "문서·결과물",
+      "reader_actor": "해당 개인 프리랜서 개발자, 소상공인 의뢰인",
+      "purpose": "개발자가 현재 합의에 맞는 결과물과 항목별 확인 자료를 전달합니다.",
+      "processing_steps": [
+        "사이트 주소·릴리스·소스코드·운영 안내·계정 인수 방법을 등록합니다.",
+        "계약의 각 확인 항목에 시험 환경·입력·관찰 결과와 캡처·영상·기록 등 증빙을 연결합니다.",
+        "제출 사실을 보존하고, 의뢰인의 접근 확인과 검수 요청 가능 여부를 별도로 표시합니다.",
+        "수정본은 문제 항목 ID별 수정 내용·시험 입력·관찰 결과·증빙과 함께 새 납품 버전으로 제출합니다. 원래 최종 계약 조건·금액·기간은 유지하며 새 증빙을 해당 항목과 납품본에 연결합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "",
+      "revision": "v16 · 2026-12-06",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-17",
+      "title": "결과물 확인 요청",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "S-08-DELIVERY"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/deliveries/{deliveryId}/request-review",
+          "summary": "현재 납품본의 검수 요청"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/inspections/{inspectionId}",
+          "summary": "검수 회차·최신 관찰"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-25",
+        "BR-26",
+        "BR-29"
+      ],
+      "tables": [
+        "acceptance_criteria",
+        "deliveries",
+        "delivery_corrections",
+        "developer_checks",
+        "inspections",
+        "workspaces"
+      ],
+      "preconditions": "외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "최신 합의·결과물인지 확인합니다. 필수 자료와 자체 확인 조건을 검사합니다. 조건이 맞으면 해당 결과물의 검수 회차와 기한을 생성합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-17-AC01",
+          "expected": "필수 자체 확인과 자료가 갖춰진 최신 결과물만 검수 요청할 수 있어야 합니다."
+        },
+        {
+          "id": "FR-17-AC02",
+          "expected": "조건이 부족하면 이유를 알리고 제출 사실은 유지합니다. 새 결과물이라고 검수 기한을 자동 초기화하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-16"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "현재 V/D, 필수 자체검사 PASS·필수자료 및 합의된 기한 시작조건 충족.",
+        "behavior": "D 제출 사실과 검수 요청을 구분하고 V/D/기준을 고정한 회차 생성. 합의 시작조건과 달력일을 사용. 새 D로 검수기한 자동 초기화 금지.",
+        "business_rule_ids": [
+          "BR-25",
+          "BR-26",
+          "BR-29"
+        ],
+        "dependencies": [
+          "FR-16"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-17-AC01",
+            "expected": "조건 충족 D만 검수회차를 만들고 최신 V/D와 합의된 기한을 확인 가능."
+          },
+          {
+            "id": "FR-17-AC02",
+            "expected": "자체검사 미통과·필수자료 누락·오래된 V/D는 요청 차단하면서 기존 제출 사실 유지."
+          }
+        ]
+      },
+      "category": "문서·결과물",
+      "reader_actor": "개인 프리랜서 개발자",
+      "purpose": "의뢰인이 확인할 준비가 된 결과물을 검수에 보냅니다.",
+      "processing_steps": [
+        "최신 합의·결과물인지 확인합니다.",
+        "필수 자료와 자체 확인 조건을 검사합니다.",
+        "조건이 맞으면 해당 결과물의 검수 회차와 기한을 생성합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-18",
+      "title": "쉬운 항목별 검수·수정 요청",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인",
+        "개인 프리랜서 개발자 조회"
+      ],
+      "screens": [
+        "S-08-REVIEW",
+        "S-08-HELP"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/requests",
+          "summary": "추가 기능 또는 수정 요청"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/results",
+          "summary": "항목별 직접 검수 결과"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/changes-request",
+          "summary": "보완 요청"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/inspections/{inspectionId}",
+          "summary": "검수 회차·최신 관찰"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-26",
+        "BR-27"
+      ],
+      "tables": [
+        "acceptance_criteria",
+        "delivery_corrections",
+        "inspection_help_items",
+        "inspection_results",
+        "inspections",
+        "work_requests"
+      ],
+      "preconditions": "의뢰인, 조회하는 외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "항목마다 따라 할 순서·시험 준비·예상 결과와 계약 근거를 읽습니다. 개발자 증빙을 펼쳐 보고 확인 전·정상·문제 있음·확인 어려움 중 하나를 선택합니다. 문제에는 재현 내용을 적어 수정 요청하고, 확인 어려움에는 설명·증빙·함께하는 시연을 요청합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-18-AC01",
+          "expected": "네 가지 화면 선택과 개발자 자체 확인을 구분하며, 항목·합의 버전·납품본별 의뢰인의 관찰·증빙·요청 이력이 보존되어야 합니다. 의뢰인은 협의한 조건의 예상 결과와 실제 관찰을 비교해 문제 있음으로 기록하고 수정 요청합니다. 개발자에게 같은 계약 조건과 문제 내용을 보여 주며 수정본이 오면 이전 문제·수정 내용·최종 계약을 비교해 재검수합니다. 새 납품본의 전체 검수 결과는 확인 전으로 초기화하고 이전 이력은 보존합니다."
+        },
+        {
+          "id": "FR-18-AC02",
+          "expected": "개발자·AI·관리자는 의뢰인의 결과를 대신 확정할 수 없습니다. 증빙 열람이나 도움 응답만으로 정상 처리하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-14",
+        "FR-17"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "의뢰인, OPEN 회차의 최신 V/D.",
+        "behavior": "항목마다 따라 할 순서·시험 준비·예상 결과와 계약 근거를 읽습니다. 개발자 증빙을 펼쳐 보고 확인 전·정상·문제 있음·확인 어려움 중 하나를 선택합니다. 문제에는 재현 내용을 적어 수정 요청하고, 확인 어려움에는 설명·증빙·함께하는 시연을 요청합니다. 의뢰인은 협의한 조건의 예상 결과와 실제 관찰을 비교해 문제 있음으로 기록하고 수정 요청합니다. 개발자에게 같은 계약 조건과 문제 내용을 보여 주며 수정본이 오면 이전 문제·수정 내용·최종 계약을 비교해 재검수합니다. 새 납품본의 전체 검수 결과는 확인 전으로 초기화하고 이전 이력은 보존합니다.",
+        "business_rule_ids": [
+          "BR-26",
+          "BR-27"
+        ],
+        "dependencies": [
+          "FR-14",
+          "FR-17"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-18-AC01",
+            "expected": "문제→보완→새 D→재검수 과정의 과거 관찰이 보존되고 새 회차는 필수 항목을 다시 확인."
+          },
+          {
+            "id": "FR-18-AC02",
+            "expected": "개발자/AI/관리자의 검사 결과 대리 확정 및 구 V/D 컨텍스트 쓰기는 차단. 기술 보고값을 독립검증으로 바꾸지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-18-AC01",
+            "expected": "네 가지 화면 선택과 개발자 자체 확인을 구분하며, 항목·합의 버전·납품본별 의뢰인의 관찰·증빙·요청 이력이 보존되어야 합니다. 의뢰인은 협의한 조건의 예상 결과와 실제 관찰을 비교해 문제 있음으로 기록하고 수정 요청합니다. 개발자에게 같은 계약 조건과 문제 내용을 보여 주며 수정본이 오면 이전 문제·수정 내용·최종 계약을 비교해 재검수합니다. 새 납품본의 전체 검수 결과는 확인 전으로 초기화하고 이전 이력은 보존합니다."
+          },
+          {
+            "id": "FR-18-AC02",
+            "expected": "개발자·AI·관리자는 의뢰인의 결과를 대신 확정할 수 없습니다. 증빙 열람이나 도움 응답만으로 정상 처리하지 않습니다."
+          }
+        ]
+      },
+      "category": "검수·완료",
+      "reader_actor": "소상공인 의뢰인, 조회하는 개인 프리랜서 개발자",
+      "purpose": "개발 지식이 없는 의뢰인도 안내를 따라 결과를 확인합니다.",
+      "processing_steps": [
+        "항목마다 따라 할 순서·시험 준비·예상 결과와 계약 근거를 읽습니다.",
+        "개발자 증빙을 펼쳐 보고 확인 전·정상·문제 있음·확인 어려움 중 하나를 선택합니다.",
+        "문제에는 재현 내용을 적어 수정 요청하고, 확인 어려움에는 설명·증빙·함께하는 시연을 요청합니다.",
+        "의뢰인은 협의한 조건의 예상 결과와 실제 관찰을 비교해 문제 있음으로 기록하고 수정 요청합니다. 개발자에게 같은 계약 조건과 문제 내용을 보여 주며 수정본이 오면 이전 문제·수정 내용·최종 계약을 비교해 재검수합니다. 새 납품본의 전체 검수 결과는 확인 전으로 초기화하고 이전 이력은 보존합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "",
+      "revision": "v16 · 2026-12-06",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-19",
+      "title": "의뢰인의 검수 완료",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인"
+      ],
+      "screens": [
+        "S-08-REVIEW",
+        "S-09-SETTLEMENT"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/accept",
+          "summary": "최종 직접 검수 완료"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-27",
+        "BR-28",
+        "BR-29"
+      ],
+      "tables": [
+        "inspection_results",
+        "inspections",
+        "work_requests",
+        "workspaces"
+      ],
+      "preconditions": "의뢰인의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "최신 합의·납품본의 필수 확인 항목과 자료 인수 상태를 점검합니다. 확인 전·문제 있음·확인 어려움과 미해결 요청이 남아 있는지 검사합니다. 조건이 모두 맞으면 의뢰인이 명시적으로 검수 완료를 선택하고 정산 확인으로 이동합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-19-AC01",
+          "expected": "모든 필수 항목이 정상이고 자료 인수와 남은 문제 조건이 충족된 현재 납품본만 완료할 수 있어야 합니다."
+        },
+        {
+          "id": "FR-19-AC02",
+          "expected": "확인 어려움·미확인·문제가 남거나 필수 항목이 없으면 완료를 막습니다. 검수 완료만으로 지급·정산 완료를 만들지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-18"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "최신 V/D, 필수 기준 존재·전부 PASS·자료충족·필수 문제 해결.",
+        "behavior": "조건 재검사 후 의뢰인의 명시 결정으로 REVIEW_ACCEPTED. 개발자 자체검사·검사 비율·기한 경과와 구분.",
+        "business_rule_ids": [
+          "BR-27",
+          "BR-28",
+          "BR-29"
+        ],
+        "dependencies": [
+          "FR-18"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-19-AC01",
+            "expected": "필수 항목을 실제 검사한 최신 회차만 최종 수락 가능."
+          },
+          {
+            "id": "FR-19-AC02",
+            "expected": "필수 항목0개·필수 문제 미해결·기한 무응답·과거 D·개발자/AI 대리 수락은 모두 거부."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-19-AC01",
+            "expected": "모든 필수 항목이 정상이고 자료 인수와 남은 문제 조건이 충족된 현재 납품본만 완료할 수 있어야 합니다."
+          },
+          {
+            "id": "FR-19-AC02",
+            "expected": "확인 어려움·미확인·문제가 남거나 필수 항목이 없으면 완료를 막습니다. 검수 완료만으로 지급·정산 완료를 만들지 않습니다."
+          }
+        ]
+      },
+      "category": "검수·완료",
+      "reader_actor": "소상공인 의뢰인",
+      "purpose": "모든 필수 항목과 인수 자료를 확인한 뒤 현재 납품본을 수락합니다.",
+      "processing_steps": [
+        "최신 합의·납품본의 필수 확인 항목과 자료 인수 상태를 점검합니다.",
+        "확인 전·문제 있음·확인 어려움과 미해결 요청이 남아 있는지 검사합니다.",
+        "조건이 모두 맞으면 의뢰인이 명시적으로 검수 완료를 선택하고 정산 확인으로 이동합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-20",
+      "title": "검수·정산 확인 후 프로젝트 종료",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-09-CLOSE",
+        "S-09-SETTLEMENT"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/proposals",
+          "summary": "최초·변경·종료안 저장"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/submit",
+          "summary": "전체 제안 명시 제출"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/reject",
+          "summary": "제안 reject"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/proposals/{proposalId}/withdraw",
+          "summary": "제안 withdraw"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/proposals/{proposalId}",
+          "summary": "동일안 확인 상세"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/complete",
+          "summary": "프로젝트 완료 확정"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/completion",
+          "summary": "읽기 전용 완료 기록"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-30",
+        "BR-31"
+      ],
+      "tables": [
+        "completion_snapshots",
+        "payment_receipt_events",
+        "payment_records",
+        "proposal_decisions",
+        "proposals",
+        "settlements",
+        "work_requests",
+        "workspaces"
+      ],
+      "preconditions": "프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "정상 종료에서는 최종 검수와 합의된 정산 확인 조건을 점검합니다. 중도 종료에서는 남은 쟁점·미지급 내역과 처리 합의를 구분해 기록합니다. 양측의 명시 확인과 최신 상태를 검사한 뒤 계약·변경·납품·검수·정산 이력을 함께 보관합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-20-AC01",
+          "expected": "전액 수령 확인·잔액 0원·미처리 요청 없음이면 종료합니다. 완료 요약은 실제 계약·납품·검수·지급 기록과 같아야 하며 수정이 없으면 수정 이력을 만들지 않습니다."
+        },
+        {
+          "id": "FR-20-AC02",
+          "expected": "새 문제·합의 변경·미확인 지급이 있으면 이전 종료안을 적용하지 않습니다. 시연의 마지막 수령 확인은 이미 끝난 검수·금액 조건과 함께 종료하는 요약 장면입니다."
+        }
+      ],
+      "dependencies": [
+        "FR-19",
+        "FR-13",
+        "FR-35"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "정상은 최종 검수 후, 중도는 미해결 사항을 포함.",
+        "behavior": "최종 검수와 정산 완료 조건을 확인합니다. 완료 화면에 합의 금액·수령 확인액·잔액을 표시합니다. 최종 계약·협의 조건과 납품본별 수정·재검수 이력을 연결합니다. 지급·수령·과거 재확인 기록과 원문을 읽기 전용으로 조회합니다.",
+        "business_rule_ids": [
+          "BR-30",
+          "BR-31"
+        ],
+        "dependencies": [
+          "FR-19",
+          "FR-13",
+          "FR-35"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-20-AC01",
+            "expected": "정상 종료는 REVIEW_ACCEPTED에서 양측 동의 후 CLOSED_NORMAL. 중도 종료는 남은 쟁점을 기록하고 CLOSED_EARLY."
+          },
+          {
+            "id": "FR-20-AC02",
+            "expected": "검수 합격만으로 자동 종료 금지. 종료안 제출 후 새 문제/기준 변경 시 구 종료안은 반영하지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-20-AC01",
+            "expected": "전액 수령 확인·잔액 0원·미처리 요청 없음이면 종료합니다. 완료 요약은 실제 계약·납품·검수·지급 기록과 같아야 하며 수정이 없으면 수정 이력을 만들지 않습니다."
+          },
+          {
+            "id": "FR-20-AC02",
+            "expected": "새 문제·합의 변경·미확인 지급이 있으면 이전 종료안을 적용하지 않습니다. 시연의 마지막 수령 확인은 이미 끝난 검수·금액 조건과 함께 종료하는 요약 장면입니다."
+          }
+        ]
+      },
+      "category": "검수·완료",
+      "reader_actor": "프로젝트 참여자",
+      "purpose": "완료 내용과 남은 문제를 함께 정리하고 최종 기록을 보관합니다.",
+      "processing_steps": [
+        "최종 검수와 정산 완료 조건을 확인합니다.",
+        "완료 화면에 합의 금액·수령 확인액·잔액을 표시합니다.",
+        "최종 계약·협의 조건과 납품본별 수정·재검수 이력을 연결합니다.",
+        "지급·수령·과거 재확인 기록과 원문을 읽기 전용으로 조회합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "",
+      "revision": "v19 · 2026-12-07",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-21",
+      "title": "내 프로젝트·할 일 조회",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "회원"
+      ],
+      "screens": [
+        "S-06-HOME",
+        "S-10-HOME"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/tasks",
+          "summary": "내 할 일/상대 대기"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/workspaces",
+          "summary": "공동 공간 목록"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-37"
+      ],
+      "tables": [
+        "deliveries",
+        "inspections",
+        "proposals",
+        "work_requests",
+        "workspaces"
+      ],
+      "preconditions": "회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "본인의 프로젝트를 모아 봅니다. 진행 기록에서 내 행동·상대 대기·기한 경과를 계산합니다. 처리 후 목록을 갱신합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-21-AC01",
+          "expected": "선정 응답·합의 동의·검수 대기가 실제 담당자에게 구분되어 보여야 합니다."
+        },
+        {
+          "id": "FR-21-AC02",
+          "expected": "읽음·개인 보관 때문에 공동 업무가 완료되지 않아야 하고 다른 회원의 일이 노출되지 않아야 합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-07",
+        "FR-10",
+        "FR-17"
+      ],
+      "verification_status": "현재 업무 상태·본인 권한·역할별 행동·상대 대기·페이지·개인 보관 독립 검증",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "본인 scope.",
+        "behavior": "원본 업무 상태에서 할 일/상대대기/기한경과를 계산. 개인 알림 읽음·보관과 분리.",
+        "business_rule_ids": [
+          "BR-37"
+        ],
+        "dependencies": [
+          "FR-07",
+          "FR-10",
+          "FR-17"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-21-AC01",
+            "expected": "선정 응답·제안 동의·검수 대기가 담당자별로 구분되고 실제 처리 후 목록 갱신."
+          },
+          {
+            "id": "FR-21-AC02",
+            "expected": "알림을 읽었다고 공동 업무가 완료되지 않으며 다른 회원의 업무를 노출하지 않음."
+          }
+        ]
+      },
+      "category": "검수·완료",
+      "reader_actor": "회원",
+      "purpose": "지금 할 일과 상대 응답을 기다리는 일을 찾습니다.",
+      "processing_steps": [
+        "본인의 프로젝트를 모아 봅니다.",
+        "진행 기록에서 내 행동·상대 대기·기한 경과를 계산합니다.",
+        "처리 후 목록을 갱신합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "implementation_status": "IMPLEMENTED_DASHBOARD_14"
+    },
+    {
+      "id": "FR-22",
+      "title": "추가 요청과 기존 합의 AI 비교",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M2",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-07-DETAIL",
+        "S-07-CHANGE"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "summary": "AI 작업 상태·유효 결과 조회"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/requests/{requestId}/analysis",
+          "summary": "AI 계약·요청 비교"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-19",
+        "BR-35",
+        "BR-36"
+      ],
+      "tables": [
+        "ai_runs",
+        "document_chunks",
+        "request_targets",
+        "work_requests"
+      ],
+      "preconditions": "프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "허용된 현재 합의·요청·근거만 AI에 보냅니다. 분류 후보·관련 기능·근거·확인 질문을 보여줍니다. 사람이 확인해 요청 유형과 변경 합의를 정합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-22-AC01",
+          "expected": "실제 AI 연동 결과의 형식·근거·최신 기준을 검증하고 제안으로 표시해야 합니다."
+        },
+        {
+          "id": "FR-22-AC02",
+          "expected": "근거 부족·실패·오래된 기준은 보류 또는 오류로 구분합니다. AI가 가격·귀책·승인·DB 상태를 자동 확정하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-12",
+        "FR-15",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "사용자 인가·동의·현재 V·공유/AI 허용 입력. 공통규약은 신수빈 확인 전 작업 기준.",
+        "behavior": "현재 계약의 실제 기능·조건과 추가 요청을 비교합니다. 입력과 연결되는 근거·차이·확인 질문을 제시합니다. 준비된 시연 응답 범위를 벗어나면 판단 보류와 개발자 직접 협의로 연결합니다.",
+        "business_rule_ids": [
+          "BR-19",
+          "BR-35",
+          "BR-36"
+        ],
+        "dependencies": [
+          "FR-12",
+          "FR-15",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-22-AC01",
+            "expected": "신수빈 실제 서비스와 연동하여 유효 결과는 제안으로 표시. 실패/보류/구 V 결과는 현행 합의에 자동 반영하지 않음."
+          },
+          {
+            "id": "FR-22-AC02",
+            "expected": "미허용 문서·없는 REQ/구절·다른 공간·지문 불일치 응답은 차단/보류. 모델 미설정 시 성공 결과를 위조하지 않음."
+          }
+        ]
+      },
+      "category": "AI 도움",
+      "reader_actor": "프로젝트 참여자",
+      "purpose": "새 요청을 협의할 때 근거와 확인 질문을 얻습니다.",
+      "processing_steps": [
+        "현재 계약의 실제 기능·조건과 추가 요청을 비교합니다.",
+        "입력과 연결되는 근거·차이·확인 질문을 제시합니다.",
+        "준비된 시연 응답 범위를 벗어나면 판단 보류와 개발자 직접 협의로 연결합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "revision": "v19 · 2026-12-07",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-23",
+      "title": "내 정보·비밀번호 변경",
+      "type": "FUNCTIONAL",
+      "team_priority": "P1",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "회원"
+      ],
+      "screens": [
+        "C-03",
+        "S-03-PROFILE"
+      ],
+      "api_refs": [
+        {
+          "method": "PATCH",
+          "path": "/api/v1/members/me",
+          "summary": "닉네임 등 변경"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-02"
+      ],
+      "tables": [
+        "members"
+      ],
+      "preconditions": "회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "현재 정보를 확인합니다. 닉네임이나 비밀번호 변경 값을 검사합니다. 비밀번호를 바꾸면 기존 접속을 무효화하고 다시 로그인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-23-AC01",
+          "expected": "새 비밀번호로 로그인할 수 있고 기존 세션이 종료되어야 합니다."
+        },
+        {
+          "id": "FR-23-AC02",
+          "expected": "본인 외 수정, 잘못된 현재 비밀번호, 오래된 수정 요청은 반영하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "후속",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "본인·현재 비밀번호 확인·rowVersion 검사.",
+        "behavior": "닉네임 수정 및 비밀번호 변경. 비밀번호 변경 시 auth_version 증가 및 재로그인.",
+        "business_rule_ids": [
+          "BR-02"
+        ],
+        "dependencies": [
+          "FR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-23-AC01",
+            "expected": "변경 후 기존 세션이 무효화되고 새 비밀번호로 로그인 가능."
+          },
+          {
+            "id": "FR-23-AC02",
+            "expected": "다른 회원 수정/틀린 현재 비밀번호/오래된 rowVersion은 변경되지 않음."
+          }
+        ]
+      },
+      "category": "회원·프로필",
+      "reader_actor": "회원",
+      "purpose": "자신의 계정 정보를 바꿉니다.",
+      "processing_steps": [
+        "현재 정보를 확인합니다.",
+        "닉네임이나 비밀번호 변경 값을 검사합니다.",
+        "비밀번호를 바꾸면 기존 접속을 무효화하고 다시 로그인합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-24",
+      "title": "지원 문의·답변",
+      "type": "FUNCTIONAL",
+      "team_priority": "P1",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "지원자",
+        "해당 소상공인 의뢰인"
+      ],
+      "screens": [
+        "S-04-APPLICATION"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/messages",
+          "summary": "문의/답변"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/applications/{applicationId}/messages",
+          "summary": "지원 문의 이력"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-07",
+        "BR-32"
+      ],
+      "tables": [
+        "applications",
+        "messages"
+      ],
+      "preconditions": "지원자, 해당 의뢰인의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "해당 지원의 문의를 작성합니다. 상대가 답변합니다. 지원별 문의 이력을 조회합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-24-AC01",
+          "expected": "지원자와 공고주만 같은 문의·답변을 볼 수 있어야 합니다."
+        },
+        {
+          "id": "FR-24-AC02",
+          "expected": "다른 지원자나 관리자에게 사적인 문의와 견적을 보여주지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-06"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "후속",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "해당 지원 관계.",
+        "behavior": "지원별 비공개 문의/답변과 이력 제공.",
+        "business_rule_ids": [
+          "BR-07",
+          "BR-32"
+        ],
+        "dependencies": [
+          "FR-06"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-24-AC01",
+            "expected": "지원자와 해당 공고주만 같은 문의 이력을 확인."
+          },
+          {
+            "id": "FR-24-AC02",
+            "expected": "다른 지원자·관리자에게 사적 문의/견적 노출 금지."
+          }
+        ]
+      },
+      "category": "지원·선정",
+      "reader_actor": "지원자, 해당 소상공인 의뢰인",
+      "purpose": "제안에서 불분명한 내용을 서로 확인합니다.",
+      "processing_steps": [
+        "해당 지원의 문의를 작성합니다.",
+        "상대가 답변합니다.",
+        "지원별 문의 이력을 조회합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-25",
+      "title": "알고 있는 상대 직접 초대",
+      "type": "FUNCTIONAL",
+      "team_priority": "P1",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "초안 작성자",
+        "지정 상대"
+      ],
+      "screens": [
+        "S-05-INVITE",
+        "S-10-HOME"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/decline",
+          "summary": "지원 요청/직접 초대 거절"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/cancel",
+          "summary": "요청 취소"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/direct-invitations",
+          "summary": "직접 상대 초대"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/accept",
+          "summary": "직접 초대 수락"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/invitations",
+          "summary": "받고 보낸 초대/지원 요청"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/invitations/{invitationId}",
+          "summary": "초대 응답 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-12",
+        "BR-13",
+        "BR-14"
+      ],
+      "tables": [
+        "invitations",
+        "project_drafts",
+        "workspace_members",
+        "workspaces"
+      ],
+      "preconditions": "초안 작성자, 지정 상대의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "의뢰인 또는 개발자가 아는 상대를 지정해 초대합니다. 상대는 초대의 역할·내용을 확인하고 수락하거나 거절합니다. 수락한 뒤 공동 공간에서 작업 조건을 합의합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-25-AC01",
+          "expected": "직접 초대 경로는 공개 공고 지원·AI 추천 경로와 독립적으로 유지되며 상대 수락 후 공동 공간이 한 번 생성되어야 합니다."
+        },
+        {
+          "id": "FR-25-AC02",
+          "expected": "초대 발송·수락만으로 최초 계약을 확정하지 않습니다. 상대 수락 전 비공개 계약 내용을 노출하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-03",
+        "FR-08"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "후속",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "반대 역할·정확한 닉네임으로 대상 고정, 자기 초대/공개모집 충돌 차단.",
+        "behavior": "공개 모집 없이 지정 상대의 명시 수락으로 공동공간 진입. 미수락은 제목·초대자·역할만 제공하고 기존 계약 기준 등록 여부 구분.",
+        "business_rule_ids": [
+          "BR-12",
+          "BR-13",
+          "BR-14"
+        ],
+        "dependencies": [
+          "FR-03",
+          "FR-08"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-25-AC01",
+            "expected": "수락은 공간을 한 번 생성하고 이후 V1 절차를 그대로 이용. 닉네임 변경에도 recipient_id 유지."
+          },
+          {
+            "id": "FR-25-AC02",
+            "expected": "거절/취소/만료·대상 불일치 수락 차단. 수락 전 문서·금액 노출 금지."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-25-AC01",
+            "expected": "직접 초대 경로는 공개 공고 지원·AI 추천 경로와 독립적으로 유지되며 상대 수락 후 공동 공간이 한 번 생성되어야 합니다."
+          },
+          {
+            "id": "FR-25-AC02",
+            "expected": "초대 발송·수락만으로 최초 계약을 확정하지 않습니다. 상대 수락 전 비공개 계약 내용을 노출하지 않습니다."
+          }
+        ]
+      },
+      "category": "지원·선정",
+      "reader_actor": "초안 작성자, 지정 상대",
+      "purpose": "공개 모집 없이 알고 있는 상대와 계약 협의를 시작합니다.",
+      "processing_steps": [
+        "의뢰인 또는 개발자가 아는 상대를 지정해 초대합니다.",
+        "상대는 초대의 역할·내용을 확인하고 수락하거나 거절합니다.",
+        "수락한 뒤 공동 공간에서 작업 조건을 합의합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "시연에서는 AI 추천 후 지원 요청을 사용하며 전체 설계의 직접 지원·직접 초대도 유지합니다.",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "implementation_status": "IMPLEMENTED_NEW_AGREEMENT_DIRECT_12",
+      "implementation_note": "의뢰 초안에서 정확한 개발자 로그인 ID로 초대, 기본48시간, 수락 시 계약 협의 공간 생성. 초대 원문 고정·최신 초안 검사·양측 같은 계약본 동의. 기존 공고 지원 경로 유지."
+    },
+    {
+      "id": "FR-26",
+      "title": "문서에서 조건 추출",
+      "type": "FUNCTIONAL",
+      "team_priority": "P1",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "문서 소유자",
+        "허용 참여자"
+      ],
+      "screens": [
+        "S-06-DOCS",
+        "S-06-EXTRACT"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/documents/{documentId}/extractions",
+          "summary": "원문 구조화 분석"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-34",
+        "BR-35",
+        "BR-36"
+      ],
+      "tables": [
+        "ai_runs",
+        "document_chunks",
+        "documents"
+      ],
+      "preconditions": "문서 소유자, 허용 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "허용한 문서를 AI 분석 입력으로 준비합니다. 필드별 후보 값과 원문 위치를 보여줍니다. 사람이 누락·충돌을 확인해 후보를 편집합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-26-AC01",
+          "expected": "표시된 값이 원문으로 역추적되고 서로 다른 값은 함께 보존되어야 합니다."
+        },
+        {
+          "id": "FR-26-AC02",
+          "expected": "없는 값은 채우지 않고 미정·질문으로 남깁니다. 추출 결과만으로 합의나 법적 효력을 확정하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-15",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "후속",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "PDF/TXT 원문 추출 준비·전송 동의·허용 scope.",
+        "behavior": "금액·일정·포함/제외·검수 조건 후보를 근거 위치와 반환. 누락/충돌은 미정·질문으로 유지하고 사람이 확인 후 후보를 편집.",
+        "business_rule_ids": [
+          "BR-34",
+          "BR-35",
+          "BR-36"
+        ],
+        "dependencies": [
+          "FR-15",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-26-AC01",
+            "expected": "추출 필드가 실제 원문 구절로 역추적되고 충돌 값 두 개가 모두 보존."
+          },
+          {
+            "id": "FR-26-AC02",
+            "expected": "추출 결과만으로 V/법률 효력 확정·미기재 값 채우기·원문 외 지시 실행 금지."
+          }
+        ]
+      },
+      "category": "AI 도움",
+      "reader_actor": "문서 소유자, 허용 참여자",
+      "purpose": "문서의 금액·일정·범위를 초안 작성에 활용합니다.",
+      "processing_steps": [
+        "허용한 문서를 AI 분석 입력으로 준비합니다.",
+        "필드별 후보 값과 원문 위치를 보여줍니다.",
+        "사람이 누락·충돌을 확인해 후보를 편집합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-27",
+      "title": "공고 작성 AI 상담·조건 정리",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "초안 소유자"
+      ],
+      "screens": [
+        "S-02-DRAFT",
+        "S-02-CONSULT"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultations",
+          "summary": "입력별 AI 상담"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "summary": "AI 작업 상태·유효 결과 조회"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultation-answers",
+          "summary": "상담 추가 질문 답변 저장"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/drafts/{draftId}/consultation-results/apply",
+          "summary": "상담 결과 명시적 초안 반영"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-35"
+      ],
+      "tables": [
+        "ai_request_snapshots",
+        "ai_runs",
+        "consultation_turns",
+        "posting_items",
+        "project_drafts"
+      ],
+      "preconditions": "초안 소유자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "허용한 최소 초안 내용을 보냅니다. 확인 질문·누락 항목·작성 제안을 받습니다. 작성자가 내용을 편집하고 공개 여부를 확인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-27-AC01",
+          "expected": "서로 다른 설명으로 기능 목록과 질문이 달라져야 합니다. 메뉴만·예약만·메뉴와 예약 의뢰를 구분하며, 알려 준 값은 재질문하지 않습니다. 제외 의도와 근거를 확인하고 실제 공고 초안으로 이어집니다."
+        },
+        {
+          "id": "FR-27-AC02",
+          "expected": "알 수 없는 의도·서로 충돌하는 조건은 확인 질문 또는 직접 작성으로 연결합니다. 제외한 기능·이전 분석 답변을 다시 넣거나 미정 값을 확정하지 않습니다. 시연의 규칙 기반 예시 응답과 실제 모델 연동을 구분합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-03",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "개인 초안·최소입력 전송 동의.",
+        "behavior": "의뢰인이 원하는 사이트를 자연어로 설명합니다. 요청한 기능·제외한 기능·이미 알려 준 조건을 구분합니다. 설명의 의도에 따라 기능 초안을 구성하고, 해당 기능에 필요하지만 아직 없는 조건만 질문합니다. 메뉴만 필요하면 예약 기능과 예약 질문을 제외합니다. 이미 적은 시간·인원·인증·승인 조건은 확인된 조건으로 표시합니다. 모르는 답은 협의로 유지합니다. 설명을 바꾸어 다시 분석하면 이전 기능과 답변을 새 분석으로 교체합니다. 의뢰인이 확인한 초안만 편집 가능한 공고로 반영합니다.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-35"
+        ],
+        "dependencies": [
+          "FR-03",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-27-AC01",
+            "expected": "상담 실패해도 수동 초안 작성/공고 게시가 가능."
+          },
+          {
+            "id": "FR-27-AC02",
+            "expected": "개인 상담이 공동공간/공개 공고에 자동 노출되지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-27-AC01",
+            "expected": "서로 다른 설명으로 기능 목록과 질문이 달라져야 합니다. 메뉴만·예약만·메뉴와 예약 의뢰를 구분하며, 알려 준 값은 재질문하지 않습니다. 제외 의도와 근거를 확인하고 실제 공고 초안으로 이어집니다."
+          },
+          {
+            "id": "FR-27-AC02",
+            "expected": "알 수 없는 의도·서로 충돌하는 조건은 확인 질문 또는 직접 작성으로 연결합니다. 제외한 기능·이전 분석 답변을 다시 넣거나 미정 값을 확정하지 않습니다. 시연의 규칙 기반 예시 응답과 실제 모델 연동을 구분합니다."
+          }
+        ]
+      },
+      "category": "AI 도움",
+      "reader_actor": "초안 소유자",
+      "purpose": "필요한 기능을 빠뜨리지 않도록 질문과 초안 도움을 받습니다.",
+      "processing_steps": [
+        "의뢰인이 원하는 사이트를 자연어로 설명합니다. 요청한 기능·제외한 기능·이미 알려 준 조건을 구분합니다.",
+        "설명의 의도에 따라 기능 초안을 구성하고, 해당 기능에 필요하지만 아직 없는 조건만 질문합니다. 메뉴만 필요하면 예약 기능과 예약 질문을 제외합니다.",
+        "이미 적은 시간·인원·인증·승인 조건은 확인된 조건으로 표시합니다. 모르는 답은 협의로 유지합니다.",
+        "설명을 바꾸어 다시 분석하면 이전 기능과 답변을 새 분석으로 교체합니다. 의뢰인이 확인한 초안만 편집 가능한 공고로 반영합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "이번 핵심 구현 범위. 화면 시연은 예시 응답, 운영 기능은 신수빈 AI 서비스와 실제 연동 후 검증.",
+      "demo_scope_note": "시연에서 입력·예시 응답·사람 확인까지 재현합니다.",
+      "revision": "v12 · 2026-12-05",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-28",
+      "title": "AI 개발자 추천·지원 요청",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인",
+        "개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "S-03-RECOMMEND",
+        "S-04-COMPARE",
+        "S-05-INVITE"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/recommendations",
+          "summary": "AI 추천"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "summary": "AI 작업 상태·유효 결과 조회"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/postings/{postingId}/support-invitations",
+          "summary": "48시간 기본 지원 요청"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/decline",
+          "summary": "지원 요청/직접 초대 거절"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/invitations/{invitationId}/cancel",
+          "summary": "요청 취소"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/members/me/invitations",
+          "summary": "받고 보낸 초대/지원 요청"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/invitations/{invitationId}",
+          "summary": "초대 응답 상세"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-profiles/{memberId}",
+          "summary": "공개 프로필·경험"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-03",
+        "BR-09",
+        "BR-10"
+      ],
+      "tables": [
+        "ai_request_snapshots",
+        "ai_runs",
+        "developer_experiences",
+        "developer_profiles",
+        "invitations",
+        "recommendation_candidates",
+        "request_quotas"
+      ],
+      "preconditions": "의뢰인, 외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "공고 조건과 공개·추천 참여·작업 가능 설정을 만족하는 프로필을 비교합니다. 후보의 경험·기술·포트폴리오 근거와 추가 확인할 조건을 보여줍니다. 의뢰인이 지원 요청을 보내면 개발자가 공고를 검토한 뒤 별도로 지원서를 제출합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-28-AC01",
+          "expected": "기본 48시간·조정한 기한이 양측 화면에 동일하게 표시되어야 합니다. 실제 제출된 제안만 받은 제안 목록에 표시합니다. 현재 공고 기능과 공개 프로필의 실제 작업 경험을 연결해 추천 근거·출처와 경험 확인이 필요한 기능을 나눕니다. 상담에서 제외한 기능을 추천 조건으로 다시 넣지 않습니다. 세부 조건·비용·일정의 수행 가능 여부는 제안서로 확인합니다."
+        },
+        {
+          "id": "FR-28-AC02",
+          "expected": "마감 시각 이상에서는 해당 요청을 통한 제출을 차단하며 자동 승낙·계약 확정을 하지 않습니다. 기한 내 이미 제출된 요청은 만료시키지 않습니다. 본인·미허용 프로필·기존 지원자·동일 상대 중복 대기 요청을 검사합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-02",
+        "FR-04",
+        "FR-06",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표 시연은 이 추천·지원 요청 경로를 사용합니다. 직접 지원과 직접 초대도 전체 설계에 유지합니다.",
+      "technical_details": {
+        "preconditions": "추천 opt-in·계정/공고 상태·자격·현재 P 재검사.",
+        "behavior": "AI 추천 후보의 경험·기술·근거를 보고 지원을 요청할 개발자를 고릅니다. 지원 요청 기본 기한은 48시간이며 의뢰인이 발송 전에 시간 단위로 조정합니다. 발송 시각·마감 시각을 저장합니다. 발송 후 응답 대기로 표시하며 개발자가 기한 안에 별도로 제안서를 제출합니다. 제출 없이 마감 시각에 도달하면 만료 처리합니다. 만료 후 다른 후보를 찾거나 새 요청을 보낼 수 있습니다. 현재 공고 기능과 공개 프로필의 실제 작업 경험을 연결해 추천 근거·출처와 경험 확인이 필요한 기능을 나눕니다. 상담에서 제외한 기능을 추천 조건으로 다시 넣지 않습니다. 세부 조건·비용·일정의 수행 가능 여부는 제안서로 확인합니다.",
+        "business_rule_ids": [
+          "BR-03",
+          "BR-09",
+          "BR-10"
+        ],
+        "dependencies": [
+          "FR-02",
+          "FR-04",
+          "FR-06",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-28-AC01",
+            "expected": "추천0명이어도 직접 지원 가능. 요청 발송만으로 지원서나 선정이 생성되지 않음."
+          },
+          {
+            "id": "FR-28-AC02",
+            "expected": "본인·이미 지원자·미허용 프로필 후보 제외. 한도/마감 초과 차단, 점수를 실력/성공 확률로 표시하지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-28-AC01",
+            "expected": "기본 48시간·조정한 기한이 양측 화면에 동일하게 표시되어야 합니다. 실제 제출된 제안만 받은 제안 목록에 표시합니다. 현재 공고 기능과 공개 프로필의 실제 작업 경험을 연결해 추천 근거·출처와 경험 확인이 필요한 기능을 나눕니다. 상담에서 제외한 기능을 추천 조건으로 다시 넣지 않습니다. 세부 조건·비용·일정의 수행 가능 여부는 제안서로 확인합니다."
+          },
+          {
+            "id": "FR-28-AC02",
+            "expected": "마감 시각 이상에서는 해당 요청을 통한 제출을 차단하며 자동 승낙·계약 확정을 하지 않습니다. 기한 내 이미 제출된 요청은 만료시키지 않습니다. 본인·미허용 프로필·기존 지원자·동일 상대 중복 대기 요청을 검사합니다."
+          }
+        ]
+      },
+      "category": "AI 도움",
+      "reader_actor": "소상공인 의뢰인, 개인 프리랜서 개발자",
+      "purpose": "의뢰인이 관련 경험이 있는 프리랜서에게 지원을 요청합니다.",
+      "processing_steps": [
+        "AI 추천 후보의 경험·기술·근거를 보고 지원을 요청할 개발자를 고릅니다.",
+        "지원 요청 기본 기한은 48시간이며 의뢰인이 발송 전에 시간 단위로 조정합니다. 발송 시각·마감 시각을 저장합니다.",
+        "발송 후 응답 대기로 표시하며 개발자가 기한 안에 별도로 제안서를 제출합니다.",
+        "제출 없이 마감 시각에 도달하면 만료 처리합니다. 만료 후 다른 후보를 찾거나 새 요청을 보낼 수 있습니다.",
+        "현재 공고 기능과 공개 프로필의 실제 작업 경험을 연결해 추천 근거·출처와 경험 확인이 필요한 기능을 나눕니다. 상담에서 제외한 기능을 추천 조건으로 다시 넣지 않습니다. 세부 조건·비용·일정의 수행 가능 여부는 제안서로 확인합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표 시연은 이 추천·지원 요청 경로를 사용합니다. 직접 지원과 직접 초대도 전체 설계에 유지합니다.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "기본 48시간·기한 조정·대기·실제 제출·만료를 재현합니다. 기한 이동은 시연 도구에서만 실행합니다.",
+      "revision": "v19 · 2026-12-07",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-29",
+      "title": "AI 제안서 누락·차이 분석",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동 참여자"
+      ],
+      "screens": [
+        "S-04-COMPARE",
+        "S-06-EXTRACT"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "summary": "AI 작업 상태·유효 결과 조회"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/analyses",
+          "summary": "공고·지원·계약 교차 분석"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/analyses",
+          "summary": "AI 제안서 누락 분석"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/applications/{applicationId}/clarifications",
+          "summary": "계약 전 조건 질문"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-35",
+        "BR-36"
+      ],
+      "tables": [
+        "agreement_revisions",
+        "ai_request_snapshots",
+        "ai_runs",
+        "application_item_answers",
+        "application_revisions",
+        "clarification_threads",
+        "document_chunks"
+      ],
+      "preconditions": "허용된 프로젝트 참여자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "허용된 공고·제안·합의·문서를 선택합니다. 출처별 값·차이·충돌·누락을 보여줍니다. 사람이 확인하고 작업 조건을 정리합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-29-AC01",
+          "expected": "기능 포함만으로 세부 조건 전체에 동의했다고 추정하지 않습니다. 답변 없는 조건은 확인 필요로 표시하며, 답변 도착만으로 계약을 수정·확정하지 않습니다."
+        },
+        {
+          "id": "FR-29-AC02",
+          "expected": "미기재를 제외나 불가능으로 단정하지 않습니다. 미제출 후보를 분석하지 않고 다른 개발자의 비공개 제안을 근거로 섞지 않습니다. 분석만으로 선정·금액·계약을 변경하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-09",
+        "FR-15",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "동일 scope·허용된 P/A/V/문서, 현재 기준 재검사.",
+        "behavior": "실제로 제출된 제안과 현재 공고를 선택합니다. 기능 포함 여부와 세부 조건 답변을 나눠 비교합니다. 누락·제외·협의·미답변을 근거와 확인 질문으로 보여 줍니다. 확인 필요 항목에서 의뢰인 질문·개발자 답변·계약 반영으로 연결합니다.",
+        "business_rule_ids": [
+          "BR-35",
+          "BR-36"
+        ],
+        "dependencies": [
+          "FR-09",
+          "FR-15",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-29-AC01",
+            "expected": "왼쪽/오른쪽 값과 출처가 보존되고 사람이 확인할 차이가 표시됨."
+          },
+          {
+            "id": "FR-29-AC02",
+            "expected": "없는 구절/다른 지원자의 사적 견적을 근거로 비교하지 않으며 차이를 자동 계약 변경으로 반영하지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-29-AC01",
+            "expected": "기능 포함만으로 세부 조건 전체에 동의했다고 추정하지 않습니다. 답변 없는 조건은 확인 필요로 표시하며, 답변 도착만으로 계약을 수정·확정하지 않습니다."
+          },
+          {
+            "id": "FR-29-AC02",
+            "expected": "미기재를 제외나 불가능으로 단정하지 않습니다. 미제출 후보를 분석하지 않고 다른 개발자의 비공개 제안을 근거로 섞지 않습니다. 분석만으로 선정·금액·계약을 변경하지 않습니다."
+          }
+        ],
+        "core_scope": "이번 핵심은 현재 공고와 실제 제출된 제안의 누락·차이 분석. 일반 문서 간 비교·추출은 후속 확장."
+      },
+      "category": "AI 도움",
+      "reader_actor": "허용된 프로젝트 참여자",
+      "purpose": "공고 필수 기능이 제안에 포함되는지 근거와 확인 질문으로 살펴봅니다.",
+      "processing_steps": [
+        "실제로 제출된 제안과 현재 공고를 선택합니다.",
+        "기능 포함 여부와 세부 조건 답변을 나눠 비교합니다.",
+        "누락·제외·협의·미답변을 근거와 확인 질문으로 보여 줍니다.",
+        "확인 필요 항목에서 의뢰인 질문·개발자 답변·계약 반영으로 연결합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "이번 핵심 구현 범위. 화면 시연은 예시 응답, 운영 기능은 신수빈 AI 서비스와 실제 연동 후 검증.",
+      "demo_scope_note": "시연에서 입력·예시 응답·사람 확인까지 재현합니다.",
+      "revision": "v19 · 2026-12-07",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-30",
+      "title": "AI 검수 안내 자동 생성",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인",
+        "개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "S-08-REVIEW",
+        "S-08-GUIDE",
+        "S-08-HELP"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/ai-runs/{aiRunId}",
+          "summary": "AI 작업 상태·유효 결과 조회"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/guide-analyses",
+          "summary": "현재 자료의 AI 검수 안내"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-27",
+        "BR-28",
+        "BR-35",
+        "BR-36"
+      ],
+      "tables": [
+        "acceptance_criteria",
+        "ai_request_snapshots",
+        "ai_runs",
+        "delivery_corrections",
+        "document_chunks"
+      ],
+      "preconditions": "의뢰인, 외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "계약의 확인 항목과 현재 납품본의 실행·운영 안내를 기준으로 절차를 구성합니다. 해볼 순서·준비할 시험 자료·예상 결과·개발자 증빙을 표시합니다. 혼자 확인하기 어려우면 도움 요청으로 이어지고 의뢰인이 결과를 직접 선택합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-30-AC01",
+          "expected": "검수·안내는 양측이 동의한 최종 계약값을 사용합니다. 미반영 답변은 제외하고 계약에서 조정한 값이 우선입니다. 재납품 뒤에도 계약 조건은 유지하며 AI 안내·증빙 열람만으로 정상 처리하지 않습니다."
+        },
+        {
+          "id": "FR-30-AC02",
+          "expected": "AI가 시험 실행·합격·최종 수락을 대신하지 않습니다. 기존 안내를 새 납품본에 그대로 쓰지 않고 부족한 자료는 도움 요청·수동 확인으로 연결합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-17",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "레스토랑 시연의 핵심 흐름입니다. 안내·증빙은 기본 제공하고 AI 자동화 세부 범위는 별도로 관리합니다.",
+      "technical_details": {
+        "preconditions": "기준별 테스트 절차/환경만 읽기 전용 안내.",
+        "behavior": "현재 확정 계약·변경 합의·납품본·증빙을 기준으로 안내를 생성합니다. 협의 항목의 최종 계약 문구를 상시 표시하고 바로 이동합니다. 같은 검수 화면에서 확인 순서·예상 결과를 봅니다. 집중 안내는 선택입니다. 설명 보완은 해당 항목만 재확인하고, 수정 재납품은 새 납품본의 전체 항목을 확인 전으로 돌립니다. 새 납품본·수정 증빙으로 안내를 재생성하고 이전 문제를 재현해 봅니다.",
+        "business_rule_ids": [
+          "BR-27",
+          "BR-28",
+          "BR-35",
+          "BR-36"
+        ],
+        "dependencies": [
+          "FR-17",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-30-AC01",
+            "expected": "기준 ID·절차·입력/예상 결과·누락 환경을 표시하고 실제 검사 결과와 구분."
+          },
+          {
+            "id": "FR-30-AC02",
+            "expected": "AI 안내만으로 자체검사/검수 PASS를 저장하거나 최종 수락하지 않음."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-30-AC01",
+            "expected": "검수·안내는 양측이 동의한 최종 계약값을 사용합니다. 미반영 답변은 제외하고 계약에서 조정한 값이 우선입니다. 재납품 뒤에도 계약 조건은 유지하며 AI 안내·증빙 열람만으로 정상 처리하지 않습니다."
+          },
+          {
+            "id": "FR-30-AC02",
+            "expected": "AI가 시험 실행·합격·최종 수락을 대신하지 않습니다. 기존 안내를 새 납품본에 그대로 쓰지 않고 부족한 자료는 도움 요청·수동 확인으로 연결합니다."
+          }
+        ]
+      },
+      "category": "AI 도움",
+      "reader_actor": "소상공인 의뢰인, 개인 프리랜서 개발자",
+      "purpose": "의뢰인이 계약대로 확인할 수 있도록 AI가 현재 자료에 맞는 검수 안내를 생성합니다.",
+      "processing_steps": [
+        "현재 확정 계약·변경 합의·납품본·증빙을 기준으로 안내를 생성합니다.",
+        "협의 항목의 최종 계약 문구를 상시 표시하고 바로 이동합니다.",
+        "같은 검수 화면에서 확인 순서·예상 결과를 봅니다. 집중 안내는 선택입니다.",
+        "설명 보완은 해당 항목만 재확인하고, 수정 재납품은 새 납품본의 전체 항목을 확인 전으로 돌립니다.",
+        "새 납품본·수정 증빙으로 안내를 재생성하고 이전 문제를 재현해 봅니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "이번 핵심 구현 범위. 화면 시연은 예시 응답, 운영 기능은 신수빈 AI 서비스와 실제 연동 후 검증.",
+      "updated_in": "2026-12-05 v6",
+      "demo_scope_note": "시연에서 입력·예시 응답·사람 확인까지 재현합니다.",
+      "revision": "v19 · 2026-12-07",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-31",
+      "title": "개인 보관·알림 읽음",
+      "type": "FUNCTIONAL",
+      "team_priority": "P1",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "회원"
+      ],
+      "screens": [
+        "S-10-HOME",
+        "S-10-ARCHIVE"
+      ],
+      "api_refs": [
+        {
+          "method": "PUT",
+          "path": "/api/v1/workspaces/{workspaceId}/my-archive",
+          "summary": "개인 보관/복구"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/notifications",
+          "summary": "내 알림(P1)"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/notifications/read",
+          "summary": "내 알림 읽음(P1)"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-37"
+      ],
+      "tables": [
+        "notifications",
+        "workspace_members"
+      ],
+      "preconditions": "회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "본인 알림을 조회하고 읽음 표시합니다. 참여 프로젝트를 개인 목록에서 보관·복구합니다. 공동 진행 상태는 별도로 유지합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-31-AC01",
+          "expected": "한 사람의 보관·읽음이 상대 목록과 실제 할 일을 바꾸지 않아야 합니다."
+        },
+        {
+          "id": "FR-31-AC02",
+          "expected": "다른 사람의 알림·보관을 변경할 수 없고 알림에 민감한 원문을 넣지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-21"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "후속",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "본인 참여공간·본인 알림.",
+        "behavior": "개인 보관/복구와 알림 읽음을 공동 상태에서 분리.",
+        "business_rule_ids": [
+          "BR-37"
+        ],
+        "dependencies": [
+          "FR-21"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-31-AC01",
+            "expected": "한쪽의 보관/읽음은 상대 목록·공동 단계·할 일을 변경하지 않음."
+          },
+          {
+            "id": "FR-31-AC02",
+            "expected": "다른 사용자의 알림/보관 변경 차단, 민감 원문을 알림 본문에 넣지 않음."
+          }
+        ]
+      },
+      "category": "알림·운영",
+      "reader_actor": "회원",
+      "purpose": "내 목록과 알림을 정리합니다.",
+      "processing_steps": [
+        "본인 알림을 조회하고 읽음 표시합니다.",
+        "참여 프로젝트를 개인 목록에서 보관·복구합니다.",
+        "공동 진행 상태는 별도로 유지합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-32",
+      "title": "신고 처리·운영 제한",
+      "type": "FUNCTIONAL",
+      "team_priority": "P1",
+      "delivery_stage": "M3",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "회원",
+        "관리자"
+      ],
+      "screens": [
+        "S-11-REPORT",
+        "S-11-ADMIN"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/reports",
+          "summary": "신고 접수"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/reports",
+          "summary": "신고 목록"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/reports/{reportId}/resolve",
+          "summary": "신고 처리"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/restrictions",
+          "summary": "운영 제한/해제"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-02",
+        "BR-32",
+        "BR-33",
+        "BR-40"
+      ],
+      "tables": [
+        "admin_actions",
+        "members",
+        "postings",
+        "reports"
+      ],
+      "preconditions": "회원, 운영 관리자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "회원이 대상·이유·필요 증빙을 제출합니다. 관리자가 사유와 조치 이력을 남깁니다. 신규 거래 제한과 기존 공동 업무를 구분합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-32-AC01",
+          "expected": "조치와 사유가 함께 저장되고 해제 후에도 기한·모집 상태를 다시 확인해야 합니다."
+        },
+        {
+          "id": "FR-32-AC02",
+          "expected": "관리자에게 계약 열람·대리 동의·검수 권한을 확대하지 않습니다. 신고 횟수만으로 자동 제재하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-01",
+        "NFR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "후속",
+      "presentation_note": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "technical_details": {
+        "preconditions": "신고 대상 인가·최소증빙, 운영 API 관리자 별도 인증.",
+        "behavior": "신고 처리/제한/해제를 사유와 조치이력과 원자 저장. 제한과 거래 상태는 독립.",
+        "business_rule_ids": [
+          "BR-02",
+          "BR-32",
+          "BR-33",
+          "BR-40"
+        ],
+        "dependencies": [
+          "FR-01",
+          "NFR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-32-AC01",
+            "expected": "제한은 신규 거래를 차단하되 기존 업무 허용 정책을 지키고 해제 후 자동 재모집하지 않음."
+          },
+          {
+            "id": "FR-32-AC02",
+            "expected": "관리자에게 계약 원문/사적 견적 기본 열람이나 대리 동의 권한 부여 금지. 신고 횟수만으로 자동 제재 금지."
+          }
+        ]
+      },
+      "category": "알림·운영",
+      "reader_actor": "회원, 운영 관리자",
+      "purpose": "최소 근거로 운영 문제를 접수하고 처리합니다.",
+      "processing_steps": [
+        "회원이 대상·이유·필요 증빙을 제출합니다.",
+        "관리자가 사유와 조치 이력을 남깁니다.",
+        "신규 거래 제한과 기존 공동 업무를 구분합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "핵심 흐름 연결 후 구현 순서를 정합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-01",
+      "title": "프로젝트별 접근 권한",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "전체"
+      ],
+      "screens": [],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}",
+          "summary": "내 프로젝트 공동 현황"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/csrf",
+          "summary": "CSRF 토큰 발급"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-01",
+        "BR-02",
+        "BR-32",
+        "BR-33",
+        "BR-41"
+      ],
+      "tables": [
+        "document_grants",
+        "members",
+        "workspace_members"
+      ],
+      "preconditions": "서버, 모든 회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "로그인과 계정 상태를 확인합니다. 자료 소유·프로젝트 참여·현재 역할을 검사합니다. 입력한 객체가 같은 프로젝트에 속하는지 확인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-01-AC01",
+          "expected": "본인·상대·제삼자·관리자 계정으로 접근을 시험해 비공개 자료 노출이 없어야 합니다."
+        },
+        {
+          "id": "NFR-01-AC02",
+          "expected": "관리자·미선정자·미수락 초대자도 계약·검수 동작을 대신할 수 없습니다. 제한 계정의 새 거래와 기존 업무를 구분합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "모든 보호 API/다운로드/AI 요청.",
+        "behavior": "인증 후 소유·참여·현재 상태를 확인. 입력 객체 관계와 동일 공간을 서비스/DB에서 함께 보장.",
+        "business_rule_ids": [
+          "BR-01",
+          "BR-02",
+          "BR-32",
+          "BR-33",
+          "BR-41"
+        ],
+        "dependencies": [
+          "FR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-01-AC01",
+            "expected": "계정 두 개와 무관 제3자 계정으로 정상 접근/ID 교체 접근을 검증해 타 공간 자료 노출0건."
+          },
+          {
+            "id": "NFR-01-AC02",
+            "expected": "관리자/미선정자·미수락 초대자도 대리 동의·계약 열람 불가. RESTRICTED/LOCKED 경계 검사."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "서버, 모든 회원",
+      "purpose": "각 사람이 볼 수 있는 자료와 할 수 있는 동작을 제한합니다.",
+      "processing_steps": [
+        "로그인과 계정 상태를 확인합니다.",
+        "자료 소유·프로젝트 참여·현재 역할을 검사합니다.",
+        "입력한 객체가 같은 프로젝트에 속하는지 확인합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-02",
+      "title": "중복 처리·동시 변경·이력 보호",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "서버"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-15",
+        "BR-16",
+        "BR-18",
+        "BR-22",
+        "BR-24",
+        "BR-26",
+        "BR-30",
+        "BR-38",
+        "BR-41"
+      ],
+      "tables": [
+        "agreement_revisions",
+        "audit_events",
+        "deliveries",
+        "idempotency_keys",
+        "inspection_results",
+        "proposals",
+        "workspaces"
+      ],
+      "preconditions": "Java 서버의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "현재 기준과 권한을 다시 검사합니다. 함께 바뀔 상태를 하나의 처리로 저장합니다. 반복 입력은 기존 결과를 돌려주고 확정 이력은 보존합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-02-AC01",
+          "expected": "동시 변경에서 현재 합의가 하나로 유지되고 중간 오류 시 전체 처리가 취소되어야 합니다. 같은 요청 재전송으로 중복 생성되지 않아야 합니다."
+        },
+        {
+          "id": "NFR-02-AC02",
+          "expected": "같은 키에 다른 내용, 오래된 기준, 다른 프로젝트 입력은 막습니다. 이전 결과를 돌려줄 때도 현재 권한을 확인합니다."
+        }
+      ],
+      "dependencies": [
+        "NFR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "민감 쓰기는 인가 후 잠금/기준 재확인.",
+        "behavior": "과거 확정 V/제출 D/결정/검사 이력 보존. 같은 actor+operation+key 입력은 같은 결과, 다른 입력409. 외부 AI 호출은 트랜잭션 밖.",
+        "business_rule_ids": [
+          "BR-15",
+          "BR-16",
+          "BR-18",
+          "BR-22",
+          "BR-24",
+          "BR-26",
+          "BR-30",
+          "BR-38",
+          "BR-41"
+        ],
+        "dependencies": [
+          "NFR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-02-AC01",
+            "expected": "실제 두 연결 경합에서 현재 V 하나/중복 공간0개, 주입한 중간 실패는 전체 롤백, 동일 키 재전송 중복 생성0개."
+          },
+          {
+            "id": "NFR-02-AC02",
+            "expected": "구 V/다른 hash/다른 공간 쓰기는409 또는 기존 규약 오류. 캐시 반환 전에도 현재 권한 검사."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "Java 서버",
+      "purpose": "반복 요청이나 동시 승인에도 합의와 이력을 안전하게 저장합니다.",
+      "processing_steps": [
+        "현재 기준과 권한을 다시 검사합니다.",
+        "함께 바뀔 상태를 하나의 처리로 저장합니다.",
+        "반복 입력은 기존 결과를 돌려주고 확정 이력은 보존합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-03",
+      "title": "세션·비밀번호·비밀정보 보호",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "회원",
+        "서버"
+      ],
+      "screens": [],
+      "api_refs": [
+        {
+          "method": "PUT",
+          "path": "/api/v1/members/me/password",
+          "summary": "비밀번호 변경"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-02",
+        "BR-32",
+        "BR-39"
+      ],
+      "tables": [
+        "members"
+      ],
+      "preconditions": "Java 서버, 회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "비밀번호를 복구할 수 없는 해시로 저장합니다. 상태 변경 요청과 세션을 검증합니다. 운영 접속·쿠키 설정과 비밀값 관리 방식을 확인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-03-AC01",
+          "expected": "로그아웃·비밀번호 변경 후 기존 세션이 막히고 요청 위조 방어가 적용되어야 합니다."
+        },
+        {
+          "id": "NFR-03-AC02",
+          "expected": "비밀번호·DB 암호·AI 키를 응답·로그·제출 파일에 넣지 않습니다. 개발 설정과 운영 HTTPS 설정을 구분합니다."
+        }
+      ],
+      "dependencies": [
+        "FR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "서버 세션 방식, 개발과 운영 설정 분리.",
+        "behavior": "상태변경 CSRF 검증·비밀번호 해시·세션 무효화. 운영 쿠키 HttpOnly/Secure/SameSite, 비밀값은 각 PC 환경에 두고 ZIP/Git/AI 입력 제외.",
+        "business_rule_ids": [
+          "BR-02",
+          "BR-32",
+          "BR-39"
+        ],
+        "dependencies": [
+          "FR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-03-AC01",
+            "expected": "로그아웃·auth_version 변경 후 세션 접근 차단, CSRF 없는 상태변경 실패. 배포 설정에서 HTTPS 쿠키 보호 확인."
+          },
+          {
+            "id": "NFR-03-AC02",
+            "expected": "평문 비밀번호/DB 암호/AI 키가 로그·응답·제출 ZIP에 포함되지 않음. 운영은 별도 검증 전 배포 준비 완료로 표시하지 않음."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "Java 서버, 회원",
+      "purpose": "계정과 중요한 설정을 안전하게 관리합니다.",
+      "processing_steps": [
+        "비밀번호를 복구할 수 없는 해시로 저장합니다.",
+        "상태 변경 요청과 세션을 검증합니다.",
+        "운영 접속·쿠키 설정과 비밀값 관리 방식을 확인합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-04",
+      "title": "금액·날짜·번호·오류 형식 통일",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "Java",
+        "AI",
+        "화면"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-05",
+        "BR-15",
+        "BR-24",
+        "BR-29",
+        "BR-37"
+      ],
+      "tables": [
+        "agreement_revisions",
+        "deliveries",
+        "payment_terms"
+      ],
+      "preconditions": "Java·AI 서버, 화면의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "금액은 원화 정수로, 미정은 비어 있는 값으로 처리합니다. 저장 시간과 화면 표시 시간을 구분합니다. 합의·결과물 번호와 오류 형식을 일관되게 사용합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-04-AC01",
+          "expected": "미정 예산·0원·변경액 0이 구분되고 날짜·문자·번호를 전달해도 같은 의미여야 합니다."
+        },
+        {
+          "id": "NFR-04-AC02",
+          "expected": "희망 예산·견적·합의액을 섞지 않습니다. 빈 목록·권한 오류·AI 장애를 모두 같은 성공 응답으로 감추지 않습니다."
+        }
+      ],
+      "dependencies": [],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "기존 DB/API·contracts의 형식 준수.",
+        "behavior": "KRW 정수, 미정null, 희망예산/견적/합의액 분리. 저장 UTC·표시 한국시간. DB PK·revision_no·V·D 구분. 오류 envelope/409/503 구분.",
+        "business_rule_ids": [
+          "BR-05",
+          "BR-15",
+          "BR-24",
+          "BR-29",
+          "BR-37"
+        ],
+        "dependencies": [],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-04-AC01",
+            "expected": "NULL 예산과0원/변경차액0이 혼동되지 않고 경계 시각/문자/번호를 왕복 검증."
+          },
+          {
+            "id": "NFR-04-AC02",
+            "expected": "빈 결과·권한 없음·장애를 모두 정상 빈 목록으로 감추지 않으며 날짜 미기재를 가짜 기본일로 채우지 않음."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "Java·AI 서버, 화면",
+      "purpose": "값이 시스템을 오가며 다른 의미로 바뀌지 않게 합니다.",
+      "processing_steps": [
+        "금액은 원화 정수로, 미정은 비어 있는 값으로 처리합니다.",
+        "저장 시간과 화면 표시 시간을 구분합니다.",
+        "합의·결과물 번호와 오류 형식을 일관되게 사용합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-05",
+      "title": "Java–AI 연결·근거·실패 처리",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M2",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "Java 서버",
+        "AI 서버"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-34",
+        "BR-35",
+        "BR-36",
+        "BR-42"
+      ],
+      "tables": [
+        "ai_runs",
+        "document_chunks",
+        "documents"
+      ],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "Java가 권한을 확인하고 최소 자료를 보냅니다. 응답 종류·요청 정보·근거·현재 기준을 검사합니다. 실패·오래된 결과·근거 부족을 구분해 안내합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-05-AC01",
+          "expected": "한글·이모지 위치, 잘못된 근거·다른 프로젝트·오래된 합의·시간 초과를 실제 연결에서 확인해야 합니다."
+        },
+        {
+          "id": "NFR-05-AC02",
+          "expected": "AI가 업무 DB에 직접 쓰거나 문서의 지시문을 실행하지 않습니다. 실패 때 가짜 성공을 만들지 않고 수동 처리를 유지합니다."
+        }
+      ],
+      "dependencies": [
+        "NFR-01",
+        "NFR-04"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "HTTP POST /internal/v1/analyses, X-Internal-Token. 기존 wire java-ai-handoff-v2-draft1 유지; 신수빈 확인 전.",
+        "behavior": "Java만 사용자 인가·DB 쓰기 소유. AI 최소 입력과6task enum 유지. request/task/context/hash/ID/실제 인용·Unicode code point 오프셋 검증. 문서 명령 실행 금지.",
+        "business_rule_ids": [
+          "BR-34",
+          "BR-35",
+          "BR-36",
+          "BR-42"
+        ],
+        "dependencies": [
+          "NFR-01",
+          "NFR-04"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-05-AC01",
+            "expected": "계약 예제 왕복·비ASCII 인용·타 공간/구 V·없는 근거·모델 미설정·타임아웃·재시도 중복을 실제 통합으로 검증."
+          },
+          {
+            "id": "NFR-05-AC02",
+            "expected": "브라우저 직접 AI 접근·AI 운영DB 쓰기·미동의 문서 전송 금지. 실패 시 명시 오류+수동 처리, 가짜 성공 불가. 실제 timeout/retry/실행방식은 신수빈과 확정 전."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "허용된 입력과 검증된 AI 설명만 서비스에 사용합니다.",
+      "processing_steps": [
+        "Java가 권한을 확인하고 최소 자료를 보냅니다.",
+        "응답 종류·요청 정보·근거·현재 기준을 검사합니다.",
+        "실패·오래된 결과·근거 부족을 구분해 안내합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-06",
+      "title": "파일·링크 검사",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "회원",
+        "서버"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-34",
+        "BR-39"
+      ],
+      "tables": [
+        "delivery_artifacts",
+        "documents"
+      ],
+      "preconditions": "Java 서버의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "확장자·내용 형식·크기를 확인합니다. 저장 위치를 분리하고 원본 정보를 보존합니다. 다운로드 권한과 링크 형식을 검사합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-06-AC01",
+          "expected": "금지 형식·초과 크기·경로 조작을 막고 허용 파일의 원본 지문이 유지되어야 합니다."
+        },
+        {
+          "id": "NFR-06-AC02",
+          "expected": "비공개 저장 위치를 노출하지 않고 서버가 입력 URL을 임의로 가져오지 않습니다. 확정 증빙 보존·삭제는 별도 정책을 따릅니다."
+        }
+      ],
+      "dependencies": [
+        "NFR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "파일 정책은 기존 PDF/TXT10MiB 초안, 운영 저장 위치/보존정책 미확정.",
+        "behavior": "확장자/MIME/내용·크기·랜덤 저장키·경로 격리, http/https 링크만 표시. 서버가 임의 링크를 가져오지 않음.",
+        "business_rule_ids": [
+          "BR-34",
+          "BR-39"
+        ],
+        "dependencies": [
+          "NFR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-06-AC01",
+            "expected": "잘못된 형식·경로 조작·초과 크기 차단, 허용 파일 원본 해시 보존."
+          },
+          {
+            "id": "NFR-06-AC02",
+            "expected": "공개 URL로 비공개 저장키 노출 금지. 확정 증빙의 삭제/보존 정책을 임의 결정하지 않음."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "Java 서버",
+      "purpose": "자료 업로드와 다운로드를 안전하게 처리합니다.",
+      "processing_steps": [
+        "확장자·내용 형식·크기를 확인합니다.",
+        "저장 위치를 분리하고 원본 정보를 보존합니다.",
+        "다운로드 권한과 링크 형식을 검사합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-07",
+      "title": "Mac·Windows 개발 환경 재현",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "사용자",
+        "신수빈"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-42"
+      ],
+      "tables": [],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "선정한 버전과 잠금 파일을 사용합니다. 각 PC의 설정·키를 따로 준비합니다. Java·AI·DB 실행과 연결 결과를 기록합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-07-AC01",
+          "expected": "Mac과 Windows의 실제 실행 결과와 공통 규약 버전을 비교할 수 있어야 합니다."
+        },
+        {
+          "id": "NFR-07-AC02",
+          "expected": "한 PC의 성공을 다른 PC의 확인 결과로 대신하지 않습니다. 모델·GPU 의존성은 담당자가 정한 뒤 고정합니다."
+        }
+      ],
+      "dependencies": [],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "기존 environment/versions.json·잠금파일·공통규약 사용.",
+        "behavior": "Mac/Windows에서 같은 버전·설정 예시로 Java/AI/DB 실행. 각자 비밀값 생성. 환경 health와 실제 업무/모델 검증을 분리.",
+        "business_rule_ids": [
+          "BR-42"
+        ],
+        "dependencies": [],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-07-AC01",
+            "expected": "신수빈 Windows에서 설치·기동·DB/계약 스모크 결과를 남기고 Mac과 공통 버전/규약 지문 대조."
+          },
+          {
+            "id": "NFR-07-AC02",
+            "expected": "Mac 기존 결과를 Windows 실행 성공으로 주장하지 않음. AI 모델/GPU 패키지는 담당 결정 전 임의 추가하지 않음."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "두 사람이 같은 실행 기준으로 개발합니다.",
+      "processing_steps": [
+        "선정한 버전과 잠금 파일을 사용합니다.",
+        "각 PC의 설정·키를 따로 준비합니다.",
+        "Java·AI·DB 실행과 연결 결과를 기록합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-08",
+      "title": "전체 흐름·예외 검증",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M2",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-38",
+        "BR-41"
+      ],
+      "tables": [
+        "audit_events"
+      ],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "두 계정으로 핵심 흐름을 연결합니다. 권한·동시 변경·이전 기준·AI 실패·재검수 사례를 시험합니다. 환경·입력·결과·증거를 요구사항에 연결합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-08-AC01",
+          "expected": "계획한 인수 시나리오의 실제 결과를 남기고 실패를 재현할 수 있어야 합니다."
+        },
+        {
+          "id": "NFR-08-AC02",
+          "expected": "문서 링크 확인이나 DB 구조 검사만으로 업무 전체 검증을 통과했다고 표시하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-20",
+        "FR-22"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "요구사항→AC→API/업무규칙/화면 연결.",
+        "behavior": "핵심 두 사용자 흐름·비인가·동시 승인·구 V/D·AI 장애·보완/재검수·종료 경합 시나리오를 검증 기록과 연결. 기존 DB 검사와 업무 HTTP E2E 구분.",
+        "business_rule_ids": [
+          "BR-38",
+          "BR-41"
+        ],
+        "dependencies": [
+          "FR-20",
+          "FR-22"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-08-AC01",
+            "expected": "아래 E2E-01~08의 실행결과/환경/증거를 기록한 후 완료 표시."
+          },
+          {
+            "id": "NFR-08-AC02",
+            "expected": "이번 명세 생성/참조 검사 통과를 서비스 업무 인수 통과로 기재하지 않음."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "요구사항이 실제 이용 흐름에서 충족되는지 확인합니다.",
+      "processing_steps": [
+        "두 계정으로 핵심 흐름을 연결합니다.",
+        "권한·동시 변경·이전 기준·AI 실패·재검수 사례를 시험합니다.",
+        "환경·입력·결과·증거를 요구사항에 연결합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-09",
+      "title": "입력 범위·목록 조회·응답 성능",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M2",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "회원",
+        "서버"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-08",
+        "BR-39"
+      ],
+      "tables": [
+        "applications",
+        "postings",
+        "workspaces"
+      ],
+      "preconditions": "Java·AI 서버, 화면의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "필수값·길이·페이지·마감 경계를 확인합니다. 목록을 나누어 조회합니다. 예상 자료량별 시간을 측정하고 분석 실행 정책을 정합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-09-AC01",
+          "expected": "경계값 입력과 목록 조회를 시험하고 실제 측정 결과로 성능 목표를 검토해야 합니다."
+        },
+        {
+          "id": "NFR-09-AC02",
+          "expected": "DB 변경 처리 중 모델 응답을 오래 기다리지 않습니다. 분석 제한 시간·동시 사용자 목표는 측정·팀 협의 후 정합니다."
+        }
+      ],
+      "dependencies": [
+        "NFR-04",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "기존 page1,size20/max50·입력길이 정책은 초안.",
+        "behavior": "페이지/정렬/길이/필수값/마감 검증. 목록은 페이지 조회하고 업무 트랜잭션 내 모델 대기를 금지.",
+        "business_rule_ids": [
+          "BR-08",
+          "BR-39"
+        ],
+        "dependencies": [
+          "NFR-04",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-09-AC01",
+            "expected": "음수/상한초과 페이지·초과 입력·마감 경계 요청을 시험하고 예상 데이터량별 응답시간 측정 기록."
+          },
+          {
+            "id": "NFR-09-AC02",
+            "expected": "실제 분석 timeout/재시도·동시 사용자수·응답시간 목표는 측정/신수빈 협의 전 TBD. 수치 미확정은 성능 인수 완료로 처리하지 않음."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "Java·AI 서버, 화면",
+      "purpose": "잘못된 입력과 과도한 처리로 흐름이 멈추지 않게 합니다.",
+      "processing_steps": [
+        "필수값·길이·페이지·마감 경계를 확인합니다.",
+        "목록을 나누어 조회합니다.",
+        "예상 자료량별 시간을 측정하고 분석 실행 정책을 정합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "NFR-10",
+      "title": "개인정보·보존·운영 정책 정리",
+      "type": "NON_FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M2",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-34",
+        "BR-39",
+        "BR-40"
+      ],
+      "tables": [
+        "consent_events",
+        "documents"
+      ],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "보존·삭제·탈퇴·AI 전송·동의 회수를 정리합니다. 외부 공급자·로그·운영 접속 정책을 확인합니다. 결정 내용과 남은 항목을 버전으로 관리합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "NFR-10-AC01",
+          "expected": "실자료 이용과 외부 전송에 적용할 정책·담당·결정 내용이 있어야 합니다."
+        },
+        {
+          "id": "NFR-10-AC02",
+          "expected": "보존 일수·법률 효력·유료 모델을 근거 없이 확정하지 않습니다. 발표용 예시와 운영 준비 범위를 구분합니다."
+        }
+      ],
+      "dependencies": [
+        "NFR-03",
+        "NFR-05"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "일부 우선",
+      "presentation_note": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "technical_details": {
+        "preconditions": "실사용자 데이터/운영 배포 전 팀 결정 필요.",
+        "behavior": "보존/삭제·탈퇴·확정 증빙·AI 전송 동의/회수·외부 공급자·로그 최소화·운영 HTTPS를 명시 결정. 로컬 합성 시연과 운영 준비를 구분.",
+        "business_rule_ids": [
+          "BR-34",
+          "BR-39",
+          "BR-40"
+        ],
+        "dependencies": [
+          "NFR-03",
+          "NFR-05"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "NFR-10-AC01",
+            "expected": "정책 결정 ID/버전/담당 및 미확정 항목이 남아 있고 실자료 외부전송은 권한/동의를 확인."
+          },
+          {
+            "id": "NFR-10-AC02",
+            "expected": "보존기간/법률 효력/유료 모델을 임의 확정하지 않음. 미확정 상태에서는 운영 준비 완료로 선언하지 않음."
+          }
+        ]
+      },
+      "category": "보안·품질",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "실제 이용자 자료를 다룰 기준을 정합니다.",
+      "processing_steps": [
+        "보존·삭제·탈퇴·AI 전송·동의 회수를 정리합니다.",
+        "외부 공급자·로그·운영 접속 정책을 확인합니다.",
+        "결정 내용과 남은 항목을 버전으로 관리합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표에서는 기본 동작부터 연결하고 나머지 조건은 순서대로 확장합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "DR-01",
+      "title": "실제 자료·시연 데이터·AI 평가 분리",
+      "type": "DATA",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "사용자",
+        "신수빈"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-34",
+        "BR-36"
+      ],
+      "tables": [
+        "documents"
+      ],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "실제 원문·원본성 미확인 가공 자료·합성을 분리합니다. 출처·원본명·지문·수집 시각을 기록합니다. 파일 수·사업 수·DB 행 수·AI 평가 수를 나누어 관리합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "DR-01-AC01",
+          "expected": "확보 파일 335개와 합성 DB 1,590행 등 서로 다른 단위를 구분해 확인할 수 있어야 합니다."
+        },
+        {
+          "id": "DR-01-AC02",
+          "expected": "가공·합성·발표 보고 수치를 실제 계약 원본이나 직접 검증한 수집량으로 합산하지 않습니다."
+        }
+      ],
+      "dependencies": [],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "기존 실제/원본성 미확인/합성 구분을 유지.",
+        "behavior": "출처·원본명·SHA256·수집시각·파생관계 기록. Java 구조검증용1590행 합성, 기존 참고324개+신규공식11개=335개를 구분. 발표자료의6227행/130후보/3연결은원기록인수전보고수치로분리하며기존335파일과합산하지않는다.",
+        "business_rule_ids": [
+          "BR-34",
+          "BR-36"
+        ],
+        "dependencies": [],
+        "original_acceptance_criteria": [
+          {
+            "id": "DR-01-AC01",
+            "expected": "교수 확인에서 실제 공식 신규11개·전체 참고335개·합성1590행·4종 완결원본세트0개를 서로 다른 단위로 설명 가능."
+          },
+          {
+            "id": "DR-01-AC02",
+            "expected": "335개를 모두 실거래 원본/서명계약으로 세지 않으며 합성 사례를 실제 수집으로 제시하지 않음."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "자료 종류와 확보량을 정확하게 설명합니다.",
+      "processing_steps": [
+        "실제 원문·원본성 미확인 가공 자료·합성을 분리합니다.",
+        "출처·원본명·지문·수집 시각을 기록합니다.",
+        "파일 수·사업 수·DB 행 수·AI 평가 수를 나누어 관리합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "DR-02",
+      "title": "같은 사업의 자료 연결",
+      "type": "DATA",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "Java 담당"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-05",
+        "BR-21",
+        "BR-24",
+        "BR-28"
+      ],
+      "tables": [
+        "documents"
+      ],
+      "preconditions": "문하늘의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "공식 번호·기관·명칭·시점과 연결 근거를 확인합니다. 예산·협상액·연차 금액을 구분합니다. 직접 확인과 관련성 추정을 각각 기록합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "DR-02-AC01",
+          "expected": "최초 생성과 실제 변경, 금액 유지 변경을 구분하고 근거와 불확실성을 찾아볼 수 있어야 합니다."
+        },
+        {
+          "id": "DR-02-AC02",
+          "expected": "공개 준공일·지급 기록을 실제 납품·검수 수락으로 자동 바꾸지 않습니다. 원문에 없는 납기·업체 대응·합격을 만들지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "DR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "공식11개 원문은 외부 참고로만 보존, 실행 DB 자동 적재 없음.",
+        "behavior": "계약키/공고번호/근거로 연결 강도를 기록. 최초생성은 변경 제외, 증감0 변경은 포함, 준공·지급·복합 날짜와 실제 납품·검수조서를 구분.",
+        "business_rule_ids": [
+          "BR-05",
+          "BR-21",
+          "BR-24",
+          "BR-28"
+        ],
+        "dependencies": [
+          "DR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "DR-02-AC01",
+            "expected": "예산/다년협상/연차계약액을 구분하고 근거 없는 업체 실명/새 납기/합격 판정을 생성하지 않음."
+          },
+          {
+            "id": "DR-02-AC02",
+            "expected": "공개 준공일을 D 제출·지급완료를 최종 검수 수락으로 자동 매핑하지 않음."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "문하늘",
+      "purpose": "계약·변경·완료 관련 자료를 근거로 연결합니다.",
+      "processing_steps": [
+        "공식 번호·기관·명칭·시점과 연결 근거를 확인합니다.",
+        "예산·협상액·연차 금액을 구분합니다.",
+        "직접 확인과 관련성 추정을 각각 기록합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "DR-03",
+      "title": "AI 데이터·실험 기록 인수",
+      "type": "DATA",
+      "team_priority": "P0",
+      "delivery_stage": "M2",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "공동"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-35",
+        "BR-36",
+        "BR-42"
+      ],
+      "tables": [
+        "ai_runs"
+      ],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "신수빈이 모델·데이터·평가 기록을 준비합니다. 문하늘은 요청·반환·권한·저장 검증을 연결합니다. 기존 실험의 환경·입출력·근거를 확인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "DR-03-AC01",
+          "expected": "같은 요청과 응답을 추적하고 모델 평가·API 형식 통과를 각각 확인할 수 있어야 합니다."
+        },
+        {
+          "id": "DR-03-AC02",
+          "expected": "예시 응답을 실제 모델 성공으로 제시하지 않습니다. 발표의 시험 보고는 원기록 확인 결과와 구분합니다."
+        }
+      ],
+      "dependencies": [
+        "NFR-05",
+        "DR-01"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "AI 모델·데이터·평가 정답은 신수빈 담당.",
+        "behavior": "Java는 입출력 예시·오류/권한·구 V·인용 반례 및 합성 시드로 계약/저장 검증. 모델 성능은 신수빈의 별도 프로젝트군 분할 평가와 사람 검토로 확인. 발표의로컬AI시험보고는실험원기록/모델/입출력/환경인수후확인하며현재폴더통합실행증거와구분한다.",
+        "business_rule_ids": [
+          "BR-35",
+          "BR-36",
+          "BR-42"
+        ],
+        "dependencies": [
+          "NFR-05",
+          "DR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "DR-03-AC01",
+            "expected": "같은 request_id/task/hash로 Java 요청→신수빈 실제 응답→Java 검증 결과를 추적. 모델 결과 평가와 API 형식 통과를 별도 보고."
+          },
+          {
+            "id": "DR-03-AC02",
+            "expected": "새 합성/평가 정답을 이 작업에서 만들지 않고 기존 스텁 응답을 실제 모델 성공으로 제시하지 않음."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "형식 검증과 모델의 실제 성능 확인을 나누어 관리합니다.",
+      "processing_steps": [
+        "신수빈이 모델·데이터·평가 기록을 준비합니다.",
+        "문하늘은 요청·반환·권한·저장 검증을 연결합니다.",
+        "기존 실험의 환경·입출력·근거를 확인합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-33",
+      "title": "과거 개발 사업 참고 사례 조회",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "비회원",
+        "일반 회원"
+      ],
+      "screens": [
+        "S-01-REFERENCE-LIST",
+        "S-01-REFERENCE-DETAIL"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/reference-projects",
+          "summary": "검증/허용된 과거 참고 공고 목록"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/reference-projects/{referenceProjectId}",
+          "summary": "출처·예산/세금·기간 기준 포함 참고 공고 상세"
+        }
+      ],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-05",
+        "BR-32",
+        "BR-34",
+        "BR-39"
+      ],
+      "tables": [
+        "reference_documents",
+        "reference_evidence_links",
+        "reference_import_batches",
+        "reference_projects",
+        "reference_sources"
+      ],
+      "preconditions": "비회원, 회원의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "검증·표시 허용된 사례를 목록에서 찾습니다. 상세에서 조건과 출처 위치를 확인합니다. 현재 모집 중인 의뢰와 구분합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-33-AC01",
+          "expected": "허용된 실제 표본 한 건 이상을 출처까지 확인하고 금액·세금·기간 기준이 보존되어야 합니다."
+        },
+        {
+          "id": "FR-33-AC02",
+          "expected": "참고 사례에는 지원·선정·수정 동작을 제공하지 않습니다. 미검증·권한 불명·예시 자료는 실제 공개 자료로 올리지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "NFR-01",
+        "DR-04",
+        "DR-05",
+        "DR-06",
+        "DR-07"
+      ],
+      "verification_status": "기획 명세/미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "원기록·권한·객체 종류·표시허용필드를확인;부족하면미공개/미완료유지",
+        "behavior": "검증·권한조건충족자료만별도읽기전용목록/상세로제공.참고자료와모집중공고를명확히구분.지원·선정·수정동작을허용하지않음.  외부 referenceProjectId는 REF:양의정수 네임스페이스로 반환하고 recordKind=HISTORICAL_REFERENCE를 명시한다.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-05",
+          "BR-32",
+          "BR-34",
+          "BR-39"
+        ],
+        "dependencies": [
+          "NFR-01",
+          "DR-04",
+          "DR-05",
+          "DR-06",
+          "DR-07"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-33-AC01",
+            "expected": "검증/허용한1건이상에제목/기관/원문위치/예산·세금/기간·기준을역추적.실제허용못하면인수미완료."
+          },
+          {
+            "id": "FR-33-AC02",
+            "expected": "REF:ID를모집/지원/선정/수정경로에그대로전달하면형식400/객체404로거부.원시숫자로추측하더라도참고테이블을거래로조회/수정하지않고실제posting존재·현재P/A·행위권한검사.미검증·권한불명·예시자료공개0건."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "비회원, 회원",
+      "purpose": "출처가 있는 개발 사업의 내용·예산·기간을 살펴봅니다.",
+      "processing_steps": [
+        "검증·표시 허용된 사례를 목록에서 찾습니다.",
+        "상세에서 조건과 출처 위치를 확인합니다.",
+        "현재 모집 중인 의뢰와 구분합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "DR-04",
+      "title": "원자료 인수·출처·중복 확인",
+      "type": "DATA",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "Java 담당",
+        "AI 담당"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-05",
+        "BR-32",
+        "BR-34",
+        "BR-39"
+      ],
+      "tables": [
+        "reference_documents",
+        "reference_evidence_links",
+        "reference_sources"
+      ],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "CSV·API 응답·과업 원문·AI 실험 기록을 인수합니다. 원본과 읽기용 가공 자료의 관계를 기록합니다. 공식 번호·쪽/행·지문으로 중복과 연결을 확인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "DR-04-AC01",
+          "expected": "표시 값에서 원문 위치·파일 지문·출처까지 따라갈 수 있어야 합니다. 공식 번호가 없으면 파일·행 기준임을 표시합니다."
+        },
+        {
+          "id": "DR-04-AC02",
+          "expected": "제목만으로 같은 사업이라고 확정하지 않습니다. 미수신 기록·키·원본성 미확인 자료를 검증 완료 자료로 취급하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "DR-01"
+      ],
+      "verification_status": "기획 명세/미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "원기록·권한·객체 종류·표시허용필드를확인;부족하면미공개/미완료유지",
+        "behavior": "CSV/API응답/과업원문·AI실험로그를인수하고경로/수집시각/SHA/공식식별자/위치/연결강도를기록.원본과파생을분리.동일제목만으로동일사업처리하지않음.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-05",
+          "BR-32",
+          "BR-34",
+          "BR-39"
+        ],
+        "dependencies": [
+          "DR-01"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "DR-04-AC01",
+            "expected": "원문1건의표시필드→행/쪽→문서SHA→출처를역추적하고모든입력수의단위를분리.공식ID없는행은FILE_ROW_LOCATOR라고명시."
+          },
+          {
+            "id": "DR-04-AC02",
+            "expected": "없는원기록/비밀키/원본성미확인자료는검증완료·실제거래·운영데이터로세지않음.발표수치를검증수치로복사하지않음."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "모든 표시 값이 어떤 원자료에서 왔는지 찾습니다.",
+      "processing_steps": [
+        "CSV·API 응답·과업 원문·AI 실험 기록을 인수합니다.",
+        "원본과 읽기용 가공 자료의 관계를 기록합니다.",
+        "공식 번호·쪽/행·지문으로 중복과 연결을 확인합니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "DR-05",
+      "title": "자료 이용 범위·공개 항목 검토",
+      "type": "DATA",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "owner_proposal": "문하늘(Java) · 신수빈(AI) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "Java 담당",
+        "AI 담당"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-05",
+        "BR-32",
+        "BR-34",
+        "BR-39"
+      ],
+      "tables": [
+        "reference_documents",
+        "reference_evidence_links"
+      ],
+      "preconditions": "문하늘, 신수빈의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "메타정보 표시·원문 배포·AI 전송을 각각 검토합니다. 허용 근거·시각·필드를 기록합니다. 개인 연락처·인증키·비밀값을 공개 정보에서 뺍니다.",
+      "acceptance_criteria": [
+        {
+          "id": "DR-05-AC01",
+          "expected": "허용된 필드만 반환하고 권한이 불분명하면 검토 대기 상태로 유지해야 합니다."
+        },
+        {
+          "id": "DR-05-AC02",
+          "expected": "공공사이트 주소만으로 모든 이용을 허용하지 않습니다. 권한 회수 시 검색·노출도 회수해야 합니다."
+        }
+      ],
+      "dependencies": [
+        "DR-04",
+        "NFR-06"
+      ],
+      "verification_status": "기획 명세/미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "원기록·권한·객체 종류·표시허용필드를확인;부족하면미공개/미완료유지",
+        "behavior": "공개접근/메타표시/원문재배포/외부AI전송을각각판단.허용근거·검토시각·허용필드를기록.비밀키·개인연락처등은공개투영/로그/제출에서제외.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-05",
+          "BR-32",
+          "BR-34",
+          "BR-39"
+        ],
+        "dependencies": [
+          "DR-04",
+          "NFR-06"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "DR-05-AC01",
+            "expected": "표시허용필드만반환하고원문/AI전송은별도확인.권한미확인시REVIEW_REQUIRED및비공개."
+          },
+          {
+            "id": "DR-05-AC02",
+            "expected": "공공사이트URL이있다는이유로REUSE_ALLOWED를자동설정하지않음.권한철회시검색/노출회수반례검증."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "문하늘, 신수빈",
+      "purpose": "공개할 수 있는 정보만 서비스에 표시합니다.",
+      "processing_steps": [
+        "메타정보 표시·원문 배포·AI 전송을 각각 검토합니다.",
+        "허용 근거·시각·필드를 기록합니다.",
+        "개인 연락처·인증키·비밀값을 공개 정보에서 뺍니다."
+      ],
+      "owner_display": "문하늘(Java) · 신수빈(AI)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "DR-06",
+      "title": "예산·세금·기간 값 정리",
+      "type": "DATA",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "Java 담당"
+      ],
+      "screens": [
+        "S-01-REFERENCE-LIST",
+        "S-01-REFERENCE-DETAIL"
+      ],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-05",
+        "BR-32",
+        "BR-34",
+        "BR-39"
+      ],
+      "tables": [
+        "reference_evidence_links",
+        "reference_projects"
+      ],
+      "preconditions": "문하늘의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "원문 값과 위치를 보존합니다. 예산 숫자·세금 여부·기간 일수·시작 기준을 나눕니다. 불명확한 값은 미정으로 남겨 확인합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "DR-06-AC01",
+          "expected": "검토한 표본의 금액·세금·기간·시작 기준이 원문과 일치해야 합니다."
+        },
+        {
+          "id": "DR-06-AC02",
+          "expected": "계약일이 없는데 30일 조건으로 마감일을 만들지 않습니다. 미정을 0원으로 바꾸거나 예산·견적·합의액을 섞지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "DR-04",
+        "DR-05",
+        "NFR-04"
+      ],
+      "verification_status": "기획 명세/미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "원기록·권한·객체 종류·표시허용필드를확인;부족하면미공개/미완료유지",
+        "behavior": "원문값을보존하면서KRW정수/세금INCLUDED·EXCLUDED·UNKNOWN/기간일수·시작기준을분리.불명확값은null/UNKNOWN과검토질문으로유지.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-05",
+          "BR-32",
+          "BR-34",
+          "BR-39"
+        ],
+        "dependencies": [
+          "DR-04",
+          "DR-05",
+          "NFR-04"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "DR-06-AC01",
+            "expected": "원문허용이확인된표본에서금액/세금/기간/시작기준이일치.원문숫자의쉼표등만정규화하고파생관계를기록."
+          },
+          {
+            "id": "DR-06-AC02",
+            "expected": "계약일미상+30일조건으로가짜마감일생성금지.예산/견적/합의액혼합·0원으로미정대체·무근거업체대응금지."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "문하늘",
+      "purpose": "원문의 조건을 뜻이 바뀌지 않게 저장합니다.",
+      "processing_steps": [
+        "원문 값과 위치를 보존합니다.",
+        "예산 숫자·세금 여부·기간 일수·시작 기준을 나눕니다.",
+        "불명확한 값은 미정으로 남겨 확인합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "DR-07",
+      "title": "초기 적재·건수·재실행 검증",
+      "type": "DATA",
+      "team_priority": "P0",
+      "delivery_stage": "M0",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "Java 담당"
+      ],
+      "screens": [],
+      "api_refs": [],
+      "business_rule_ids": [
+        "BR-04",
+        "BR-05",
+        "BR-32",
+        "BR-34",
+        "BR-39"
+      ],
+      "tables": [
+        "reference_evidence_links",
+        "reference_import_batches",
+        "reference_projects"
+      ],
+      "preconditions": "문하늘의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "승인된 입력과 변환 규칙 버전으로 적재합니다. 전체 행을 수용·제외·중복·보류로 나누어 대조합니다. 재실행과 일부 실패의 복구를 검증합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "DR-07-AC01",
+          "expected": "실제 검증·표시 허용 표본 한 건 이상과 건수 보고가 있고, 같은 입력 재실행의 추가 중복이 0이어야 합니다."
+        },
+        {
+          "id": "DR-07-AC02",
+          "expected": "권한 불명·예시·실거래 미확인 행을 승인 자료로 공개하지 않습니다. 실패한 적재를 완료로 표시하지 않습니다."
+        }
+      ],
+      "dependencies": [
+        "DR-04",
+        "DR-05",
+        "DR-06"
+      ],
+      "verification_status": "기획 명세/미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "발표의 기본 흐름을 먼저 연결합니다.",
+      "technical_details": {
+        "preconditions": "원기록·권한·객체 종류·표시허용필드를확인;부족하면미공개/미완료유지",
+        "behavior": "승인된입력파일/매핑버전으로통제된적재.원본행수=수용+제외+중복+보류를대조.같은파일/매핑재실행으로중복생성금지.기존합성·거래테이블/AI정답과분리.",
+        "business_rule_ids": [
+          "BR-04",
+          "BR-05",
+          "BR-32",
+          "BR-34",
+          "BR-39"
+        ],
+        "dependencies": [
+          "DR-04",
+          "DR-05",
+          "DR-06"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "DR-07-AC01",
+            "expected": "동일입력재실행시추가중복0.행수대조보고와거부사유/미정값/검증허용표본1건이상확인.부분실패복구정책과기록을검증."
+          },
+          {
+            "id": "DR-07-AC02",
+            "expected": "예시/실거래미확인/권한불명행을APPROVED로노출하지않고실패배치를완료로표시하지않음.기존1590합성행을실수집으로계상금지."
+          }
+        ]
+      },
+      "category": "참고 사례·데이터",
+      "reader_actor": "문하늘",
+      "purpose": "같은 자료를 다시 처리해도 중복이나 잘못된 공개가 생기지 않게 합니다.",
+      "processing_steps": [
+        "승인된 입력과 변환 규칙 버전으로 적재합니다.",
+        "전체 행을 수용·제외·중복·보류로 나누어 대조합니다.",
+        "재실행과 일부 실패의 복구를 검증합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "발표의 기본 흐름을 먼저 연결합니다.",
+      "demo_scope_note": "",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조."
+    },
+    {
+      "id": "FR-34",
+      "title": "확인 어려움·설명·증빙 보완",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인",
+        "개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "S-08-REVIEW",
+        "S-08-HELP"
+      ],
+      "api_refs": [
+        {
+          "method": "POST",
+          "path": "/api/v1/inspections/{inspectionId}/help-requests",
+          "summary": "확인 어려움 도움 요청"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inspection-help-requests/{helpRequestId}/responses",
+          "summary": "설명·증빙 보완"
+        }
+      ],
+      "business_rule_ids": [],
+      "tables": [
+        "inspection_help_items",
+        "inspection_help_requests",
+        "inspection_help_responses",
+        "inspection_results",
+        "inspections",
+        "work_requests"
+      ],
+      "preconditions": "의뢰인, 조회하는 외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "의뢰인이 확인 어려움을 선택하고 필요한 설명·증빙·시연을 요청합니다. 개발자는 관련 납품본·항목에 쉬운 설명·시험 기록·시연 방법을 보완해 전달합니다. 코드 변경이 없으면 같은 납품본에서 요청한 항목만 확인 전으로 돌려 다시 확인하고, 실제 수정·재납품이면 새 납품본의 필수 항목을 재검수합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-34-AC01",
+          "expected": "설명·증빙 보완은 같은 납품본과 항목에 연결되고 다른 항목의 정상 결과와 과거 요청이 보존되어야 합니다."
+        },
+        {
+          "id": "FR-34-AC02",
+          "expected": "확인 어려움을 결함 확정·무료 추가 기능으로 단정하지 않습니다. 응답 도착만으로 정상·검수 완료를 저장하지 않으며 미해결 요청은 완료를 막습니다."
+        }
+      ],
+      "dependencies": [
+        "FR-18",
+        "FR-30"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "통합 시연에서 확인한 흐름입니다. 운영용 API·저장 구조는 후속 기술 설계에서 확정합니다.",
+      "technical_details": {
+        "preconditions": "현재 프로젝트의 참여자·역할·합의 버전·납품본·업무 상태 확인",
+        "behavior": "의뢰인이 확인 어려움을 선택하고 필요한 설명·증빙·시연을 요청합니다. 개발자는 관련 납품본·항목에 쉬운 설명·시험 기록·시연 방법을 보완해 전달합니다. 코드 변경이 없으면 같은 납품본에서 요청한 항목만 확인 전으로 돌려 다시 확인하고, 실제 수정·재납품이면 새 납품본의 필수 항목을 재검수합니다.",
+        "business_rule_ids": [],
+        "dependencies": [
+          "FR-18",
+          "FR-30"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-34-AC01",
+            "expected": "설명·증빙 보완은 같은 납품본과 항목에 연결되고 다른 항목의 정상 결과와 과거 요청이 보존되어야 합니다."
+          },
+          {
+            "id": "FR-34-AC02",
+            "expected": "확인 어려움을 결함 확정·무료 추가 기능으로 단정하지 않습니다. 응답 도착만으로 정상·검수 완료를 저장하지 않으며 미해결 요청은 완료를 막습니다."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-34-AC01",
+            "expected": "설명·증빙 보완은 같은 납품본과 항목에 연결되고 다른 항목의 정상 결과와 과거 요청이 보존되어야 합니다."
+          },
+          {
+            "id": "FR-34-AC02",
+            "expected": "확인 어려움을 결함 확정·무료 추가 기능으로 단정하지 않습니다. 응답 도착만으로 정상·검수 완료를 저장하지 않으며 미해결 요청은 완료를 막습니다."
+          }
+        ],
+        "design_status": "기능·화면 요구 반영. 신규 API·저장 구조·상태 매핑 기술 설계 필요"
+      },
+      "category": "검수·완료",
+      "reader_actor": "소상공인 의뢰인, 개인 프리랜서 개발자",
+      "purpose": "계약 항목을 혼자 확인하기 어려울 때 개발자의 도움을 받고 다시 확인합니다.",
+      "processing_steps": [
+        "의뢰인이 확인 어려움을 선택하고 필요한 설명·증빙·시연을 요청합니다.",
+        "개발자는 관련 납품본·항목에 쉬운 설명·시험 기록·시연 방법을 보완해 전달합니다.",
+        "코드 변경이 없으면 같은 납품본에서 요청한 항목만 확인 전으로 돌려 다시 확인하고, 실제 수정·재납품이면 새 납품본의 필수 항목을 재검수합니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "통합 시연에서 확인한 흐름입니다. 운영용 API·저장 구조는 후속 기술 설계에서 확정합니다.",
+      "updated_in": "2026-12-05 v6",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "proposed_entities": [
+        "inspection_help_requests",
+        "inspection_help_responses",
+        "evidence_supplements"
+      ],
+      "decision_status": "사용자 확정 검수 도움 흐름",
+      "demo_scope_note": ""
+    },
+    {
+      "id": "FR-35",
+      "title": "외부 지급 기록·수령 확인·정산 완료",
+      "type": "FUNCTIONAL",
+      "team_priority": "P0",
+      "delivery_stage": "M1",
+      "official_school_classification": "미확정(16기 공식 명세서 대조 전)",
+      "status": "PROPOSED_REQUIREMENT_NOT_IMPLEMENTATION_EVIDENCE",
+      "owner_proposal": "문하늘(Java·DB·보안) / 화면 세부 분담 확인 필요",
+      "actors": [
+        "소상공인 의뢰인",
+        "개인 프리랜서 개발자"
+      ],
+      "screens": [
+        "S-09-CLOSE",
+        "S-09-SETTLEMENT"
+      ],
+      "api_refs": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/settlement",
+          "summary": "최종 금액과 정산 상태"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/settlements/{settlementId}/payments",
+          "summary": "외부 지급 내역 기록"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/settlements/{settlementId}/payments",
+          "summary": "지급·수령·재확인 이력"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/payments/{paymentId}/receipt-decisions",
+          "summary": "개발자 수령 확인·재확인"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/completion",
+          "summary": "읽기 전용 완료 기록"
+        }
+      ],
+      "business_rule_ids": [],
+      "tables": [
+        "completion_snapshots",
+        "payment_receipt_events",
+        "payment_records",
+        "settlements",
+        "workspaces"
+      ],
+      "preconditions": "의뢰인, 조회하는 외주 개발자의 역할·자료 권한과 현재 진행 상태를 확인합니다.",
+      "behavior": "의뢰인이 합의 금액·기지급·잔액을 확인하고 지급 금액·일자·방법·증빙을 기록합니다. 개발자는 수령을 확인하거나 입금 미확인 사유를 전달해 재확인을 요청합니다. 개발자가 확인한 금액만 누적하고 최종 검수·정산 조건을 충족하면 프로젝트 종료로 연결합니다.",
+      "acceptance_criteria": [
+        {
+          "id": "FR-35-AC01",
+          "expected": "계약 전 협의 조정분을 다시 더하지 않고 수정·재납품 횟수로 비용을 가산하지 않습니다. 지급 기록과 수령 확인은 별도이며 미확인·재확인 요청 금액은 수령액에 넣지 않습니다."
+        },
+        {
+          "id": "FR-35-AC02",
+          "expected": "지급 기록만으로 정산을 완료하지 않습니다. 잔액·미확인 지급·입금 재확인 요청이 남으면 정산 완료·정상 종료를 막습니다. 실제 결제·에스크로·자동 지급·환불은 후속 확장입니다."
+        }
+      ],
+      "dependencies": [
+        "FR-10",
+        "FR-19"
+      ],
+      "verification_status": "명세만 작성; 해당 업무 인수 시나리오 미실행",
+      "presentation_scope": "핵심",
+      "presentation_note": "통합 시연에서 확인한 흐름입니다. 운영용 API·저장 구조는 후속 기술 설계에서 확정합니다.",
+      "technical_details": {
+        "preconditions": "현재 프로젝트의 참여자·역할·합의 버전·납품본·업무 상태 확인",
+        "behavior": "최종 계약 금액과 양측이 확정한 추가 개발비로 정산 총액을 확인합니다. 의뢰인이 외부 지급의 금액·날짜·방법을 기록합니다. 개발자가 해당 기록을 확인하거나 사유를 적어 재확인을 요청합니다. 확인된 수령액만 누적하고 부분 지급의 잔액을 유지합니다. 전액 수령·잔액 0원·미처리 없음이면 정산 완료와 전체 지급 이력을 보여 줍니다.",
+        "business_rule_ids": [],
+        "dependencies": [
+          "FR-10",
+          "FR-19"
+        ],
+        "original_acceptance_criteria": [
+          {
+            "id": "FR-35-AC01",
+            "expected": "지급 기록·수령 확인·미확인 잔액을 구분하고 부분 지급·중복 요청·초과 금액을 검사하며 정산 기록이 이력으로 보존되어야 합니다."
+          },
+          {
+            "id": "FR-35-AC02",
+            "expected": "지급 기록만으로 수령·정산 완료를 만들지 않습니다. 입금 미확인·미지급 잔액이 남으면 정상 종료를 막습니다. 실제 결제·에스크로·수수료·지급 정책은 별도 확정 항목입니다."
+          }
+        ],
+        "acceptance_criteria": [
+          {
+            "id": "FR-35-AC01",
+            "expected": "계약 전 협의 조정분을 다시 더하지 않고 수정·재납품 횟수로 비용을 가산하지 않습니다. 지급 기록과 수령 확인은 별도이며 미확인·재확인 요청 금액은 수령액에 넣지 않습니다."
+          },
+          {
+            "id": "FR-35-AC02",
+            "expected": "지급 기록만으로 정산을 완료하지 않습니다. 잔액·미확인 지급·입금 재확인 요청이 남으면 정산 완료·정상 종료를 막습니다. 실제 결제·에스크로·자동 지급·환불은 후속 확장입니다."
+          }
+        ],
+        "design_status": "기능·화면 요구 반영. 신규 API·저장 구조·상태 매핑 기술 설계 필요"
+      },
+      "category": "정산·종료",
+      "reader_actor": "소상공인 의뢰인, 개인 프리랜서 개발자",
+      "purpose": "검수 결과와 별도로 합의 금액의 지급·수령 상태를 확인합니다.",
+      "processing_steps": [
+        "최종 계약 금액과 양측이 확정한 추가 개발비로 정산 총액을 확인합니다.",
+        "의뢰인이 외부 지급의 금액·날짜·방법을 기록합니다.",
+        "개발자가 해당 기록을 확인하거나 사유를 적어 재확인을 요청합니다.",
+        "확인된 수령액만 누적하고 부분 지급의 잔액을 유지합니다.",
+        "전액 수령·잔액 0원·미처리 없음이면 정산 완료와 전체 지급 이력을 보여 줍니다."
+      ],
+      "owner_display": "문하늘(Java·DB·보안)",
+      "presentation_note_readable": "통합 시연에서 확인한 흐름입니다. 운영용 API·저장 구조는 후속 기술 설계에서 확정합니다.",
+      "updated_in": "2026-12-05 v6",
+      "api_design_status": "최신 기술 설계 v3 기준. 세부 DTO·상태 검사는 DB·API·AI 연동 설계서 참조.",
+      "proposed_entities": [
+        "payment_records",
+        "payment_receipt_confirmations"
+      ],
+      "decision_status": "이번 구현: 외부 지급 기록·수령 확인·정산 완료. 실제 결제·에스크로·자동 지급·환불은 후속 확장.",
+      "demo_scope_note": "",
+      "revision": "v19 · 2026-12-07"
+    }
+  ]
+}

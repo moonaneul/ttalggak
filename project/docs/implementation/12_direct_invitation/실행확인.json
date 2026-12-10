@@ -1,0 +1,151 @@
+{
+  "status": "PASS",
+  "phase": "12",
+  "classification": "SYNTHETIC_CURRENT_SERVER_HTTP",
+  "events": [
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts/17/direct-invitations",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/invitations/4",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/invitations/4/accept",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/invitations/4/accept",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/workspaces/10/direct-contract-draft",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/workspaces/10/revisions/26",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/workspaces/10/proposals",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/24/submit",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/proposals/24/accept",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/10/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/10/agreement",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/workspaces/10",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/drafts/17",
+      "status": 409,
+      "code": "DRAFT_NOT_EDITABLE"
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "native_direct_workspace": true,
+  "public_postings_created": 0,
+  "applications_created": 0,
+  "same_snapshot_both_parties": true,
+  "idempotent_acceptance": true,
+  "same_final_contract_dual_consent": true,
+  "contract_amount_won": 3000000,
+  "database_tables": 63,
+  "actual_model_calls": 0,
+  "cleanup": "SYNTHETIC_ACCOUNTS_WITHDRAWN_HISTORY_RETAINED",
+  "legacy_database_modified": false,
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true
+}

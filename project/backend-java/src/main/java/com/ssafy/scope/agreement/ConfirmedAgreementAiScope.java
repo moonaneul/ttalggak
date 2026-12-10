@@ -1,0 +1,20 @@
+package com.ssafy.scope.agreement;
+import java.util.*;import com.ssafy.scope.common.ApiException;import com.ssafy.scope.consultation.*;import com.ssafy.scope.draft.*;
+import org.springframework.stereotype.Component;import tools.jackson.databind.json.JsonMapper;
+/** Pure v3 projection. Caller must obtain the confirmed view through AgreementService authorization. */
+@Component
+public class ConfirmedAgreementAiScope {
+ public record Item(String item_id,String item_key,String kind,String title,String text,String state,List<String> source_ids) {}
+ public record Criterion(String criterion_id,String requirement_id,String expected_result,List<String> source_ids) {}
+ public record Agreement(String revision_id,String snapshot_hash,List<Item> items,long total_amount_won,List<Criterion> criteria) {}
+ public record Basis(Agreement agreement,List<ConsultationInputBuilder.Source> sources) {}
+ private final DraftHash hashes;private final JsonMapper json;public ConfirmedAgreementAiScope(DraftHash hashes,JsonMapper json){this.hashes=hashes;this.json=json;}
+ public Basis prepare(AgreementDtos.Confirmed confirmed){var c=confirmed.contract();if(confirmed.versionNo()<1||confirmed.confirmedAt()==null||!hashes.canonical(c).equals(confirmed.snapshotHash())||!c.path("revisionId").asText().equals(confirmed.revisionId()))throw new IllegalArgumentException("Verified confirmed agreement required");var sources=new ArrayList<ConsultationInputBuilder.Source>();var items=new ArrayList<Item>();var criteria=new ArrayList<Criterion>();String prefix="agreement-"+confirmed.revisionId();int version=confirmed.versionNo();
+  for(var i:c.path("items")){String id=i.path("requirementId").asText();String text=i.path("description").asText();limit(text,2000);String source=prefix+"-requirement-"+id;add(sources,source,"AGREEMENT",version,text);add(sources,source+"-origin","AGREEMENT",version,json.writeValueAsString(Map.of("postingItemId",i.path("postingItemId"),"threadId",i.path("threadId"),"replyId",i.path("replyId"))));String state=switch(i.path("scopeType").asText()){case "INCLUDED"->"KNOWN";case "EXCLUDED"->"EXCLUDED";default->"UNDECIDED";};items.add(new Item(id,"REQ_"+id,i.path("kind").asText().equals("FUNCTION")?"FEATURE":"CONDITION",i.path("name").asText(),text,state,List.of(source)));}
+  for(var criterion:c.path("criteria")){String id=criterion.path("id").asText();String source=prefix+"-criterion-"+id;String expected=criterion.path("expectedResult").asText();limit(expected,2000);add(sources,source,"CRITERION",version,expected);add(sources,source+"-method","CRITERION",version,criterion.path("method").asText());add(sources,source+"-environment","CRITERION",version,criterion.path("environmentJson").asText());criteria.add(new Criterion(id,criterion.path("requirementId").asText(),expected,List.of(source,source+"-method",source+"-environment")));}
+  var supplement=c.path("terms").path("supplement");for(String name:List.of("paymentClause","additionalCosts","sourceCodeClause","defectSupportClause","cancellationClause"))add(sources,prefix+"-"+name,"AGREEMENT",version,supplement.path(name).asText());add(sources,prefix+"-schedule","AGREEMENT",version,json.writeValueAsString(Map.of("amountWon",c.path("amountWon"),"durationDays",c.path("durationDays"),"scheduleAndReview",c.path("scheduleAndReview"))));var basis=new Basis(new Agreement(confirmed.revisionId(),confirmed.snapshotHash(),List.copyOf(items),c.path("amountWon").asLong(),List.copyOf(criteria)),List.copyOf(sources));if(sources.size()>100||json.writeValueAsBytes(basis).length>240000)throw tooLarge();return basis;
+ }
+ private void add(List<ConsultationInputBuilder.Source> sources,String id,String kind,int version,String text){limit(text,4000);sources.add(new ConsultationInputBuilder.Source(id,kind,"CURRENT_CONFIRMED",version,hashes.sha(text),text,null,0,text.codePointCount(0,text.length())));}
+ private void limit(String text,int max){if(text.codePointCount(0,text.length())>max)throw tooLarge();}
+ private ApiException tooLarge(){return new ApiException(413,"AI_INPUT_TOO_LARGE","확정 계약 내용이 AI 전송 한도를 넘었습니다. 원문을 자동으로 잘라 보내지 않습니다.");}
+}

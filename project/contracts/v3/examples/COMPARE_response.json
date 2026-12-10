@@ -1,0 +1,41 @@
+{
+  "schema_version": "java-ai-handoff-v3.0.0",
+  "request_id": "fixture-COMPARE",
+  "task": "COMPARE",
+  "context_echo": {
+    "draft_id": null,
+    "draft_version": null,
+    "posting_revision_id": "posting-2",
+    "application_revision_id": "application-4",
+    "workspace_id": null,
+    "agreement_revision_id": null,
+    "work_request_id": null,
+    "delivery_id": null,
+    "state_epoch": null,
+    "evidence_epoch": null,
+    "scope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "status": "OK",
+  "result": {
+    "findings": [
+      {
+        "item_id": "item-cancel",
+        "status": "NEEDS_CONFIRMATION",
+        "explanation": "취소 조건 답변이 없습니다.",
+        "question": "3시간 경계 처리도 포함인가요?",
+        "source_ids": [
+          "s-posting",
+          "s-application"
+        ]
+      }
+    ]
+  },
+  "used_source_ids": [
+    "s-application",
+    "s-posting"
+  ],
+  "warnings": [
+    "합성 연동 예시. 실제 모델 평가 결과가 아닙니다."
+  ],
+  "error": null
+}

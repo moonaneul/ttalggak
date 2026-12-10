@@ -1,0 +1,3305 @@
+{
+  "version": "3.0.0",
+  "base_endpoint_count": 89,
+  "total": 153,
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/members",
+      "summary": "회원 가입",
+      "actor": "비회원",
+      "preconditions": "CSRF·아이디/닉네임 유일·정확한 안내 버전·UTF-8 비밀번호 한도·USER/ACTIVE만 생성·동의 기록 동일 트랜잭션",
+      "request": {
+        "loginId": "test_user",
+        "nickname": "가상회원",
+        "password": "런타임 입력만",
+        "termsVersion": "v1",
+        "privacyVersion": "v1"
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-01"
+      ],
+      "body_schema": "SignupInput",
+      "response_schema": "MemberView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sessions",
+      "summary": "로그인",
+      "actor": "비회원",
+      "preconditions": "CSRF·해시 비교·계정 상태·계정/IP 시도 제한·공통 인증 오류·세션 ID 회전·로그인 후 CSRF 재발급",
+      "request": {
+        "loginId": "",
+        "password": ""
+      },
+      "response": {
+        "data": {
+          "memberId": "",
+          "nickname": "",
+          "accountStatus": "ACTIVE"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-01"
+      ],
+      "body_schema": "LoginInput",
+      "response_schema": "MemberView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sessions/current",
+      "summary": "로그아웃",
+      "actor": "로그인 회원",
+      "preconditions": "CSRF·현재 세션 폐기·쿠키 삭제",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-01"
+      ],
+      "body_schema": null,
+      "response_schema": "LogoutView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me",
+      "summary": "내 정보",
+      "actor": "본인",
+      "preconditions": "매 요청 계정 상태·auth_version·account_type 재확인·비밀번호 해시 제외",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-01"
+      ],
+      "body_schema": null,
+      "response_schema": "MemberView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/members/me",
+      "summary": "닉네임 등 변경",
+      "actor": "본인",
+      "preconditions": "rowVersion 검사",
+      "request": {
+        "nickname": "",
+        "expectedRowVersion": 0
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-23"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/members/me/password",
+      "summary": "비밀번호 변경",
+      "actor": "본인",
+      "preconditions": "현재 비밀번호·회원 행 잠금·auth_version 증가·현재 세션 폐기·기존 모든 세션 다음 요청 차단",
+      "request": {
+        "currentPassword": "",
+        "newPassword": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-01",
+        "NFR-03"
+      ],
+      "body_schema": "PasswordChangeInput",
+      "response_schema": "PasswordChangedView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/members/me/profile",
+      "summary": "내 프로필 저장",
+      "actor": "본인",
+      "preconditions": "최초 expectedRowVersion=0, 생성 버전=1. 기술 ID 다중 선택. 정확한 공개/추천 안내 버전 필요. 거래 제한 중 신규 매칭 opt-in 금지. 저장·동의·멱등 결과는 같은 트랜잭션.",
+      "request": {
+        "schema": "ProfileSave",
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "DeveloperProfileView",
+        "envelope": "data + meta.requestId"
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-02"
+      ],
+      "body_schema": null,
+      "response_schema": "DeveloperProfileView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "request_schema": "ProfileSave",
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts",
+      "summary": "의뢰 초안 생성",
+      "actor": "본인 일반회원",
+      "preconditions": "본인 ACTIVE 일반회원. 제목/설명 빈 문자열도 임시 저장 가능. 초기 버전1. 항목 ID는 서버 발급.",
+      "request": {
+        "schema": "DraftCreate"
+      },
+      "response": {
+        "schema": "DraftView"
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-03"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/drafts/{draftId}",
+      "summary": "내 초안 조회",
+      "actor": "본인 일반회원",
+      "preconditions": "본인만 조회. 보관/공고 연결 여부와 rowVersion·scopeHash 반환.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DraftView"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-03"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/drafts/{draftId}",
+      "summary": "초안 전체 저장",
+      "actor": "본인 일반회원",
+      "preconditions": "본인·공고 연결 전·보관 전·expectedVersion. 항목은 전체 대체이며 누락한 기존 항목은 삭제. 기존 itemId/키 유지, 새 항목 ID 발급. 예산/완료일과 협의 선택은 상호 배타.",
+      "request": {
+        "schema": "DraftInput"
+      },
+      "response": {
+        "schema": "DraftView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-03"
+      ],
+      "body_schema": "DraftInput",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/consultations",
+      "summary": "AI 상담 시작",
+      "actor": "본인 일반회원",
+      "preconditions": "본인 ACTIVE 계정·현재 초안 버전·명시적 동의. 요청 스냅샷을 저장하고202 반환. 진행 중 중복 상담409, 일일 한도429.",
+      "request": {
+        "schema": "ConsultationStart"
+      },
+      "response": {
+        "schema": "AiJobView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-27"
+      ],
+      "body_schema": "AiJobRequest",
+      "response_schema": "AiJobView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONSULT_03B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings",
+      "summary": "초안을 공고로 게시",
+      "actor": "의뢰인",
+      "preconditions": "본인 ACTIVE·현재 초안 버전·공개 확인·미래 모집 마감. 초안 기능/조건·예산·희망일을 불변 버전으로 고정. 상담 원문/답변 제외. 중복 게시 방지. 등록만으로 추천/지원 자동 생성 없음.",
+      "request": {
+        "schema": "PostPublish"
+      },
+      "response": {
+        "schema": "PostingDetail"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-03"
+      ],
+      "body_schema": "PostPublish",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_POSTING_04A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings",
+      "summary": "모집 중인 공고 검색",
+      "actor": "모두",
+      "preconditions": "공개 제한/만료/모집 종료/이용 제한 의뢰인 제외. 제목·본문·제외하지 않은 항목을 일반 문자 검색. ID 내림차순 커서.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "PostingPage"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-04"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_POSTING_04A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}",
+      "summary": "공개 공고 상세",
+      "actor": "모두",
+      "preconditions": "공고 항목 DB ID·키·원 상태와 고정 버전/해시 반환. 제한 공고/탈퇴 의뢰인404. 마감 후 상세는 EXPIRED.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "PostingDetail"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-04"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_POSTING_04A"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/revisions",
+      "summary": "공고 조건 수정·지원 재확인",
+      "actor": "공고주",
+      "preconditions": "사장님·현재 공고 버전/기준. 선정 대기·작업 공간 없음. 새 조건본·항목 저장, 활성 지원 RECONFIRM, 이전 추천/분석 STALE·대기 초대 취소. 모집 마감/중지/취소 상태는 유지하고 자동 재모집하지 않음. sourceDraftVersion/sourceScopeHash는 최초 초안 출처이고 현재 공고 내용은 snapshotHash로 확인.",
+      "request": {
+        "schema": "PostingRevisionInput"
+      },
+      "response": {
+        "schema": "PostingDetail"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-05"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/reopen",
+      "summary": "새 버전으로 재모집",
+      "actor": "공고주",
+      "preconditions": "사장님·마감/중지/취소·활성 선정/작업 공간 없음·새 미래 마감일 필수. 내용이 같아도 새 공고 버전 생성. 취소로 닫힌 지원만 RECONFIRM 복구, 개발자 최신 조건 재제출 전 선정 불가. 철회한 지원은 복구하지 않음.",
+      "request": {
+        "schema": "PostingReopenInput"
+      },
+      "response": {
+        "schema": "PostingDetail"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-05"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/cancel",
+      "summary": "모집 취소",
+      "actor": "공고주",
+      "preconditions": "사장님·선정/계약 협의 전. CANCELED·활성 지원 CLOSED(POSTING_CANCELED), 이전 AI와 대기 초대 무효. 이력 보존. 제한 계정도 본인 모집 정리 가능.",
+      "request": {
+        "schema": "PostingLifecycleProof"
+      },
+      "response": {
+        "schema": "PostingDetail"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-05"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/recommendations",
+      "summary": "현재 공고의 AI 추천 실행",
+      "actor": "의뢰인",
+      "preconditions": "사장님·현재 공고 버전·추천 동의. 공개/참여/작업 가능 개발자를 allowlist로 저장. 202 작업 반환. 비대상0명은409, 일부 후보군만 사용하면 범위 제한 표시. 자동 지원서 생성 없음.",
+      "request": {
+        "schema": "RecommendationStart"
+      },
+      "response": {
+        "schema": "AiJobView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-28"
+      ],
+      "body_schema": "AiJobRequest",
+      "response_schema": "AiJobView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-runs/{aiRunId}",
+      "summary": "AI 상담 상태·결과 조회",
+      "actor": "본인 일반회원",
+      "preconditions": "현재 구현은 CONSULT 작업만 조회. PENDING/RUNNING/SUCCEEDED/FAILED/STALE. 초안 변경·동의 철회 시 결과를 숨긴다. 다른 AI 작업은 설계 단계.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "AiJobResultView"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-27",
+        "FR-28",
+        "FR-29",
+        "FR-22",
+        "FR-30"
+      ],
+      "body_schema": null,
+      "response_schema": "AiJobResultView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONSULT_03B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/support-invitations",
+      "summary": "개발자에게 지원 요청",
+      "actor": "의뢰인",
+      "preconditions": "기본48시간. 요청 시간을 조정하되 공고 마감으로 제한. aiRunId를 보내면 실제 유효 추천 후보인지 검사. 요청만으로 지원서/계약 없음. 동일 대상 대기 요청 중복 금지.",
+      "request": {
+        "schema": "SupportInvite"
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-28"
+      ],
+      "body_schema": "SupportInvite",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invitations/{invitationId}/decline",
+      "summary": "직접 초대 거절",
+      "actor": "수신자",
+      "preconditions": "초대받은 개발자만 유효 대기 초대 거절. 계약 협의 공간 생성 없음.",
+      "request": {
+        "schema": "DirectInvitationDecision"
+      },
+      "response": {
+        "schema": "DirectInvitationView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-25",
+        "FR-28"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invitations/{invitationId}/cancel",
+      "summary": "보낸 직접 초대 취소",
+      "actor": "발신자",
+      "preconditions": "발신 의뢰자만 유효 대기 초대 취소. 이미 수락한 초대 취소로 계약 공간을 지우지 않음.",
+      "request": {
+        "schema": "DirectInvitationDecision"
+      },
+      "response": {
+        "schema": "DirectInvitationView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-25",
+        "FR-28"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/direct-invitations",
+      "summary": "아는 개발자에게 의뢰 초안 직접 초대",
+      "actor": "초안 작성자",
+      "preconditions": "의뢰자 본인. 정확한 개발자 로그인 ID·현재 초안 버전/해시. 기본48시간·미래 기한 직접 지정 가능. 비공개 프로필/AI 추천 동의 없이도 일반 회원끼리 초대 가능. 의뢰당 대기 초대1개. 공개 공고·지원서 생성 없음.",
+      "request": {
+        "schema": "DirectInvitationInput"
+      },
+      "response": {
+        "schema": "DirectInvitationView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-25"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invitations/{invitationId}/accept",
+      "summary": "직접 초대 수락·계약 협의 시작",
+      "actor": "지정 수신자",
+      "preconditions": "초대받은 개발자·최신 유효 초안과 초대 원문 해시·미래 기한 확인. 작업 공간 NEGOTIATING/epoch1·양측 역할 생성. 원본 초안 잠금. 수락은 계약 확정이 아니며 공고·지원서·선정 요청을 만들지 않음.",
+      "request": {
+        "schema": "DirectInvitationDecision"
+      },
+      "response": {
+        "schema": "DirectInvitationView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-25"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/applications",
+      "summary": "개발자가 실제 지원서 제출",
+      "actor": "개발자",
+      "preconditions": "현재 공고 버전·프로필·기능별 답변·금액/기간 고정. 미답변은 UNANSWERED. 유효한 대기 요청이 있으면 연결하고 함께 APPLIED. 초대 만료/저장 오류는 전체 롤백. 한 공고/개발자 한 지원서.",
+      "request": {
+        "schema": "ApplicationSubmit"
+      },
+      "response": {
+        "schema": "SubmittedApplication"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-05"
+      ],
+      "body_schema": "ApplicationSubmit",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}/applications",
+      "summary": "실제 제출 지원서 목록",
+      "actor": "공고주",
+      "preconditions": "해당 사장님만. 요청만 한 후보는 제외. 금액·기간·출처·상태 요약.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SubmittedApplicationPage"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-07"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}",
+      "summary": "제출 지원서 상세",
+      "actor": "해당 지원자/공고주",
+      "preconditions": "사장님·제출 개발자만 답변·계획·추가비용·제출 당시 프로필 스냅샷 조회.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SubmittedApplication"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-06"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/revisions",
+      "summary": "지원서 수정·최신 공고 재확인",
+      "actor": "지원자",
+      "preconditions": "개발자 본인·모집 OPEN·SUBMITTED/RECONFIRM·선정 응답/계약 전. 현재 공고·지원 버전, confirmCurrentPosting:true 필요. 새 견적/기간/항목 답변 전체로 제출, 누락 답변 UNANSWERED. 원본과3경로·초대 출처 보존. 이전 추천/분석 무효·옛 협의 답변 자동 적용 없음.",
+      "request": {
+        "schema": "ApplicationRevisionInput"
+      },
+      "response": {
+        "schema": "SubmittedApplication"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-06"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/withdraw",
+      "summary": "지원 철회",
+      "actor": "지원자",
+      "preconditions": "개발자 본인·SUBMITTED/RECONFIRM·선정 응답 전. 버전·사유 기록 후 WITHDRAWN, 원본·출처 보존·이전 추천/분석 무효. 철회 후 일반 수정/자동 재지원 없음. 선정 대기 중이면 먼저 선정 거절/취소 절차.",
+      "request": {
+        "schema": "ApplicationWithdrawInput"
+      },
+      "response": {
+        "schema": "SubmittedApplication"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-06"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/messages",
+      "summary": "문의/답변",
+      "actor": "지원자/공고주",
+      "preconditions": "해당 지원만",
+      "request": {
+        "body": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-24"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/postings/{postingId}/selection-offers",
+      "summary": "개발자 선정 요청",
+      "actor": "공고주",
+      "preconditions": "사장님만 현재 SUBMITTED 지원서·OPEN/EXPIRED 공고로 요청. 미래 응답 기한 직접 지정. 공고별 활성 선정은1개. 지원 요청48시간과 별도 단계.",
+      "request": {
+        "schema": "SelectionOfferInput"
+      },
+      "response": {
+        "schema": "SelectionOfferView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-07"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/selection-offers/{offerId}/accept",
+      "summary": "개발자 선정 수락",
+      "actor": "지정 개발자",
+      "preconditions": "해당 개발자만 최신 공고·지원서 버전으로 명시적 수락. 선정 ACCEPTED·지원서 ACCEPTED·공고 MATCHED·두 당사자 작업 공간 생성을 원자 처리. 계약 동의와 별도.",
+      "request": {
+        "schema": "SelectionAccept"
+      },
+      "response": {
+        "schema": "SelectionOfferView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-07"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/selection-offers/{offerId}/decline",
+      "summary": "개발자 선정 거절",
+      "actor": "지정 개발자",
+      "preconditions": "해당 개발자만 유효 대기 요청 거절. 활성 슬롯 해제.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SelectionOfferView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-07"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/selection-offers/{offerId}/cancel",
+      "summary": "사장님 선정 취소",
+      "actor": "공고주",
+      "preconditions": "요청한 사장님만 유효 대기 요청 취소. 수락된 선정의 해제는 별도 계약 종료 절차.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SelectionOfferView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-07"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}",
+      "summary": "내 프로젝트 공동 현황",
+      "actor": "공간 참여자",
+      "preconditions": "실제 workspace_members 검사·제삼자/관리자 404·RESTRICTED 기존 업무 허용",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "NFR-01"
+      ],
+      "body_schema": null,
+      "response_schema": "WorkspaceAccessView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/negotiation-close",
+      "summary": "V1 전 협의 종료",
+      "actor": "참여자",
+      "preconditions": "NEGOTIATING; 사유/상대 안내; 선정 슬롯·공고 복귀 원자 처리",
+      "request": {
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-08"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions",
+      "summary": "제출 지원서로 최초 계약 초안 생성",
+      "actor": "양측",
+      "preconditions": "선정 수락한 작업 공간의 사장님·최신 공고/지원서/검토 버전·stateEpoch 검사. 원견적·기간을 기준으로 모든 공고 항목과 출처 생성. 미정/미답변 DEFERRED, 자동 계약 확정 없음.",
+      "request": {
+        "schema": "ContractDraftCreate"
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-09",
+        "FR-13"
+      ],
+      "body_schema": "AgreementDraft",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+      "summary": "계약 조건 보완",
+      "actor": "참여자",
+      "preconditions": "사장님·현재 DRAFT·최신 협의/버전 검사. 세금·착수 방식·검수/재검수·지급/별도 비용·소스 전달/오류 지원/종료 조항 및 포함 항목별 검수 기준 입력. 총액/기간은 최신 선택분 유지. 확정 착수일+기간으로 완료일 계산.",
+      "request": {
+        "schema": "AgreementSupplement"
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-09",
+        "FR-13"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/versions",
+      "summary": "확정 V 이력",
+      "actor": "참여자",
+      "preconditions": "version_no 있는 CONFIRMED만; 후보 revision과 분리",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-11"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/proposals",
+      "summary": "최초 전체 계약안 확인 준비",
+      "actor": "참여자",
+      "preconditions": "INITIAL만 구현. 현재 조건 보완 완료 DRAFT·해시·버전 검사. DRAFT 제안 생성은 동의가 아님. CHANGE/종료 제안은 후속.",
+      "request": {
+        "schema": "AgreementProposalCreate"
+      },
+      "response": {
+        "schema": "AgreementProposalView"
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-10",
+        "FR-13",
+        "FR-20"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/submit",
+      "summary": "전체 계약안에 동의하며 제출",
+      "actor": "제안자",
+      "preconditions": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 사장님만 현재 전체 해시·초안/작업 공간 버전·최신 답변·금액/기간 재검사. 명시 confirmAgreement=true. 계약 FROZEN·제안 PENDING·SUBMIT 동의·새 guardEpoch 원자 저장.",
+      "request": {
+        "schema": "AgreementSubmit"
+      },
+      "response": {
+        "schema": "AgreementProposalView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-10",
+        "FR-13",
+        "FR-20"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/accept",
+      "summary": "상대방의 동일 계약본 동의·확정",
+      "actor": "상대방",
+      "preconditions": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 해당 개발자만 현재 해시·epoch·유효 기한·최신 공고/지원서/답변·계정 검사. 제출자의 SUBMIT과 동일 해시에 ACCEPT. 동의·CONFIRMED(versionNo1)·APPROVED·current_revision_id·DEVELOPING 원자 반영. 자동 동의 없음.",
+      "request": {
+        "schema": "AgreementDecision"
+      },
+      "response": {
+        "schema": "AgreementProposalView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-10"
+      ],
+      "body_schema": "AcceptProposal",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/reject",
+      "summary": "개발자가 전체 계약안 거절",
+      "actor": "지정 상대",
+      "preconditions": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 해당 개발자만 현재 PENDING·동일 해시/epoch로 거절. 이전 계약본과 동의 이력 보존.",
+      "request": {
+        "schema": "AgreementDecision"
+      },
+      "response": {
+        "schema": "AgreementProposalView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-10",
+        "FR-13",
+        "FR-20"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposalId}/withdraw",
+      "summary": "제출자가 전체 계약안 철회",
+      "actor": "제안자",
+      "preconditions": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 제출한 사장님만 현재 PENDING·동일 해시/epoch로 철회. 이전 계약본과 동의 이력 보존.",
+      "request": {
+        "schema": "AgreementDecision"
+      },
+      "response": {
+        "schema": "AgreementProposalView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-10",
+        "FR-13",
+        "FR-20"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/requests",
+      "summary": "추가 기능 또는 수정 요청",
+      "actor": "의뢰인",
+      "preconditions": "CORRECTION이면 기존 계약 기준과 원 검사·납품본 연결",
+      "request": {
+        "baseRevisionId": 1,
+        "kind": "UNKNOWN",
+        "description": "",
+        "requirementIds": [],
+        "originInspectionId": null,
+        "originDeliveryId": null
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-12",
+        "FR-18"
+      ],
+      "body_schema": "WorkRequest",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/requests",
+      "summary": "업무 요청 목록",
+      "actor": "참여자",
+      "preconditions": "kind/status별 필터",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-12"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/requests/{requestId}/classification",
+      "summary": "요청 유형 협의",
+      "actor": "참여자",
+      "preconditions": "AI 결과는 후보; 기존 승인·기준 덮어쓰기 없음",
+      "request": {
+        "kind": "CORRECTION",
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-12"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/requests/{requestId}/analysis",
+      "summary": "AI 계약·요청 비교",
+      "actor": "양측",
+      "preconditions": "현재 확정 계약·요청 버전·AI 의견은 분류 후보",
+      "request": {
+        "expectedBaseRevisionId": 1
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-22"
+      ],
+      "body_schema": "AiJobRequest",
+      "response_schema": "AiJobView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/requests/{requestId}/events",
+      "summary": "보완 진행·확인",
+      "actor": "권한 있는 참여자",
+      "preconditions": "상태 전이/수정자와 확인자 구분",
+      "request": {
+        "action": "START | SUBMIT_FIX | CONFIRM_FIX | REOPEN | CANCEL",
+        "comment": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-14"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/documents",
+      "summary": "원문 업로드",
+      "actor": "참여자",
+      "preconditions": "PDF/TXT 내용·크기 검사; 기본 소유자 비공개",
+      "request": {
+        "multipart": "file",
+        "ownerAiAllowed": false
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-15"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/documents/{documentId}/grants/{workspaceId}",
+      "summary": "공유/AI 허용 설정",
+      "actor": "문서 소유자",
+      "preconditions": "참여자·확정근거 보존 여부 검사",
+      "request": {
+        "shareEnabled": true,
+        "aiAllowed": false
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-15"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/documents/{documentId}/content",
+      "summary": "보호 다운로드",
+      "actor": "소유자/명시 공유 참여자",
+      "preconditions": "다운로드마다 인가; 미권한 404, signed URL 쓰면 짧은 만료·발급 전 인가",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-15"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+      "summary": "개발자 납품 초안",
+      "actor": "개발자",
+      "preconditions": "개발 진행 중·현재 확정 계약/epoch. 전체 검수 기준 자체 확인과 증빙 링크 필수. 재납품은 이전 수정 요청 전체를 연결. 자체 확인은 사장님 검수 결과를 대신하지 않음.",
+      "request": {
+        "schema": "DeliveryCreate"
+      },
+      "response": {
+        "schema": "DeliveryView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-16"
+      ],
+      "body_schema": "DeliveryDraft",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deliveries/{deliveryId}/submit",
+      "summary": "납품본 제출",
+      "actor": "개발자",
+      "preconditions": "개발자·최신 초안·계약/epoch/해시 검사. 제출 후 본문·증빙·자체 확인 불변. 최신 납품 기준선 갱신.",
+      "request": {
+        "schema": "DeliveryProof"
+      },
+      "response": {
+        "schema": "DeliveryView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-16"
+      ],
+      "body_schema": "ContextGuard",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deliveries/{deliveryId}/request-review",
+      "summary": "검수 요청",
+      "actor": "개발자",
+      "preconditions": "개발자·현재 제출본만 검수 시작. 계약 검수/재검수 기간 적용. 기한 경과 자동 승인 없음.",
+      "request": {
+        "schema": "DeliveryProof"
+      },
+      "response": {
+        "schema": "InspectionView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-17"
+      ],
+      "body_schema": "ContextGuard",
+      "response_schema": "ResourceView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/changes-request",
+      "summary": "수정 요청",
+      "actor": "의뢰인",
+      "preconditions": "사장님·현재 FAIL/RECHECK 항목 전체 선택. 원계약 항목·문제·관찰 순번 고정. 추가 비용0. 개발 진행으로 전환해 수정 후 새 납품·재검수.",
+      "request": {
+        "schema": "InspectionCorrectionRequest"
+      },
+      "response": {
+        "schema": "InspectionView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-14",
+        "FR-18"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/accept",
+      "summary": "검수 완료",
+      "actor": "의뢰인",
+      "preconditions": "사장님·현재 계약/납품/버전. 필수 항목 모두PASS·전체FAIL/RECHECK 없음. 명시적 확인 후 REVIEW_ACCEPTED. 정산·프로젝트 완료는 다음09.",
+      "request": {
+        "schema": "InspectionAccept"
+      },
+      "response": {
+        "schema": "InspectionView"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-19"
+      ],
+      "body_schema": "ContextGuard",
+      "response_schema": "SettlementView",
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/tasks",
+      "summary": "내 할 일·상대 응답 대기",
+      "actor": "본인",
+      "preconditions": "현재 업무 원본에서 계산한 프로젝트별 myTasks/waitingForOther와 응답 대기 초대·선정 요청. 생성 시각·종류·ID 순의 불투명 커서. 완료/종료 프로젝트 제외. 개인 보관은 할 일 완료가 아님. 페이지 단위 개수이며 전체 건수 아님. 읽기 전용 일관된 시점 조회, 상태·동의·알림 읽음·AI 작업 변경 없음. detailApi는 GET 상세 이동, 변경 명령은 상세 화면의 최신 버전으로 실행.",
+      "request": {},
+      "response": {
+        "schema": "DashboardTasks"
+      },
+      "transaction": "READ_ONLY_REPEATABLE_READ",
+      "idempotency_required": false,
+      "requirements": [
+        "FR-21"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DASHBOARD_14"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/workspaces",
+      "summary": "내 프로젝트 목록",
+      "actor": "본인",
+      "preconditions": "본인이 현재 참여하는 프로젝트만 ID 내림차순으로 조회. 역할은 프로젝트별 CLIENT/DEVELOPER. 계약 협의 전 초대·선정 응답은 tasks에 별도 표시. 제목·상대방·진행 단계·최신 계약 금액/버전·다음 행동 제공. 완료 이력은 목록에 유지.",
+      "request": {},
+      "response": {
+        "schema": "DashboardProjects"
+      },
+      "transaction": "READ_ONLY_REPEATABLE_READ",
+      "idempotency_required": false,
+      "requirements": [
+        "FR-08",
+        "FR-21"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DASHBOARD_14"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/workspaces/{workspaceId}/my-archive",
+      "summary": "개인 보관/복구",
+      "actor": "본인 참여자",
+      "preconditions": "공동 상태/상대 목록 변경 없음",
+      "request": {
+        "archived": true
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-31"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports",
+      "summary": "신고 접수",
+      "actor": "로그인 회원",
+      "preconditions": "대상별 인가·최소 증거",
+      "request": {
+        "targetKind": "POSTING",
+        "targetId": 1,
+        "reasonCode": "SPAM",
+        "description": "",
+        "minimalEvidence": {}
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-32"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/reports",
+      "summary": "신고 목록",
+      "actor": "관리자",
+      "preconditions": "공동 계약 원문/개인견적 기본 조회 불가",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-32"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/reports/{reportId}/resolve",
+      "summary": "신고 처리",
+      "actor": "관리자",
+      "preconditions": "사유·운영 상태·조치로그 원자 저장",
+      "request": {
+        "resolution": "GUIDANCE",
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-32"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/restrictions",
+      "summary": "운영 제한/해제",
+      "actor": "관리자",
+      "preconditions": "계약 대리 변경 금지",
+      "request": {
+        "targetKind": "MEMBER",
+        "targetId": 2,
+        "newStatus": "RESTRICTED",
+        "reason": ""
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-32"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/history",
+      "summary": "내 공동 업무 이력",
+      "actor": "참여자",
+      "preconditions": "거래에 필요한 최소 이력만; 관리자 운영 로그 분리",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-11"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "summary": "내 알림(P1)",
+      "actor": "본인",
+      "preconditions": "민감 본문 제외",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-31"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P1",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/read",
+      "summary": "내 알림 읽음(P1)",
+      "actor": "본인",
+      "preconditions": "업무 상태 변경 없음",
+      "request": {
+        "notificationIds": []
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-31"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P1",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/drafts",
+      "summary": "내 초안 목록",
+      "actor": "본인 일반회원",
+      "preconditions": "본인 초안만 ID 내림차순 커서 조회. 기본 보관 초안 제외. 본문을 목록에 노출하지 않음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DraftPage"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-03"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/applications",
+      "summary": "내가 제출한 지원서",
+      "actor": "본인",
+      "preconditions": "로그인한 본인의 실제 제출 지원서만 ID 내림차순 조회.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SubmittedApplicationPage"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-06"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/invitations",
+      "summary": "내 직접 초대 보낸함·받은함",
+      "actor": "본인",
+      "preconditions": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DirectInvitationPage"
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-25",
+        "FR-28"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/selection-offers/{offerId}",
+      "summary": "선정 요청 조회",
+      "actor": "해당 공고주/지정 개발자",
+      "preconditions": "당사자만 현재 상태·원공고/지원서 버전·기한·작업 공간 조회. 기한 경과는 EXPIRED, 자동 수락 없음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SelectionOfferView"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-07"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/invitations/{invitationId}",
+      "summary": "직접 초대와 원문 확인",
+      "actor": "발신자/수신자",
+      "preconditions": "초대 발신자·수신자만. 초대 당시 전체 의뢰·해시·기한·현재 유효 여부·수락 후 작업 공간 ID. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DirectInvitationView"
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-25",
+        "FR-28"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}/messages",
+      "summary": "지원 문의 이력",
+      "actor": "지원자/공고주",
+      "preconditions": "지원별 비공개",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-24"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}",
+      "summary": "계약 초안과 선택 출처 조회",
+      "actor": "공동 참여자",
+      "preconditions": "작업 공간 당사자만 금액·기간·현재 기준 여부·선택 답변 출처 조회. 새 답변/취소/개정이 있으면 basisCurrent=false.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-09",
+        "FR-11"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/proposals",
+      "summary": "계약안과 동의 이력 목록",
+      "actor": "공동 참여자",
+      "preconditions": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 당사자만. ID 내림차순 cursor·limit1~50. 기한/기준이 바뀐 PENDING은 STALE 처리.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "AgreementProposalPage"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-10",
+        "FR-13"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/proposals/{proposalId}",
+      "summary": "동일 전체 계약본 확인",
+      "actor": "해당 공동 참여자",
+      "preconditions": "최초 계약과 CHANGE 변경안 공통. 최초: 사장님 제출→개발자 동의. 변경: 개발자 제출→사장님 동의. 같은 전체 해시/epoch·현재 기준·기한·당사자 검사. 변경은 최신 확정본 기준의 증감·요청 버전 재검사 후 양측 동의 때만 새 계약 버전 반영. 당사자만 전체 조건·총액/기간·출처·검수/지급 조건·해시·동의 이력 조회. DRAFT는 현재 미리보기. PENDING의 기준/기한 변경은 STALE. APPROVED는 확정본 보존.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "AgreementProposalView"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-10",
+        "FR-11",
+        "FR-13",
+        "FR-20"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/requests/{requestId}",
+      "summary": "업무 요청 상세",
+      "actor": "공동 참여자",
+      "preconditions": "REQ/V/D/검수 출처 연결",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-12"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+      "summary": "납품 이력",
+      "actor": "공동 참여자",
+      "preconditions": "당사자만·cursor·limit1~50.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DeliveryPage"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-16"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/deliveries/{deliveryId}",
+      "summary": "납품 상세",
+      "actor": "공동 참여자",
+      "preconditions": "계약·납품 해시·현재 기준 여부·자체 확인·증빙·수정 내역. 정상 프로젝트 완료 후에도 최종 납품은 현재 기준으로 조회. 완료 후 변경은 차단.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DeliveryView"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-16"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inspections/{inspectionId}",
+      "summary": "검수 화면 데이터",
+      "actor": "공동 참여자",
+      "preconditions": "항목별 계약 확인 방법·예상 결과·개발자 증빙·사장님 결과·수정 요청 연결. 이전 검수는 이력으로 조회.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "InspectionView"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-17",
+        "FR-18"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/documents",
+      "summary": "공유 자료 목록",
+      "actor": "공동 참여자",
+      "preconditions": "공유 허용 자료와 본인 비공개 자료만",
+      "request": {},
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-15"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/documents",
+      "summary": "개인 문서 업로드",
+      "actor": "초안 작성자",
+      "preconditions": "비공개 PDF/TXT 및 소유자 AI 허용 분리",
+      "request": {
+        "multipart": "file",
+        "ownerAiAllowed": false
+      },
+      "response": {
+        "data": "대상 DTO",
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-15"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/documents/{documentId}/extractions",
+      "summary": "원문 구조화 분석",
+      "actor": "소유자 또는 허용된 공동 참여자",
+      "preconditions": "원본 scope·공유·AI 전송 허용. 개인 문서 결과는 소유자만",
+      "request": {
+        "workspaceId": null,
+        "consentVersion": ""
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-26"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P1",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/analyses",
+      "summary": "공고·지원·계약 교차 분석",
+      "actor": "공동 참여자",
+      "preconditions": "공유/AI 허용 입력만·현재 기준과 근거 검증",
+      "request": {
+        "expectedBaseRevisionId": null,
+        "documentIds": []
+      },
+      "response": {
+        "data": {
+          "aiRunId": "",
+          "status": "PENDING"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-29"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reference-projects",
+      "summary": "검증/허용된 과거 참고 공고 목록",
+      "actor": "모두",
+      "preconditions": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
+      "request": {},
+      "response": {
+        "data": "허용된참고공고DTO",
+        "meta": {
+          "source": "승인된출처근거"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-33"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reference-projects/{referenceProjectId}",
+      "summary": "출처·예산/세금·기간 기준 포함 참고 공고 상세",
+      "actor": "모두",
+      "preconditions": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
+      "request": {},
+      "response": {
+        "data": "허용된참고공고DTO",
+        "meta": {
+          "source": "승인된출처근거"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-33"
+      ],
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "source": "v2 baseline",
+      "contract_level": "BASELINE_REFERENCE",
+      "priority": "P0",
+      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/registration-policy",
+      "summary": "현재 가입 안내·필수 동의 버전",
+      "body_schema": null,
+      "response_schema": "RegistrationPolicyView",
+      "requirements": [
+        "FR-01"
+      ],
+      "actor": "모두",
+      "preconditions": "실제 표시한 내용의 SHA-256과 버전; 개발 초안 DRAFT 표시",
+      "idempotency_required": false,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": false,
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/csrf",
+      "summary": "CSRF 토큰 발급",
+      "body_schema": null,
+      "response_schema": "CsrfView",
+      "requirements": [
+        "NFR-01"
+      ],
+      "actor": "로그인 전·후",
+      "preconditions": "세션·SameSite 정책 유지",
+      "idempotency_required": false,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": false,
+      "implementation_status": "IMPLEMENTED_AND_TESTED"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/skills",
+      "summary": "기술 목록 검색",
+      "body_schema": null,
+      "response_schema": "SkillSearchView",
+      "requirements": [
+        "FR-02"
+      ],
+      "actor": "회원",
+      "preconditions": "검색어·페이지 크기 제한",
+      "idempotency_required": false,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": false,
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "request_schema": null,
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조",
+      "request": {
+        "schema": null,
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "SkillSearchView",
+        "envelope": "data + meta.requestId"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/developer-profiles/{memberId}",
+      "summary": "공개 프로필·경험",
+      "body_schema": null,
+      "response_schema": "DeveloperProfileView",
+      "requirements": [
+        "FR-02",
+        "FR-28"
+      ],
+      "actor": "회원",
+      "preconditions": "공개·추천 동의·제한 계정 검사 본인 프로필 미등록은 data=null, 타인 비공개/비동의/제한은 404.",
+      "idempotency_required": false,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": false,
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "request_schema": null,
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조",
+      "request": {
+        "schema": null,
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "DeveloperProfileView",
+        "envelope": "data + meta.requestId"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/members/me/experiences",
+      "summary": "프로젝트별 경험 등록",
+      "body_schema": "Experience",
+      "response_schema": "ExperienceSaved",
+      "requirements": [
+        "FR-02"
+      ],
+      "actor": "개발자",
+      "preconditions": "expectedVersion은 부모 프로필 rowVersion. 건별 경험 생성 후 부모 버전도 증가. 동일 키 재전송은 생성 없이 저장 결과 반환.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "request_schema": "Experience",
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조",
+      "request": {
+        "schema": "Experience",
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "ExperienceSaved",
+        "envelope": "data + meta.requestId"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/members/me/experiences/{experienceId}",
+      "summary": "프로젝트별 경험 수정",
+      "body_schema": "Experience",
+      "response_schema": "ExperienceSaved",
+      "requirements": [
+        "FR-02"
+      ],
+      "actor": "개발자",
+      "preconditions": "본인 경험만 수정. expectedVersion은 경험 rowVersion. 전체 항목을 보내며 부모 프로필 버전도 증가.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "request_schema": "Experience",
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조",
+      "request": {
+        "schema": "Experience",
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "ExperienceSaved",
+        "envelope": "data + meta.requestId"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/members/me/experiences/{experienceId}",
+      "summary": "경험 삭제",
+      "body_schema": null,
+      "response_schema": "ExperienceDeleted",
+      "requirements": [
+        "FR-02"
+      ],
+      "actor": "개발자",
+      "preconditions": "If-Match는 큰따옴표 숫자 버전. 본인 경험 삭제와 부모 버전 증가를 원자 처리. 동일 키 재시도 가능.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "request_schema": null,
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조",
+      "request": {
+        "schema": null,
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "ExperienceDeleted",
+        "envelope": "data + meta.requestId"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/consultation-answers",
+      "summary": "상담 질문 답변 일괄 저장",
+      "body_schema": "ConsultAnswer",
+      "response_schema": "ResourceView",
+      "requirements": [
+        "FR-27"
+      ],
+      "actor": "의뢰인",
+      "preconditions": "본인·현재 초안에 연결된 성공 상담의 질문만 답변. 최대50개를 한 번에 저장하고 버전1 증가·이전 상담 STALE. 답변은 다음 CONSULT payload.answers와 해시가 있는 근거에 포함. 직접 초안 수정 시 현재 답변을 비우고 감사 이력은 보존.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_CONSULT_03C",
+      "request": {
+        "schema": "ConsultAnswer"
+      },
+      "response": {
+        "schema": "DraftView"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/consultation-results/apply",
+      "summary": "선택한 상담 항목만 초안 반영",
+      "body_schema": "ConsultApply",
+      "response_schema": "ResourceView",
+      "requirements": [
+        "FR-27",
+        "FR-03"
+      ],
+      "actor": "의뢰인",
+      "preconditions": "현재 성공 결과의 항목 ID와 사용자 선택 대상만 입력. 본문·종류·상태는 서버 저장 결과 사용. 선택한 기존 항목만 수정/새 항목 추가. 미선택·예산·희망일 유지. 버전1 증가·원 결과 STALE. 새 항목 ID는 서버 발급. 재전송은 같은 키 사용.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_CONSULT_03C",
+      "request": {
+        "schema": "ConsultApply"
+      },
+      "response": {
+        "schema": "AppliedConsultationDraft"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/analyses",
+      "summary": "현재 지원서 누락 분석",
+      "body_schema": "AiJobRequest",
+      "response_schema": "AiJobView",
+      "requirements": [
+        "FR-29"
+      ],
+      "actor": "의뢰인",
+      "preconditions": "사장님·현재 공고/지원서 버전·동의 확인 후 COMPARE 작업과 정확한 입력 저장. 원지원서 미답변을 포함으로 추정하지 않음. 모집 마감 이후에도 기존 제출서 검토 가능.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": "ComparisonStart"
+      },
+      "response": {
+        "schema": "AiJobView"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/{applicationId}/clarifications",
+      "summary": "현재 항목의 조건 질문",
+      "body_schema": "ClarificationAsk",
+      "response_schema": "ResourceView",
+      "requirements": [
+        "FR-09",
+        "FR-29"
+      ],
+      "actor": "의뢰인",
+      "preconditions": "사장님만 현재 공고·지원서·항목에 질문. AI 출처를 연결하면 현재 성공 분석의 실제 항목인지 검사. AI 없이 직접 질문 가능. 자동 질문 생성 없음.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": "ClarificationAsk"
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}/clarifications",
+      "summary": "조건 질문·답변 이력",
+      "body_schema": null,
+      "response_schema": "ResourceView",
+      "requirements": [
+        "FR-09"
+      ],
+      "actor": "양측",
+      "preconditions": "당사자만 현재/과거 질문 목록. basisCurrent=false인 과거 질문은 새 버전에 답변할 수 없음. ID 내림차순 커서.",
+      "idempotency_required": false,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": false,
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ClarificationPage"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clarifications/{threadId}/replies",
+      "summary": "개발자가 조건 제안 답변",
+      "body_schema": "ClarificationReply",
+      "response_schema": "ResourceView",
+      "requirements": [
+        "FR-09"
+      ],
+      "actor": "개발자",
+      "preconditions": "해당 개발자·현재 질문/지원서 버전. 답변을 추가 기록하고 지원서 행 버전 증가·이전 COMPARE STALE. 원지원서·견적·계약은 자동 수정하지 않음. 최신 추가 금액/기간은 이전안에 누적하지 않음.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_REVIEW_05A",
+      "request": {
+        "schema": "ClarificationReply"
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/clarification-applications",
+      "summary": "선택한 조건 전체를 계약 초안에 반영",
+      "body_schema": "ClarificationApply",
+      "response_schema": "ResourceView",
+      "requirements": [
+        "FR-09"
+      ],
+      "actor": "의뢰인",
+      "preconditions": "사장님·NEGOTIATING·현재 DRAFT·공고/지원서/행 버전·답변별 최신 순번/질문 버전·stateEpoch 검사. selections는 전체 선택 집합이며 빈 배열은 선택 해제. 같은 공고 항목1개만. 원견적+선택한 최신 추가분 합으로 재계산, 이전 추가분에 누적하지 않음. 미선택은 원조건으로 복구. 원지원서·답변 보존, 출처/감사 이력·해시 저장. 계약 확정/동의는 다음 단계.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_CONTRACT_DRAFT_05B",
+      "request": {
+        "schema": "ClarificationApply"
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/help-requests",
+      "summary": "확인 어려움 도움 요청",
+      "body_schema": "HelpRequest",
+      "response_schema": "ResourceView",
+      "requirements": [
+        "FR-34"
+      ],
+      "actor": "의뢰인",
+      "preconditions": "사장님·현재 BLOCKED/EVIDENCE_PENDING 관찰 항목만. 해당 관찰 순번에 연결.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_DELIVERY_08",
+      "request": {
+        "schema": "InspectionHelpCreate"
+      },
+      "response": {
+        "schema": "InspectionHelpView"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/settlement",
+      "summary": "프로젝트 정산 현황",
+      "body_schema": null,
+      "response_schema": "SettlementView",
+      "requirements": [
+        "FR-35"
+      ],
+      "actor": "양측",
+      "preconditions": "당사자만. 계약 총액·수령 확인 합계·대기 금액·잔액·미해결 재확인·지급 기록과 개발자 확인 이력.",
+      "idempotency_required": false,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": false,
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settlements/{settlementId}/payments",
+      "summary": "사장님 외부 지급 기록",
+      "body_schema": "PaymentRecord",
+      "response_schema": "PaymentView",
+      "requirements": [
+        "FR-35"
+      ],
+      "actor": "의뢰인",
+      "preconditions": "사장님·OPEN·정산 버전/epoch/basisHash. 오늘까지 실제 지급 날짜·금액·방법 메모. 수령 미확인 잔액 이내·대기 기록1개. DISPUTED 기록 보완은 supersedesRecordId 필수. 실제 송금·에스크로 기능 아님. 비밀번호·전체 계좌번호 입력 금지.",
+      "idempotency_required": true,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": true,
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09",
+      "request": {
+        "schema": "SettlementPaymentInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/completion",
+      "summary": "완료 화면 전체 요약",
+      "body_schema": null,
+      "response_schema": "CompletionView",
+      "requirements": [
+        "FR-20",
+        "FR-35"
+      ],
+      "actor": "양측",
+      "preconditions": "두 당사자만. 최종 계약·정산 요약과 contracts/deliveries/inspections/observations/requests/inspectionHelp 그룹 제공. snapshotHash로 불변 내용 확인. 미완료 프로젝트는404. 수정 추가 비용0·AI 공유 v3 유지.",
+      "idempotency_required": false,
+      "source": "final requirements v19",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "transaction": false,
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ProjectCompletionView"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/developer-profile-policy",
+      "summary": "프로필 공개·추천 참여 안내",
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "preconditions": "프로필 공개와 AI 추천 참여의 개발용 안내 버전·문구·해시. 로그인 필요.",
+      "request_schema": null,
+      "response_schema": "ProfilePolicyView",
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조",
+      "request": {
+        "schema": null,
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "ProfilePolicyView",
+        "envelope": "data + meta.requestId"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/profile",
+      "summary": "내 프로필 조회",
+      "implementation_status": "IMPLEMENTED_STEP_02",
+      "preconditions": "본인 프로필·선택 기술·작업 경험 조회. 미등록이면 data=null.",
+      "request_schema": null,
+      "response_schema": "DeveloperProfileView",
+      "implementation_notes": "자세한 입력·응답은 최신 openapi.json과 implementation/02_profile/API_사용법.txt 참조",
+      "request": {
+        "schema": null,
+        "notes": "정확한 입력 필드는 최신 openapi.json 참조"
+      },
+      "response": {
+        "schema": "DeveloperProfileView",
+        "envelope": "data + meta.requestId"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/drafts/{draftId}",
+      "summary": "초안 보관",
+      "actor": "본인 일반회원",
+      "preconditions": "물리 삭제 없이 보관·버전 증가. If-Match는 현재 초안 버전. 같은 요청 키 재전송은 기존 보관 결과 반환.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DraftArchived"
+      },
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/drafts/{draftId}/items",
+      "summary": "기능·조건 항목 추가",
+      "actor": "본인 일반회원",
+      "preconditions": "expectedVersion은 부모 초안 버전. 기능/조건과 확정/미정/제외 상태를 저장. ID와 미지정 키는 서버 발급.",
+      "request": {
+        "schema": "DraftAddItem"
+      },
+      "response": {
+        "schema": "DraftView"
+      },
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/drafts/{draftId}/items/{itemId}",
+      "summary": "기능·조건 항목 수정",
+      "actor": "본인 일반회원",
+      "preconditions": "expectedVersion은 부모 초안 버전. 같은 항목 ID·키 유지, 전체 초안 버전 증가. 다른 초안 항목은 404.",
+      "request": {
+        "schema": "DraftItemCommand"
+      },
+      "response": {
+        "schema": "DraftView"
+      },
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/drafts/{draftId}/items/{itemId}",
+      "summary": "기능·조건 항목 삭제",
+      "actor": "본인 일반회원",
+      "preconditions": "If-Match는 현재 부모 초안 버전. 항목 삭제와 초안 버전 증가를 한 트랜잭션에서 처리.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "DraftView"
+      },
+      "implementation_status": "IMPLEMENTED_DRAFT_03A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-consultation-policy",
+      "summary": "AI 상담 사용 안내",
+      "actor": "본인 일반회원",
+      "preconditions": "개발용 동의 안내의 버전·본문·해시. 현재 버전 확인 후 명시적으로 동의한다.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_CONSULT_03B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/drafts/{draftId}/consultations",
+      "summary": "내 초안 상담 이력",
+      "actor": "본인 일반회원",
+      "preconditions": "본인만 ID 내림차순 조회. limit1~50 기본20, cursor는 이전 페이지 nextCursor.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPage"
+      },
+      "implementation_status": "IMPLEMENTED_CONSULT_03B"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai-runs/{aiRunId}/consent",
+      "summary": "이 상담의 AI 사용 동의 철회",
+      "actor": "본인 일반회원",
+      "preconditions": "본인의 상담별 동의 철회 이력을 추가한다. 이전 결과 사용을 막는다. 이미 전송된 외부 요청 취소/삭제를 보장하지 않는다.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationRevoked"
+      },
+      "implementation_status": "IMPLEMENTED_CONSULT_03B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/postings",
+      "summary": "내 공고 목록",
+      "preconditions": "본인 공고의 현재 상태를 최신순 ID 커서로 조회.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "PostingPage"
+      },
+      "implementation_status": "IMPLEMENTED_POSTING_04A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-recommendation-policy",
+      "summary": "AI 추천 사용 안내",
+      "preconditions": "현재 개발용 추천 안내·버전·해시. 명시적 동의 후 실행.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}/recommendations",
+      "summary": "추천 개발자와 근거 조회",
+      "preconditions": "사장님만 최신 작업·프로필·기술·경험·이유·확인할 항목 조회. 공고/후보 버전·동의 변경 시 STALE·결과 숨김.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "RecommendationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/support-invitations/{invitationId}",
+      "summary": "지원 요청 상세",
+      "preconditions": "보낸/받은 당사자만. 기한/공고 상태에 따른 만료 반영.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/support-invitations/{invitationId}",
+      "summary": "대기 요청 기한 조정",
+      "preconditions": "사장님·현재 요청 버전·아직 유효한 대기 요청만. 현재 시점+responseHours, 모집 마감으로 제한. 만료 복구 금지.",
+      "request": {
+        "schema": "SupportAdjust"
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support-invitations/{invitationId}/decline",
+      "summary": "개발자가 요청 거절",
+      "preconditions": "현재 요청 버전·받은 개발자만 DECLINED.",
+      "request": {
+        "schema": "SupportDecision"
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/support-invitations/{invitationId}/cancel",
+      "summary": "사장님이 요청 취소",
+      "preconditions": "현재 요청 버전·보낸 사장님만 CANCELED.",
+      "request": {
+        "schema": "SupportDecision"
+      },
+      "response": {
+        "schema": "SupportInvitationView"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/members/me/support-invitations",
+      "summary": "받고 보낸 지원 요청",
+      "preconditions": "RECEIVED/SENT, 본인 당사자 목록. ID 내림차순 커서.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SupportInvitationPage"
+      },
+      "implementation_status": "IMPLEMENTED_MATCHING_04B"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-comparison-policy",
+      "summary": "지원서 분석 사용 안내",
+      "preconditions": "개발용 compare-dev-v1 안내·해시. 공고·제출 답변·협의 제안만 사용하고 프로필 원문은 보내지 않음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}/analyses",
+      "summary": "최신 지원서 분석 조회",
+      "preconditions": "사장님만 최신 분석·현재 기준 조회. 공고/지원서/협의 변경·동의 철회 시 STALE·결과 숨김.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ComparisonAnalysisView"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clarifications/{threadId}",
+      "summary": "조건 질문 상세·답변 이력",
+      "preconditions": "당사자만. latestReply는 최신안, replies는 replyNo 오름차순 페이지. 과거 버전 이력 보존.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/clarifications/{threadId}/replies",
+      "summary": "조건 답변 이력 페이지",
+      "preconditions": "당사자만 cursor에 이전 nextReplyCursor(답변 순번), limit1~50 기본20.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clarifications/{threadId}/cancel",
+      "summary": "사장님이 질문 취소",
+      "preconditions": "사장님·현재 질문 버전. 답변 이력 보존, 취소 질문에 새 답변 금지. 답변된 현재 질문 취소 시 해당 협의 근거를 후속 분석에서 제외·기존 분석 STALE.",
+      "request": {
+        "schema": "ClarificationCancel"
+      },
+      "response": {
+        "schema": "ClarificationDetail"
+      },
+      "implementation_status": "IMPLEMENTED_REVIEW_05A"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/revisions/{revisionId}/copy",
+      "summary": "제출 계약본에서 새 초안",
+      "preconditions": "사장님·NEGOTIATING·최신 FROZEN만. 과거 계약본과 동의 이력 보존, PENDING은 STALE, 새 DRAFT에 동의 기록을 복사하지 않음. 최신 답변 재선택 후 조건 보완 필요.",
+      "request": {
+        "schema": "ContractDraftCreate"
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      },
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/agreement",
+      "summary": "확정 계약본과 양측 동의 기록",
+      "preconditions": "작업 공간 당사자만. 불변 전체 계약 SHA와 동일 해시의 서로 다른 두 당사자 동의 이력 확인. 이후 개발/변경/검수의 기준. 확정 후 협의 답변으로 자동 수정하지 않음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConfirmedAgreementView"
+      },
+      "implementation_status": "IMPLEMENTED_AGREEMENT_06"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/work-requests",
+      "summary": "추가 기능·수정 요청 저장",
+      "preconditions": "사장님·DEVELOPING·현재 확정 계약/epoch. 요청 본문·대상 계약 항목·희망일을 저장. 요청 저장만으로 계약/금액/기간을 변경하지 않음.",
+      "request": {
+        "schema": "WorkRequestCreate"
+      },
+      "response": {
+        "schema": "WorkRequestView"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/work-requests",
+      "summary": "추가 요청 이력",
+      "preconditions": "당사자만. ID 내림차순 cursor·limit1~50.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "WorkRequestPage"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/work-requests/{requestId}",
+      "summary": "추가 요청 상세",
+      "preconditions": "당사자만 요청 버전·기준 계약·목표 항목·협의 가능 여부 조회. IN_PROGRESS는 변경 합의 후 개발 중.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "WorkRequestView"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/work-requests/{requestId}",
+      "summary": "사장님이 추가 요청 수정",
+      "preconditions": "작성자·현재 확정 계약/요청/epoch, WAITING/DISCUSSING만. 요청 버전 증가·해당 CHANGE 결과와 PENDING 변경안 STALE. 과거 계약 요청을 새 계약에 임의 재연결하지 않음.",
+      "request": {
+        "schema": "WorkRequestEdit"
+      },
+      "response": {
+        "schema": "WorkRequestView"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/work-requests/{requestId}/cancel",
+      "summary": "추가 요청 취소",
+      "preconditions": "작성자·현재 요청 버전, 합의 전만 취소. AI 결과·대기 변경안 STALE, 이력 보존.",
+      "request": {
+        "schema": "WorkRequestCancel"
+      },
+      "response": {
+        "schema": "WorkRequestView"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-change-policy",
+      "summary": "AI 변경 비교 안내",
+      "preconditions": "change-dev-v1. 현재 확정 계약과 요청만 비교. AI 가격 결정·자동 계약 변경 없음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/work-requests/{requestId}/analyses",
+      "summary": "최신 확정 계약과 AI 비교",
+      "preconditions": "사장님·현재 확정 계약·요청 버전·epoch·동의 확인. CHANGE 요청 바이트/해시·근거·작업별 동의 저장. context.scope_hash는 확정 계약 SHA. 비공개 연락처/계좌 입력 금지.",
+      "request": {
+        "schema": "ChangeAnalysisStart"
+      },
+      "response": {
+        "schema": "AiJobView"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/work-requests/{requestId}/analyses",
+      "summary": "AI 계약 비교 결과",
+      "preconditions": "당사자 조회. 기존 범위 수정/계약 변경 후보/확인 필요, 관련 실제 계약 항목과 근거. price_delta는 null. 계약/요청/epoch/동의 변경 시 이전 결과 숨김.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ChangeAnalysisView"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/work-requests/{requestId}/change-drafts",
+      "summary": "개발자가 전체 변경 계약안 제안",
+      "preconditions": "개발자·현재 확정 계약/요청/epoch. 최신 계약 총액+명시 금액 증감, 기간+명시 일수 증감. 양수 결과·한도 검사. 오류 수정(CORRECTION)은 추가 금액0·새 항목 금지. 기존 항목 패치/새 항목·검수 기준·선택 조건 보완. 지정 안 한 항목/조항은 현재 확정본 유지. 새 초안은 이전 미확정안에 누적하지 않음. 현재 후보 DRAFT 생성과 이전 대기안 STALE, 전체안은 공통 /proposals/{id}로 제출·동의.",
+      "request": {
+        "schema": "ChangeDraftInput"
+      },
+      "response": {
+        "schema": "AgreementProposalView"
+      },
+      "implementation_status": "IMPLEMENTED_CHANGE_07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/deliveries/{deliveryId}/access-confirmation",
+      "summary": "사장님 접근 확인",
+      "preconditions": "사장님이 테스트 사이트 접근을 확인. ACCESS_CONFIRMED 계약에서만 이 시각부터 검수 기한 계산.",
+      "request": {
+        "schema": "DeliveryProof"
+      },
+      "response": {
+        "schema": "DeliveryView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/inspections",
+      "summary": "검수·재검수 이력",
+      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "InspectionPage"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/observations",
+      "summary": "사장님 결과 기록",
+      "preconditions": "현재 OPEN 검수/버전/epoch. 미확인·정상·문제·확인 어려움·증빙 대기·재확인 선택. 미확인 외 실제 확인 내용 필수. 결과는 순서별 추가 저장.",
+      "request": {
+        "schema": "InspectionRecord"
+      },
+      "response": {
+        "schema": "InspectionView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inspection-help/{helpId}",
+      "summary": "설명·증빙 답변",
+      "preconditions": "당사자만·답변 cursor·limit1~50.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "InspectionHelpView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspection-help/{helpId}/responses",
+      "summary": "개발자 확인 방법 답변",
+      "preconditions": "개발자·현재 검수/도움 요청 버전·epoch. 설명과 증빙을 추가. evidence_epoch 증가·이전 AI 안내 무효. 사장님 정상 여부 자동 변경 없음.",
+      "request": {
+        "schema": "InspectionHelpReply"
+      },
+      "response": {
+        "schema": "InspectionHelpView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-review-guide-policy",
+      "summary": "AI 검수 안내 동의",
+      "preconditions": "review-guide-dev-v1. 계약과 납품 증빙 기반 확인 순서 안내. AI 실행·합격 판단·금액 변경 없음.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ConsultationPolicy"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/inspections/{inspectionId}/guides",
+      "summary": "AI 검수 안내 생성",
+      "preconditions": "사장님·최신 확정 계약/납품/검수/증빙 버전·명시 동의. REVIEW_GUIDE v3 요청 스냅샷 저장. AI HTTP는 DB 잠금 밖에서 실행.",
+      "request": {
+        "schema": "ReviewGuideStart"
+      },
+      "response": {
+        "schema": "AiJobView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/inspections/{inspectionId}/guides",
+      "summary": "AI 검수 안내 조회",
+      "preconditions": "당사자 조회. 최종 계약 예상 결과와 정확히 같은 기준의 안내만 표시. 기준/증빙/관찰/동의 변경 시 이전 결과 숨김. 모델 실패해도 수동 검수 가능.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ReviewGuideView"
+      },
+      "implementation_status": "IMPLEMENTED_DELIVERY_08"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/settlement",
+      "summary": "검수 완료 납품본으로 정산 시작",
+      "preconditions": "사장님·REVIEW_ACCEPTED. 최신 확정 계약 전체 SHA/금액·현재 제출 납품 해시·검수 완료 버전/epoch 확인. 금액은 서버가 계약 총액에서 읽으며 사용자 금액을 받지 않음.",
+      "request": {
+        "schema": "SettlementOpenInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settlements/{settlementId}",
+      "summary": "정산 상세",
+      "preconditions": "당사자만·완료 후에도 조회. 계약/납품/검수·지급/수령 근거 검사.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payment-records/{paymentId}/receipt",
+      "summary": "개발자 수령 확인·재확인 요청",
+      "preconditions": "개발자·현재 정산/지급 버전·PENDING만. CONFIRM 수령 확인 / DISPUTE 이유 필수. 같은 지급 기록에1회 응답·이력 불변. DISPUTED/대기 금액은 수령 합계 제외.",
+      "request": {
+        "schema": "SettlementReceiptInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settlements/{settlementId}/complete",
+      "summary": "정산 완료",
+      "preconditions": "사장님·최종 계약/검수 완료 납품 기준 유지. 개발자 수령 확인 합계=계약 총액, 대기0·미해결 재확인0, 명시 동의 필요. 프로젝트 완료는 다음 버튼으로 별도 처리.",
+      "request": {
+        "schema": "SettlementFinishInput"
+      },
+      "response": {
+        "schema": "SettlementCurrentView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/completion",
+      "summary": "프로젝트 완료",
+      "preconditions": "사장님·정산 COMPLETE·현재 계약/납품/검수 버전 재확인. 전체 계약/변경 동의·납품·관찰/수정/재검수·지급/수령 이력을 서버가 불변 스냅샷으로 저장하고 CLOSED_NORMAL 전환. 이력2MiB 초과 시413·임의 누락 없음.",
+      "request": {
+        "schema": "SettlementFinishInput"
+      },
+      "response": {
+        "schema": "ProjectCompletionView"
+      },
+      "implementation_status": "IMPLEMENTED_SETTLEMENT_09"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/postings/{postingId}/revisions",
+      "summary": "공고 변경 이력",
+      "preconditions": "사장님 본인만. 최초/변경/재모집 조건본·내용 해시·현재 여부. cursor·limit1~50. 이력 상태는 현재 공고 상태.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "PostingRevisionHistory"
+      },
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11",
+      "idempotency_required": false,
+      "transaction": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/{applicationId}/revisions",
+      "summary": "지원서 제출·수정 이력",
+      "preconditions": "지원자·해당 공고주만. 버전별 공고 기준·견적·기간·답변·프로필·해시·제출 시각. cursor·limit1~50. status는 현재 지원 상태, 각 버전 current로 구분.",
+      "request": {
+        "schema": null
+      },
+      "response": {
+        "schema": "ApplicationRevisionHistory"
+      },
+      "implementation_status": "IMPLEMENTED_LIFECYCLE_11",
+      "idempotency_required": false,
+      "transaction": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/workspaces/{workspaceId}/direct-contract-draft",
+      "summary": "직접 초대 계약 초안 저장·조건 편집",
+      "preconditions": "직접 초대 계약의 의뢰자만. 초대 원문의 모든 항목을 고유 draftItemId로 포함/제외/미정 정리. 명시적 제안 금액·기간 전체 교체, 금액 누적 없음. 편집 시 기존 검수·지급 세부 조건 재보완 필요. 제출 후 변경은 기존 copy API로 새 초안 작성·이전 동의 무효. 양측 동일 계약본 동의 후 기존 변경/납품/검수/정산/완료 API 사용.",
+      "request": {
+        "schema": "DirectContractSave"
+      },
+      "response": {
+        "schema": "ContractDraftView"
+      },
+      "implementation_status": "IMPLEMENTED_DIRECT_INVITATION_12",
+      "idempotency_required": true,
+      "transaction": true
+    }
+  ]
+}

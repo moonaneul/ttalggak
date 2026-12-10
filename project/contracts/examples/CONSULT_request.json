@@ -1,0 +1,89 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-consult",
+  "task": "CONSULT",
+  "context": {
+    "workspace_id": null,
+    "draft_id": "1",
+    "posting_revision_id": null,
+    "base_revision_id": null,
+    "delivery_id": null,
+    "state_epoch": null,
+    "base_snapshot_hash": null
+  },
+  "payload": {
+    "known_fields": {
+      "purpose": "패션 쇼핑몰 구축",
+      "requirements": [
+        {
+          "key": "REQ-001",
+          "name": "회원가입",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-002",
+          "name": "로그인",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-003",
+          "name": "내 정보",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-004",
+          "name": "검색",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-005",
+          "name": "상세 조회",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-006",
+          "name": "등록·수정",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-007",
+          "name": "신청·취소",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-008",
+          "name": "첨부파일",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-009",
+          "name": "관리자 처리",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-010",
+          "name": "통계",
+          "scope": "REQUIRED"
+        },
+        {
+          "key": "REQ-011",
+          "name": "이미지 검색",
+          "scope": "EXCLUDED"
+        },
+        {
+          "key": "REQ-012",
+          "name": "개인화 추천",
+          "scope": "UNDECIDED"
+        }
+      ],
+      "synthetic": true
+    },
+    "user_message": "[합성 연동 형식 예시] 이미 받은 조건을 바탕으로 미정 항목을 질문해 주세요."
+  },
+  "evidence_chunks": [],
+  "restrictions": {
+    "read_only": true,
+    "evidence_allowlist_only": true,
+    "external_fetch_allowed": false
+  }
+}

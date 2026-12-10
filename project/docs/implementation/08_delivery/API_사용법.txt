@@ -1,0 +1,99 @@
+딸깍 Java08 · 납품·AI 검수 안내·수정·재검수
+문하늘(Java·DB·권한) / 신수빈(AI) · 2026-12-08
+
+1. 개발자가 납품본을 제출합니다.
+GET /api/v1/workspaces/{id}/agreement → 최신 확정 계약과 criteria의 id 확인
+GET /api/v1/workspaces/{id} → 현재 stateEpoch 확인
+POST /api/v1/workspaces/{id}/deliveries → 201 납품 초안
+  revisionId, expectedEpoch, previousDeliveryId(첫 납품은 생략), releaseRef, notes
+  artifacts: [{label,url}] · http/https 링크 1~20개, 계정 포함 URL 금지
+  checks: [{criterionId,result:PASS|FAIL|NOT_RUN,evidence}] · 현재 계약 기준 전체
+  corrections: [] · 재납품은 아래 4번 참조
+POST /api/v1/deliveries/{id}/submit
+  revisionId, expectedEpoch, expectedDeliveryHash(생성 응답 deliveryHash)
+POST /api/v1/deliveries/{id}/request-review → 201 검수 화면 데이터
+  같은 proof 구조. 각 요청 후 GET 최신 납품/작업 공간에서 epoch를 갱신합니다.
+제출본 내용·자체 확인·증빙은 고정됩니다. 자체 확인 PASS가 사장님 결과를 바꾸지 않습니다.
+
+2. 사장님이 계약 기준으로 검수합니다.
+GET /api/v1/inspections/{id}
+  criteria: 항목 제목·method(확인 방법)·expectedResult(예상 결과)·개발자 증빙·사장님 결과
+  delivery: 납품 링크·이전 납품·수정한 내용
+POST /api/v1/inspections/{id}/observations
+  expectedVersion(검수 rowVersion), expectedEpoch, observations:
+  [{criterionId,result,actualResult,evidenceArtifactIds:[]}]
+  UNCHECKED 미확인 / PASS 정상 / FAIL 문제 / BLOCKED 확인 어려움
+  EVIDENCE_PENDING 증빙 대기 / RECHECK 재확인
+미확인 외에는 실제 확인 내용을 적습니다. 일부 항목씩 저장 가능하며 과거 관찰은 보존됩니다.
+GET /api/v1/workspaces/{id}/inspections → 검수 이력
+GET /api/v1/workspaces/{id}/deliveries → 납품 이력
+두 이력은 cursor·limit(기본20, 최대50)으로 조회합니다.
+
+3. AI 안내와 확인 어려움
+GET /api/v1/ai-review-guide-policy → 현재 동의 안내
+POST /api/v1/inspections/{id}/guides → 202 작업
+  expectedVersion, expectedEpoch, revisionId, deliveryId,
+  expectedEvidenceEpoch(delivery.evidenceEpoch), allowAiUse:true,
+  consentVersion:review-guide-dev-v1
+GET /api/v1/ai-runs/{id} 또는 GET /api/v1/inspections/{id}/guides
+AI는 확인 순서만 설명합니다. 예상 결과는 계약과 같아야 합니다.
+실제 기능 실행·합격 판단·금액 결정은 AI가 하지 않습니다.
+기준·납품·관찰·증빙·동의 변경 시 이전 결과는 STALE입니다.
+모델 미연결·실패 시에도 계약의 확인 방법으로 직접 검수할 수 있습니다.
+DELETE /api/v1/ai-runs/{id}/consent → 요청 사장님만 철회
+
+POST /api/v1/inspections/{id}/help-requests → 201
+  expectedVersion, expectedEpoch, criterionIds:[현재 BLOCKED/EVIDENCE_PENDING 항목]
+GET /api/v1/inspection-help/{id} → 설명·답변, cursor·limit 지원
+POST /api/v1/inspection-help/{id}/responses → 개발자
+  expectedVersion(도움 요청 rowVersion), expectedInspectionVersion,
+  expectedEpoch, instructions(따라 할 방법), evidenceText(증빙 설명)
+답변 후 evidenceEpoch와 기준 버전이 올라갑니다. 사장님은 직접 다시 확인하고 결과를 기록합니다.
+
+4. 수정 요청 → 재납품 → 재검수
+POST /api/v1/inspections/{id}/changes-request → 사장님
+  expectedVersion, expectedEpoch, criterionIds:[현재 FAIL/RECHECK 전체], message
+응답 correctionRequests: workRequestId·criterionId·observedSequence·status
+새 납품 생성: previousDeliveryId는 현재 납품 ID, corrections는 수정 요청 전체
+  [{criterionId,workRequestId,correctionText,verificationText,evidenceArtifactIndex:0}]
+새 납품의 artifacts·checks도 전부 제출하고 1번의 제출·검수 요청을 반복합니다.
+재검수는 같은 최종 계약 기준을 유지하고 사장님 결과를 모두 미확인부터 새로 저장합니다.
+수정 요청은 계약 금액을 바꾸지 않으며 유료 변경안으로 바꿀 수 없습니다.
+새 기능의 비용 변경은 별도의 추가 요청·양측 변경 합의 절차를 사용합니다.
+재검수 전 납품을 다시 교체해도 수정 연결과 계약의 재검수 기간을 유지합니다.
+
+5. 검수 완료
+POST /api/v1/inspections/{id}/accept
+  expectedVersion, expectedEpoch, confirmAcceptance:true
+필수 항목 모두 PASS, 전체 FAIL/RECHECK 없음 → ACCEPTED / 작업 공간 REVIEW_ACCEPTED
+기한 경과는 자동 완료 사유가 아닙니다. 정산·프로젝트 완료는 다음09 단계입니다.
+검수 기한 시작 조건이 ACCESS_CONFIRMED이면 사장님이
+POST /api/v1/deliveries/{id}/access-confirmation 에 1번 proof로 접근 확인을 남깁니다.
+
+공통
+로그인 쿠키·변경 요청 CSRF·Idempotency-Key 필요. 같은 키는 저장한 응답 재사용.
+응답이 과거 epoch일 수 있으므로 후속 변경 전에 GET으로 최신 기준을 읽습니다.
+버전/계약/납품 기준 변경은409, 타인 접근은404 또는403, 입력 오류400.
+두 당사자만 조회하며 역할에 맞는 변경만 가능합니다.
+
+신수빈 AI 연동
+java-ai-handoff-v3.0.0 / REVIEW_GUIDE 유지. contracts/v3의 공유 파일 변경 없음.
+context: workspace_id, agreement_revision_id, delivery_id, state_epoch, evidence_epoch,
+ scope_hash(최종 확정 계약 전체 SHA256). 검사 ID·검수 버전은 Java 저장 스냅샷에 별도 연결.
+payload.agreement: 실제 최종 항목·금액·검수 기준 / payload.delivery: 납품·수정 이력
+sources: 계약 CURRENT_CONFIRMED, 개발자 자체 증빙 CANDIDATE,
+ 관찰/설명 ADVISORY, 이전 문제 HISTORICAL. 증빙 URL은 AI가 직접 실행하지 않습니다.
+result: 모든 계약 기준을 정확히 한 번 안내, criterion_id/requirement_id/예상 결과 일치,
+ 계약 기준의 source_ids 포함, execution_status=NOT_EXECUTED,
+ overall_acceptance=NOT_DECIDED. 허용하지 않은 출처·자동 합격 결과는 거절합니다.
+큰 입력은413으로 안내하며 계약을 잘라 보내지 않습니다.
+합성_연동검증의 요청/응답은 합성 테스트 서버 자료입니다. 실제 수집·학습·정답 자료와 별도입니다.
+
+실행·검증
+빈 DB:01_schema_mysql84 →03_immutability →04_matching_delta →05_review_delta
+ →06_change_delta →07_delivery_delta.sql. 62테이블 유지·이번 컬럼3개 추가.
+기존 개발 DB: python3 scripts/dev.py db-v3-prepare (별도 ddalkkak_dev_v3, 원본 scope_dev 보존)
+서버: python3 scripts/dev.py java-v3
+Java: python3 scripts/check_java_delivery.py
+AI 규격: ai-service/.venv/bin/python scripts/check_delivery_ai_contract.py
+맥 실제 서버: python3 scripts/smoke_java_delivery.py (합성 계정·이력 보존)

@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "baseline_commit": "3e1f523627b0d10d30c051a08b176e8271afec6d",
+  "shared_files_byte_identical": 41,
+  "version": "java-ai-handoff-v3.0.0",
+  "real_model_calls": 0
+}

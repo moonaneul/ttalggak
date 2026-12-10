@@ -1,0 +1,233 @@
+"""Project an authorized Java agreement onto the existing local FR-22 engine."""
+import hashlib
+import logging
+import os
+from pathlib import Path
+import re
+import secrets
+import sys
+from time import monotonic
+from urllib.error import URLError
+
+from fastapi import APIRouter, Header, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from pydantic import TypeAdapter, ValidationError
+
+PROJECT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(PROJECT), str(PROJECT / "ai-preview")]
+
+from contracts.v3.adapters.models import (
+    ChangeOK, ChangeRequest, ChangeResult, Failure, Request as V3Request, ReviewRequest,
+    VERSION, validate_pair,
+)
+from followup import GROUNDING, compare_request
+from contract_target import guard_contract_target
+from fr22_scope_matching import SCOPE_MATCHING, check_output_medium
+from pipeline import ask_local_json, ask_model
+from app.model_gateway import V3_LOCAL, model_route
+from app.review_v3 import analyze_review
+
+router = APIRouter()
+logger = logging.getLogger("uvicorn.error")
+adapter = TypeAdapter(V3Request)
+MAX_REQUEST_BYTES = 262_144
+CLASSIFICATIONS = {
+    "existing_work_candidate": "IN_SCOPE_CORRECTION_CANDIDATE",
+    "contract_change_candidate": "CONTRACT_CHANGE_CANDIDATE",
+    "needs_clarification": "NEEDS_CLARIFICATION",
+}
+
+
+class InvalidBasis(ValueError):
+    """The immutable agreement and its supplied references do not match."""
+
+
+class LocalModelError(RuntimeError):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+class LocalModel:
+    def __init__(self, port, token, timeout):
+        self.port = port
+        self.token = token
+        self.timeout = timeout
+        self.deadline = monotonic() + timeout
+        self.called = False
+
+    @classmethod
+    def from_env(cls):
+        try:
+            port = int(os.environ["AI_LOCAL_MODEL_PORT"])
+            token = os.environ["AI_LOCAL_MODEL_TOKEN"]
+            timeout = int(os.getenv("AI_LOCAL_MODEL_TIMEOUT_SECONDS", "22"))
+            if not 1 <= port <= 65535 or not token.strip() or not 1 <= timeout <= 110:
+                raise ValueError
+        except (KeyError, ValueError):
+            raise LocalModelError("MODEL_NOT_CONFIGURED") from None
+        return cls(port, token, timeout)
+
+    def _invoke(self, operation, *args, **kwargs):
+        remaining = self.deadline - monotonic()
+        if remaining <= 0:
+            raise LocalModelError("MODEL_TIMEOUT")
+        self.called = True
+        try:
+            return operation(*args, **kwargs, timeout=remaining, token=self.token)
+        except URLError as error:
+            code = "MODEL_TIMEOUT" if isinstance(error.reason, TimeoutError) else "MODEL_UNAVAILABLE"
+            raise LocalModelError(code) from None
+        except TimeoutError:
+            raise LocalModelError("MODEL_TIMEOUT") from None
+        except OSError:
+            raise LocalModelError("MODEL_UNAVAILABLE") from None
+
+    def generate(self, payload, schema, instructions, port, *, max_tokens):
+        return self._invoke(ask_local_json, payload, schema, instructions, self.port, max_tokens=max_tokens)
+
+    def __call__(self, prompt, count, labels, port):
+        result = self._invoke(ask_model, prompt, count, labels, self.port, supplement=GROUNDING + SCOPE_MATCHING)
+        return guard_contract_target(prompt, check_output_medium(prompt, result)) if isinstance(result, dict) else result
+
+
+def evidence_for(request: ChangeRequest):
+    context, agreement = request.context, request.payload.agreement
+    if agreement.snapshot_hash != context.scope_hash or not request.payload.request_text.strip():
+        raise InvalidBasis
+    items = {item.item_id: item for item in agreement.items}
+    if len(items) != len(agreement.items):
+        raise InvalidBasis
+    allowed = {
+        s.source_id: s for s in request.sources
+        if s.role == "CURRENT_CONFIRMED" and s.kind in {"AGREEMENT", "CRITERION", "EVIDENCE"}
+    }
+    rows, citations, versions = [], {}, set()
+
+    def add(key, item, text, ids, scope):
+        source_ids = []
+        for source_id in ids:
+            source = allowed.get(source_id)
+            if source is None or source.text not in (None, text):
+                continue
+            if source.text is not None and hashlib.sha256(text.encode()).hexdigest() != source.content_hash:
+                raise InvalidBasis
+            versions.add(source.version)
+            source_ids.append(source_id)
+        if not source_ids or not text.strip():
+            return
+        citations[key] = source_ids
+        rows.append({
+            "id": key, "project_id": context.workspace_id, "version": agreement.revision_id,
+            "text": f"{item.title}: {text}", "scope": scope,
+            "related_requirement_ids": [item.item_id],
+        })
+
+    for item in agreement.items:
+        if item.state != "UNDECIDED":
+            if item.state == "EXCLUDED":
+                scope = "excluded"
+            else:
+                scope = "condition" if item.kind == "CONDITION" else "included"
+            add(f"item:{item.item_id}", item, item.text, item.source_ids, scope)
+    for criterion in agreement.criteria:
+        item = items[criterion.requirement_id]
+        if item.state == "KNOWN" and criterion.expected_result.strip() != item.text.strip():
+            add(f"criterion:{criterion.criterion_id}", item, criterion.expected_result,
+                criterion.source_ids, "condition")
+    if len(versions) > 1:
+        raise InvalidBasis
+    return rows, citations
+
+
+def analyze_change(request, model, rows, citations):
+    agreement = request.payload.agreement
+    draft = compare_request({
+        "project_id": request.context.workspace_id,
+        "requested_version": agreement.revision_id,
+        "active_version": agreement.revision_id,
+        "user_text": request.payload.request_text,
+        "evidence": rows,
+    }, port=model.port, model_call=model, text_limit=4000, evidence_limit=2162, row_limit=250, max_full_chars=6000)
+    handling = draft["handling"]
+    mixed = handling == "mixed_split"
+    if draft["status"] != "draft" and handling not in {"missing_authorized_context", "no_evidence"}:
+        raise LocalModelError("OUTPUT_INVALID")
+    sources = list(dict.fromkeys(source for row in draft["evidence_ids"] for source in citations[row]))
+    result = ChangeResult(
+        classification_candidate=CLASSIFICATIONS.get(draft["classification"], "NEEDS_CLARIFICATION"),
+        related_requirement_ids=draft["related_requirement_ids"],
+        explanation=draft["answer"],
+        questions=(["기존 기능의 오류와 새로 요청한 작업을 나누어 각각 확인해 주세요."] if mixed
+                   else draft["questions"]),
+        price_delta=None,
+        source_ids=sources,
+    )
+    return ChangeOK(schema_version=VERSION, request_id=request.request_id, task=request.task,
+                    context_echo=request.context, status="OK", result=result, used_source_ids=sources,
+                    warnings=["MIXED_REVIEW_REQUIRED"] if mixed else [], error=None)
+
+
+def failure(request, code, status, *, retryable=False):
+    response = Failure.model_validate({
+        "schema_version": VERSION, "request_id": request.request_id, "task": request.task,
+        "context_echo": request.context, "status": "ERROR", "result": None,
+        "used_source_ids": [], "warnings": [],
+        "error": {"code": code, "message": "AI 검토를 완료하지 못했습니다. 수동 협의가 가능합니다.",
+                  "retryable": retryable},
+    })
+    return JSONResponse(status_code=status, content=response.model_dump(mode="json"))
+
+
+def reject(code, status):
+    return JSONResponse(status_code=status, content={"error": {"code": code}})
+
+
+@router.post("/internal/v3/analyses")
+async def analyses(request: Request, x_internal_token: str | None = Header(default=None),
+                   x_request_sha256: str | None = Header(default=None)):
+    expected = os.getenv("AI_SERVICE_TOKEN", "")
+    if not expected or not secrets.compare_digest((x_internal_token or "").encode(), expected.encode()):
+        return reject("INTERNAL_AUTH_REQUIRED", 401)
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_REQUEST_BYTES:
+            return reject("REQUEST_TOO_LARGE", 413)
+        raw.extend(chunk)
+    if not secrets.compare_digest((x_request_sha256 or "").encode(), hashlib.sha256(raw).hexdigest().encode()):
+        return reject("REQUEST_HASH_MISMATCH", 400)
+    try:
+        model_route(V3_LOCAL, {}, "local")
+        wire = adapter.validate_json(raw)
+    except ValidationError:
+        return reject("INVALID_REQUEST", 422)
+    if not isinstance(wire, (ChangeRequest, ReviewRequest)):
+        return failure(wire, "MODEL_NOT_CONFIGURED", 503)
+
+    started = monotonic()
+    model = None
+    outcome = "OK"
+    try:
+        model = LocalModel.from_env()
+        if isinstance(wire, ChangeRequest):
+            rows, citations = evidence_for(wire)
+            result = await run_in_threadpool(analyze_change, wire, model, rows, citations)
+        else:
+            result = await run_in_threadpool(analyze_review, wire, model)
+        validate_pair(wire, result)
+        return JSONResponse(content=result.model_dump(mode="json"))
+    except InvalidBasis:
+        outcome = "INVALID_REQUEST"
+        return failure(wire, outcome, 422)
+    except LocalModelError as error:
+        outcome = error.code
+        status = {"MODEL_TIMEOUT": 504, "OUTPUT_INVALID": 502}.get(outcome, 503)
+        return failure(wire, outcome, status, retryable=outcome in {"MODEL_TIMEOUT", "MODEL_UNAVAILABLE"})
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        outcome = "OUTPUT_INVALID"
+        return failure(wire, outcome, 502)
+    finally:
+        request_id = wire.request_id if re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", wire.request_id) else "[redacted]"
+        logger.info("task=%s request_id=%s outcome=%s model_called=%s elapsed_ms=%d",
+                    wire.task, request_id, outcome, bool(model and model.called), (monotonic() - started) * 1000)
