@@ -1,7 +1,7 @@
 {
-  "checked_at_kst": "2026-12-10T16:00:55+09:00",
+  "checked_at_kst": "2026-12-10T16:20:42+09:00",
   "default_branch": "master",
-  "default_sha": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
+  "default_sha": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d",
   "refs": {
     "feature/haneul-java": "5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245",
     "feature/java-04b-ai-matching-applications": "a85fabd7bf7989185c58d91dec83cbbd32294894",
@@ -18,7 +18,7 @@
     "feature/java-14-project-dashboard": "a61712ed1c733dc22ee54b24e9513b05c7b27041",
     "feature/subin-ai-vue": "735759b74fb8cf72a2d108562e7bf13346b1a151",
     "integration/review-20261210": "39c0c7121c9231393e4a2bed1955c71efc0a49b3",
-    "master": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2"
+    "master": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d"
   },
   "markdown": {
     "AGENTS.md": {
@@ -37,9 +37,9 @@
       "updated": "2026-12-10T15:08:01+09:00"
     },
     "DESIGN.md": {
-      "blob": "79c1ee85f709fca9dbc99915100f1f12fccac5df",
-      "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
-      "updated": "2026-12-10T15:31:47+09:00"
+      "blob": "e99765be6cd4f878ffbb6f0b654dc16258a939b0",
+      "commit": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d",
+      "updated": "2026-12-10T16:17:09+09:00"
     },
     "PLAN.md": {
       "blob": "5203285b302975c754b72ebdf4a9b406c3c4fe05",
@@ -57,9 +57,9 @@
       "updated": "2026-12-10T15:31:47+09:00"
     },
     "REQUIREMENTS.md": {
-      "blob": "41e6e5f07b49478464e7ebf13ff7d15c6c572011",
-      "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
-      "updated": "2026-12-10T15:08:01+09:00"
+      "blob": "6775dc909a11b2dbde0cd0086c7ef14cc2a4cc20",
+      "commit": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d",
+      "updated": "2026-12-10T16:17:09+09:00"
     },
     "SECURITY.md": {
       "blob": "07225385ae2d99d778cfba5bd83170ca5fcb43a9",
