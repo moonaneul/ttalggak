@@ -12,18 +12,23 @@ def main():
     cli.add_argument('--port', type=int, default=8000)
     cli.add_argument('--backend', choices=('vulkan', 'cpu'), default='vulkan')
     cli.add_argument('--device', default='Vulkan1')
+    cli.add_argument('--model-file', type=Path, help='A locally downloaded, verified GGUF; default is the tested Qwen 4B.')
+    cli.add_argument('--gpu-layers', type=int, help='GPU layers to offload for a larger model.')
     cli.add_argument('--workspace', type=Path, default=Path('C:/ssafy_workspace/ttalggak'))
     args = cli.parse_args()
     if not os.getenv('AI_SERVICE_TOKEN', '').strip():
         cli.error('Set AI_SERVICE_TOKEN in the local environment shared by Java and FastAPI.')
     if not 1 <= args.port <= 65535:
         cli.error('Invalid FastAPI port.')
+    if args.gpu_layers is not None and (args.backend == 'cpu' or not 0 <= args.gpu_layers <= 1000):
+        cli.error('--gpu-layers requires a GPU backend and a value between 0 and 1000.')
     project = args.workspace.resolve(strict=True) / 'repository' / 'project'
     os.environ['SSAFY_AI_RUNTIME_DIR'] = str(args.runtime.resolve(strict=True))
     sys.path.insert(0, str(project / 'ai-preview'))
     from run_ai import MODEL_TOKENS, model_server
 
-    with model_server(args.backend, 'balanced', args.device, context_size=8192, slots=1) as (port, _):
+    with model_server(args.backend, 'balanced', args.device, context_size=8192, slots=1,
+                      model_path=args.model_file, gpu_layers=args.gpu_layers) as (port, _):
         env = {**os.environ, 'AI_LOCAL_MODEL_PORT': str(port), 'AI_LOCAL_MODEL_TOKEN': MODEL_TOKENS[port]}
         return subprocess.call(
             [sys.executable, '-B', '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1',
