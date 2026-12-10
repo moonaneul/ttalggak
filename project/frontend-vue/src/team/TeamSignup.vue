@@ -24,6 +24,7 @@ const title = computed(() => props.local ? '일반 회원가입' :
 async function loadSignup() {
   loading.value = true
   error.value = ''
+  termsAgreed.value = privacyAgreed.value = false
   try {
     if (!props.local) {
       status.value = await socialStatus()
@@ -110,6 +111,11 @@ async function cancel() {
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
     <p v-if="loading" role="status">가입 화면을 준비하고 있어요.</p>
     <form v-else-if="policy && (local || status?.pendingProvider)" class="account-panel" @submit.prevent="submit">
+      <p class="signup-note">
+        {{ local ? '아이디와 비밀번호로 로그인해요.'
+          : '인증한 소셜 계정과 딸깍 계정을 연결해요.' }}
+        개발자 프로필은 가입 후 따로 등록할 수 있어요.
+      </p>
       <template v-if="local">
         <label>아이디
           <input v-model="loginId" required pattern="[a-z0-9_]{4,20}" autocomplete="username"
@@ -123,8 +129,10 @@ async function cancel() {
         <small id="signup-password-help">12자 이상, UTF-8 기준 72바이트 이하</small>
       </template>
       <label>딸깍 닉네임
-        <input v-model="nickname" required minlength="2" maxlength="20" autocomplete="nickname">
+        <input v-model="nickname" required minlength="2" maxlength="20" autocomplete="nickname"
+          aria-describedby="signup-nickname-help">
       </label>
+      <small id="signup-nickname-help" class="signup-note">2~20자. 공고와 프로젝트에서 표시될 수 있어요.</small>
       <details><summary>이용약관 보기</summary><p>{{ policy.terms.content }}</p></details>
       <label class="account-check"><input v-model="termsAgreed" required type="checkbox"> 이용약관에 동의합니다.</label>
       <details><summary>개인정보처리방침 보기</summary><p>{{ policy.privacy.content }}</p></details>
@@ -142,5 +150,6 @@ async function cancel() {
 </template>
 
 <style scoped>
+.signup-note { margin: 0; color: var(--muted); }
 .signup-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 </style>
