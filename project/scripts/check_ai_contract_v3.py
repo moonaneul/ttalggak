@@ -5,10 +5,18 @@ R=Path(__file__).resolve().parents[1]
 bundled=list((R/'.tools/jdk').glob('*/Contents/Home/bin'))
 jdk=Path(os.environ['JDK_BIN']) if os.getenv('JDK_BIN') else (bundled[0] if bundled else Path(shutil.which('javac') or '').parent)
 exe='.exe' if os.name=='nt' else ''
-roots=[R/'.tools/m2',Path.home()/'.m2/repository'];jars=[]
-for root in roots:
- if not jars:jars=[*(root/'tools/jackson/core/jackson-core').glob('3.1.8/*.jar'),*(root/'tools/jackson/core/jackson-databind').glob('3.1.8/*.jar'),*(root/'com/fasterxml/jackson/core/jackson-annotations').glob('2.21/*.jar')]
-cp=os.environ.get('JACKSON_CLASSPATH') or os.pathsep.join(map(str,jars))
+cp = os.environ.get('JACKSON_CLASSPATH')
+if not cp:
+    artifacts = (
+        'tools/jackson/core/jackson-core/3.1.8/jackson-core-3.1.8.jar',
+        'tools/jackson/core/jackson-databind/3.1.8/jackson-databind-3.1.8.jar',
+        'com/fasterxml/jackson/core/jackson-annotations/2.21/jackson-annotations-2.21.jar',
+    )
+    for root in (R / '.tools/m2', Path.home() / '.m2/repository'):
+        jars = [root / artifact for artifact in artifacts]
+        if all(jar.is_file() for jar in jars):
+            cp = os.pathsep.join(map(str, jars))
+            break
 if not cp:raise SystemExit('Set JACKSON_CLASSPATH to Jackson core/databind 3.1.8 and annotations 2.21 JARs.')
 py=R/'ai-service/.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
 python=os.environ.get('PYTHON_FOR_CONTRACT') or (str(py) if py.exists() else sys.executable)
