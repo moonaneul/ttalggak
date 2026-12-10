@@ -21,22 +21,32 @@ def features(text):
     )
 
 
-def retrieve(corpus, project_id, version, query, selected_requirements=(), *, limit=3):
+def retrieve(corpus, project_id, version, query, selected_requirements=(), *, limit=3, method="lexical"):
     """Caller supplies project and version from authorized Java DB state."""
     docs = [d for d in corpus if d["project_id"] == project_id and d["version"] == version]
     forced = [d for d in docs if d["scope"] == "excluded" or
               set(d["related_requirement_ids"]).intersection(selected_requirements)]
     distribution = Counter()
-    for doc in docs:
-        distribution.update(features(doc["text"]).keys())
+    doc_terms = [(doc, features(doc["text"])) for doc in docs]
+    avg_length = sum(given.total() for _, given in doc_terms) / max(1, len(docs))
+    for _, given in doc_terms:
+        distribution.update(given.keys())
     ask = features(query)
     scores = []
-    for doc in docs:
+    for doc, given in doc_terms:
         if doc in forced:
             continue
-        given = features(doc["text"])
-        value = sum(min(ask[k], given[k]) * math.log1p(len(docs) / distribution[k])
-                    * (2 if k[0] == 1 else 1) for k in ask.keys() & given.keys())
+        overlap = ask.keys() & given.keys()
+        if method == "bm25":
+            length_norm = 1.2 * (0.25 + 0.75 * given.total() / max(1, avg_length))
+            value = sum((2 if k[0] == 1 else 1) *
+                        math.log1p((len(docs) - distribution[k] + 0.5) / (distribution[k] + 0.5)) *
+                        2.2 * given[k] / (given[k] + length_norm) for k in overlap)
+        elif method == "lexical":
+            value = sum(min(ask[k], given[k]) * math.log1p(len(docs) / distribution[k])
+                        * (2 if k[0] == 1 else 1) for k in overlap)
+        else:
+            raise ValueError("unknown retrieval method")
         if value:
             scores.append((-value, doc["id"], doc))
     return forced + [r[2] for r in sorted(scores)[:limit]]

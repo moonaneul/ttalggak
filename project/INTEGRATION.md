@@ -18,3 +18,11 @@ v3 어댑터는 인증과 요청 바이트의 SHA-256을 검사하고 기준 계
 `frontend-vue/team/`의 로그인, 프로젝트 목록, 계약 열기, 동의, 분석 등록과 결과는 Spring API를 호출합니다. 개발 Vite는 같은 출처의 `/api`를 로컬 Spring으로 전달합니다. `/demo/`는 레스토랑 독립 시연 경로입니다. 팀 분석의 정상 경로는 Java와 격리 MySQL, 로컬 Qwen을 실행하여 실제 브라우저에서 시험합니다.
 
 Windows에서 `project/scripts/start_local_ai.py`와 `verify_java_change.py`의 `--help`로 실행 옵션을 확인할 수 있습니다. 모델 런타임은 기존 파일을 지정합니다. `AI_SERVICE_TOKEN`은 Java와 FastAPI 환경에서만 관리합니다. 모델 주소는 루프백에서 고정되며 외부 제공자로 넘어가지 않습니다.
+
+## 2차 실제 연동
+
+- `/team/`의 계약 기준 검수에서 프로젝트·납품본·검수 차수를 선택합니다. AI 이용 안내에 동의하면 Java의 `POST /api/v1/inspections/{id}/guides`에 접수되고 같은 Spring 세션으로 초안과 근거를 조회합니다.
+- FastAPI는 기존 v3의 `REVIEW_GUIDE`를 처리합니다. 확정 검수 기준의 원문과 ID를 유지하고, 모델은 확정 기준 또는 현재 납품본이 가리키는 절차만 고릅니다. 시간·대상·중복·수신 증빙 지시를 각각 제시합니다. Java의 관찰과 합격 확정은 기존 업무 API를 사용합니다.
+- `verify_java_change.py --suite races`는 별도 MySQL을 만든 뒤 실제 모델의 첫 토큰, Java 상태 변경, 모델 응답 종료를 비교합니다. 같은 스크립트에서 `--suite review`는 최초 납품본과 수정 납품본을 각각 연결합니다. `RUN_REVIEW_CHROME` 또는 `RUN_CHANGE_FAILURE_CHROME`를 켜면 브라우저 결과 화면을 확인합니다.
+- `evaluate_phase2.py`는 동일 근거 입력과 검색 포함 입력을 각각 평가합니다. `--candidate <이름> <GGUF>`를 반복해 모델을 추가할 수 있습니다. `audit_delivery_stack.py <저장소> --revision <SHA>`는 Git 트리에서 의존성·코드·설정·테스트 위치를 찾습니다.
+- 팀 v3 데이터는 로컬 경로로만 전달합니다. 외부 제공자 어댑터는 서버가 사전에 승인한 합성 데이터의 필드와 해시를 검증한 뒤 동작합니다. 현행 v3 요청에 외부 전송 권한을 추가해 해석하지 않습니다.

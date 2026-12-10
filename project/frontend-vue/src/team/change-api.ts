@@ -19,9 +19,20 @@ export type DraftResult = {
   classification_candidate: 'IN_SCOPE_CORRECTION_CANDIDATE' | 'CONTRACT_CHANGE_CANDIDATE' | 'NEEDS_CLARIFICATION'
   explanation: string; questions: string[]; source_ids: string[]
 }
-export type Job = {
+export type Job<T = DraftResult> = {
   aiRunId: string; status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'STALE'
-  result: DraftResult | null; error: { code: string } | null
+  result: T | null; error: { code: string } | null
+}
+
+export type Inspection = {
+  inspectionId: string; deliveryId: string; revisionId: string; attemptNo: number;
+  rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean;
+  criteria: { criterionId: string; title: string; expectedResult: string; result: string }[];
+  delivery: { evidenceEpoch: number; deliveryNo: number; previousDeliveryId: string | null };
+}
+export type Guide = {
+  guide_items: { criterion_id: string; expected_result: string; steps: string[]; source_ids: string[] }[];
+  missing_environment: string[]; execution_status: 'NOT_EXECUTED'; overall_acceptance: 'NOT_DECIDED';
 }
 
 export class ApiError extends Error {
@@ -65,3 +76,15 @@ export const startAnalysis = (request: ChangeRequest, consentVersion: string, ke
     baseRevisionId: request.baseRevisionId, allowAiUse: true, consentVersion,
   }, key)
 export const readAnalysis = (id: string, signal: AbortSignal) => api<Job>('/ai-runs/' + id, { signal })
+export const listInspections = (workspace: string) =>
+  api<{ items: Inspection[] }>('/workspaces/' + workspace + '/inspections')
+export const getInspection = (id: string) => api<Inspection>('/inspections/' + id)
+export const getReviewPolicy = () => api<Policy>('/ai-review-guide-policy')
+export const startReview = (row: Inspection, consentVersion: string, key: string) =>
+  post<Job<Guide>>('/inspections/' + row.inspectionId + '/guides', {
+    expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, revisionId: row.revisionId,
+    deliveryId: row.deliveryId, expectedEvidenceEpoch: row.delivery.evidenceEpoch, allowAiUse: true, consentVersion,
+  }, key)
+export const latestReview = (inspection: string) =>
+  api<{ job: Job<Guide> | null; basisCurrent: boolean }>('/inspections/' + inspection + '/guides')
+export const readReview = (id: string, signal: AbortSignal) => api<Job<Guide>>('/ai-runs/' + id, { signal })

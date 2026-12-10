@@ -18,12 +18,15 @@ PROJECT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(PROJECT), str(PROJECT / "ai-preview")]
 
 from contracts.v3.adapters.models import (
-    ChangeOK, ChangeRequest, ChangeResult, Failure, Request as V3Request,
+    ChangeOK, ChangeRequest, ChangeResult, Failure, Request as V3Request, ReviewRequest,
     VERSION, validate_pair,
 )
 from followup import GROUNDING, compare_request
+from contract_target import guard_contract_target
 from fr22_scope_matching import SCOPE_MATCHING, check_output_medium
-from pipeline import ask_model
+from pipeline import ask_local_json, ask_model
+from app.model_gateway import V3_LOCAL, model_route
+from app.review_v3 import analyze_review
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -51,6 +54,7 @@ class LocalModel:
         self.port = port
         self.token = token
         self.timeout = timeout
+        self.deadline = monotonic() + timeout
         self.called = False
 
     @classmethod
@@ -65,12 +69,13 @@ class LocalModel:
             raise LocalModelError("MODEL_NOT_CONFIGURED") from None
         return cls(port, token, timeout)
 
-    def __call__(self, prompt, count, labels, port):
+    def _invoke(self, operation, *args, **kwargs):
+        remaining = self.deadline - monotonic()
+        if remaining <= 0:
+            raise LocalModelError("MODEL_TIMEOUT")
         self.called = True
         try:
-            result = ask_model(prompt, count, labels, self.port, supplement=GROUNDING + SCOPE_MATCHING,
-                               timeout=self.timeout, token=self.token)
-            return check_output_medium(prompt, result) if isinstance(result, dict) else result
+            return operation(*args, **kwargs, timeout=remaining, token=self.token)
         except URLError as error:
             code = "MODEL_TIMEOUT" if isinstance(error.reason, TimeoutError) else "MODEL_UNAVAILABLE"
             raise LocalModelError(code) from None
@@ -78,6 +83,13 @@ class LocalModel:
             raise LocalModelError("MODEL_TIMEOUT") from None
         except OSError:
             raise LocalModelError("MODEL_UNAVAILABLE") from None
+
+    def generate(self, payload, schema, instructions, port, *, max_tokens):
+        return self._invoke(ask_local_json, payload, schema, instructions, self.port, max_tokens=max_tokens)
+
+    def __call__(self, prompt, count, labels, port):
+        result = self._invoke(ask_model, prompt, count, labels, self.port, supplement=GROUNDING + SCOPE_MATCHING)
+        return guard_contract_target(prompt, check_output_medium(prompt, result)) if isinstance(result, dict) else result
 
 
 def evidence_for(request: ChangeRequest):
@@ -186,19 +198,23 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
     if not secrets.compare_digest((x_request_sha256 or "").encode(), hashlib.sha256(raw).hexdigest().encode()):
         return reject("REQUEST_HASH_MISMATCH", 400)
     try:
+        model_route(V3_LOCAL, {}, "local")
         wire = adapter.validate_json(raw)
     except ValidationError:
         return reject("INVALID_REQUEST", 422)
-    if not isinstance(wire, ChangeRequest):
+    if not isinstance(wire, (ChangeRequest, ReviewRequest)):
         return failure(wire, "MODEL_NOT_CONFIGURED", 503)
 
     started = monotonic()
     model = None
     outcome = "OK"
     try:
-        rows, citations = evidence_for(wire)
         model = LocalModel.from_env()
-        result = await run_in_threadpool(analyze_change, wire, model, rows, citations)
+        if isinstance(wire, ChangeRequest):
+            rows, citations = evidence_for(wire)
+            result = await run_in_threadpool(analyze_change, wire, model, rows, citations)
+        else:
+            result = await run_in_threadpool(analyze_review, wire, model)
         validate_pair(wire, result)
         return JSONResponse(content=result.model_dump(mode="json"))
     except InvalidBasis:
@@ -208,10 +224,10 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
         outcome = error.code
         status = {"MODEL_TIMEOUT": 504, "OUTPUT_INVALID": 502}.get(outcome, 503)
         return failure(wire, outcome, status, retryable=outcome in {"MODEL_TIMEOUT", "MODEL_UNAVAILABLE"})
-    except ValueError:
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
         outcome = "OUTPUT_INVALID"
         return failure(wire, outcome, 502)
     finally:
         request_id = wire.request_id if re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", wire.request_id) else "[redacted]"
-        logger.info("task=CHANGE request_id=%s outcome=%s model_called=%s elapsed_ms=%d",
-                    request_id, outcome, bool(model and model.called), (monotonic() - started) * 1000)
+        logger.info("task=%s request_id=%s outcome=%s model_called=%s elapsed_ms=%d",
+                    wire.task, request_id, outcome, bool(model and model.called), (monotonic() - started) * 1000)

@@ -81,7 +81,7 @@ def ask_local_json(payload, schema, instructions, port, *, max_tokens, timeout=6
 
 def analyze(corpus, *, project_id, requested_version, active_version, user_text,
             selected_requirements=(), mode="short_full", task="change", port=DEFAULT_PORT,
-            model_call=ask_model, text_limit=2000):
+            model_call=ask_model, text_limit=2000, retrieval="lexical"):
     started=perf_counter()
     if requested_version != active_version:
         return safe("stale_baseline_no_apply", active_version)
@@ -93,7 +93,7 @@ def analyze(corpus, *, project_id, requested_version, active_version, user_text,
     if mode not in ("short_full","retrieve") or task not in ("change","qa"):
         return safe("invalid_mode",active_version)
     context=scoped if mode=="short_full" and len(scoped)<=12 else retrieve(
-        scoped,project_id,active_version,user_text,selected_requirements,limit=2)
+        scoped,project_id,active_version,user_text,selected_requirements,limit=2,method=retrieval)
     if not context:
         return safe("no_evidence",active_version)
     assert all((x["project_id"],x["version"])==(project_id,active_version) for x in context)

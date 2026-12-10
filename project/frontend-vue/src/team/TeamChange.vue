@@ -5,6 +5,7 @@ import {
   readAnalysis, registerRequest, startAnalysis,
 } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
+import ReviewPanel from './ReviewPanel.vue'
 
 const member = ref('')
 const loginId = ref('')
@@ -199,6 +200,8 @@ function analyze() {
           </div>
         </section>
       </div>
+      <ReviewPanel v-if="agreement && selected" :key="selectedId" :workspace-id="selectedId"
+                   :client="selected.mySide === 'CLIENT'" />
     </template>
   </main>
 </template>

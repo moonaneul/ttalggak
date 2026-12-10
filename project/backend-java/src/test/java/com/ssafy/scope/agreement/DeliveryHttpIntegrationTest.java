@@ -8,14 +8,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class DeliveryHttpIntegrationTest {
  static final JsonMapper JSON=JsonMapper.builder().build();static final Map<String,byte[]> REQUESTS=new ConcurrentHashMap<>(),RESPONSES=new ConcurrentHashMap<>();static final Map<Long,String> MODES=new ConcurrentHashMap<>();static final Path SNAPSHOTS;static final HttpServer AI;static volatile CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
  static{try{SNAPSHOTS=Files.createTempDirectory("review-guide-synthetic-");AI=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);AI.setExecutor(Executors.newCachedThreadPool());AI.createContext("/internal/v3/analyses",e->{try{byte[] raw=e.getRequestBody().readAllBytes();assertEquals("synthetic-guide-token",e.getRequestHeaders().getFirst("X-Internal-Token"));assertEquals(HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(raw)),e.getRequestHeaders().getFirst("X-Request-SHA256"));var q=JSON.readTree(raw);assertEquals("REVIEW_GUIDE",q.path("task").asText());String id=q.path("request_id").asText();REQUESTS.put(id,raw);String mode=MODES.getOrDefault(q.path("context").path("delivery_id").asLong(),"VALID");if(mode.equals("BLOCK")){entered.countDown();release.await(8,TimeUnit.SECONDS);}if(mode.equals("TIMEOUT"))Thread.sleep(3400);var items=new ArrayList<Object>();for(var c:q.path("payload").path("agreement").path("criteria")){var g=new LinkedHashMap<String,Object>();g.put("criterion_id",c.path("criterion_id").asText());g.put("requirement_id",c.path("requirement_id").asText());g.put("steps",List.of("개발자가 제출한 검수용 링크를 엽니다.","계약의 확인 방법대로 실행하고 예상 결과와 비교해 주세요."));g.put("expected_result",c.path("expected_result").asText());g.put("source_ids",JSON.convertValue(c.path("source_ids"),List.class));items.add(g);}if(mode.equals("MISSING"))items.removeLast();if(mode.equals("DUPLICATE"))items.add(items.getFirst());if(mode.equals("BAD_EXPECTED"))((Map<String,Object>)items.getFirst()).put("expected_result","AI가 임의로 완화한 예상 결과");if(mode.equals("BAD_REQUIREMENT"))((Map<String,Object>)items.getFirst()).put("requirement_id","999999");if(mode.equals("MISSING_CRITERION_SOURCE"))((Map<String,Object>)items.getFirst()).put("source_ids",List.of());var result=new LinkedHashMap<String,Object>();result.put("guide_items",items);result.put("missing_environment",List.of());result.put("execution_status",mode.equals("AUTO_EXECUTE")?"EXECUTED":"NOT_EXECUTED");result.put("overall_acceptance",mode.equals("AUTO_ACCEPT")?"ACCEPTED":"NOT_DECIDED");var response=new LinkedHashMap<String,Object>();response.put("schema_version",q.path("schema_version").asText());response.put("request_id",id);response.put("task","REVIEW_GUIDE");response.put("context_echo",JSON.convertValue(q.path("context"),Map.class));response.put("status","OK");response.put("result",result);response.put("error",null);response.put("used_source_ids",q.path("sources").valueStream().map(x->x.path("source_id").asText()).toList());response.put("warnings",List.of("SYNTHETIC_INTEGRATION_TEST"));if(mode.equals("BAD_CONTEXT")){var c=new LinkedHashMap<>(JSON.convertValue(q.path("context"),Map.class));c.put("delivery_id","99999999");response.put("context_echo",c);}if(mode.equals("UNKNOWN_SOURCE"))response.put("used_source_ids",List.of("invented"));int code=200;if(mode.equals("FAIL")){code=503;response.put("status","ERROR");response.put("result",null);response.put("error",Map.of("code","MODEL_NOT_CONFIGURED","message","private-provider-detail","retryable",false));}byte[] bytes=JSON.writeValueAsBytes(response);RESPONSES.put(id,bytes);e.getResponseHeaders().set("Content-Type","application/json");e.sendResponseHeaders(code,bytes.length);e.getResponseBody().write(bytes);}catch(Exception|AssertionError ignored){}finally{e.close();}});AI.start();}catch(Exception ex){throw new ExceptionInInitializerError(ex);}}
- @DynamicPropertySource static void props(DynamicPropertyRegistry r){r.add("app.ai.base-url",()->"http://127.0.0.1:"+AI.getAddress().getPort());r.add("app.ai.service-token",()->"synthetic-guide-token");r.add("app.ai.worker.enabled",()->true);r.add("app.ai.consult-worker.enabled",()->false);r.add("app.ai.recommend-worker.enabled",()->false);r.add("app.ai.compare-worker.enabled",()->false);r.add("app.ai.change-worker.enabled",()->false);r.add("app.ai.review-guide-worker.enabled",()->true);r.add("app.ai.snapshot-directory",()->SNAPSHOTS.toString());r.add("app.ai.timeout-seconds",()->3);r.add("app.ai.dispatch-delay-ms",()->30);r.add("app.ai.worker-initial-delay-ms",()->50);}
+ @DynamicPropertySource static void props(DynamicPropertyRegistry r){r.add("app.ai.base-url",()->System.getenv().getOrDefault("CHANGE_TEST_AI_URL","http://127.0.0.1:"+AI.getAddress().getPort()));r.add("app.ai.service-token",()->System.getenv().getOrDefault("CHANGE_TEST_AI_TOKEN","synthetic-guide-token"));r.add("app.ai.worker.enabled",()->true);r.add("app.ai.consult-worker.enabled",()->false);r.add("app.ai.recommend-worker.enabled",()->false);r.add("app.ai.compare-worker.enabled",()->false);r.add("app.ai.change-worker.enabled",()->false);r.add("app.ai.review-guide-worker.enabled",()->true);r.add("app.ai.snapshot-directory",()->SNAPSHOTS.toString());r.add("app.ai.timeout-seconds",()->System.getenv("CHANGE_TEST_AI_URL")==null?3:30);r.add("app.ai.dispatch-delay-ms",()->30);r.add("app.ai.worker-initial-delay-ms",()->50);}
  @Value("${local.server.port}")int port;@Autowired JdbcTemplate jdbc;@Autowired JsonMapper json;@Autowired ConfirmedAgreementAiScope aiScope;@Autowired ReviewGuideWorker guideWorker;final List<Long> created=new ArrayList<>();
  @BeforeEach void setup(){entered=new CountDownLatch(1);release=new CountDownLatch(1);assertEquals("ddalkkak_auth_test",jdbc.queryForObject("SELECT DATABASE()",String.class));}
  @AfterEach void cleanup(){release.countDown();for(long id:created)jdbc.update("UPDATE members SET status='WITHDRAWN',auth_version=auth_version+1 WHERE id=?",id);}
-    class Browser {final HttpClient http=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();String token;long id;
+    class Browser {final HttpClient http=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();String token,loginId;long id;
         HttpResponse<String> call(String method,String path,Object body,String key,boolean csrf)throws Exception{var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1"+path)).timeout(java.time.Duration.ofSeconds(20)).header("Content-Type","application/json");if(key!=null)b.header("Idempotency-Key",key);if(csrf&&token!=null)b.header("X-CSRF-TOKEN",token);return http.send(b.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());}
         void token()throws Exception{token=data(call("GET","/csrf",null,null,false)).path("token").asText();}}
-    Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v1"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
+    Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.loginId=login;b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v1"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}String key(){return UUID.randomUUID().toString();}
     Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",List.of(),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
     void profile(Browser b,boolean publicFlag)throws Exception{ok(b.call("PUT","/members/me/profile",profile(0,publicFlag),key(),true));}
@@ -93,6 +93,63 @@ class DeliveryHttpIntegrationTest {
  Map<String,Object> acceptBody(JsonNode i){return Map.of("expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),"confirmAcceptance",true);}
  JsonNode corrections(Active a,JsonNode i)throws Exception{var x=a.flow().c().owner().call("POST",ip(i)+"/changes-request",Map.of("expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),"criterionIds",i.path("criteria").valueStream().filter(c->c.path("result").asText().equals("FAIL")).map(c->c.path("criterionId").asText()).toList(),"message","계약의 예상 결과대로 수정해 주세요."),key(),true);ok(x);return data(x);}
  List<Object> fixEntries(JsonNode i){return i.path("correctionRequests").valueStream().map(f->(Object)Map.of("criterionId",f.path("criterionId").asText(),"workRequestId",f.path("workRequestId").asText(),"correctionText","중복 알림 원인을 수정했습니다. 😀","verificationText","같은 예약에 알림이 한 번만 전송되는지 다시 확인했습니다.","evidenceArtifactIndex",0)).toList();}
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_REVIEW_REAL_MODEL",matches="true")
+ void realReviewGuideKeepsCriteriaAndDeliveryHistory() throws Exception {
+    var basis = changed();
+    var first = reviewing(basis);
+    long oldRun = guide(basis, first);
+    checkRealGuide(basis, first, oldRun);
+    var requested = corrections(basis, observe(basis, first, "FAIL"));
+    var second = review(basis, submitDelivery(basis, delivery(basis, requested.path("delivery"), fixEntries(requested))));
+    assertEquals(first.path("revisionId"), second.path("revisionId"));
+    assertNotEquals(first.path("deliveryId"), second.path("deliveryId"));
+    assertTrue(guideResult(basis, oldRun, "STALE").path("result").isNull());
+    checkRealGuide(basis, second, guide(basis, second));
+    var history = data(basis.flow().c().owner().call("GET", ip(first), null, null, false));
+    assertEquals("FAIL", history.path("criteria").get(0).path("result").asText());
+    assertEquals(2, second.path("attemptNo").asInt());
+    assertEquals("OPEN", data(basis.flow().c().owner().call("GET", ip(second), null, null, false)).path("status").asText());
+    if ("true".equals(System.getenv("RUN_REVIEW_CHROME"))) {
+        var chrome = new ProcessBuilder("node", "tests/change-live.mjs")
+            .directory(Path.of("..", "frontend-vue").toFile()).redirectErrorStream(true).start();
+        try {
+            try (var input = chrome.getOutputStream()) {
+                input.write(json.writeValueAsBytes(Map.of("javaOrigin", "http://127.0.0.1:" + port,
+                    "loginId", basis.flow().c().owner().loginId, "password", "Synthetic-matching-password!",
+                    "workspaceId", basis.flow().offer().path("workspaceId").asText(),
+                    "inspectionId", second.path("inspectionId").asText())));
+            }
+            assertTrue(chrome.waitFor(60, TimeUnit.SECONDS), "Vue review timed out");
+            var output = new String(chrome.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(0, chrome.exitValue(), output);
+            assertTrue(output.contains("TEAM_REVIEW_CHROME_PASS"));
+            System.out.println(output.strip());
+        } finally {
+            if (chrome.isAlive()) chrome.destroyForcibly();
+        }
+    }
+ }
+
+ private void checkRealGuide(Active basis, JsonNode inspection, long run) throws Exception {
+    var job = guideResult(basis, run, "SUCCEEDED");
+    var result = job.path("result");
+    assertEquals("NOT_EXECUTED", result.path("execution_status").asText());
+    assertEquals("NOT_DECIDED", result.path("overall_acceptance").asText());
+    assertEquals(inspection.path("criteria").size(), result.path("guide_items").size());
+    for (var guide : result.path("guide_items")) {
+        var original = inspection.path("criteria").valueStream()
+            .filter(criterion -> criterion.path("criterionId").equals(guide.path("criterion_id"))).findFirst().orElseThrow();
+        assertEquals(original.path("expectedResult"), guide.path("expected_result"));
+        assertFalse(guide.path("source_ids").isEmpty());
+    }
+    var saved = jdbc.queryForObject("SELECT result_json FROM ai_runs WHERE id=?", String.class, run);
+    var envelope = json.readTree(saved);
+    assertEquals(result, envelope.path("result"));
+    assertEquals(inspection.path("deliveryId"), envelope.path("context_echo").path("delivery_id"));
+    assertFalse(REQUESTS.containsKey(envelope.path("request_id").asText()));
+    System.out.println("REVIEW_REAL_MODEL request_id=" + envelope.path("request_id").asText() + " persisted=true");
+ }
  @Test void deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient()throws Exception{var a=changed();var i=reviewing(a);assertEquals(2,a.agreement().path("versionNo").asInt());assertEquals(a.agreement().path("revisionId"),i.path("revisionId"));assertEquals(3,i.path("criteria").size());assertTrue(i.path("criteria").valueStream().allMatch(c->c.path("result").asText().equals("UNCHECKED")&&c.path("developerResult").asText().equals("PASS")));error(a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(i),key(),true),409,"STATE_CONFLICT");}
  @Test void guideHasExactContractCriteriaCurrentDeliveryAndNoAutomaticVerdict()throws Exception{var a=changed();var i=reviewing(a);long run=guide(a,i);var r=guideResult(a,run,"SUCCEEDED");assertEquals("NOT_EXECUTED",r.path("result").path("execution_status").asText());assertEquals("NOT_DECIDED",r.path("result").path("overall_acceptance").asText());assertEquals("OPEN",data(a.flow().c().owner().call("GET",ip(i),null,null,false)).path("status").asText());String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,run);var q=json.readTree(REQUESTS.get(request));assertEquals(3210000,q.path("payload").path("agreement").path("total_amount_won").asLong());assertEquals(i.path("deliveryId").asText(),q.path("context").path("delivery_id").asText());var out=Path.of("target/delivery-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("REVIEW_GUIDE_request.json"),REQUESTS.get(request));Files.write(out.resolve("REVIEW_GUIDE_response.json"),RESPONSES.get(request));}
  @Test void malformedGuideCannotChangeExpectedResultCriterionOrAcceptance()throws Exception{for(String mode:List.of("BAD_EXPECTED","BAD_REQUIREMENT","MISSING","DUPLICATE","MISSING_CRITERION_SOURCE","AUTO_ACCEPT","AUTO_EXECUTE","BAD_CONTEXT","UNKNOWN_SOURCE")){var a=changed();var i=reviewing(a);MODES.put(i.path("deliveryId").asLong(),mode);assertEquals("AI_OUTPUT_INVALID",guideResult(a,guide(a,i),"FAILED").path("error").path("code").asText());}}

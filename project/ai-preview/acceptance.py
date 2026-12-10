@@ -54,7 +54,7 @@ def guide_passages(rows):
     return passages
 
 
-def choose_steps(expected, passages, port):
+def choose_steps(expected, passages, port, *, generate=None):
     passages = [part for part in passages if directly_relevant_field(expected, part["quote"])]
     if not passages:
         return []
@@ -62,7 +62,7 @@ def choose_steps(expected, passages, port):
         "type": "array", "maxItems": 4,
         "items": {"type": "integer", "minimum": 1, "maximum": len(passages)},
     }}, "required": ["refs"], "additionalProperties": False}
-    result = ask_local_json(
+    result = (generate or ask_local_json)(
         {"criterion": expected, "guide": [{"ref": index, "text": part["quote"]}
          for index, part in enumerate(passages, 1)]},
         schema, INSTRUCTIONS, port, max_tokens=80,

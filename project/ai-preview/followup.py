@@ -147,7 +147,11 @@ EXECUTION_FIELDS = {**FIELD_NAMES, "개발 인력": "staffing", "일수 기준":
                     "기획·설계": "planning_design", "제외 기능": "excluded_features",
                     "사용 기술": "technology", "산출물": "deliverables", "인수인계": "handover",
                     "중간 점검": "milestones", "착수금": "initial_payment", "중도금": "interim_payment",
-                    "잔금": "final_payment", "검수·수정": "inspection", "중도 종료": "early_termination"}
+                    "잔금": "final_payment", "검수·수정": "inspection", "중도 종료": "early_termination",
+                    "기획": "planning", "디자인": "design", "화면 설계": "screen_design",
+                    "개발 기간": "duration", "시작일": "start_date", "종료일": "end_date",
+                    "자료 제공": "material_provision", "승인 기한": "approval_due", "답변 기한": "reply_due",
+                    "납품 범위": "delivery_scope", "정산": "settlement", "환불": "refund"}
 EXECUTION_CONDITION = re.compile(
     r"(?m)^[ \t]*(" + "|".join(map(re.escape, EXECUTION_FIELDS)) + r")[ \t]*[:：][ \t]*([^\r\n]+)"
 )
@@ -170,6 +174,9 @@ def extract_conditions(payload):
                     "value": text[start:end], "document_id": document["id"], "start": start, "end": end,
                     "offset_unit": "unicode_code_point",
                     **({key: document.get(key) for key in ("revision_id", "source_id", "page_no")} if execution else {}),
+                    **({"review_flag": ("ocr_review_required" if document.get("ocr_review_required") is True
+                                       else "ambiguous" if text[start:end] in {"미정", "추후 협의", "별도 협의", "협의 예정"}
+                                       else "explicit")} if execution else {}),
                 })
     return {"status": "draft", "fields": fields,
             "missing_fields": [field for field, items in fields.items() if not items]}
