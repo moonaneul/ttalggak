@@ -1,7 +1,9 @@
 package com.ssafy.scope.auth;
 
+import com.ssafy.scope.profile.ProfilePolicy;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -14,9 +16,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -71,7 +75,7 @@ class SocialSignupDatabaseTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"naver", "kakao"})
-    void verifiedSocialSignupSavesMemberAndStartsTheExistingSession(String provider) throws Exception {
+    void verifiedSocialSignupStartsSessionAndAllowsProfileManagement(String provider) throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
         var session = new MockHttpSession();
         String random = UUID.randomUUID().toString().substring(0, 8);
@@ -98,6 +102,44 @@ class SocialSignupDatabaseTest {
         assertNull(session.getAttribute(SocialSignupController.PENDING_SESSION_KEY));
         mvc.perform(get("/api/v1/members/me").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberId").value(account.path("memberId").asString()));
+        mvc.perform(get("/api/v1/members/me/profile").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        var freshCsrf = readData(mvc.perform(get("/api/v1/csrf").session(session))
+                .andExpect(status().isOk()).andReturn());
+        String header = freshCsrf.path("headerName").asString();
+        String token = freshCsrf.path("token").asString();
+        var profileInput = Map.of("headline", "시험용 개발자 소개", "bio", "", "field", "WEB", "skills", List.of(),
+                "isPublic", false, "matchingOptIn", false, "availableForNewWork", false,
+                "expectedRowVersion", 0, "consentVersion", ProfilePolicy.VERSION);
+        mvc.perform(put("/api/v1/members/me/profile").session(session).header(header, token)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType("application/json").content(json.writeValueAsBytes(profileInput)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.rowVersion").value(1));
+
+        var experienceInput = new HashMap<String, Object>(Map.of(
+                "title", "검증 프로젝트", "roleName", "개발", "summary", "합성 테스트", "ongoing", true,
+                "portfolioUrl", "https://example.org/work", "expectedVersion", 1));
+        var result = readData(mvc.perform(post("/api/v1/members/me/experiences").session(session).header(header, token)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType("application/json").content(json.writeValueAsBytes(experienceInput)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.profileRowVersion").value(2)).andReturn());
+        String experienceId = result.path("experience").path("experienceId").asString();
+        experienceInput.put("title", "수정된 검증 프로젝트");
+        experienceInput.put("expectedVersion", 0);
+        mvc.perform(patch("/api/v1/members/me/experiences/" + experienceId).session(session).header(header, token)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType("application/json").content(json.writeValueAsBytes(experienceInput)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.experience.rowVersion").value(1));
+        mvc.perform(delete("/api/v1/members/me/experiences/" + experienceId).session(session).header(header, token)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).header("If-Match", "\"1\""))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.profileRowVersion").value(4));
+        mvc.perform(get("/api/v1/members/me/profile").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.experiences").isEmpty());
+
+    }
+
+    private JsonNode readData(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString()).path("data");
     }
 
     private void assertPrivacyConsent(long memberId) {
