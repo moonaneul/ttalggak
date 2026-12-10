@@ -15,7 +15,10 @@ IDS = {'AGENTS.md':'1yTLyumNAby0URsE6LVVOp4xL-WaVW128', 'PROJECT.md':'1KpvdmTbzV
        'PLAN.md':'1Cat6QBCfjsb2fmB7yuq2Gv4-7Rghqxr9', 'PROGRESS.md':'1ChwUQCp_GKZIcZsAk7tIeLkdJ2CmXjIR'}
 FOLDER = '1W6L55Qm8L-HKS6m4v8LXHPk-FAqbb52d'
 MARKER = re.compile(r'^- 갱신 표식: (DLK-\d{8}-\d{6}-KST)\s*$', re.M)
-SECRET = re.compile(rb'-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{30,}|(?:AKIA|ASIA)[A-Z0-9]{16})\b')
+SECRET = re.compile(
+    rb'-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{30,}|(?:AKIA|ASIA)[A-Z0-9]{16})\b|'
+    rb'''(?im:^\s*(?:[a-z0-9_]*(?:password|passwd|api_key|secret|token))\s*[:=]\s*["']?[A-Za-z0-9/_+=.-]{24,}["']?\s*$)'''
+)
 
 
 def read_docs(folder):

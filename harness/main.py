@@ -76,6 +76,7 @@ def context_status(repo, *, remote=False):
 
 def test_runner(repo, cfg, profile, *, browser=False):
     state = state_dir(repo)
+    tested_head=git(repo,'rev-parse','HEAD')
     run_dir = state/'test-runs'/now().replace(':','').replace('+','_')
     run_dir.mkdir(parents=True, exist_ok=False)
     p = repo/'project'
@@ -148,11 +149,12 @@ def test_runner(repo, cfg, profile, *, browser=False):
         for suite, actual in ([('change',False),('delivery-stub',False)] if profile=='java' else [('change',True),('review',True),('races',True)] if profile=='real' else [('change',False),('delivery-stub',False),('change',True),('review',True),('races',True)]):
             command=[python,'-B',p/'scripts/verify_java_change.py','--repository',repo,'--report-dir',run_dir,'--mysql',mysql,'--java',java,'--suite',suite,'--maven',maven,'--maven-cache',cache]
             if actual: command+=['--runtime',runtime]
-            run('java-'+suite+('-real' if actual else '-stub'),command,p,timeout=480)
+            run('runner-java-'+suite+('-real' if actual else '-stub'),command,p,timeout=480)
     if profile in {'harness','full'}:
         run('harness',[python,'-B','-m','unittest','discover','-s','harness','-p','test_*.py','-v'],repo)
-    report={'head':git(repo,'rev-parse','HEAD'),'profile':profile,'at_kst':now(),'results':results,
-            'all_pass':bool(results) and all(r['status']=='PASS' for r in results)}
+    end_head=git(repo,'rev-parse','HEAD')
+    report={'head':tested_head,'end_head':end_head,'profile':profile,'at_kst':now(),'results':results,
+            'all_pass':tested_head==end_head and bool(results) and all(r['status']=='PASS' for r in results)}
     write_json(run_dir/'summary.json',report)
     # Keep each profile independently; do not overwrite earlier evidence.
     write_json(state/f'tests-{profile}.json',report)
@@ -185,6 +187,10 @@ def start(repo, cfg, args):
 def finish(repo,cfg,args):
     state=state_dir(repo)
     session=read_json(state/'session.json')
+    context=context_status(repo,remote=not args.offline)
+    old_marker=session['context'].get('marker') or session['context'].get('remote_marker')
+    new_marker=context.get('marker') or context.get('remote_marker')
+    context_changed=old_marker!=new_marker
     remote=observe(repo,offline=args.offline,persist=True,output=state/'finish-remote.json',config=cfg)
     changes=since_start(session['remote'],remote)
     test_reports=[]
@@ -194,9 +200,10 @@ def finish(repo,cfg,args):
     head=remote['head']
     status={'head':head,'at_kst':now(),'remote_changes':changes,'worktree':remote['worktree'],'tested_profiles':args.require,
             'remote_basis':{k:remote.get(k) for k in ('default_sha','peer_sha','subin_sha','peer_contract_blob')},
+            'context':context,'context_changed_during_task':context_changed,
             'tests_current_and_passing':len(test_reports)==len(args.require) and all(t['head']==head and t['all_pass'] for t in test_reports),
             'missing_or_failed':[p for p in args.require if not any(t['profile']==p and t['head']==head and t['all_pass'] for t in test_reports)]}
-    status['ready_for_reviewed_push']=bool(args.require) and status['tests_current_and_passing'] and not remote['worktree'] and not changes['review_required'] and not remote['requires_review']
+    status['ready_for_reviewed_push']=bool(args.require) and status['tests_current_and_passing'] and not remote['worktree'] and not changes['review_required'] and not remote['requires_review'] and not context_changed
     status['changed_files']=git(repo,'diff','--name-only',session['head'],head).splitlines()
     session.update(status='FINISHED',completed=args.completed,failed=args.failed,unresolved=args.unresolved,
                    next_command=args.next_command,finish=status)
