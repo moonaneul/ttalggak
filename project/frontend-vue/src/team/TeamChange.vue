@@ -94,7 +94,7 @@ function openProject() {
   analysisKey = null
   if (!selectedId.value) return
   return act(async () => {
-    const [basis, terms] = await Promise.all([currentAgreement(selectedId.value), getPolicy()])
+    const [basis, terms] = await Promise.all([currentAgreement(selectedId.value), getPolicy().catch(() => null)])
     agreement.value = basis
     policy.value = terms
   })
@@ -165,8 +165,9 @@ function analyze() {
             <p>{{ description }}</p>
             <p>요청 #{{ request.workRequestId }}</p>
             <details v-if="policy"><summary>AI 이용 안내</summary><p>{{ policy.content }}</p></details>
-            <label class="inline"><input v-model="consent" type="checkbox" :disabled="busy"> 이 요청의 AI 검토에 동의합니다.</label>
-            <button v-if="job?.status !== 'SUCCEEDED' && job?.status !== 'STALE'" type="button"
+            <p v-if="!policy">AI 이용 안내를 불러오지 못했어요. 프로젝트를 다시 선택해 주세요.</p>
+            <label class="inline" v-if="policy"><input v-model="consent" type="checkbox" :disabled="busy"> 이 요청의 AI 검토에 동의합니다.</label>
+            <button v-if="policy && job?.status !== 'SUCCEEDED' && job?.status !== 'STALE'" type="button"
                     :disabled="busy || !consent" @click="analyze">{{ job?.status === 'FAILED' ? '분석 재시도' : 'AI 분석 요청' }}</button>
           </template>
           <div v-if="job" aria-live="polite">
@@ -187,7 +188,7 @@ function analyze() {
         </section>
       </div>
       <ReviewPanel v-if="agreement && selected" :key="selectedId" :workspace-id="selectedId"
-                   :client="selected.mySide === 'CLIENT'" />
+                   :client="selected.mySide === 'CLIENT'" :archived="selected.archived" />
   </main>
 </template>
 

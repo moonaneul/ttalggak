@@ -30,11 +30,17 @@ export type Job<T = DraftResult> = {
   result: T | null; error: { code: string } | null
 }
 
+export type InspectionResult = 'UNCHECKED' | 'PASS' | 'FAIL' | 'BLOCKED' | 'EVIDENCE_PENDING' | 'RECHECK'
+export type InspectionObservation = {
+  criterionId: string; result: InspectionResult; actualResult: string; evidenceArtifactIds: string[]
+}
 export type Inspection = {
   inspectionId: string; deliveryId: string; revisionId: string; attemptNo: number;
-  rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean;
-  criteria: { criterionId: string; title: string; expectedResult: string; result: string }[];
-  delivery: { evidenceEpoch: number; deliveryNo: number; previousDeliveryId: string | null };
+  rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean
+  criteria: (InspectionObservation & { title: string; expectedResult: string; method: string; required: boolean;
+    environmentNote: string; developerResult: string | null; developerEvidence: string | null })[]
+  delivery: { evidenceEpoch: number; deliveryNo: number; previousDeliveryId: string | null;
+    artifacts: { artifactId: string; label: string; url: string }[] };
 }
 export type Guide = {
   guide_items: { criterion_id: string; expected_result: string; steps: string[]; source_ids: string[] }[];
@@ -137,8 +143,15 @@ export const startAnalysis = (request: ChangeRequest, consentVersion: string, ke
     baseRevisionId: request.baseRevisionId, allowAiUse: true, consentVersion,
   }, key)
 export const readAnalysis = (id: string, signal: AbortSignal) => api<Job>('/ai-runs/' + id, { signal })
-export const listInspections = (workspace: string) =>
-  api<{ items: Inspection[] }>('/workspaces/' + workspace + '/inspections')
+export const listInspections = (workspace: string, cursor?: string) =>
+  api<{ items: Inspection[]; nextCursor: string | null }>('/workspaces/' + workspace + '/inspections'
+    + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
+export const submitInspection = (row: Inspection, action: 'observations' | 'changes-request' | 'accept',
+  details: { observations: InspectionObservation[] } | { criterionIds: string[]; message: string }
+    | { confirmAcceptance: true }, key: string) =>
+  post<Inspection>('/inspections/' + row.inspectionId + '/' + action, {
+    expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, ...details,
+  }, key)
 export const getInspection = (id: string) => api<Inspection>('/inspections/' + id)
 export const getReviewPolicy = () => api<Policy>('/ai-review-guide-policy')
 export const startReview = (row: Inspection, consentVersion: string, key: string) =>
