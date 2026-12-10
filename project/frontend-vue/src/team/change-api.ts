@@ -3,6 +3,12 @@ type Envelope<T> = { data: T; error?: { code: string; message?: string } }
 
 export type Project = {
   workspaceId: string; title: string; mySide: string; currentRevisionId: string | null; archived: boolean
+  nextAction: Action | null
+}
+type Action = { code: string; label: string }
+export type TaskGroup = {
+  scopeKind: string; scopeId: string; title: string; mySide: string;
+  myTasks: Action[]; waitingForOther: Action[]
 }
 export type Agreement = {
   revisionId: string; versionNo: number; snapshotHash: string;
@@ -58,6 +64,12 @@ async function post<T>(path: string, body: unknown, key?: string) {
 export const currentMember = () => api<{ nickname: string }>('/members/me')
 export const login = (loginId: string, password: string) =>
   post<{ nickname: string }>('/sessions', { loginId, password })
+export async function logout() {
+  const csrf = await api<Csrf>('/csrf')
+  return api<{ loggedOut: boolean }>('/sessions/current', {
+    method: 'DELETE', headers: { [csrf.headerName]: csrf.token },
+  })
+}
 export const socialStatus = () => api<{
   kakaoEnabled: boolean; naverEnabled: boolean; pendingProvider: 'kakao' | 'naver' | null
 }>('/social/status')
@@ -72,6 +84,9 @@ export const projectList = (cursor?: string) =>
   api<{ items: Project[]; nextCursor: string | null }>(
     '/members/me/workspaces' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
   )
+export const taskList = (cursor?: string) => api<{ items: TaskGroup[]; nextCursor: string | null }>(
+  '/members/me/tasks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+)
 export const currentProject = (id: string) => api<{ stateEpoch: number }>('/workspaces/' + id)
 export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement')
 export const getPolicy = () => api<Policy>('/ai-change-policy')

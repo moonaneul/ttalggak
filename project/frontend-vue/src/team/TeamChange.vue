@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import {
-  ApiError, currentAgreement, currentMember, currentProject, getPolicy, login, projectList,
+  ApiError, currentAgreement, currentProject, getPolicy, projectList,
   readAnalysis, registerRequest, startAnalysis,
 } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
 import ReviewPanel from './ReviewPanel.vue'
-import SocialSignup from './SocialSignup.vue'
 
-const member = ref('')
-const loginId = ref('')
-const password = ref('')
+const route = useRoute()
 const projects = ref<Project[]>([])
 const cursor = ref<string | null>(null)
 const selectedId = ref('')
@@ -70,25 +68,20 @@ async function loadProjects(append = false) {
 }
 
 onMounted(async () => {
-  try {
-    member.value = (await currentMember()).nickname
-  } catch (cause) {
-    if (!(cause instanceof ApiError && [401, 403].includes(cause.status))) {
-      error.value = 'Java 서버에 연결할 수 없습니다.'
+  const workspace = route.query.workspace
+  await act(async () => {
+    await loadProjects()
+    if (typeof workspace !== 'string') return
+    while (cursor.value && !projects.value.some(project => project.workspaceId === workspace)) {
+      await loadProjects(true)
     }
-    return
-  }
-  await act(loadProjects)
+    if (projects.value.some(project => project.workspaceId === workspace && project.currentRevisionId)) {
+      selectedId.value = workspace
+    }
+  })
+  if (selectedId.value) await openProject()
 })
 onUnmounted(() => pending.abort())
-
-function signIn() {
-  return act(async () => {
-    try { member.value = (await login(loginId.value, password.value)).nickname }
-    finally { password.value = '' }
-    await loadProjects()
-  })
-}
 
 function openProject() {
   agreement.value = null
@@ -143,19 +136,8 @@ function analyze() {
 
 <template>
   <main class="team-change">
-    <header><a href="/demo/">딸깍</a><span v-if="member">{{ member }}</span></header>
     <h1>계약 변경 비교</h1>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-
-    <template v-if="!member">
-      <form class="panel fields" @submit.prevent="signIn">
-        <label>아이디<input v-model="loginId" required autocomplete="username"></label>
-        <label>비밀번호<input v-model="password" type="password" required autocomplete="current-password"></label>
-        <button :disabled="busy" type="submit">로그인</button>
-      </form>
-      <SocialSignup @signed-in="name => { member = name; act(loadProjects) }" />
-    </template>
-    <template v-else>
       <div class="panel fields">
         <label>내 프로젝트
           <select v-model="selectedId" :disabled="busy" @change="openProject">
@@ -206,14 +188,11 @@ function analyze() {
       </div>
       <ReviewPanel v-if="agreement && selected" :key="selectedId" :workspace-id="selectedId"
                    :client="selected.mySide === 'CLIENT'" />
-    </template>
   </main>
 </template>
 
 <style scoped>
 .team-change { width: min(1100px, calc(100% - 2rem)); margin: 0 auto 4rem; overflow-wrap: anywhere; }
-header { display: flex; justify-content: space-between; padding: 1.25rem 0; }
-header a { font-weight: 800; }
 h1 { margin: 1rem 0 1.5rem; }
 .panel { padding: clamp(1rem, 3vw, 1.6rem); background: var(--paper); border: 1px solid var(--border); border-radius: 16px; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
