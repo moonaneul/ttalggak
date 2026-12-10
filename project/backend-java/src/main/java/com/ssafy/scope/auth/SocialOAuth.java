@@ -3,8 +3,12 @@ package com.ssafy.scope.auth;
 import com.ssafy.scope.common.ApiException;
 import jakarta.servlet.http.*;
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.time.Instant;
+import javax.net.ssl.SSLException;
 import java.util.ArrayList;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,6 +16,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
@@ -26,6 +31,8 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.util.LinkedMultiValueMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 
@@ -33,6 +40,7 @@ import jakarta.servlet.ServletException;
 @Profile("db")
 @ConditionalOnProperty(name = "app.social.enabled", havingValue = "true")
 public class SocialOAuth {
+    private static final Logger log = LoggerFactory.getLogger(SocialOAuth.class);
     private static final String START = "/api/v1/social/authorization";
     private static final String CALLBACK = "/api/v1/social/callback";
     private static final String TEAM = "/team/";
@@ -111,7 +119,7 @@ public class SocialOAuth {
                 .securityContextRepository(new NullSecurityContextRepository())
                 .userInfoEndpoint(endpoint -> endpoint.userService(userInfo))
                 .successHandler(this::success)
-                .failureHandler((request, response, failure) -> response.sendRedirect(TEAM + "?social=failed")));
+                .failureHandler(this::failure));
         http.addFilterBefore(new OncePerRequestFilter() {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -132,6 +140,37 @@ public class SocialOAuth {
         }, OAuth2AuthorizationRequestRedirectFilter.class);
     }
 
+    private void failure(HttpServletRequest request, HttpServletResponse response, AuthenticationException error)
+            throws IOException {
+        String reason = failureReason(error);
+        String servletPath = request.getServletPath();
+        String provider = servletPath.endsWith("/naver") ? "naver"
+                : servletPath.endsWith("/kakao") ? "kakao" : "unknown";
+        log.warn("Social login stopped: provider={}, stage={}", provider, reason);
+        response.sendRedirect(TEAM + "?social=" + reason);
+    }
+
+    static String failureReason(AuthenticationException failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof UnknownHostException || cause instanceof ConnectException
+                    || cause instanceof SocketTimeoutException || cause instanceof SSLException) {
+                return "network";
+            }
+        }
+        if (failure instanceof OAuth2AuthenticationException oauth) {
+            return switch (oauth.getError().getErrorCode()) {
+                case "access_denied" -> "denied";
+                case "authorization_request_not_found", "invalid_state_parameter",
+                        "invalid_redirect_uri_parameter" -> "session";
+                case "invalid_client", "unauthorized_client", "invalid_client_secret" -> "configuration";
+                case "invalid_token_response", "invalid_grant" -> "token";
+                case "invalid_user_info_response" -> "profile";
+                default -> "failed";
+            };
+        }
+        return "failed";
+    }
+
     private void success(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
         // An OAuth assertion alone never becomes a Ttalkkak member session.
@@ -148,8 +187,12 @@ public class SocialOAuth {
             request.getSession().setAttribute(SocialSignupController.PENDING_SESSION_KEY,
                     new SocialSignupController.Pending(identity, Instant.now().plusSeconds(600)));
             response.sendRedirect(TEAM + "?social=signup");
-        } catch (ApiException | IllegalArgumentException exception) {
-            response.sendRedirect(TEAM + "?social=failed");
+        } catch (ApiException exception) {
+            log.warn("Social login stopped: stage=account");
+            response.sendRedirect(TEAM + "?social=account");
+        } catch (IllegalArgumentException exception) {
+            log.warn("Social login stopped: stage=profile");
+            response.sendRedirect(TEAM + "?social=profile");
         }
     }
 
