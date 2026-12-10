@@ -15,8 +15,11 @@ const destination = computed(() => route.query.next === 'projects' ? 'projects' 
 const callbackError = computed(() => ({
   denied: '소셜 인증이 취소되거나 제공자가 접근을 거절했어요.',
   session: '같은 브라우저 탭에서 소셜 로그인을 다시 시작해 주세요.',
-  configuration: '소셜 로그인 앱 설정을 확인해 주세요.',
-  token: '제공자가 인증 코드를 받아들이지 않았어요. 콜백 주소를 확인해 주세요.',
+  configuration: '앱 인증에 실패했어요. 서버에 입력한 키와 시크릿이 같은 앱의 값인지 확인해 주세요.',
+  token: '로그인 토큰을 받지 못했어요. 처음부터 다시 로그인해 주세요.',
+  rejected_code: '인증 코드가 거절됐어요. 로그인 버튼을 눌러 다시 시도해 주세요.',
+  token_request: '제공자가 토큰 발급 요청을 거절했어요. 앱의 콜백 주소와 서버 설정을 확인해 주세요.',
+  provider_unavailable: '소셜 로그인 제공자가 일시적으로 응답하지 않아요. 잠시 후 다시 시도해 주세요.',
   profile: '가입에 필요한 이용자 식별자를 받지 못했어요.',
   network: '딸깍 서버에서 인증 제공자에 연결할 수 없어요.',
   account: '현재 이 딸깍 계정으로 로그인할 수 없어요.',
