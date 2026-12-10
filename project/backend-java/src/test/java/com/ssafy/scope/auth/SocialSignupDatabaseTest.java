@@ -3,8 +3,9 @@ package com.ssafy.scope.auth;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
@@ -32,13 +33,14 @@ class SocialSignupDatabaseTest {
     @Autowired MemberMapper members;
     @Autowired RegistrationPolicy policy;
 
-    @Test
-    void verifiedSocialSignupSavesMemberAndStartsTheExistingSession() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"naver", "kakao"})
+    void verifiedSocialSignupSavesMemberAndStartsTheExistingSession(String provider) throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
         var session = new MockHttpSession();
         String random = UUID.randomUUID().toString().substring(0, 8);
         String nickname = "검증" + random;
-        var identity = new SocialSignupService.Identity("naver", "synthetic-" + random);
+        var identity = new SocialSignupService.Identity(provider, "synthetic-" + random);
         session.setAttribute(SocialSignupController.PENDING_SESSION_KEY,
                 new SocialSignupController.Pending(identity, Instant.now().plusSeconds(60)));
         var csrf = json.readTree(mvc.perform(get("/api/v1/csrf").session(session))
