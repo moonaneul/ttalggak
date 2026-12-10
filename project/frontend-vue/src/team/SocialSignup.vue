@@ -20,7 +20,18 @@ onMounted(async () => {
     url.searchParams.delete('social')
     window.history.replaceState(null, '', url)
   }
-  if (result === 'failed') error.value = '소셜 로그인이 취소되었거나 실패했어요. 다시 시도해 주세요.'
+  if (result) {
+    error.value = ({
+      denied: '네이버 또는 카카오에서 인증이 취소되거나 접근을 거절했어요. 앱의 테스트 이용자 설정도 확인해 주세요.',
+      session: '로그인 요청을 이어받지 못했어요. 같은 브라우저 탭에서 다시 시작해 주세요.',
+      configuration: '앱 인증 설정을 확인해 주세요. Client ID와 Secret이 같은 앱의 값이어야 해요.',
+      token: '제공자가 인증 코드를 받아들이지 않았어요. 앱에 등록된 콜백 주소를 확인해 주세요.',
+      profile: '제공자에게서 가입에 필요한 이용자 식별자를 받지 못했어요.',
+      network: '딸깍 서버에서 인증 제공자에 연결할 수 없어요.',
+      account: '현재 이 딸깍 계정으로 로그인할 수 없어요.',
+      failed: '소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.',
+    } as Record<string, string>)[result] ?? ''
+  }
   try {
     status.value = await socialStatus()
     if (status.value.pendingProvider) policy.value = await registrationPolicy()
