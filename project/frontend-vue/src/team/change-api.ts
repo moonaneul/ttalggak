@@ -54,11 +54,16 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return envelope.data
 }
 
-async function post<T>(path: string, body: unknown, key?: string) {
+function post<T>(path: string, body: unknown, key?: string) {
+  return write<T>('POST', path, body, key)
+}
+
+async function write<T>(method: string, path: string, body: unknown, key?: string, version?: number) {
   const csrf = await api<Csrf>('/csrf')
   const headers: Record<string, string> = { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token }
   if (key) headers['Idempotency-Key'] = key
-  return api<T>(path, { method: 'POST', body: JSON.stringify(body), headers })
+  if (version !== undefined) headers['If-Match'] = '"' + version + '"'
+  return api<T>(path, { method, body: JSON.stringify(body), headers })
 }
 
 export const currentMember = () => api<{ nickname: string }>('/members/me')
@@ -83,6 +88,34 @@ export const socialSignup = (nickname: string, termsVersion: string, privacyVers
   post<{ nickname: string }>('/social/signup', {
     nickname, termsVersion, privacyVersion, termsAgreed, privacyAgreed,
   })
+export type Skill = { skillId: string; code: string; name: string }
+export type ExperienceInput = {
+  title: string; roleName: string; summary: string; startMonth: string | null
+  endMonth: string | null; ongoing: boolean; portfolioUrl: string | null
+}
+export type Experience = ExperienceInput & { experienceId: string; rowVersion: number }
+export type DeveloperProfile = {
+  headline: string; bio: string; field: string; skills: Skill[]; experiences: Experience[]
+  isPublic: boolean; matchingOptIn: boolean; availableForNewWork: boolean; rowVersion: number
+}
+type ProfileInput = Pick<DeveloperProfile, 'headline' | 'bio' | 'field' | 'isPublic' | 'matchingOptIn' | 'availableForNewWork'>
+  & { skills: { skillId: string }[]; expectedRowVersion: number; consentVersion: string }
+type ExperienceSaved = { experience: Experience; profileRowVersion: number }
+
+export const myProfile = () => api<DeveloperProfile | null>('/members/me/profile')
+export const profilePolicy = () => api<{
+  version: string; publicNotice: string; recommendationNotice: string
+}>('/developer-profile-policy')
+export const searchSkills = (term: string) =>
+  api<{ items: Skill[] }>('/skills?' + new URLSearchParams({ q: term, limit: '30' }))
+export const saveProfile = (input: ProfileInput, key: string) =>
+  write<DeveloperProfile>('PUT', '/members/me/profile', input, key)
+export const saveExperience = (id: string | null, input: ExperienceInput & { expectedVersion: number }, key: string) =>
+  id ? write<ExperienceSaved>('PATCH', '/members/me/experiences/' + id, input, key)
+    : post<ExperienceSaved>('/members/me/experiences', input, key)
+export const deleteExperience = (id: string, version: number, key: string) =>
+  write<{ profileRowVersion: number }>('DELETE', '/members/me/experiences/' + id, undefined, key, version)
+
 export const projectList = (cursor?: string) =>
   api<{ items: Project[]; nextCursor: string | null }>(
     '/members/me/workspaces' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),

@@ -16,7 +16,7 @@ const busy = ref(false)
 const loading = ref(true)
 const error = ref('')
 const notice = computed(() => route.query.registered === '1' ? '회원가입을 완료했어요. 새 아이디로 로그인해 주세요.' : '')
-const destination = computed(() => route.query.next === 'projects' ? 'projects' : 'mypage')
+const destination = computed(() => route.query.next === 'projects' || route.query.next === 'profile' ? route.query.next : 'mypage')
 const callbackError = computed(() => ({
   denied: '소셜 인증이 취소되거나 제공자가 접근을 거절했어요.',
   session: '같은 브라우저 탭에서 소셜 로그인을 다시 시작해 주세요.',

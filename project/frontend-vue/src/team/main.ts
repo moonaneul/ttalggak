@@ -8,6 +8,7 @@ import TeamChange from './TeamChange.vue'
 import TeamLogin from './TeamLogin.vue'
 import TeamSignup from './TeamSignup.vue'
 import MyPage from './MyPage.vue'
+import TeamProfile from './TeamProfile.vue'
 import { ApiError, currentMember } from './change-api'
 
 const url = new URL(window.location.href)
@@ -27,6 +28,7 @@ const router = createRouter({
     { path: '/signup', name: 'signup', component: TeamSignup, props: { local: false }, meta: { title: '소셜 회원가입' } },
     { path: '/signup/local', name: 'local-signup', component: TeamSignup, props: { local: true }, meta: { title: '일반 회원가입' } },
     { path: '/mypage', name: 'mypage', component: MyPage, meta: { title: '마이페이지', requiresMember: true } },
+    { path: '/profile', name: 'profile', component: TeamProfile, meta: { title: '개발자 프로필', requiresMember: true } },
     { path: '/projects', name: 'projects', component: TeamChange, meta: { title: '계약 변경 비교', requiresMember: true } },
     { path: '/:catchAll(.*)', redirect: '/' },
   ],
@@ -38,7 +40,7 @@ router.beforeEach(async to => {
     await currentMember()
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 401) {
-      return { name: 'login', query: { next: to.name === 'projects' ? 'projects' : 'mypage' } }
+      return { name: 'login', query: { next: String(to.name ?? 'mypage') } }
     }
   }
 })

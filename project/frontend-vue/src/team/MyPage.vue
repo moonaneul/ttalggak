@@ -65,8 +65,11 @@ onMounted(loadPage)
         <h1>마이페이지</h1>
         <p v-if="member">{{ member }} 님</p>
       </div>
-      <button v-if="member" class="button" type="button" :disabled="busy"
-              @click="act(async () => { await logout(); await router.replace({ name: 'login' }) })">로그아웃</button>
+      <div v-if="member" class="section-heading">
+        <RouterLink class="button" :to="{ name: 'profile' }">개발자 프로필</RouterLink>
+        <button class="button" type="button" :disabled="busy"
+                @click="act(async () => { await logout(); await router.replace({ name: 'login' }) })">로그아웃</button>
+      </div>
     </div>
 
     <p v-if="loading" role="status">프로젝트와 할 일을 불러오고 있어요.</p>
