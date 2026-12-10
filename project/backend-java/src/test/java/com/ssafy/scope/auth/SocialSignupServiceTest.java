@@ -1,7 +1,10 @@
 package com.ssafy.scope.auth;
 
 import com.ssafy.scope.common.ApiException;
+import java.net.UnknownHostException;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -42,6 +45,16 @@ class SocialSignupServiceTest {
         assertEquals("SOCIAL_ACCOUNT_EXISTS",
                 assertThrows(ApiException.class, () -> service.register(identity, input(true))).code);
         verify(members, never()).insert(anyString(), anyString(), any());
+    }
+
+    @Test
+    void callbackDiagnosticsExposeOnlyKnownFailureCategories() {
+        assertEquals("session", SocialOAuth.failureReason(new OAuth2AuthenticationException("invalid_state_parameter")));
+        assertEquals("denied", SocialOAuth.failureReason(new OAuth2AuthenticationException("access_denied")));
+        assertEquals("failed", SocialOAuth.failureReason(new OAuth2AuthenticationException("untrusted-provider-detail")));
+        var dnsFailure = new OAuth2AuthenticationException(new OAuth2Error("invalid_token_response"),
+                new UnknownHostException("provider.example"));
+        assertEquals("network", SocialOAuth.failureReason(dnsFailure));
     }
 
     private SocialSignupController.Signup input(boolean privacyAgreed) {
