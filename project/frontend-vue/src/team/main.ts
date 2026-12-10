@@ -6,7 +6,7 @@ import './account.css'
 import TeamShell from './TeamShell.vue'
 import TeamChange from './TeamChange.vue'
 import TeamLogin from './TeamLogin.vue'
-import SocialSignup from './SocialSignup.vue'
+import TeamSignup from './TeamSignup.vue'
 import MyPage from './MyPage.vue'
 import { ApiError, currentMember } from './change-api'
 
@@ -14,6 +14,7 @@ const url = new URL(window.location.href)
 const callback = url.searchParams.get('social')
 if (callback) {
   url.searchParams.delete('social')
+  url.hash = callback === 'signup' ? '/signup' : '/login?' + new URLSearchParams({ social: callback })
   window.history.replaceState(window.history.state, '', url)
 }
 
@@ -21,11 +22,10 @@ const router = createRouter({
   history: createWebHashHistory(),
   scrollBehavior: () => ({ top: 0 }),
   routes: [
-    { path: '/', redirect: callback === 'signup' ? '/signup' : {
-      name: 'login', query: callback ? { social: callback } : {},
-    } },
+    { path: '/', redirect: { name: 'login' } },
     { path: '/login', name: 'login', component: TeamLogin, meta: { title: '로그인' } },
-    { path: '/signup', name: 'signup', component: SocialSignup, meta: { title: '회원가입' } },
+    { path: '/signup', name: 'signup', component: TeamSignup, props: { local: false }, meta: { title: '소셜 회원가입' } },
+    { path: '/signup/local', name: 'local-signup', component: TeamSignup, props: { local: true }, meta: { title: '일반 회원가입' } },
     { path: '/mypage', name: 'mypage', component: MyPage, meta: { title: '마이페이지', requiresMember: true } },
     { path: '/projects', name: 'projects', component: TeamChange, meta: { title: '계약 변경 비교', requiresMember: true } },
     { path: '/:catchAll(.*)', redirect: '/' },

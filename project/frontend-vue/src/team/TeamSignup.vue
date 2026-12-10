@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ApiError, cancelSocialSignup, registrationPolicy, socialSignup, socialStatus,
+  ApiError, cancelSocialSignup, localSignup, registrationPolicy, socialSignup, socialStatus,
 } from './change-api'
 
+const props = defineProps<{ local: boolean }>()
 const router = useRouter()
+const loginId = ref('')
+const password = ref('')
 const loading = ref(true)
 const status = ref<Awaited<ReturnType<typeof socialStatus>> | null>(null)
 const policy = ref<Awaited<ReturnType<typeof registrationPolicy>> | null>(null)
@@ -14,15 +17,20 @@ const termsAgreed = ref(false)
 const privacyAgreed = ref(false)
 const busy = ref(false)
 const error = ref('')
+const title = computed(() => props.local ? '일반 회원가입' :
+  status.value?.pendingProvider === 'kakao' ? '카카오로 회원가입' :
+  status.value?.pendingProvider === 'naver' ? '네이버로 회원가입' : '회원가입')
 
 async function loadSignup() {
   loading.value = true
   error.value = ''
   try {
-    status.value = await socialStatus()
-    if (!status.value.pendingProvider) {
-      await router.replace({ name: 'login', query: { social: 'expired' } })
-      return
+    if (!props.local) {
+      status.value = await socialStatus()
+      if (!status.value.pendingProvider) {
+        await router.replace({ name: 'login', query: { social: 'expired' } })
+        return
+      }
     }
     policy.value = await registrationPolicy()
   } catch {
@@ -32,14 +40,24 @@ async function loadSignup() {
   }
 }
 
-onMounted(loadSignup)
+watch(() => props.local, loadSignup, { immediate: true })
 
 async function submit() {
   const docs = policy.value
   if (!docs || busy.value) return
+  if (!termsAgreed.value || !privacyAgreed.value) return
+  if (props.local && ([...password.value].length < 12 || new TextEncoder().encode(password.value).length > 72)) {
+    error.value = '비밀번호는 12자 이상, UTF-8 기준 72바이트 이하로 입력해 주세요.'
+    return
+  }
   busy.value = true
   error.value = ''
   try {
+    if (props.local) {
+      await localSignup(loginId.value, password.value, nickname.value.trim(), docs.terms.version, docs.privacy.version)
+      await router.replace({ name: 'login', query: { registered: '1' } })
+      return
+    }
     await socialSignup(nickname.value.trim(), docs.terms.version,
       docs.privacy.version, termsAgreed.value, privacyAgreed.value)
     await router.replace({ name: 'mypage' })
@@ -54,15 +72,17 @@ async function submit() {
       return
     }
     if (['SOCIAL_SIGNUP_EXPIRED', 'SOCIAL_ACCOUNT_EXISTS'].includes(code)) {
-      await router.replace({ name: 'login', query: code === 'SOCIAL_SIGNUP_EXPIRED' ? { social: 'expired' } : {} })
+      await router.replace({ name: 'login', query: { social: code === 'SOCIAL_SIGNUP_EXPIRED' ? 'expired' : 'already_registered' } })
       return
     }
     error.value = ({
+      ACCOUNT_CONFLICT: '이미 사용 중인 아이디 또는 닉네임이에요.',
       SOCIAL_SIGNUP_CONFLICT: '이미 사용 중인 닉네임이거나 가입된 계정이에요.',
       POLICY_VERSION_CHANGED: '약관이 바뀌었어요. 바뀐 내용을 확인해 주세요.',
       CSRF_INVALID: '가입 요청을 확인하지 못했어요. 화면을 새로고침하고 다시 시도해 주세요.',
       SOCIAL_CONSENT_REQUIRED: '이용약관과 개인정보처리방침에 모두 동의해 주세요.',
-      VALIDATION_FAILED: '닉네임은 앞뒤 공백 없이 2~20자로 입력해 주세요.',
+      VALIDATION_FAILED: props.local ? '아이디, 비밀번호와 닉네임 입력 조건을 확인해 주세요.'
+        : '닉네임은 앞뒤 공백 없이 2~20자로 입력해 주세요.',
       DATABASE_UNAVAILABLE: '가입 정보를 저장하는 중 서버 오류가 발생했어요.',
       INTERNAL_ERROR: '서버에서 가입 요청을 처리하지 못했어요.',
     } as Record<string, string>)[code] ?? '가입 요청 결과를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'
@@ -74,7 +94,7 @@ async function submit() {
 async function cancel() {
   busy.value = true
   try {
-    await cancelSocialSignup()
+    if (!props.local) await cancelSocialSignup()
     await router.replace({ name: 'login' })
   } catch {
     error.value = '가입 취소 요청을 완료하지 못했어요. 다시 시도해 주세요.'
@@ -86,11 +106,22 @@ async function cancel() {
 
 <template>
   <main class="account-page">
-    <h1>{{ status?.pendingProvider === 'kakao' ? '카카오로 회원가입' :
-      status?.pendingProvider === 'naver' ? '네이버로 회원가입' : '회원가입' }}</h1>
+    <h1>{{ title }}</h1>
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
     <p v-if="loading" role="status">가입 화면을 준비하고 있어요.</p>
-    <form v-else-if="status?.pendingProvider && policy" class="account-panel" @submit.prevent="submit">
+    <form v-else-if="policy && (local || status?.pendingProvider)" class="account-panel" @submit.prevent="submit">
+      <template v-if="local">
+        <label>아이디
+          <input v-model="loginId" required pattern="[a-z0-9_]{4,20}" autocomplete="username"
+            aria-describedby="signup-id-help">
+        </label>
+        <small id="signup-id-help">영문 소문자, 숫자, 밑줄로 4~20자</small>
+        <label>비밀번호
+          <input v-model="password" required type="password" minlength="12" autocomplete="new-password"
+            aria-describedby="signup-password-help">
+        </label>
+        <small id="signup-password-help">12자 이상, UTF-8 기준 72바이트 이하</small>
+      </template>
       <label>딸깍 닉네임
         <input v-model="nickname" required minlength="2" maxlength="20" autocomplete="nickname">
       </label>

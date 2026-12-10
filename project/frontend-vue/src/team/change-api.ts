@@ -74,6 +74,9 @@ export const socialStatus = () => api<{
   kakaoEnabled: boolean; naverEnabled: boolean; pendingProvider: 'kakao' | 'naver' | null
 }>('/social/status')
 export const registrationPolicy = () => api<{ terms: Policy; privacy: Policy }>('/registration-policy')
+export const localSignup = (loginId: string, password: string, nickname: string,
+  termsVersion: string, privacyVersion: string) =>
+  post<{ nickname: string }>('/members', { loginId, password, nickname, termsVersion, privacyVersion })
 export const cancelSocialSignup = () => post<boolean>('/social/cancel', {})
 export const socialSignup = (nickname: string, termsVersion: string, privacyVersion: string,
   termsAgreed: boolean, privacyAgreed: boolean) =>
