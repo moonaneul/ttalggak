@@ -80,33 +80,80 @@
           ]
         }
       ],
-      "runtime_api_candidates": [],
+      "runtime_api_candidates": [
+        {
+          "method": "GET",
+          "path": "/api/v1/social/status",
+          "openapi": false,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/social/signup",
+          "openapi": false,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/social/cancel",
+          "openapi": false,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
       "tables": {
         "consent_events": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ],
         "members": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "member_social_accounts": [
+          "project/docs/service-design-v3/DB/09_social_signup_delta.sql"
         ]
       },
       "implementation_candidates": [
-        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/MemberSession.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialOAuth.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupService.java"
       ],
       "test_candidates": [
-        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialOAuthEntryTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupDatabaseTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupServiceTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialTokenResponseTest.java"
       ],
       "acceptance_trace": [
         {
           "id": "FR-01-AC01",
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialOAuthEntryTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupDatabaseTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupServiceTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialTokenResponseTest.java"
           ],
           "scope": "candidate links; item-level coverage not yet certified"
         },
         {
           "id": "FR-01-AC02",
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialOAuthEntryTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupDatabaseTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupServiceTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialTokenResponseTest.java"
           ],
           "scope": "candidate links; item-level coverage not yet certified"
         }
@@ -4314,8 +4361,8 @@
     "use_cases": 35,
     "screens": 36,
     "api_operations": 153,
-    "static_java_routes": 125,
-    "tables": 63,
+    "static_java_routes": 128,
+    "tables": 64,
     "with_code_candidates": 44,
     "with_test_candidates": 41
   },

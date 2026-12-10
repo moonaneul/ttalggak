@@ -19,7 +19,7 @@ Python 3.13 표준 라이브러리 기반 진입점이다. Windows PowerShell에
 
 ## 실행 및 검증
 
-run-tests는 smoke(정적 요구 추적, v3, FastAPI), contract(정적+Java/Python 왕복), java(기본과 모의 연동), ai, security, vue, real, harness, full을 지원한다. 결과 로그와 JSON은 .harness/test-runs에 저장하고 커밋하지 않는다. 실행 시각·HEAD·결과를 기록한다.
+run-tests는 smoke(정적 요구 추적, v3, FastAPI), contract(정적+Java/Python 왕복), java(기본과 모의 연동), social(09 delta 적용한 격리 DB의 합성 소셜 가입), ai, security, vue, real, harness, full을 지원한다. 새 OAuth2-client Maven 의존성이 캐시에 없으면 최초 social 시험에서 기존 Maven 설정으로 받아 온다. 실제 제공자 자격 증명은 격리 검증 환경에서 제외한다. 결과 로그와 JSON은 .harness/test-runs에 저장하고 커밋하지 않는다. 실행 시각·HEAD·결과를 기록한다.
 
 start-all은 개발 시연 서버를 영구적으로 띄우는 기능이 아닌 소유한 임시 MySQL, FastAPI, 로컬 Qwen, Java 통합 시험을 실행하고 종료하는 안전한 smoke 진입점이다. --browser를 지정하고 Chrome/Playwright를 설정하면 실제 /team/ 및 Vue 테스트를 실행할 수 있다. 기존 DB 및 프로세스를 종료하지 않는다. 실제 사용자는 project/scripts/start_local_ai.py --repository <repo> --runtime <runtime>와 Spring db 프로필 및 Vite /team/을 사용하되 허용된 전용 DB만 사용한다. 상세는 project/INTEGRATION.md.
 

@@ -30,7 +30,7 @@ public class BootstrapSecurity {
   config.setAllowedOrigins(allowed);config.setAllowCredentials(true);config.setAllowedMethods(List.of("GET","POST","PUT","PATCH","DELETE","OPTIONS"));config.setAllowedHeaders(List.of("Content-Type","X-CSRF-TOKEN","Idempotency-Key","If-Match"));config.setExposedHeaders(List.of("X-Request-ID"));
   var source=new UrlBasedCorsConfigurationSource();source.registerCorsConfiguration("/api/**",config);return source;
  }
- @Bean SecurityFilterChain filterChain(HttpSecurity http,SecurityContextRepository repository,HttpSessionCsrfTokenRepository csrf,ApiErrors errors,ObjectProvider<MemberMapper> members)throws Exception{
+ @Bean SecurityFilterChain filterChain(HttpSecurity http,SecurityContextRepository repository,HttpSessionCsrfTokenRepository csrf,ApiErrors errors,ObjectProvider<MemberMapper> members,ObjectProvider<SocialOAuth> social)throws Exception{
   http.formLogin(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable).logout(AbstractHttpConfigurer::disable).requestCache(AbstractHttpConfigurer::disable)
    .cors(c->{}).securityContext(c->c.securityContextRepository(repository).requireExplicitSave(true))
    .csrf(c->c.csrfTokenRepository(csrf))
@@ -38,10 +38,12 @@ public class BootstrapSecurity {
     .accessDeniedHandler((r,s,e)->errors.write(r,s,403,e instanceof CsrfException?"CSRF_INVALID":"ACTION_NOT_ALLOWED",e instanceof CsrfException?"화면을 새로고침하고 다시 시도해 주세요.":"이 작업을 할 수 없습니다.")))
    .authorizeHttpRequests(c->c
     .requestMatchers("/api/v1/health","/api/v1/dev/ai-health","/api/v1/csrf","/api/v1/registration-policy").permitAll()
-    .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/members","/api/v1/sessions").permitAll()
+    .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/social/status","/api/v1/social/authorization/*","/api/v1/social/callback/*").permitAll()
+    .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/members","/api/v1/sessions","/api/v1/social/signup","/api/v1/social/cancel").permitAll()
     .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/postings","/api/v1/postings/*","/api/v1/reference-projects","/api/v1/reference-projects/*").permitAll()
     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN").anyRequest().authenticated());
   MemberMapper mapper=members.getIfAvailable();if(mapper!=null)http.addFilterBefore(new AccountSessionFilter(mapper,errors),CsrfFilter.class);
+  SocialOAuth socialLogin=social.getIfAvailable();if(socialLogin!=null)socialLogin.configure(http);
   return http.build();
  }
 }

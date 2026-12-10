@@ -13,6 +13,7 @@ TEST = 'project/backend-java/src/test/java/com/ssafy/scope/'
 PY = 'project/ai-service/'
 UI = 'project/frontend-vue/'
 EXTRA = {
+    'FR-01': ([BASE+'auth/SocialSignupController.java', BASE+'auth/SocialSignupService.java', BASE+'auth/SocialOAuth.java', BASE+'auth/MemberSession.java'], [TEST+'auth/SocialSignupDatabaseTest.java', TEST+'auth/SocialOAuthEntryTest.java', TEST+'auth/SocialSignupServiceTest.java', TEST+'auth/SocialTokenResponseTest.java']),
     'FR-22': ([PY+'app/change_v3.py', UI+'src/team/TeamChange.vue', UI+'src/team/change-api.ts'], [PY+'tests/test_change_v3.py', TEST+'agreement/ChangeHttpIntegrationTest.java', UI+'tests/change-live.mjs']),
     'FR-30': ([PY+'app/review_v3.py', UI+'src/team/ReviewPanel.vue', UI+'src/team/change-api.ts'], [PY+'tests/test_phase2.py', TEST+'agreement/DeliveryHttpIntegrationTest.java', UI+'tests/change-live.mjs']),
     'FR-26': (['project/ai-preview/followup.py', 'project/ai-preview/pdf_ingestion.py'], ['project/ai-preview/verify_followup.py']),
@@ -43,6 +44,7 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'ReviewController':'review/ReviewHttpIntegrationTest.java', 'DashboardController':'agreement/DashboardHttpIntegrationTest.java',
     'WorkspaceController':'auth/AuthHttpIntegrationTest.java'}
 RUNTIME_CANDIDATES = {
+    'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel')],
     'FR-12':[('POST','/api/v1/workspaces/{workspaceId}/work-requests'),('GET','/api/v1/workspaces/{workspaceId}/work-requests'),('GET','/api/v1/work-requests/{requestId}'),('PATCH','/api/v1/work-requests/{requestId}')],
     'FR-22':[('POST','/api/v1/work-requests/{requestId}/analyses'),('GET','/api/v1/work-requests/{requestId}/analyses')],
     'FR-24':[('POST','/api/v1/applications/{applicationId}/clarifications'),('GET','/api/v1/applications/{applicationId}/clarifications')],
@@ -143,6 +145,10 @@ def validate(repo=ROOT):
             linked_tables[table] = tables.get(table.lower(), [])
             if not linked_tables[table]:
                 findings.append({'requirement':ident,'type':'TABLE_NOT_IN_ACTIVE_DDL','ref':table})
+        if ident=='FR-01':
+            linked_tables['member_social_accounts']=tables.get('member_social_accounts',[])
+            if not linked_tables['member_social_accounts']:
+                errors.append('FR-01: missing social account delta table')
         extra_impl, extra_tests = EXTRA.get(ident, ([], []))
         impl.update(extra_impl); tests.update(extra_tests)
         missing = [path for path in sorted(impl|tests) if not (repo/path).is_file()]

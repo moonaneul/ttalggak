@@ -7,7 +7,7 @@ public interface DeliveryMapper {
  @Select(SELECT+"WHERE id=#{id}") Row find(long id);
  @Select(SELECT+"WHERE id=#{id} FOR UPDATE") Row lock(long id);
  @Select(SELECT+"WHERE workspace_id=#{space} ORDER BY delivery_no DESC LIMIT 1") Row latest(long space);
- @Select(SELECT+"WHERE workspace_id=#{space} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Row> list(@Param("space")long space,@Param("cursor")Long cursor,@Param("limit")int limit);
+ @Select(SELECT+"WHERE workspace_id=#{space} AND (#{includeDrafts}=TRUE OR status<>'DRAFT') AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Row> list(@Param("space")long space,@Param("cursor")Long cursor,@Param("limit")int limit,@Param("includeDrafts")boolean includeDrafts);
  @Select("SELECT current_delivery_id FROM workspaces WHERE id=#{space}") Long current(long space);
  @Insert("INSERT INTO deliveries(created_at,workspace_id,revision_id,submitted_by,delivery_no,kind,status,release_ref,notes,previous_delivery_id,evidence_epoch) VALUES(UTC_TIMESTAMP(6),#{space},#{revision},#{actor},#{number},'FINAL','DRAFT',#{release},#{notes},#{previous},0)") void create(@Param("space")long space,@Param("revision")long revision,@Param("actor")long actor,@Param("number")int number,@Param("release")String release,@Param("notes")String notes,@Param("previous")Long previous);
  @Select("SELECT LAST_INSERT_ID()") long lastId();

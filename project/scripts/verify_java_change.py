@@ -25,12 +25,12 @@ parser.add_argument('--runtime', type=Path)
 parser.add_argument('--maven', type=Path, required=True)
 parser.add_argument('--maven-cache', type=Path, required=True)
 parser.add_argument('--device', default='Vulkan1')
-parser.add_argument('--suite', choices=('change', 'races', 'review', 'delivery-stub'), default='change')
+parser.add_argument('--suite', choices=('change', 'races', 'review', 'delivery-stub', 'social'), default='change')
 args = parser.parse_args()
 if args.suite in ('races', 'review') and not args.runtime:
     parser.error('--runtime is required for real-model suites')
-if args.suite == 'delivery-stub' and args.runtime:
-    parser.error('Delivery stub suite does not accept a model runtime')
+if args.suite in ('delivery-stub','social') and args.runtime:
+    parser.error('Synthetic delivery and social suites do not accept a model runtime')
 root = args.report_dir.resolve() if args.report_dir else args.workspace.resolve() / 'reports'
 root.mkdir(parents=True, exist_ok=True)
 project = (args.repository.resolve(strict=True) if args.repository else args.workspace.resolve() / 'repository') / 'project'
@@ -151,15 +151,18 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
         sql('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
         for filename in ('01_schema_mysql84.sql', '03_immutability.sql', '04_matching_delta.sql',
                          '05_review_delta.sql', '06_change_delta.sql', '07_delivery_delta.sql',
-                         '08_direct_invitation_delta.sql'):
+                         '08_direct_invitation_delta.sql', '09_social_signup_delta.sql'):
             sql((sql_dir / filename).read_text(encoding='utf-8'), db=True)
         sql((project/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(encoding='utf-8'), db=True)
         sql(f"CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '{password}'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
-        env = {**os.environ, 'JAVA_HOME': str(java), 'RUN_CHANGE_INTEGRATION': 'true',
+        env = {**{name:value for name,value in os.environ.items() if not name.startswith('APP_SOCIAL_')}, 'JAVA_HOME': str(java), 'RUN_CHANGE_INTEGRATION': 'true',
                'RUN_DELIVERY_INTEGRATION': 'true', 'AI_WORKER_ENABLED': 'false', 'DB_HOST': '127.0.0.1',
                'DB_PORT': str(port), 'DB_NAME': 'ddalkkak_auth_test', 'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password}
-        with start_ai() if args.runtime else nullcontext(({}, 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
-            test_class = 'DeliveryHttpIntegrationTest' if args.suite in ('review', 'delivery-stub') else 'ChangeHttpIntegrationTest'
+        if args.suite == 'social':
+            env['RUN_SOCIAL_DB_INTEGRATION'] = 'true'
+        with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite=='social' else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
+            test_class = 'SocialSignupDatabaseTest' if args.suite=='social' else 'DeliveryHttpIntegrationTest' if args.suite in ('review', 'delivery-stub') else 'ChangeHttpIntegrationTest'
+            package = 'auth' if args.suite=='social' else 'agreement'
             method = {'change': 'realModelStoresAndReturnsChangeAnalysis', 'races': 'realModelRace*',
                       'review': 'realReviewGuideKeepsCriteriaAndDeliveryHistory'}.get(args.suite)
             test = f'{test_class}#{method}' if args.runtime else test_class
@@ -174,7 +177,7 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                     log_text = log_text.replace(ai_env['TEST_MODEL_RELAY_TOKEN'], '[redacted]')
             (root / (run_name + '.log')).write_text(log_text, encoding='utf-8')
             report = ElementTree.parse(backend / 'target/surefire-reports' /
-                                       f'TEST-com.ssafy.scope.agreement.{test_class}.xml').getroot()
+                                       f'TEST-com.ssafy.scope.{package}.{test_class}.xml').getroot()
             stats = {key: int(report.attrib[key]) for key in ('tests', 'failures', 'errors', 'skipped')}
             stats.update(exit_code=run.returncode, ai=model, database='new isolated local MySQL')
             if ai_log:

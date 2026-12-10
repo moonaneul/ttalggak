@@ -89,7 +89,7 @@ def test_runner(repo, cfg, profile, *, browser=False):
     env = {**os.environ,'PYTHONUTF8':'1','PYTHONDONTWRITEBYTECODE':'1'}
     # Do not inherit opt-in tests pointing to other databases, or external API credentials.
     for k in list(env):
-        if k.startswith(('RUN_','CHANGE_TEST_','TEST_MODEL_','DB_','AI_','OPENAI_','ANTHROPIC_','GOOGLE_API_')):
+        if k.startswith(('RUN_','CHANGE_TEST_','TEST_MODEL_','DB_','AI_','APP_SOCIAL_','OPENAI_','ANTHROPIC_','GOOGLE_API_')):
             del env[k]
     if java:
         env['JAVA_HOME'] = java
@@ -148,8 +148,8 @@ def test_runner(repo, cfg, profile, *, browser=False):
             run('vue-browser',[configured(cfg,'node') or 'node','tests/restaurant-demo.mjs'],p/'frontend-vue')
     if profile in {'java','full'}:
         run('java-default',[maven,'-o','-B',f'-Dmaven.repo.local={cache}','test'],p/'backend-java')
-    if profile in {'java','real','full'}:
-        for suite, actual in ([('change',False),('delivery-stub',False)] if profile=='java' else [('change',True),('review',True),('races',True)] if profile=='real' else [('change',False),('delivery-stub',False),('change',True),('review',True),('races',True)]):
+    if profile in {'java','real','social','full'}:
+        for suite, actual in ([('social',False)] if profile=='social' else [('change',False),('delivery-stub',False),('social',False)] if profile=='java' else [('change',True),('review',True),('races',True)] if profile=='real' else [('change',False),('delivery-stub',False),('social',False),('change',True),('review',True),('races',True)]):
             command=[python,'-B',p/'scripts/verify_java_change.py','--repository',repo,'--report-dir',run_dir,'--mysql',mysql,'--java',java,'--suite',suite,'--maven',maven,'--maven-cache',cache]
             if actual: command+=['--runtime',runtime]
             run('runner-java-'+suite+('-real' if actual else '-stub'),command,p,timeout=480)
@@ -222,7 +222,7 @@ def main():
     context=sub.add_parser('sync-context');context.add_argument('--mode',choices=['offline','check','pull','push','seed'],default='offline');context.add_argument('--local',type=Path);context.add_argument('--metadata',type=Path);context.add_argument('--apply',action='store_true')
     trace=sub.add_parser('trace');trace.add_argument('--id');trace.add_argument('--output',type=Path)
     begin=sub.add_parser('start-task');begin.add_argument('--purpose',required=True);begin.add_argument('--feature',action='append',default=[]);begin.add_argument('--offline',action='store_true');begin.add_argument('--new',action='store_true')
-    tests=sub.add_parser('run-tests');tests.add_argument('--profile',choices=['smoke','java','ai','vue','contract','real','security','harness','full'],default='smoke');tests.add_argument('--browser',action='store_true')
+    tests=sub.add_parser('run-tests');tests.add_argument('--profile',choices=['smoke','java','ai','vue','contract','real','social','security','harness','full'],default='smoke');tests.add_argument('--browser',action='store_true')
     all_services=sub.add_parser('start-all',help='isolated service smoke tests; owns and stops its processes');all_services.add_argument('--browser',action='store_true')
     end=sub.add_parser('finish-task');end.add_argument('--require',action='append',default=[]);end.add_argument('--completed',action='append',default=[]);end.add_argument('--failed',action='append',default=[]);end.add_argument('--unresolved',action='append',default=[]);end.add_argument('--next-command',default='');end.add_argument('--offline',action='store_true')
     push=sub.add_parser('safe-push');push.add_argument('--expected',required=True);push.add_argument('--apply',action='store_true')
