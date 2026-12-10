@@ -14,10 +14,10 @@ SSAFY16 광주4 · **4팀 신수빈·문하늘** · 2026-12-07 기준
 | --- | --- |
 | 기존 WBS·간트·유스케이스·요구사항·화면·ERD 보완 | [통합 검토 PDF](docs/Design_Review_2026-12-10.pdf) |
 | 사용자 요구사항과 승인 상태 | [REQUIREMENTS.md](REQUIREMENTS.md) |
-| 화면·유스케이스·DB 관계 및 후기 제안 | [DESIGN.md](DESIGN.md) |
+| 화면과 DB 관계, 시연 기준, 다음에 합의할 항목 | [DESIGN.md](DESIGN.md) |
 | 보안, 개인정보보호, 거래 운영과 법령 | [SECURITY.md](SECURITY.md) |
 | Java와 Vue·AI 연동 범위 | [AI.md](AI.md) |
-| WBS, 간트와 인수 일정 | [PLAN.md](PLAN.md) |
+| 인수 일정, 하늘 작업 순서와 공동 검증 | [PLAN.md](PLAN.md) |
 | 브랜치·테스트 상태와 페어 공유 사항 | [PROGRESS.md](PROGRESS.md) / [CHANGELOG.md](CHANGELOG.md) |
 | 작업 규칙 | [AGENTS.md](AGENTS.md) |
 
