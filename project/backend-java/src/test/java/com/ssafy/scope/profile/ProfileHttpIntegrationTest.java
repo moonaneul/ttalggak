@@ -42,7 +42,7 @@ class ProfileHttpIntegrationTest {
     }
     Browser member()throws Exception {
         Browser b=new Browser();b.csrf();String name="p_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
-        var signup=b.send("POST","/members",Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v1"),null,null,true);
+        var signup=b.send("POST","/members",Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v2"),null,null,true);
         ok(signup);b.loginId=name;b.member=data(signup).path("memberId").asLong();
         ok(b.send("POST","/sessions",Map.of("loginId",name,"password",PASSWORD),null,null,true));b.csrf();return b;
     }

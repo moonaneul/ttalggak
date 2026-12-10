@@ -33,7 +33,7 @@ class AuthHttpIntegrationTest {
  }
  JsonNode node(HttpResponse<String> r)throws Exception{return json.readTree(r.body());}
  String name(){return "u_"+UUID.randomUUID().toString().replace("-","").substring(0,10);}
- Map<String,Object> signup(String name){return Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v1");}
+ Map<String,Object> signup(String name){return Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v2");}
  Browser registered(String login)throws Exception{Browser b=new Browser();b.csrf();assertEquals(200,b.send("POST","/members",signup(login),true).statusCode());return b;}
  @Test void signupLoginRotationCsrfLogoutAndConsentHashes()throws Exception{
   String login=name();Browser b=registered(login);String oldSession=b.session();String beforeLoginToken=b.csrf;
