@@ -10,3 +10,11 @@
 ## 작업 종료 중 새 master 변경
 
 2026-12-10 16:17:09 KST의 d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d는 DESIGN.md와 REQUIREMENTS.md만 수정했다. R-10 카카오·네이버 첫 가입/재로그인, 제공자 식별자 고유성, 닉네임·필수 동의, 기존 로그인과 프로젝트 권한 유지, 실패·취소는 설계안/구현 검증 대기다. FR-01, FR-23, NFR-01, NFR-02, NFR-03 연관 후보로 두며 기존 52개 승인 추적 ID를 임의 추가하지 않는다. Java 활성 브랜치 SHA 및 프로젝트 코드는 동일하다. 현행 Spring 세션/CSRF와 AI 현재 권한에 영향이 생길 수 있어 미래 구현 시 검토한다. 이번 작업의 Harness·기존 CHANGE/REVIEW_GUIDE와 규격을 수정할 필요는 없으며 새 가입 기능은 구현 승인을 기다린다. finish-task가 원격 변경으로 Push를 차단한 뒤 해당 문서 diff를 확인했다.
+
+## 2026-12-11 아침의 실제 페어 변경
+
+- master 8400a97051c336b5c13be6a7b0f06599890ac244, feature/haneul-java 6ac567e5d1cae76b863afb0f96484d2302e36323. PROGRESS/ DESIGN 변경과 실제 Java·SQL을 대조했다. team integration/review-20261210 96ae77fee703b2350bca29d1a65eb94f58e25a21의 별도 Vue 변경은 이번에 병합하지 않는다.
+- R-10 연관 FR-01/23, NFR-01/02/03: OAuth2 Client, SocialSignupController/Service, MemberSession, dev-v2 동의, 기존 비밀번호 로그인, 09 SQL의 member_social_accounts 및 nullable password_hash. 세 신규 runtime route와 64개 실제 DDL 테이블을 추적하되 기존 OpenAPI·v3 lock 및 명세 ID는 변경하지 않는다. 실제 공급자 인증은 미검증이다. 합성 소셜 가입 3/3 PASS.
+- 납품 초안(연관 FR-16~19/NFR-01)은 개발자만 읽고 의뢰인은 제출 후 읽는다. 새 권한 테스트를 보존했다. 기존 CSRF/잘못된 revision 보호 시험에서 의뢰인이 DRAFT를 읽을 수 있다고 기대하던 충돌을 확인해 개발자 DRAFT 유지, 의뢰인 404 모두를 검증하도록 정정한다. 업무 코드의 접근 통제는 완화하지 않는다.
+- Java·DDL만 검토된 범위에서 58cc74b로 반영했고 기존 Worker 502/504 처리와 Chrome/실모델 시험, FastAPI·Vue·공유 계약은 유지했다. 09 인증 테스트 DB를 전용 이름으로 고정하는 fb75f75로 수정했다. 실제 초기 재검증 결과 및 제한은 specs/verification-20261211.json에 보존하며 최종 결과는 공통 PROGRESS로 갱신한다.
+- 독립 CLI는 재시도했으나 Codex 로컬 런타임 provisioning 실패, Claude 잔액 부족이다. 외부 서비스 LLM·OAuth 인증은 실행하지 않았다. CONSULT 실제 연결에 들어가기 전에 팀 통합 UI 브랜치와 수빈 Vue의 공통 API·상태 경계 및 병합 기준을 협의한다.

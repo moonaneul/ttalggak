@@ -158,8 +158,13 @@
           "scope": "candidate links; item-level coverage not yet certified"
         }
       ],
-      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
-      "evidence": null
+      "verification_scope": "PARTIAL_SYNTHETIC_SOCIAL_VERIFIED",
+      "evidence": {
+        "report": "specs/verification-20261211.json",
+        "entry": "java-social.json",
+        "tested_code_revision": "fb75f75",
+        "scope": "synthetic social signup transaction tests only; live provider OAuth and full FR-01 AC not verified"
+      }
     },
     {
       "id": "FR-02",
@@ -2263,9 +2268,10 @@
           ],
           "scope": "candidate links; item-level coverage not yet certified",
           "evidence": {
-            "report": "reports/sdd2-20261210/reports/java-change-real.json",
+            "report": "specs/verification-20261211.json",
+            "entry": "java-change-chrome.json",
             "scope": "normal CHANGE integration only",
-            "tested_code_revision": "ed995e9"
+            "tested_code_revision": "fb75f75"
           }
         },
         {
@@ -2278,17 +2284,19 @@
           ],
           "scope": "candidate links; item-level coverage not yet certified",
           "evidence": {
-            "report": "reports/sdd2-20261210/reports/java-races.json",
-            "tested_code_revision": "ed995e9",
+            "report": "specs/verification-20261211.json",
+            "entry": "java-races.json",
+            "tested_code_revision": "fb75f75",
             "scope": "version/consent/failure/timeout only"
           }
         }
       ],
       "verification_scope": "INTEGRATED_EVIDENCE",
       "evidence": {
-        "report": "reports/sdd2-20261210/reports/java-change-real.json",
+        "report": "specs/verification-20261211.json",
+        "entry": "java-change-chrome.json",
         "scope": "normal CHANGE integration only",
-        "tested_code_revision": "ed995e9"
+        "tested_code_revision": "fb75f75"
       }
     },
     {
@@ -3107,9 +3115,10 @@
           ],
           "scope": "candidate links; item-level coverage not yet certified",
           "evidence": {
-            "report": "reports/sdd2-20261210/reports/java-review.json",
+            "report": "specs/verification-20261211.json",
+            "entry": "java-review.json",
             "scope": "initial and corrected delivery guide only",
-            "tested_code_revision": "ed995e9"
+            "tested_code_revision": "fb75f75"
           }
         },
         {
@@ -3121,17 +3130,19 @@
           ],
           "scope": "candidate links; item-level coverage not yet certified",
           "evidence": {
-            "report": "reports/sdd2-20261210/reports/java-review.json",
+            "report": "specs/verification-20261211.json",
+            "entry": "java-review.json",
             "scope": "initial and corrected delivery guide only",
-            "tested_code_revision": "ed995e9"
+            "tested_code_revision": "fb75f75"
           }
         }
       ],
       "verification_scope": "INTEGRATED_EVIDENCE",
       "evidence": {
-        "report": "reports/sdd2-20261210/reports/java-review.json",
+        "report": "specs/verification-20261211.json",
+        "entry": "java-review.json",
         "scope": "initial and corrected delivery guide only",
-        "tested_code_revision": "ed995e9"
+        "tested_code_revision": "fb75f75"
       }
     },
     {

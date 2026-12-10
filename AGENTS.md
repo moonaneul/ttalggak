@@ -6,7 +6,7 @@
 2. python -B harness/main.py check-backend-updates 실행. 실제 원격 기본 브랜치의 PROGRESS.md, CHANGELOG.md, REQUIREMENTS.md, DESIGN.md 등과 팀 정책을 Git ref로 읽는다. 보고/코드/실측/통합 SHA를 나누어 기록한다. 관련 변경은 코드 및 계약과 대조한다.
 3. python -B harness/main.py start-task --purpose "<작업>" --feature FR-22 (ID는 대상에 맞춤)로 기준 고정. specs 및 harness/main.py trace --id <ID>에서 AC와 후보 코드를 본다.
 4. 로컬 .harness/local.json은 harness/config.example.json을 참고하여 설정한다. 환경 검사 및 실제 실행은 harness/README.md에 있다. 도구와 실제 데이터 처리는 기존 승인 범위와 격리 DB를 사용한다. 서비스 AI는 Java가 허용한 근거만 읽으며, 판단과 업무 확정은 Java DB 및 당사자에게 있다.
-5. 코드 수정 뒤 필요한 검증을 실행하고 실제 결과를 기록한다. python -B harness/main.py run-tests --profile smoke 또는 contract/java/real/vue/security/harness/full을 선택한다. finish-task로 작업 중 변경과 시험 SHA를 재대조한다.
+5. 코드 수정 뒤 필요한 검증을 실행하고 실제 결과를 기록한다. python -B harness/main.py run-tests --profile smoke 또는 contract/java/social/real/vue/security/harness/full을 선택한다. finish-task로 작업 중 변경과 시험 SHA를 재대조한다.
 6. 원격 Push는 사용자 승인된 feature/subin-ai-vue만 허용. safe-push 기본은 사전 검사, --apply는 별도 명시 쓰기다. master/main/페어 브랜치는 읽기만 한다. 비밀·비공개 원본·실무 증빙·평가 정답·모델·로컬 설정은 저장소와 외부 모델에 업로드 금지. 코드 외부 에이전트 전송도 해당 승인 범위 안에서만 허용한다.
 
 공통 규칙 정본은 Google Drive AGENTS.md와 팀 기본 브랜치의 실제 설계다. 이 파일은 절차 진입점이고 공통 문서 복사본은 .harness/context에 유지한다. 스크립트 및 후크는 로컬 방어 수단이며 팀 원격 보호 정책을 대체하지 않는다. 독립 에이전트의 사용자는 기존 인증 및 데이터 접근 범위를 확인해야 한다.

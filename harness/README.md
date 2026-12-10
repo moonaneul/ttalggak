@@ -23,7 +23,7 @@ run-tests는 smoke(정적 요구 추적, v3, FastAPI), contract(정적+Java/Pyth
 
 start-all은 개발 시연 서버를 영구적으로 띄우는 기능이 아닌 소유한 임시 MySQL, FastAPI, 로컬 Qwen, Java 통합 시험을 실행하고 종료하는 안전한 smoke 진입점이다. --browser를 지정하고 Chrome/Playwright를 설정하면 실제 /team/ 및 Vue 테스트를 실행할 수 있다. 기존 DB 및 프로세스를 종료하지 않는다. 실제 사용자는 project/scripts/start_local_ai.py --repository <repo> --runtime <runtime>와 Spring db 프로필 및 Vite /team/을 사용하되 허용된 전용 DB만 사용한다. 상세는 project/INTEGRATION.md.
 
-팀 Java 21, Maven 3.10.2와 기존 Maven cache, Python venv, MySQL 8.4.13, Node/pnpm, Qwen GGUF/llama.cpp 경로를 local.json에 지정한다. 예제는 null이며 값은 외부 전송하지 않는다. Chrome/Playwright는 선택이다.
+팀 Java 21, Maven 3.10.2와 기존 Maven cache, Python venv, MySQL 8.4.13, Node/pnpm, Qwen GGUF/llama.cpp 경로를 local.json에 지정한다. Node/pnpm은 런타임 갱신 시 고정 경로가 바뀔 수 있으므로 현재 PATH에서 확인되면 null로 둔다. 예제는 null이며 값은 외부 전송하지 않는다. Chrome/Playwright는 선택이다.
 
 공유 계약의 SHA-256은 바이트 기준이다. Windows의 core.autocrlf 설정과 무관하게 .gitattributes가 project/contracts의 체크아웃 줄바꿈을 LF로 보존한다. 이전 CRLF 복제본은 변경 중 소스를 보존한 뒤 새 checkout에서 다시 검증한다. 계약 원본이나 잠금 해시를 임의 변경하지 않는다.
 

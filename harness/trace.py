@@ -156,12 +156,17 @@ def validate(repo=ROOT):
             findings.append({'requirement':ident,'type':'MISSING_CODE_OR_TEST_LINK','ref':path})
         impl.difference_update(missing); tests.difference_update(missing)
         scope = 'INTEGRATED_EVIDENCE' if ident in {'FR-22','FR-30'} else 'INDEPENDENT_AI_VERIFIED' if ident in {'FR-26','FR-27','FR-28'} else 'CODE_CANDIDATES_NOT_AC_VERIFIED' if impl else 'UNVERIFIED_OR_PENDING'
-        evidence = {'report':'reports/sdd2-20261210/reports/java-change-real.json','scope':'normal CHANGE integration only','tested_code_revision':'ed995e9'} if ident=='FR-22' else {'report':'reports/sdd2-20261210/reports/java-review.json','scope':'initial and corrected delivery guide only','tested_code_revision':'ed995e9'} if ident=='FR-30' else None
+        proof = 'specs/verification-20261211.json'
+        tested = 'fb75f75'
+        evidence = {'report':proof,'entry':'java-change-chrome.json','scope':'normal CHANGE integration only','tested_code_revision':tested} if ident=='FR-22' else {'report':proof,'entry':'java-review.json','scope':'initial and corrected delivery guide only','tested_code_revision':tested} if ident=='FR-30' else None
+        if ident=='FR-01':
+            scope = 'PARTIAL_SYNTHETIC_SOCIAL_VERIFIED'
+            evidence = {'report':proof,'entry':'java-social.json','tested_code_revision':tested,'scope':'synthetic social signup transaction tests only; live provider OAuth and full FR-01 AC not verified'}
         ac_links=[{'id':name,'test_candidates':sorted(tests),'scope':'candidate links; item-level coverage not yet certified'} for name in ac_ids]
         if ident in {'FR-22','FR-30'}:
             for item in ac_links:
                 if ident=='FR-22' and item['id'].endswith('02'):
-                    item['evidence']={'report':'reports/sdd2-20261210/reports/java-races.json','tested_code_revision':'ed995e9','scope':'version/consent/failure/timeout only'}
+                    item['evidence']={'report':proof,'entry':'java-races.json','tested_code_revision':tested,'scope':'version/consent/failure/timeout only'}
                 else:
                     item['evidence']=evidence
         rows.append({'id':ident,'title':req['title'],'priority':req['team_priority'],'approval':req.get('status','UNKNOWN'),

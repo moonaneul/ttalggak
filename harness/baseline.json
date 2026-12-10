@@ -1,9 +1,9 @@
 {
-  "checked_at_kst": "2026-12-10T16:20:42+09:00",
+  "checked_at_kst": "2026-12-11T08:20:10+09:00",
   "default_branch": "master",
-  "default_sha": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d",
+  "default_sha": "8400a97051c336b5c13be6a7b0f06599890ac244",
   "refs": {
-    "feature/haneul-java": "5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245",
+    "feature/haneul-java": "6ac567e5d1cae76b863afb0f96484d2302e36323",
     "feature/java-04b-ai-matching-applications": "a85fabd7bf7989185c58d91dec83cbbd32294894",
     "feature/java-05a-proposal-review-clarifications": "7866a437727bd8635750fce66da09f00cdaebe80",
     "feature/java-05b-selected-conditions-contract-draft": "647a5a1cb3f7eddec6d2c84e883fc2fcd373d030",
@@ -16,9 +16,9 @@
     "feature/java-12-direct-draft-invitation": "3e1f523627b0d10d30c051a08b176e8271afec6d",
     "feature/java-13-direct-project-integration": "1c72cbd462febfbf4385250ca40f0ad85c65350c",
     "feature/java-14-project-dashboard": "a61712ed1c733dc22ee54b24e9513b05c7b27041",
-    "feature/subin-ai-vue": "735759b74fb8cf72a2d108562e7bf13346b1a151",
-    "integration/review-20261210": "39c0c7121c9231393e4a2bed1955c71efc0a49b3",
-    "master": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d"
+    "feature/subin-ai-vue": "b00555f0e326cb51eca4308cd646a6b6ab103a50",
+    "integration/review-20261210": "96ae77fee703b2350bca29d1a65eb94f58e25a21",
+    "master": "8400a97051c336b5c13be6a7b0f06599890ac244"
   },
   "markdown": {
     "AGENTS.md": {
@@ -37,9 +37,9 @@
       "updated": "2026-12-10T15:08:01+09:00"
     },
     "DESIGN.md": {
-      "blob": "e99765be6cd4f878ffbb6f0b654dc16258a939b0",
-      "commit": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d",
-      "updated": "2026-12-10T16:17:09+09:00"
+      "blob": "ced11375c22ccce43c4c9356e3ed51300bb910e3",
+      "commit": "780f4b839dc9cc4157c9287da790b8e9ef5bf134",
+      "updated": "2026-12-10T22:22:30+09:00"
     },
     "PLAN.md": {
       "blob": "5203285b302975c754b72ebdf4a9b406c3c4fe05",
@@ -47,9 +47,9 @@
       "updated": "2026-12-10T15:31:47+09:00"
     },
     "PROGRESS.md": {
-      "blob": "cfbe3248adbda7f42473b40592a92b70c8e7bba4",
-      "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
-      "updated": "2026-12-10T15:31:47+09:00"
+      "blob": "9b11605edf9af182c603e4068aa889142fc9656e",
+      "commit": "8400a97051c336b5c13be6a7b0f06599890ac244",
+      "updated": "2026-12-10T22:41:23+09:00"
     },
     "README.md": {
       "blob": "8e01be792f09b9af9fa0262adcecdba4bd877b93",
@@ -67,7 +67,7 @@
       "updated": "2026-12-10T15:08:01+09:00"
     }
   },
-  "peer_sha": "5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245",
-  "last_integrated_peer_sha": "5d71b7cf3129ea0c6fbe8e58ae4c20a4fec47245",
-  "integration_method": "project/ code delta a61712e..5d71b7c equals checker patch 729a479 cherry-picked as ed995e9; root docs read via refs, no merge ancestry assertion"
+  "peer_sha": "6ac567e5d1cae76b863afb0f96484d2302e36323",
+  "last_integrated_peer_sha": "6ac567e5d1cae76b863afb0f96484d2302e36323",
+  "integration_method": "Reviewed project/backend-java and 09 SQL delta from 5d71b7c..6ac567e; applied at 58cc74b, isolated social test fix fb75f75. Preserved existing worker/real-test changes; fixed stale draft-access assertion. Team integration branch UI is not merged; no peer ancestry claim."
 }
