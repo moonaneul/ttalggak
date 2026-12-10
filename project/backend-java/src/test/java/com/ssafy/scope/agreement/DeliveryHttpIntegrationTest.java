@@ -150,6 +150,17 @@ class DeliveryHttpIntegrationTest {
     assertFalse(REQUESTS.containsKey(envelope.path("request_id").asText()));
     System.out.println("REVIEW_REAL_MODEL request_id=" + envelope.path("request_id").asText() + " persisted=true");
  }
+ @Test void onlyDeveloperCanReadAnUnsubmittedDelivery()throws Exception{
+  var a=changed();var draft=delivery(a,null,List.of());var parties=a.flow().c();String history=space(a.flow().offer())+"/deliveries";
+  ok(parties.developer().call("GET",dp(draft),null,null,false));
+  error(parties.owner().call("GET",dp(draft),null,null,false),404,"RESOURCE_NOT_FOUND");
+  var before=parties.owner().call("GET",history+"?limit=1",null,null,false);ok(before);
+  assertTrue(data(before).path("items").isEmpty());
+  var submitted=submitDelivery(a,draft);
+  ok(parties.owner().call("GET",dp(submitted),null,null,false));
+  var after=parties.owner().call("GET",history+"?limit=1",null,null,false);ok(after);
+  assertEquals(submitted.path("deliveryId"),data(after).path("items").get(0).path("deliveryId"));
+ }
  @Test void deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient()throws Exception{var a=changed();var i=reviewing(a);assertEquals(2,a.agreement().path("versionNo").asInt());assertEquals(a.agreement().path("revisionId"),i.path("revisionId"));assertEquals(3,i.path("criteria").size());assertTrue(i.path("criteria").valueStream().allMatch(c->c.path("result").asText().equals("UNCHECKED")&&c.path("developerResult").asText().equals("PASS")));error(a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(i),key(),true),409,"STATE_CONFLICT");}
  @Test void guideHasExactContractCriteriaCurrentDeliveryAndNoAutomaticVerdict()throws Exception{var a=changed();var i=reviewing(a);long run=guide(a,i);var r=guideResult(a,run,"SUCCEEDED");assertEquals("NOT_EXECUTED",r.path("result").path("execution_status").asText());assertEquals("NOT_DECIDED",r.path("result").path("overall_acceptance").asText());assertEquals("OPEN",data(a.flow().c().owner().call("GET",ip(i),null,null,false)).path("status").asText());String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,run);var q=json.readTree(REQUESTS.get(request));assertEquals(3210000,q.path("payload").path("agreement").path("total_amount_won").asLong());assertEquals(i.path("deliveryId").asText(),q.path("context").path("delivery_id").asText());var out=Path.of("target/delivery-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("REVIEW_GUIDE_request.json"),REQUESTS.get(request));Files.write(out.resolve("REVIEW_GUIDE_response.json"),RESPONSES.get(request));}
  @Test void malformedGuideCannotChangeExpectedResultCriterionOrAcceptance()throws Exception{for(String mode:List.of("BAD_EXPECTED","BAD_REQUIREMENT","MISSING","DUPLICATE","MISSING_CRITERION_SOURCE","AUTO_ACCEPT","AUTO_EXECUTE","BAD_CONTEXT","UNKNOWN_SOURCE")){var a=changed();var i=reviewing(a);MODES.put(i.path("deliveryId").asLong(),mode);assertEquals("AI_OUTPUT_INVALID",guideResult(a,guide(a,i),"FAILED").path("error").path("code").asText());}}
