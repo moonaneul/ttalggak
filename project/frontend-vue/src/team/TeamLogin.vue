@@ -68,9 +68,10 @@ async function signIn() {
         <button class="button primary" :disabled="busy" type="submit">로그인</button>
       </form>
       <div v-if="providers?.kakaoEnabled || providers?.naverEnabled" class="account-panel">
-        <a v-if="providers.kakaoEnabled" class="provider kakao" href="/api/v1/social/authorization/kakao">카카오로 계속하기</a>
-        <a v-if="providers.naverEnabled" class="provider naver" href="/api/v1/social/authorization/naver">네이버로 계속하기</a>
+        <a v-if="providers.naverEnabled" class="provider naver" href="/api/v1/social/authorization/naver">네이버로 로그인</a>
+        <a v-if="providers.kakaoEnabled" class="provider kakao" href="/api/v1/social/authorization/kakao">카카오로 로그인</a>
         <RouterLink v-if="providers.pendingProvider" :to="{ name: 'signup' }">가입 계속하기</RouterLink>
+        <p v-else class="provider-note">처음 이용하는 소셜 계정은 인증 후 회원가입 화면으로 이동해요.</p>
       </div>
     </template>
   </main>
@@ -78,6 +79,7 @@ async function signIn() {
 
 <style scoped>
 .provider { padding: .625rem 1rem; border-radius: .55rem; text-align: center; font-weight: 700; }
+.provider-note { margin: 0; color: var(--muted); font-size: .875rem; }
 .kakao { background: #fee500; color: #161716; }
 .naver { background: #09783e; color: white; }
 </style>
