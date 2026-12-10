@@ -13,7 +13,7 @@ public class RegistrationPolicy {
  public record Document(String version,String content,String sha256){}
  public record View(String status,Document terms,Document privacy){}
  private final View view;
- public RegistrationPolicy(@Value("${app.registration.terms-version:dev-v1}")String tv,@Value("${app.registration.privacy-version:dev-v1}")String pv,
+ public RegistrationPolicy(@Value("${app.registration.terms-version:dev-v1}")String tv,@Value("${app.registration.privacy-version:dev-v2}")String pv,
   @Value("${app.registration.status:DRAFT}")String status,
   @Value("${app.registration.terms-resource:classpath:policies/terms-dev.txt}")Resource terms,
   @Value("${app.registration.privacy-resource:classpath:policies/privacy-dev.txt}")Resource privacy)throws IOException{
