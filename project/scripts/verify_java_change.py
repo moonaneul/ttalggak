@@ -155,9 +155,10 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             sql((sql_dir / filename).read_text(encoding='utf-8'), db=True)
         sql((project/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(encoding='utf-8'), db=True)
         sql(f"CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '{password}'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
-        env = {**{name:value for name,value in os.environ.items() if not name.startswith('APP_SOCIAL_')}, 'JAVA_HOME': str(java), 'RUN_CHANGE_INTEGRATION': 'true',
+        env = {**{name:value for name,value in os.environ.items() if not name.startswith(('APP_SOCIAL_', 'SPRING_DATASOURCE_', 'V3_DB_', 'DB_')) and name!='SPRING_PROFILES_ACTIVE'}, 'JAVA_HOME': str(java), 'RUN_CHANGE_INTEGRATION': 'true',
                'RUN_DELIVERY_INTEGRATION': 'true', 'AI_WORKER_ENABLED': 'false', 'DB_HOST': '127.0.0.1',
-               'DB_PORT': str(port), 'DB_NAME': 'ddalkkak_auth_test', 'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password}
+               'DB_PORT': str(port), 'DB_NAME': 'ddalkkak_auth_test', 'V3_DB_NAME': 'ddalkkak_auth_test',
+               'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password}
         if args.suite == 'social':
             env['RUN_SOCIAL_DB_INTEGRATION'] = 'true'
         with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite=='social' else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):

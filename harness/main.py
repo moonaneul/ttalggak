@@ -89,7 +89,7 @@ def test_runner(repo, cfg, profile, *, browser=False):
     env = {**os.environ,'PYTHONUTF8':'1','PYTHONDONTWRITEBYTECODE':'1'}
     # Do not inherit opt-in tests pointing to other databases, or external API credentials.
     for k in list(env):
-        if k.startswith(('RUN_','CHANGE_TEST_','TEST_MODEL_','DB_','AI_','APP_SOCIAL_','OPENAI_','ANTHROPIC_','GOOGLE_API_')):
+        if k.startswith(('RUN_','CHANGE_TEST_','TEST_MODEL_','DB_','V3_DB_','SPRING_DATASOURCE_','AI_','APP_SOCIAL_','OPENAI_','ANTHROPIC_','GOOGLE_API_')) or k=='SPRING_PROFILES_ACTIVE':
             del env[k]
     if java:
         env['JAVA_HOME'] = java
