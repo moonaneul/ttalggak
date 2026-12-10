@@ -59,7 +59,8 @@ def free_port():
 
 
 @contextmanager
-def model_server(backend,model_profile,device,*,context_size=4096,slots=2):
+def model_server(backend,model_profile,device,*,context_size=4096,slots=2,model_path=None,gpu_layers=None,
+                 on_ready=None):
     params=json.loads((RUNTIME/("INSTALL-balanced.json" if model_profile=="balanced" else "INSTALL.json")).read_text(encoding="utf-8"))
     server=RUNTIME/Path(params["backends"][backend]).relative_to("runtime")
     port=free_port()
@@ -68,9 +69,10 @@ def model_server(backend,model_profile,device,*,context_size=4096,slots=2):
     path=logs/("llama-"+backend+".log")
     local_token=secrets.token_urlsafe(32)
     MODEL_TOKENS[port]=local_token
-    cmd=[str(server),"-m",str(RUNTIME/Path(params["model_file"]).relative_to("runtime")),"--host","127.0.0.1","--port",str(port),
+    weights = Path(model_path).resolve(strict=True) if model_path else RUNTIME/Path(params["model_file"]).relative_to("runtime")
+    cmd=[str(server),"-m",str(weights),"--host","127.0.0.1","--port",str(port),
          "--api-key",local_token,"--alias","ssafy-local","-c",str(context_size),"-np",str(slots),"-t","8",
-         "-ngl","99" if backend!="cpu" else "0"]
+         "-ngl",str(gpu_layers if gpu_layers is not None else (99 if backend!="cpu" else 0))]
     if device and backend!="cpu":cmd.extend(["--device",device])
     with path.open("ab") as out:
         proc=Popen(cmd,cwd=server.parent,stdout=out,stderr=out,creationflags=CREATE_NO_WINDOW)
@@ -87,6 +89,8 @@ def model_server(backend,model_profile,device,*,context_size=4096,slots=2):
                     time.sleep(0.35)
             else:
                 raise RuntimeError(f"Inference server timed out; see {path}")
+            if on_ready:
+                on_ready(proc)
             yield port,params
         finally:
             MODEL_TOKENS.pop(port,None)

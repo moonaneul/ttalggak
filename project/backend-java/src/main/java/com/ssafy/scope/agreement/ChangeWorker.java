@@ -12,7 +12,7 @@ public class ChangeWorker {
             var claimed=service.claim(id);if(claimed==null)return;
             AiConsultHttpClient.Reply reply;
             try{reply=http.execute(claimed.bytes(),claimed.hash());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
-            if(reply.httpStatus()!=200&&reply.httpStatus()!=503){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
+            if(reply.httpStatus()!=200&&reply.httpStatus()!=502&&reply.httpStatus()!=503&&reply.httpStatus()!=504){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
             ChangeResponseValidator.Validated value;
             try{value=validator.validate(reply.body(),claimed.request());}catch(RuntimeException ex){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
             if(reply.httpStatus()!=200&&value.failureCode()==null){service.finish(id,null,"AI_OUTPUT_INVALID");return;}

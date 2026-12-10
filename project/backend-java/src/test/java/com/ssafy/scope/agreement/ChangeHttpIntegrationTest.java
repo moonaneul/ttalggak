@@ -133,6 +133,139 @@ class ChangeHttpIntegrationTest {
         }
     }
  }
+ private final HttpClient relayClient = HttpClient.newHttpClient();
+
+ private JsonNode relay(String method, String path) throws Exception {
+    var input = HttpRequest.newBuilder(URI.create(System.getenv("TEST_MODEL_RELAY_URL")+path))
+        .timeout(java.time.Duration.ofSeconds(40))
+        .header("Authorization", "Bearer "+System.getenv("TEST_MODEL_RELAY_TOKEN"))
+        .method(method, HttpRequest.BodyPublishers.noBody()).build();
+    var response = relayClient.send(input, HttpResponse.BodyHandlers.ofString());
+    assertEquals(200, response.statusCode());
+    return json.readTree(response.body());
+ }
+
+ private JsonNode awaitRelay(String field) throws Exception {
+    for (int i = 0; i < 400; i++) {
+        var state = relay("GET", "/state");
+        if (state.path(field).asLong() > 0) return state;
+        Thread.sleep(12);
+    }
+    throw new AssertionError("Real model relay did not report " + field);
+ }
+
+ private void assertRealOverlap(Active basis, long run, String label) throws Exception {
+    relay("POST", "/mutation");
+    var state = awaitRelay("model_finished");
+    long first = state.path("first_token").asLong();
+    long mutation = state.path("mutation").asLong();
+    long finished = state.path("model_finished").asLong();
+    assertTrue(first < mutation && mutation < finished, state.toString());
+    var stale = await(basis, run, "STALE");
+    assertTrue(stale.path("result").isNull());
+    assertNull(jdbc.queryForObject("SELECT result_json FROM ai_runs WHERE id=?", String.class, run));
+    String id = jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?", String.class, run);
+    System.out.println(label + " request_id=" + id + " " + state);
+ }
+
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_CHANGE_MODEL_RACES",matches="true")
+ void realModelRaceWhenContractVersionChanges() throws Exception {
+    var original = active();
+    var target = request(original);
+    var second = request(original);
+    var proposal = sendChange(original, changeDraft(original, second, 200000, 3));
+    var basis = current(original);
+    relay("POST", "/arm/race");
+    long run = analyze(basis, target);
+    awaitRelay("first_token");
+    assertEquals("APPROVED", approve(basis, proposal).path("status").asText());
+    assertRealOverlap(basis, run, "REAL_RACE_VERSION");
+    assertEquals(2, current(basis).agreement().path("versionNo").asInt());
+ }
+
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_CHANGE_MODEL_RACES",matches="true")
+ void realModelRaceWhenConsentIsRevoked() throws Exception {
+    var basis = active();
+    var request = request(basis);
+    relay("POST", "/arm/race");
+    long run = analyze(basis, request);
+    awaitRelay("first_token");
+    ok(basis.flow().c().owner().call("DELETE","/ai-runs/"+run+"/consent",null,key(),true));
+    assertRealOverlap(basis, run, "REAL_RACE_CONSENT");
+    var other = basis.flow().c().developer().call("GET","/ai-runs/"+run,null,null,false);
+    ok(other);
+    assertTrue(data(other).path("result").isNull());
+ }
+
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_CHANGE_MODEL_RACES",matches="true")
+ void realModelRaceWhenServerStopsAndRestarts() throws Exception {
+    var basis = active();
+    var request = request(basis);
+    relay("POST", "/arm/kill");
+    long failed = analyze(basis, request);
+    var state = awaitRelay("killed");
+    assertTrue(state.path("first_token").asLong() < state.path("killed").asLong());
+    assertEquals("MODEL_UNAVAILABLE", await(basis, failed, "FAILED").path("error").path("code").asText());
+    assertNull(jdbc.queryForObject("SELECT result_json FROM ai_runs WHERE id=?", String.class, failed));
+    ok(basis.flow().c().developer().call("GET",rp(request),null,null,false));
+    relay("POST", "/restart");
+    long next = analyze(basis, request);
+    assertNotEquals(failed, next);
+    await(basis, next, "SUCCEEDED");
+    var manual = changeDraft(basis, request, 200000, 3);
+    assertEquals("DRAFT", manual.path("status").asText());
+    if ("true".equals(System.getenv("RUN_CHANGE_FAILURE_CHROME"))) {
+        relay("POST", "/arm/kill");
+        var chrome = new ProcessBuilder("node", "tests/change-live.mjs")
+            .directory(Path.of("..", "frontend-vue").toFile()).redirectErrorStream(true).start();
+        try {
+            try (var input = chrome.getOutputStream()) {
+                input.write(json.writeValueAsBytes(Map.of("javaOrigin", "http://127.0.0.1:" + port,
+                    "loginId", basis.flow().c().owner().loginId, "password", "Synthetic-matching-password!",
+                    "workspaceId", basis.flow().offer().path("workspaceId").asText(), "expectFailure", true)));
+            }
+            assertTrue(chrome.waitFor(60, TimeUnit.SECONDS), "Vue failure feedback timed out");
+            var output = new String(chrome.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(0, chrome.exitValue(), output);
+            assertTrue(output.contains("TEAM_CHANGE_FAILURE_CHROME_PASS"));
+            System.out.println(output.strip());
+        } finally {
+            if (chrome.isAlive()) chrome.destroyForcibly();
+            relay("POST", "/restart");
+        }
+    }
+    System.out.println("REAL_RACE_KILL_RETRY " + state);
+ }
+
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_CHANGE_MODEL_RACES",matches="true")
+ void realModelRaceTimeoutAfterFirstToken() throws Exception {
+    var basis = active();
+    var request = request(basis);
+    relay("POST", "/arm/timeout");
+    long run = analyze(basis, request);
+    var stream = awaitRelay("first_token");
+    try {
+        JsonNode response = null;
+        for (int i = 0; i < 100; i++) {
+            var http = basis.flow().c().owner().call("GET","/ai-runs/"+run,null,null,false);
+            ok(http);
+            response = data(http);
+            if ("FAILED".equals(response.path("status").asText())) break;
+            Thread.sleep(120);
+        }
+        assertNotNull(response);
+        assertEquals("MODEL_TIMEOUT", response.path("error").path("code").asText());
+        assertTrue(response.path("result").isNull());
+        System.out.println("REAL_RACE_TIMEOUT " + stream);
+    } finally {
+        relay("POST", "/mutation");
+    }
+ }
+
  @Test void currentConfirmedAgreementIsComparedWithRealStoredRequestWire()throws Exception{var a=active();var r=request(a);long id=analyze(a,r);var result=await(a,id,"SUCCEEDED");assertTrue(result.path("result").path("price_delta").isNull());String requestId=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);var q=json.readTree(REQUESTS.get(requestId));assertEquals(a.agreement().path("snapshotHash").asText(),q.path("context").path("scope_hash").asText());assertEquals(3010000,q.path("payload").path("agreement").path("total_amount_won").asLong());assertEquals(r.path("description").asText(),q.path("payload").path("request_text").asText());var out=Path.of("target/change-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("CHANGE_request.json"),REQUESTS.get(requestId));Files.write(out.resolve("CHANGE_response.json"),RESPONSES.get(requestId));ok(a.flow().c().developer().call("GET","/ai-runs/"+id,null,null,false));}
  @Test void aiCannotInventPriceRequirementContextOrSources()throws Exception{for(String mode:List.of("BAD_PRICE","UNKNOWN_REQUIREMENT","BAD_CONTEXT","UNKNOWN_SOURCE")){var a=active();var r=request(a);MODES.put(r.path("workRequestId").asLong(),mode);assertEquals("AI_OUTPUT_INVALID",await(a,analyze(a,r),"FAILED").path("error").path("code").asText());}}
  @Test void aiFailureTimeoutAndConsentRevocationAreVisible()throws Exception{for(String mode:List.of("FAIL","TIMEOUT")){var a=active();var r=request(a);MODES.put(r.path("workRequestId").asLong(),mode);var result=await(a,analyze(a,r),"FAILED");assertEquals(mode.equals("FAIL")?"MODEL_NOT_CONFIGURED":"MODEL_TIMEOUT",result.path("error").path("code").asText());assertFalse(result.toString().contains("private-provider-detail"));}var a=active();var r=request(a);long run=analyze(a,r);await(a,run,"SUCCEEDED");ok(a.flow().c().owner().call("DELETE","/ai-runs/"+run+"/consent",null,key(),true));assertTrue(await(a,run,"STALE").path("result").isNull());}
