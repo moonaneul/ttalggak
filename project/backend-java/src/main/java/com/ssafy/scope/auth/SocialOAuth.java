@@ -7,6 +7,8 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.time.Instant;
 import javax.net.ssl.SSLException;
 import java.util.ArrayList;
@@ -14,12 +16,14 @@ import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
+import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.registration.*;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
@@ -28,8 +32,13 @@ import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequest
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.endpoint.DefaultMapOAuth2AccessTokenResponseConverter;
+import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.client.RestClient;
 import org.springframework.util.LinkedMultiValueMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,14 +112,7 @@ public class SocialOAuth {
             if (subject == null) throw new OAuth2AuthenticationException("invalid_user_info_response");
             return Map.of("id", subject);
         });
-        var tokenClient = new RestClientAuthorizationCodeTokenResponseClient();
-        tokenClient.addParametersConverter(grant -> {
-            var parameters = new LinkedMultiValueMap<String, String>();
-            if ("naver".equals(grant.getClientRegistration().getRegistrationId())) {
-                parameters.add("state", grant.getAuthorizationExchange().getAuthorizationRequest().getState());
-            }
-            return parameters;
-        });
+        var tokenClient = tokenClient(RestClient.builder());
         http.oauth2Login(oauth -> oauth
                 .authorizationEndpoint(endpoint -> endpoint.baseUri(START))
                 .redirectionEndpoint(endpoint -> endpoint.baseUri(CALLBACK + "/*"))
@@ -140,6 +142,35 @@ public class SocialOAuth {
         }, OAuth2AuthorizationRequestRedirectFilter.class);
     }
 
+    static RestClientAuthorizationCodeTokenResponseClient tokenClient(RestClient.Builder builder) {
+        var standardResponse = new DefaultMapOAuth2AccessTokenResponseConverter();
+        var responseConverter = new OAuth2AccessTokenResponseHttpMessageConverter();
+        responseConverter.setAccessTokenResponseConverter(parameters -> {
+            if (parameters.get("error") instanceof String error) {
+                String code = switch (error) {
+                    case "invalid_client", "unauthorized_client", "invalid_client_secret",
+                         "invalid_grant", "invalid_request", "server_error", "temporarily_unavailable" -> error;
+                    default -> "provider_token_error";
+                };
+                throw new OAuth2AuthorizationException(new OAuth2Error(code));
+            }
+            return standardResponse.convert(parameters);
+        });
+        var client = new RestClientAuthorizationCodeTokenResponseClient();
+        client.setRestClient(builder.configureMessageConverters(converters -> {
+                    converters.addCustomConverter(new FormHttpMessageConverter());
+                    converters.addCustomConverter(responseConverter);
+                }).defaultStatusHandler(new OAuth2ErrorResponseErrorHandler()).build());
+        client.addParametersConverter(grant -> {
+            var parameters = new LinkedMultiValueMap<String, String>();
+            if ("naver".equals(grant.getClientRegistration().getRegistrationId())) {
+                parameters.add("state", grant.getAuthorizationExchange().getAuthorizationRequest().getState());
+            }
+            return parameters;
+        });
+        return client;
+    }
+
     private void failure(HttpServletRequest request, HttpServletResponse response, AuthenticationException error)
             throws IOException {
         String reason = failureReason(error);
@@ -151,24 +182,34 @@ public class SocialOAuth {
     }
 
     static String failureReason(AuthenticationException failure) {
+        String fallback = "failed";
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof UnknownHostException || cause instanceof ConnectException
-                    || cause instanceof SocketTimeoutException || cause instanceof SSLException) {
+                    || cause instanceof SocketTimeoutException || cause instanceof SSLException
+                    || cause instanceof HttpTimeoutException || cause instanceof UnresolvedAddressException) {
                 return "network";
             }
-        }
-        if (failure instanceof OAuth2AuthenticationException oauth) {
-            return switch (oauth.getError().getErrorCode()) {
+            String code = switch (cause) {
+                case OAuth2AuthenticationException oauth -> oauth.getError().getErrorCode();
+                case OAuth2AuthorizationException oauth -> oauth.getError().getErrorCode();
+                default -> "";
+            };
+            String reason = switch (code) {
                 case "access_denied" -> "denied";
                 case "authorization_request_not_found", "invalid_state_parameter",
                         "invalid_redirect_uri_parameter" -> "session";
                 case "invalid_client", "unauthorized_client", "invalid_client_secret" -> "configuration";
-                case "invalid_token_response", "invalid_grant" -> "token";
+                case "invalid_grant" -> "rejected_code";
+                case "invalid_request" -> "token_request";
+                case "server_error", "temporarily_unavailable" -> "provider_unavailable";
+                case "invalid_token_response", "provider_token_error" -> "token";
                 case "invalid_user_info_response" -> "profile";
                 default -> "failed";
             };
+            if ("token".equals(reason)) fallback = reason;
+            else if (!"failed".equals(reason)) return reason;
         }
-        return "failed";
+        return fallback;
     }
 
     private void success(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
