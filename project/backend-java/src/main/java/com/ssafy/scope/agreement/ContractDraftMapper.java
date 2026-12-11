@@ -5,6 +5,8 @@ import org.apache.ibatis.annotations.*;import org.springframework.context.annota
 public interface ContractDraftMapper {
  record OfferRow(long id,long postingId,long applicationId,long applicationRevisionId,long postingRevisionId,String status,LocalDateTime expiresAt,Long workspaceId) {}
  String OFFER="SELECT o.id,o.posting_id,o.application_id,o.application_revision_id,o.posting_revision_id,o.status,o.expires_at,w.id AS workspace_id FROM selection_offers o LEFT JOIN workspaces w ON w.source_offer_id=o.id ";
+ @Select(OFFER+"WHERE o.application_id=#{applicationId} ORDER BY o.id DESC LIMIT 1")
+ OfferRow latestOffer(long applicationId);
  @Select(OFFER+"WHERE o.id=#{id}") OfferRow offer(long id);
  @Select(OFFER+"WHERE o.id=#{id} FOR UPDATE") OfferRow lockOffer(long id);
  @Update("UPDATE selection_offers SET status='EXPIRED',responded_at=UTC_TIMESTAMP(6) WHERE posting_id=#{posting} AND status='PENDING' AND expires_at<=UTC_TIMESTAMP(6)") int expire(long posting);

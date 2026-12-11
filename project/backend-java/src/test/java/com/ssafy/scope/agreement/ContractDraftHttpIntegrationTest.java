@@ -46,6 +46,18 @@ class ContractDraftHttpIntegrationTest {
  String applyPath(JsonNode o){return space(o)+"/clarification-applications";}
  String draftPath(JsonNode d){return "/workspaces/"+d.path("workspaceId").asText()+"/revisions/"+d.path("revisionId").asText();}
  JsonNode applySet(Case c,JsonNode o,JsonNode d,List<Object> selected)throws Exception{var r=c.owner().call("POST",applyPath(o),applyBody(refresh(c),d,selected),key(),true);ok(r);return data(r);}
+ @Test void latestSelectionOfferShowsOnlyApplicantAndPostingOwner() throws Exception {
+  var c=scenario();
+  var path=appPath(c)+"/latest-selection-offer";
+  var empty=c.owner().call("GET",path,null,null,false);ok(empty);
+  assertTrue(data(empty).isNull() || data(empty).isMissingNode());
+  var created=offer(c);
+  var owner=c.owner().call("GET",path,null,null,false);ok(owner);
+  var applicant=c.developer().call("GET",path,null,null,false);ok(applicant);
+  assertEquals(created.path("offerId"),data(owner).path("offerId"));
+  assertEquals(data(owner),data(applicant));
+  error(member().call("GET",path,null,null,false),404,"RESOURCE_NOT_FOUND");
+ }
  @Test void selectionNeedsDeveloperAcceptanceAndCreatesOnlyOneWorkspace()throws Exception{var c=scenario();var o=offer(c);assertTrue(o.path("workspaceId").isNull());error(c.owner().call("POST",offerPath(o)+"/accept",acceptBody(c),key(),true),403,"ACTION_NOT_ALLOWED");String k=key();var r=c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),k,true);ok(r);assertEquals("ACCEPTED",data(r).path("status").asText());assertFalse(data(r).path("workspaceId").isNull());assertEquals(data(r),data(c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),k,true)));assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM workspace_members WHERE workspace_id=?",Integer.class,data(r).path("workspaceId").asLong()));assertEquals("MATCHED",refresh(c).posting().path("status").asText());}
  @Test void offerIsPrivateVersionedIdempotentAndExclusive()throws Exception{var c=scenario();String k=key();var body=offerBody(c);var r=c.owner().call("POST",offers(c),body,k,true);assertEquals(201,r.statusCode(),r.body());assertEquals(data(r),data(c.owner().call("POST",offers(c),body,k,true)));error(c.owner().call("POST",offers(c),offerBody(c),key(),true),409,"STATE_CONFLICT");var other=member();error(other.call("GET",offerPath(data(r)),null,null,false),404,"RESOURCE_NOT_FOUND");var stale=scenario();var bad=offerBody(stale);var distant=offerBody(stale);distant.put("expiresAt","+10000-01-01T00:00:00Z");error(stale.owner().call("POST",offers(stale),distant,key(),true),400,"VALIDATION_FAILED");bad.put("expectedApplicationVersion",0);error(stale.owner().call("POST",offers(stale),bad,key(),true),409,"STALE_REVISION");}
  @Test void expiredSelectionDoesNotAutoAcceptAndSlotCanBeReused()throws Exception{var c=scenario();var o=offer(c);jdbc.update("UPDATE selection_offers SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",o.path("offerId").asLong());var r=c.owner().call("GET",offerPath(o),null,null,false);ok(r);assertEquals("EXPIRED",data(r).path("status").asText());error(c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),key(),true),409,"STATE_CONFLICT");assertTrue(offer(c).path("workspaceId").isNull());}

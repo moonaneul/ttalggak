@@ -27,6 +27,12 @@ start-all은 개발 시연 서버를 영구적으로 띄우는 기능이 아닌 
 
 공유 계약의 SHA-256은 바이트 기준이다. Windows의 core.autocrlf 설정과 무관하게 .gitattributes가 project/contracts의 체크아웃 줄바꿈을 LF로 보존한다. 이전 CRLF 복제본은 변경 중 소스를 보존한 뒤 새 checkout에서 다시 검증한다. 계약 원본이나 잠금 해시를 임의 변경하지 않는다.
 
+## Architecture 및 SSAFY 공식 명세
+
+- `run-tests --profile architecture`는 Java·Vue·FastAPI 의존성을 검사한다. `architecture.json`에 SHA, 검사 범위, 위치와 위험도, 기존·신규·해결 기록을 남긴다. 승인된 기존 경계는 `specs/architecture-baseline.json`으로 관리한다. critical 및 신규 boundary가 개발을 차단한다.
+- `run-tests --profile compliance`는 공식 ID와 내부 FR/NFR/AC, 코드, 시험, 기술 및 제출물 매핑의 일관성을 검사한다. `run-tests --profile compliance --mode submission`은 준비되지 않은 필수 기능·기술·산출물이 있으면 실패 상태를 반환한다. `compliance.json`에 세부 조건과 증거를 남긴다. 현재 clean HEAD의 검증 기록만 F1310 실측 판정에 재사용한다.
+- `full --browser`에는 두 개발 검사가 포함된다. `finish-task`와 `safe-push --apply`는 두 개발 기준을 현재 HEAD에서 확인한다. 제약과 사람 검토 범위는 `specs/ARCHITECTURE.md`에 있다.
+
 ## Drive 캐시
 
 기존 파일 ID 8개가 context.py에 고정돼 있으며 Work의 승인된 읽기 검증 결과로 최초 캐시를 seed한다. 독립 실행: 필요한 경우 승인된 Drive OAuth 액세스 토큰을 환경 변수 DDALKKAK_DRIVE_ACCESS_TOKEN으로 설정하고 sync-context --mode check, pull --apply, push --local <공통 문서 폴더> --apply를 사용한다. 토큰이 없으면 offline만 이용한다. 새 OAuth 가입·권한 설정은 별도다. 변경 시 원격 re-read, 같은 ID, MD5, marker, 양방향 충돌, 조건부 쓰기 ETag 확인을 적용한다. ETag가 없으면 write는 중단된다. 실제 독립 API 인증/쓰기 검증은 실행 결과에 따른다. 캐시는 generation과 pointer를 사용해 이전 검증본을 유지한다.

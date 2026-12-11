@@ -1,0 +1,955 @@
+{
+  "version": 1,
+  "reference": {
+    "name": "Java_자율도메인_16_13_final.pdf",
+    "reviewed_locally": true,
+    "sha256": "4c80b32f8a5d8fd2bd35a0d6775a5cdb88de4f9655e9844d7df1ddc6f0129a8e",
+    "pdf_pages": 12,
+    "sections": {
+      "1.1": [
+        3
+      ],
+      "1.2": [
+        3,
+        4
+      ],
+      "1.3": [
+        4,
+        5
+      ],
+      "1.4": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "1.6": [
+        10,
+        11
+      ]
+    },
+    "restricted_source": true
+  },
+  "features": [
+    {
+      "id": "F1301",
+      "title": "자율 도메인 등록",
+      "page": [
+        5,
+        7
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-03",
+        "FR-04"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/draft/DraftController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/TeamIntake.vue"
+        }
+      ],
+      "routes": [
+        "POST /api/v1/drafts",
+        "POST /api/v1/postings"
+      ],
+      "tables": [
+        "project_drafts",
+        "postings",
+        "posting_revisions"
+      ],
+      "checks": [
+        {
+          "label": "입력·성공·실패의 팀 화면",
+          "status": "PARTIAL"
+        },
+        {
+          "label": "작성자와 실제 MySQL 저장·권한",
+          "status": "PASS"
+        },
+        {
+          "label": "필수·선택 항목 안내",
+          "status": "PARTIAL"
+        }
+      ],
+      "owner": "Java·Vue 공동",
+      "next": "팀 공개 공고 등록의 실제 최신 브라우저 인수를 SUBIN 통합 기준으로 실행한다."
+    },
+    {
+      "id": "F1302",
+      "title": "자율 도메인 조회",
+      "page": [
+        5,
+        7
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-04",
+        "FR-21"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/posting/PostingController.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/Recruitment.vue"
+        }
+      ],
+      "routes": [
+        "GET /api/v1/postings",
+        "GET /api/v1/postings/{postingId}"
+      ],
+      "tables": [
+        "postings",
+        "posting_revisions",
+        "posting_items"
+      ],
+      "checks": [
+        {
+          "label": "공개 목록·상세·다른 접근 범위",
+          "status": "PASS"
+        },
+        {
+          "label": "팀 Vue 목록과 상세",
+          "status": "PARTIAL"
+        },
+        {
+          "label": "상세 DTO와 Team Recruitment의 작성자 닉네임 표시",
+          "status": "PARTIAL"
+        }
+      ],
+      "owner": "Java·Vue 공동",
+      "next": "팀 화면에서 닉네임과 공개/비공개 데이터의 표시 범위를 인수한다."
+    },
+    {
+      "id": "F1303",
+      "title": "자율 도메인 수정",
+      "page": [
+        6,
+        7
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-05"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/Recruitment.vue"
+        }
+      ],
+      "routes": [
+        "POST /api/v1/postings/{postingId}/revisions",
+        "GET /api/v1/postings/{postingId}/revisions"
+      ],
+      "tables": [
+        "postings",
+        "posting_revisions",
+        "applications"
+      ],
+      "checks": [
+        {
+          "label": "작성자 권한 및 리비전 저장",
+          "status": "PASS"
+        },
+        {
+          "label": "기존값 편집 화면·저장 직후 조회",
+          "status": "NOT_RUN"
+        }
+      ],
+      "owner": "Java·Vue 공동",
+      "next": "공고 리비전 API를 재사용해 기존값 채우기·즉시 반영을 실제 팀 화면에서 확인한다."
+    },
+    {
+      "id": "F1304",
+      "title": "자율 도메인 삭제",
+      "page": [
+        6,
+        7
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-03",
+        "FR-05"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/draft/DraftController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/matching/LifecycleController.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/TeamIntake.vue"
+        },
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/Recruitment.vue"
+        }
+      ],
+      "routes": [
+        "DELETE /api/v1/drafts/{draftId}",
+        "POST /api/v1/postings/{postingId}/cancel"
+      ],
+      "tables": [
+        "project_drafts",
+        "postings",
+        "posting_revisions",
+        "applications"
+      ],
+      "checks": [
+        {
+          "label": "초안 논리 보관과 목록 제외",
+          "status": "PASS"
+        },
+        {
+          "label": "대표 도메인 공고의 사용자 삭제·확인",
+          "status": "NOT_IMPLEMENTED"
+        },
+        {
+          "label": "확정 계약 보존과 학교의 논리 삭제 인정",
+          "status": "BLOCKED"
+        }
+      ],
+      "owner": "팀·강사 확인",
+      "next": "공고 삭제/비노출과 모집 취소의 책임을 분리하고, 최종 도메인 대상 및 권한·확인 UX·비노출·계약 보존을 팀과 확정한다."
+    },
+    {
+      "id": "F1305",
+      "title": "회원 작성",
+      "page": [
+        6,
+        8
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-01"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthService.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/TeamSignup.vue"
+        }
+      ],
+      "routes": [
+        "POST /api/v1/members",
+        "GET /api/v1/registration-policy"
+      ],
+      "tables": [
+        "members",
+        "consent_events"
+      ],
+      "checks": [
+        {
+          "label": "일반 가입 검증·중복·로그인 가능",
+          "status": "PASS"
+        },
+        {
+          "label": "필수·선택 입력 구분의 팀 Vue 실행",
+          "status": "NOT_RUN"
+        }
+      ],
+      "owner": "Java·Vue 공동",
+      "next": "일반 가입을 팀 Vue로 검수. R-10 소셜 가입은 별도."
+    },
+    {
+      "id": "F1306",
+      "title": "회원 조회",
+      "page": [
+        6,
+        8
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-01",
+        "FR-21",
+        "FR-23"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/MyPage.vue"
+        }
+      ],
+      "routes": [
+        "GET /api/v1/members/me"
+      ],
+      "tables": [
+        "members",
+        "workspace_members"
+      ],
+      "checks": [
+        {
+          "label": "본인 조회 및 비인증 차단",
+          "status": "PASS"
+        },
+        {
+          "label": "팀 마이페이지 기본 정보 표시 실제 통합",
+          "status": "NOT_RUN"
+        }
+      ],
+      "owner": "Java·Vue 공동",
+      "next": "팀 마이페이지 세션 전환·조회 및 다른 사용자 비공개 데이터 대조."
+    },
+    {
+      "id": "F1307",
+      "title": "회원 수정",
+      "page": [
+        6,
+        8
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-02",
+        "FR-23"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/profile/ProfileController.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/TeamProfile.vue"
+        },
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/MyPage.vue"
+        }
+      ],
+      "routes": [
+        "PUT /api/v1/members/me/password",
+        "PUT /api/v1/members/me/profile"
+      ],
+      "tables": [
+        "members",
+        "developer_profiles"
+      ],
+      "checks": [
+        {
+          "label": "본인 프로필 및 비밀번호 검증·저장·새 세션",
+          "status": "PASS"
+        },
+        {
+          "label": "수정 가능·불가능 항목의 사용자 화면 및 즉시 반영",
+          "status": "NOT_RUN"
+        }
+      ],
+      "owner": "Java·Vue 공동",
+      "next": "팀 프로필/회원 기본 정보의 편집 범위를 구분하고 저장·새로고침을 브라우저에서 확인한다."
+    },
+    {
+      "id": "F1308",
+      "title": "회원 탈퇴 또는 비활성 요청",
+      "page": [
+        6,
+        8
+      ],
+      "mandatory": true,
+      "status": "NOT_IMPLEMENTED",
+      "requirements": [
+        "FR-01",
+        "FR-23",
+        "NFR-03",
+        "NFR-10"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/MyPage.vue"
+        }
+      ],
+      "routes": [
+        "GET /api/v1/members/me",
+        "DELETE /api/v1/sessions/current"
+      ],
+      "tables": [
+        "members",
+        "workspaces"
+      ],
+      "checks": [
+        {
+          "label": "이미 잠긴·탈퇴 상태 계정 접근 및 세션 차단",
+          "status": "PASS"
+        },
+        {
+          "label": "사용자 본인 탈퇴/비활성 요청과 명시 확인",
+          "status": "NOT_IMPLEMENTED"
+        },
+        {
+          "label": "계약·지급·개인정보 보존 승인",
+          "status": "BLOCKED"
+        }
+      ],
+      "owner": "팀 정책·Java",
+      "next": "진행 중 계약/정산에서 허용 조건과 보존·비식별을 합의하고, 본인 요청·세션 폐기·차단·기존 이력 보존을 원자적으로 검증한다."
+    },
+    {
+      "id": "F1309",
+      "title": "로그인과 로그아웃",
+      "page": [
+        6,
+        8
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-01",
+        "FR-23",
+        "NFR-03"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthService.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/TeamLogin.vue"
+        },
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/MyPage.vue"
+        },
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/TeamShell.vue"
+        }
+      ],
+      "routes": [
+        "POST /api/v1/sessions",
+        "DELETE /api/v1/sessions/current"
+      ],
+      "tables": [
+        "members"
+      ],
+      "checks": [
+        {
+          "label": "아이디/비밀번호, 인증 기능, 즉시 로그아웃 및 구세션 차단",
+          "status": "PASS"
+        },
+        {
+          "label": "최신 팀 셸의 로그인/로그아웃 화면 상태",
+          "status": "NOT_RUN"
+        }
+      ],
+      "owner": "Java·Vue 공동",
+      "next": "같은 Spring Session/Cookie/CSRF 경계로 실제 팀 로그인·로그아웃 화면까지 검증한다."
+    },
+    {
+      "id": "F1310",
+      "title": "AI API 호출 및 응답",
+      "page": [
+        6,
+        8,
+        9
+      ],
+      "mandatory": true,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-22",
+        "FR-30",
+        "NFR-05"
+      ],
+      "code": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeWorker.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideWorker.java"
+      ],
+      "tests": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+      ],
+      "team_screens": [
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/TeamChange.vue"
+        },
+        {
+          "sha": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
+          "path": "project/frontend-vue/src/team/ReviewPanel.vue"
+        }
+      ],
+      "routes": [
+        "POST /api/v1/work-requests/{requestId}/analyses",
+        "POST /api/v1/inspections/{inspectionId}/guides"
+      ],
+      "tables": [
+        "ai_runs",
+        "agreement_revisions"
+      ],
+      "checks": [
+        {
+          "label": "텍스트·요청 버튼에서 Spring REST 및 실제 모델 응답",
+          "status": "NOT_RUN"
+        },
+        {
+          "label": "화면 표시, 대기, 실패·수동 경로",
+          "status": "NOT_RUN"
+        }
+      ],
+      "owner": "AI·Java·Vue",
+      "next": "동일 SHA의 실제 Qwen·브라우저 및 경합 증거가 있어야 PASS. F1310 표에 외부 특정 벤더 의무는 없다.",
+      "runtime_code": [
+        "project/frontend-vue/src/team/TeamChange.vue",
+        "project/frontend-vue/src/team/ReviewPanel.vue",
+        "project/frontend-vue/src/team/change-api.ts",
+        "project/ai-service/app/change_v3.py",
+        "project/ai-service/app/model_gateway.py",
+        "project/ai-service/app/review_v3.py"
+      ],
+      "runtime_fixtures": [
+        "project/frontend-vue/tests/change-live.mjs"
+      ]
+    }
+  ],
+  "nonfunctional": [
+    {
+      "id": "NF1301",
+      "page": 6,
+      "status": "PARTIAL",
+      "requirements": [
+        "FR-03",
+        "FR-27",
+        "FR-30",
+        "FR-34"
+      ],
+      "basis": "시연 흐름, 근거 및 실패 시 수동 처리 연결. 비전공 참여자의 실제 사용성 시험 대기."
+    },
+    {
+      "id": "NF1302",
+      "page": 6,
+      "status": "PARTIAL",
+      "requirements": [
+        "NFR-08"
+      ],
+      "basis": "레스토랑 52회 반응형 검사 범위. 최신 팀 Vue 모든 화면의 한국어, 접근성·모바일 검증 대기."
+    },
+    {
+      "id": "NF1303",
+      "page": 6,
+      "status": "PARTIAL",
+      "requirements": [
+        "NFR-02",
+        "NFR-09"
+      ],
+      "basis": "조회 필터·페이지네이션·AI 타임아웃 검증. 조회/검색/모델 지연의 독립 실측과 승인 기준 대기."
+    },
+    {
+      "id": "NF1304",
+      "page": 6,
+      "status": "PARTIAL",
+      "requirements": [
+        "NFR-05",
+        "DR-01",
+        "DR-04"
+      ],
+      "basis": "근거 ID/원문/리비전 검사, Qwen 합성 평가. 실사용 정확도 및 사람이 확정한 원천 추적은 별도."
+    }
+  ],
+  "technology": [
+    {
+      "id": "TECH-JAVA",
+      "page": 4,
+      "status": "PASS",
+      "source": {
+        "path": "project/backend-java/pom.xml"
+      },
+      "note": "Java 21 + Maven Enforcer, Java 17 이상 충족."
+    },
+    {
+      "id": "TECH-SPRING",
+      "page": 3,
+      "status": "PASS",
+      "source": {
+        "path": "project/backend-java/pom.xml"
+      },
+      "note": "Spring Boot REST, MyBatis, Tomcat 실제 격리 HTTP 및 DB 시험."
+    },
+    {
+      "id": "TECH-ROUTER",
+      "page": 3,
+      "status": "PARTIAL",
+      "source": {
+        "path": "project/frontend-vue/src/team/main.ts",
+        "ref": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b"
+      },
+      "note": "팀 Vue Router 실제 사용. 수빈 /team/ 단일 진입, 팀 통합 인수 대기."
+    },
+    {
+      "id": "TECH-PINIA",
+      "page": 3,
+      "status": "NOT_IMPLEMENTED",
+      "source": {
+        "path": "project/frontend-vue/package.json",
+        "ref": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b"
+      },
+      "note": "팀/수빈에 의존성·등록·사용 없는 상태. 팀 공통 셸에서 세션 사용자와 도메인 공유 상태만 도입 검토."
+    },
+    {
+      "id": "TECH-DB",
+      "page": 4,
+      "status": "PASS",
+      "source": {
+        "path": "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+      },
+      "note": "MySQL 격리 DB와 실제 MyBatis. 최종 ERD 갱신 필요."
+    },
+    {
+      "id": "TECH-EXTERNAL",
+      "page": 3,
+      "status": "PARTIAL",
+      "source": {
+        "path": "project/INTEGRATION.md"
+      },
+      "note": "실제 서버 Qwen은 검증. 조달 API는 수집용, 운영 OAuth·외부 provider는 실연동 검증 대기."
+    },
+    {
+      "id": "TECH-AUTH",
+      "page": 3,
+      "status": "PASS",
+      "optional": true,
+      "source": {
+        "path": "project/backend-java/src/main/java/com/ssafy/scope/BootstrapSecurity.java"
+      },
+      "note": "Spring Security Session/Cookie/CSRF. JWT는 선택 적용 문구."
+    }
+  ],
+  "tiers": {
+    "basic": [
+      "F1301",
+      "F1302",
+      "F1303",
+      "F1304",
+      "F1305",
+      "F1306",
+      "F1307",
+      "F1308",
+      "F1309",
+      "F1310"
+    ],
+    "additional": [
+      {
+        "items": "지원·제안·직접 초대·역할·공고 검색·계약·변경·납품/재납품·검수·지급/수령",
+        "status": "PARTIAL",
+        "basis": "Java HTTP/DB와 일부 팀 UI. 1개 브랜치에서 전체 사용자 인수 대기."
+      },
+      {
+        "items": "증빙 링크·파일 관리",
+        "status": "PARTIAL",
+        "basis": "납품·검수의 증빙 링크. 일반 문서 업로드 및 권한 공유 FR-15 대기."
+      },
+      {
+        "items": "일정 및 알림·신고",
+        "status": "NOT_IMPLEMENTED",
+        "basis": "날짜와 상태 표시는 구현. 일반 알림과 신고 관리 API 대기."
+      }
+    ],
+    "advanced": [
+      {
+        "items": "CHANGE·REVIEW_GUIDE",
+        "status": "PARTIAL",
+        "basis": "동일 커밋의 실제 모델과 브라우저 증거로 평가. DB 계약·검수 근거 사용, 자동 확정 금지."
+      },
+      {
+        "items": "CONSULT·RECOMMEND·COMPARE",
+        "status": "PARTIAL",
+        "basis": "Java API와 독립·모의 검증. 실모델 경로 미구성."
+      },
+      {
+        "items": "EXTRACT·기술 증빙 분석",
+        "status": "PARTIAL",
+        "basis": "독립 실험. 팀 서비스 통합과 원자료 승인 대기."
+      },
+      {
+        "items": "F1313 날씨",
+        "status": "NOT_RUN",
+        "basis": "공식 선택 예시. 딸깍 범위에서 제외."
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "id": "A01",
+      "title": "요구사항 정의서",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "project/docs/planning-v2/requirements/요구사항명세서.json"
+        }
+      ],
+      "needs": "기존 계획과 공식 10개 연결, 삭제 등의 승인·팀 최신 API 반영."
+    },
+    {
+      "id": "A02",
+      "title": "Use-Case Diagram",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "04_Use_Case_Diagram.pdf",
+          "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        }
+      ],
+      "needs": "기존 제출 PDF. 최신 공개 모집·R-10·상담 대기 반영."
+    },
+    {
+      "id": "A03",
+      "title": "ER Diagram",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "07_DB_ERD.pdf",
+          "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        }
+      ],
+      "needs": "기존 제출 ERD 62개, 현재 DDL 64개 및 최신 FK 확인 필요."
+    },
+    {
+      "id": "A04",
+      "title": "WBS",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "02_WBS.pdf",
+          "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        }
+      ],
+      "needs": "기존 제출 PDF. 공식 부족 기능의 일정과 담당 갱신."
+    },
+    {
+      "id": "A05",
+      "title": "Gantt Chart",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "03_Gantt_Chart.pdf",
+          "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        }
+      ],
+      "needs": "최신 검증과 제출 작업의 의존성 갱신."
+    },
+    {
+      "id": "A06",
+      "title": "화면 설계·목록/흐름",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "06_화면_설계서.pdf",
+          "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        },
+        {
+          "path": "project/frontend-vue/src/team/main.ts",
+          "ref": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b"
+        }
+      ],
+      "needs": "이전 v19 36개와 실제 팀 Router 및 삭제·탈퇴의 상태 추적."
+    },
+    {
+      "id": "A07",
+      "title": "Spring Boot 소스",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "project/backend-java/pom.xml"
+        }
+      ],
+      "needs": "소스 존재. 공식 부족 기능 및 최종 통합 확정 대기."
+    },
+    {
+      "id": "A08",
+      "title": "Vue 소스",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "project/frontend-vue/package.json"
+        },
+        {
+          "path": "project/frontend-vue/src/team/main.ts",
+          "ref": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b"
+        }
+      ],
+      "needs": "팀 최종 소스·Pinia·필수 UX 인수 대기."
+    },
+    {
+      "id": "A09",
+      "title": "DB Schema.sql",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        },
+        {
+          "path": "project/docs/service-design-v3/DB/09_social_signup_delta.sql"
+        }
+      ],
+      "needs": "실행 기준 01+03~09. 제출용 적용 순서와 재현 문서 최종화."
+    },
+    {
+      "id": "A10",
+      "title": "활용 데이터셋",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "project/docs/service-design-v3/verification/fixture_synthetic.sql"
+        }
+      ],
+      "needs": "합성 초기화는 재현 가능. 실제 자료의 권리 증빙 및 제출 허용 필드 검토 필요."
+    },
+    {
+      "id": "A11",
+      "title": "최종 보고서",
+      "page": [
+        10,
+        11
+      ],
+      "status": "INCOMPLETE",
+      "sources": [
+        {
+          "path": "specs/SDD3_REVIEW.md"
+        }
+      ],
+      "needs": "이전 중간 검증 보고서 존재. 최종 보고서 미확정."
+    },
+    {
+      "id": "A12",
+      "title": "발표 PPT/PDF",
+      "page": [
+        10,
+        11
+      ],
+      "status": "INCOMPLETE",
+      "sources": [],
+      "needs": "기존 로컬 발표·HTML 산출물은 중간 자료. 이번 최종 PPT/PDF 미확정."
+    },
+    {
+      "id": "A13",
+      "title": "외부 API 및 생성형 AI 설명",
+      "page": [
+        10,
+        11
+      ],
+      "status": "UPDATE_REQUIRED",
+      "sources": [
+        {
+          "path": "project/INTEGRATION.md"
+        },
+        {
+          "path": "project/ai-preview/README.md"
+        }
+      ],
+      "needs": "수집 API, 모의 제공자, 실제 로컬 Qwen, 운영 미연동을 구분해 최종 문서 작성."
+    },
+    {
+      "id": "A14",
+      "title": "지정 이름 최종 ZIP",
+      "page": [
+        10,
+        11
+      ],
+      "status": "MISSING",
+      "sources": [],
+      "needs": "Final_[주제명]_지역_반_성명1_성명2.zip은 최종화 단계에서 별도 확인."
+    }
+  ]
+}

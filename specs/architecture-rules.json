@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "thresholds": {"java_lines": 360, "java_line_width": 1100, "vue_lines": 350, "python_lines": 400},
+  "provider_modules": ["model_gateway"],
+  "rules": {
+    "ARCH-01": {"scope": "Java Controller, Service/Worker/Client, Mapper", "goal": "HTTP → Service → MyBatis. Controller JDBC/SQL 차단", "method": "유형 참조와 Java 주석·리터럴 제거 후 경계 검사", "risk": "boundary/critical", "links": ["NFR-01", "NFR-04"]},
+    "ARCH-02": {"scope": "Java packages, Vue imports, Python imports", "goal": "신규 순환 의존성 제한", "method": "실제 참조 그래프의 강연결요소", "risk": "boundary", "links": ["NFR-07"]},
+    "ARCH-03": {"scope": "배포 FastAPI app", "goal": "Java DB 및 당사자만 업무 확정", "method": "Python AST의 DB 드라이버 및 정적 SQL 쓰기", "risk": "critical", "links": ["NFR-05", "F1310"]},
+    "ARCH-04": {"scope": "Vue /team/ scripts", "goal": "SFC는 화면, API 모듈은 CSRF와 HTTP 처리", "method": "API 모듈 밖 직접 transport 탐지", "risk": "boundary", "links": ["NFR-03", "F1309"]},
+    "ARCH-05": {"scope": "배포 FastAPI app", "goal": "업무별 분석과 공용 Provider 분리", "method": "Python AST와 Provider 외 직접 호출 검사", "risk": "boundary/critical", "links": ["NFR-05", "F1310"]},
+    "ARCH-06": {"scope": "Vue /team/ 및 배포 FastAPI app", "goal": "합성 시연과 서비스 런타임 분리", "method": "팀 Vue의 demo/mock 의존 및 Python preview 모듈 import 확인", "risk": "critical/boundary", "links": ["DR-01"]},
+    "ARCH-07": {"scope": "공유 Java↔AI v3", "goal": "기존 승인 절차·요청/응답 규격 보존", "method": "v3 lock SHA-256 대조와 contract 프로필", "risk": "critical", "links": ["NFR-05"]},
+    "ARCH-08": {"scope": "Java, Vue, Python", "goal": "부담이 큰 파일의 분할 후보를 검토", "method": "물리 줄 수 및 Java 장문 줄 기준. 분기 복잡도나 SOLID 적합성은 사람 검토", "risk": "advisory", "links": ["NFR-07"]},
+    "ARCH-09": {"scope": "서비스 소스 및 팀 Vue 상태", "goal": "비밀과 브라우저 저장 책임 분리", "method": "일부 비밀 패턴과 토큰류 키 저장 검사, 원문 값은 출력하지 않음", "risk": "critical", "links": ["NFR-03"]},
+    "ARCH-10": {"scope": "Harness finish-task / safe-push", "goal": "동일 SHA·깨끗한 작업 트리의 실행 근거", "method": "필요 프로필과 현재 구조·공식 매핑 검사 재대조", "risk": "boundary", "links": ["NFR-08"]},
+    "ARCH-11": {"scope": "Java Controller 및 Vue /team/", "goal": "외부 호출을 서버 Service와 Client에 둠", "method": "컨트롤러 직접 transport 및 Vue 리터럴 외부 HTTP 검사", "risk": "critical/boundary", "links": ["F1310", "NFR-05"]},
+    "ARCH-12": {"scope": "Java Client 및 Worker", "goal": "모델 응답 대기와 업무 쓰기 트랜잭션 분리", "method": "AI/transport 클라이언트의 persistence foot-print 및 클래스 트랜잭션 위험 탐지", "risk": "critical/boundary", "links": ["NFR-02", "NFR-09"]}
+  },
+  "manual": [
+    "다형성·리플렉션·동적 import·Vue 별칭·메서드 내부 제어흐름은 완전 검출하지 않는다.",
+    "서버의 인증·참여 권한, Java DB 원자성과 모델 대기 중 잠금 부재는 실제 회귀/코드 리뷰로 확인한다.",
+    "순환 그래프의 패키지 분리는 도메인 경계를 고려한다. 신규 예외는 이유와 팀 합의를 기록하며 critical은 기준선으로 허용하지 않는다.",
+    "운영 승인과 외부 전송 권리, 일반 사용자 이해도, 성능 목표, Pinia 실제 사용은 별도 요구사항 증거로 검토한다."
+  ]
+}

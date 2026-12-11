@@ -1,4 +1,5 @@
 package com.ssafy.scope;
+import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -11,4 +12,13 @@ public interface DatabaseProbeMapper {
         + "(SELECT COUNT(*) FROM workspaces) AS workspaceCount, "
         + "(SELECT COUNT(*) FROM agreement_revisions WHERE status='CONFIRMED') AS confirmedVersionCount")
     Map<String, Object> selectFixtureCounts();
+
+    @Select("SELECT VERSION()")
+    String databaseVersion();
+
+    @Select("SHOW VARIABLES LIKE 'version_with_update'")
+    List<Map<String, Object>> databaseUpdateVersion();
+
+    @Select("SELECT @@session.time_zone")
+    String sessionTimeZone();
 }

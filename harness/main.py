@@ -15,6 +15,8 @@ from context import DriveApi, offline, seed, synchronize
 from guard import safe_push
 from trace import validate
 from java_evidence import surefire_cases, summarize
+from architecture import evaluate as architecture_check
+from compliance import evaluate as compliance_check
 
 
 def configured(cfg, name):
@@ -89,7 +91,7 @@ def fixture_git_environment(env):
             if key.upper() != 'GIT_CONFIG_COUNT' and not key.upper().startswith(('GIT_CONFIG_KEY_', 'GIT_CONFIG_VALUE_'))}
 
 
-def test_runner(repo, cfg, profile, *, browser=False):
+def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
     state = state_dir(repo)
     tested_head=git(repo,'rev-parse','HEAD')
     initial_clean=not git(repo,'status','--porcelain')
@@ -129,6 +131,12 @@ def test_runner(repo, cfg, profile, *, browser=False):
                 entry.update(status='BLOCKED',reason=type(exc).__name__)
         results.append(entry)
 
+    if profile in {'architecture','full'}:
+        architecture=architecture_check(repo)
+        write_json(run_dir/'architecture.json',architecture)
+        results.append({'name':'architecture','status':'PASS' if architecture['passed'] else 'FAIL',
+                        'proof':str(run_dir/'architecture.json'),'existing':sum(r['state']=='EXISTING' for r in architecture['findings']),
+                        'new':sum(r['state']=='NEW' for r in architecture['findings'])})
     if profile in {'smoke','contract','full'}:
         static=validate(repo)
         write_json(run_dir/'trace-check.json',static)
@@ -176,11 +184,20 @@ def test_runner(repo, cfg, profile, *, browser=False):
             run('runner-java-'+suite+('-real' if actual else '-stub'),command,p,timeout=1050 if suite=='core' else 480)
     if profile in {'harness','full'}:
         run('harness',[python,'-B','-m','unittest','discover','-s','harness','-p','test_*.py','-v'],repo,custom_env=fixture_git_environment(env))
+    if profile in {'compliance','full'}:
+        same_tree = initial_clean and git(repo,'rev-parse','HEAD')==tested_head and not git(repo,'status','--porcelain')
+        compliance=compliance_check(repo,mode=mode,
+                                    run_dir=run_dir if profile=='full' and same_tree else None,
+                                    run_head=tested_head,groups=results)
+        write_json(run_dir/'compliance.json',compliance)
+        results.append({'name':'compliance','status':'PASS' if compliance['passed'] else 'FAIL',
+                        'proof':str(run_dir/'compliance.json'),'submission_ready':compliance['submission_ready'],
+                        'submission_blockers':compliance['submission_blockers']})
     end_head=git(repo,'rev-parse','HEAD')
     tree_clean=initial_clean and not git(repo,'status','--porcelain')
     if profile in {'java','full'}:
         write_json(run_dir/'acceptance-evidence.json',summarize(repo,run_dir,tested_head))
-    report={'head':tested_head,'end_head':end_head,'tree_clean':tree_clean,'profile':profile,'at_kst':now(),'results':results,
+    report={'head':tested_head,'end_head':end_head,'tree_clean':tree_clean,'profile':profile,'mode':mode,'report_dir':str(run_dir),'at_kst':now(),'results':results,
             'all_pass':tested_head==end_head and bool(results) and all(r['status']=='PASS' for r in results)}
     write_json(run_dir/'summary.json',report)
     # Keep each profile independently; do not overwrite earlier evidence.
@@ -230,7 +247,13 @@ def finish(repo,cfg,args):
             'context':context,'context_changed_during_task':context_changed,
             'tests_current_and_passing':len(test_reports)==len(args.require) and all(t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports),
             'missing_or_failed':[p for p in args.require if not any(t['profile']==p and t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports)]}
-    status['ready_for_reviewed_push']=bool(args.require) and status['tests_current_and_passing'] and not remote['worktree'] and not changes['review_required'] and not remote['requires_review'] and not context_changed
+    architecture=architecture_check(repo)
+    compliance=compliance_check(repo)
+    status['quality']={'head':head,'architecture':architecture['passed'],'development_compliance':compliance['passed'],
+                       'submission_ready':compliance['submission_ready'],
+                       'blocking_architecture':[r['id'] for r in architecture['findings'] if r['blocks']],
+                       'submission_blockers':compliance['submission_blockers']}
+    status['ready_for_reviewed_push']=architecture['passed'] and compliance['passed'] and bool(args.require) and status['tests_current_and_passing'] and not remote['worktree'] and not changes['review_required'] and not remote['requires_review'] and not context_changed
     status['changed_files']=git(repo,'diff','--name-only',session['head'],head).splitlines()
     session.update(status='FINISHED',completed=args.completed,failed=args.failed,unresolved=args.unresolved,
                    next_command=args.next_command,finish=status)
@@ -246,7 +269,7 @@ def main():
     context=sub.add_parser('sync-context');context.add_argument('--mode',choices=['offline','check','pull','push','seed'],default='offline');context.add_argument('--local',type=Path);context.add_argument('--metadata',type=Path);context.add_argument('--apply',action='store_true')
     trace=sub.add_parser('trace');trace.add_argument('--id');trace.add_argument('--output',type=Path)
     begin=sub.add_parser('start-task');begin.add_argument('--purpose',required=True);begin.add_argument('--feature',action='append',default=[]);begin.add_argument('--offline',action='store_true');begin.add_argument('--new',action='store_true')
-    tests=sub.add_parser('run-tests');tests.add_argument('--profile',choices=['smoke','java','ai','vue','contract','real','social','security','harness','full'],default='smoke');tests.add_argument('--browser',action='store_true')
+    tests=sub.add_parser('run-tests');tests.add_argument('--profile',choices=['smoke','java','ai','vue','contract','real','social','security','harness','architecture','compliance','full'],default='smoke');tests.add_argument('--browser',action='store_true');tests.add_argument('--mode',choices=['development','submission'],default='development')
     all_services=sub.add_parser('start-all',help='isolated service smoke tests; owns and stops its processes');all_services.add_argument('--browser',action='store_true')
     end=sub.add_parser('finish-task');end.add_argument('--require',action='append',default=[]);end.add_argument('--completed',action='append',default=[]);end.add_argument('--failed',action='append',default=[]);end.add_argument('--unresolved',action='append',default=[]);end.add_argument('--next-command',default='');end.add_argument('--offline',action='store_true')
     push=sub.add_parser('safe-push');push.add_argument('--expected',required=True);push.add_argument('--apply',action='store_true')
@@ -274,7 +297,7 @@ def main():
                 result={'requirement':selected[0],'errors':result['errors']}
             else: result={'summary':result['summary'],'errors':result['errors'],'findings':result['findings']}
         elif args.action=='start-task': result=start(repo,cfg,args)
-        elif args.action in {'run-tests','start-all'}: result=test_runner(repo,cfg,'real' if args.action=='start-all' else args.profile,browser=args.browser)
+        elif args.action in {'run-tests','start-all'}: result=test_runner(repo,cfg,'real' if args.action=='start-all' else args.profile,browser=args.browser,mode=getattr(args,'mode','development'))
         elif args.action=='finish-task': result=finish(repo,cfg,args)
         elif args.action=='safe-push': result=safe_push(repo,args.expected,apply=args.apply)
         elif args.action=='checkpoint':

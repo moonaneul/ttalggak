@@ -4,7 +4,7 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
-    "project/docs/service-design-v3/API/openapi.json": "3b3136908a7edbcfcc18ba087de30730996b404cda14012530f86a5e9cefb949",
+    "project/docs/service-design-v3/API/openapi.json": "e19a15358ba6f57e854fc4641a40ddba341486e4371f9f12d3917c38f973f429",
     "specs/sdd3-review-index.json": "411078fd636988094f59262997100b923a8ed3043fd4dd8a3744ac250d0a1b82"
   },
   "requirements": [
@@ -5837,8 +5837,8 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 154,
-    "static_java_routes": 129,
+    "api_operations": 155,
+    "static_java_routes": 130,
     "tables": 64,
     "with_code_candidates": 44,
     "with_test_candidates": 41

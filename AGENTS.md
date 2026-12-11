@@ -9,4 +9,7 @@
 5. 코드 수정 뒤 필요한 검증을 실행하고 실제 결과를 기록한다. python -B harness/main.py run-tests --profile smoke 또는 contract/java/social/real/vue/security/harness/full을 선택한다. finish-task로 작업 중 변경과 시험 SHA를 재대조한다.
 6. 원격 Push는 사용자 승인된 feature/subin-ai-vue만 허용. safe-push 기본은 사전 검사, --apply는 별도 명시 쓰기다. master/main/페어·팀 통합 브랜치는 읽기만 한다. finish-task로 현재 커밋의 시험과 원격 기준을 고정하고 safe-push 미리보기 및 --apply로 진행한다. 직접 git push는 Harness 내부 또는 명시적 예외에만 사용한다. 비밀·비공개 원본·실무 증빙·평가 정답·모델·로컬 설정은 저장소와 외부 모델에 업로드 금지. 코드 외부 에이전트 전송도 해당 승인 범위 안에서만 허용한다.
 
+7. 구조와 공식 의무는 `specs/ARCHITECTURE.md`, `specs/architecture-rules.json`, `specs/ssafy-compliance.json`에서 확인한다. 대상 공식 ID와 프로젝트 FR/NFR·AC를 같이 추적하고 신규 코드의 계층, 허용 의존성과 재사용할 공통 경계를 정한다. Java Controller → Service → Mapper, Vue UI → API client, AI 업무 → model_gateway 및 Java DB의 권한을 유지한다.
+8. 완료 조건에 관련 기능·기술 계약·보안·구조·공식 명세 영향과 필요한 브라우저 증거를 포함한다. `run-tests --profile architecture`, `run-tests --profile compliance`, `finish-task --require <profile>`로 현재 커밋을 검증한다. 제출 판정은 `run-tests --profile compliance --mode submission`을 사용한다. 기존 구조 예외는 승인된 이유를 기록하고 critical은 예외로 처리하지 않는다. `specs/AI_WORK_HANDOFF.md`에 Work A/B 작업 폴더·DB·포트·GPU·Drive·Push 소유 범위를 유지한다.
+
 공통 규칙 정본은 Google Drive AGENTS.md와 팀 기본 브랜치의 실제 설계다. 이 파일은 절차 진입점이고 공통 문서 복사본은 .harness/context에 유지한다. 스크립트 및 후크는 로컬 방어 수단이며 팀 원격 보호 정책을 대체하지 않는다. 독립 Codex CLI·Claude Code·BAZE·Drive OAuth는 사용자 결정으로 보류되어 있다. 기존 도구와 진입점을 보존한다.

@@ -73,6 +73,12 @@ def safe_push(repo, expected, *, apply=False):
         status = read_json(state_dir(repo) / 'finish.json')
         if status.get('head') != head or not status.get('ready_for_reviewed_push'):
             raise ValueError('finish-task did not approve this checked HEAD')
+        from architecture import evaluate as architecture_check
+        from compliance import evaluate as compliance_check
+        quality=status.get('quality',{})
+        if (quality.get('head')!=head or not quality.get('architecture') or not quality.get('development_compliance')
+                or not architecture_check(repo)['passed'] or not compliance_check(repo)['passed']):
+            raise ValueError('current architecture and development compliance must pass finish-task')
         current_state=observe(repo,config=cfg)
         if since_start(status['remote_basis'],current_state)['review_required'] or current_state['requires_review']:
             raise ValueError('remote basis changed or cannot be verified since finish-task')
