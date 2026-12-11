@@ -30,7 +30,6 @@ const callbackError = computed(() => ({
   account: '현재 이 딸깍 계정으로 로그인할 수 없어요.',
   failed: '소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.',
   expired: '가입 요청이 만료됐어요. 회원가입을 다시 시작해 주세요.',
-  not_registered: '가입된 소셜 계정이 없어요. 아래 회원가입에서 같은 제공자를 선택해 주세요.',
   already_registered: '이미 가입된 소셜 계정이에요. 해당 제공자의 로그인 버튼을 눌러 주세요.',
 } as Record<string, string>)[String(route.query.social ?? '')])
 
@@ -73,6 +72,15 @@ async function signIn() {
     <p v-else-if="notice" role="status">{{ notice }}</p>
     <p v-if="loading" role="status">로그인 상태를 확인하고 있어요.</p>
     <template v-else>
+      <section v-if="route.query.social === 'not_registered'" class="account-panel" aria-label="처음 이용하는 계정">
+        <p role="status">소셜 인증은 끝났지만 이 계정으로 딸깍에 가입한 기록이 없어요. 방금 인증한 서비스로 회원가입을 완료해 주세요.</p>
+        <template v-for="provider in socialProviders" :key="provider.id">
+          <a v-if="providers?.[provider.statusKey]" :class="['provider', provider.id]"
+            :href="'/api/v1/social/authorization/' + provider.id + '?intent=signup'">{{ provider.name }}로 회원가입</a>
+        </template>
+        <RouterLink :to="{ name: 'login' }">다른 계정으로 로그인</RouterLink>
+      </section>
+      <template v-else>
       <section class="account-panel" aria-label="로그인 방법">
         <form class="login-form" @submit.prevent="signIn">
           <label>아이디<input v-model="loginId" required autocomplete="username"></label>
@@ -97,6 +105,7 @@ async function signIn() {
           비활성화된 소셜 버튼은 현재 서버에서 사용할 수 없어요.
         </p>
       </section>
+      </template>
     </template>
   </main>
 </template>

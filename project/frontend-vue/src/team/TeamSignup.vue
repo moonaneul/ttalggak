@@ -13,6 +13,9 @@ const loading = ref(true)
 const status = ref<Awaited<ReturnType<typeof socialStatus>> | null>(null)
 const policy = ref<Awaited<ReturnType<typeof registrationPolicy>> | null>(null)
 const nickname = ref('')
+const nicknameField = ref<HTMLInputElement>()
+const nicknameError = ref('')
+watch(nickname, () => { nicknameError.value = '' })
 const termsAgreed = ref(false)
 const privacyAgreed = ref(false)
 const busy = ref(false)
@@ -46,6 +49,11 @@ watch(() => props.local, loadSignup, { immediate: true })
 async function submit() {
   const docs = policy.value
   if (!docs || busy.value) return
+  if (nickname.value.trim().length < 2 || nicknameError.value) {
+    nicknameError.value ||= '닉네임을 공백 제외 2자 이상 입력해 주세요.'
+    nicknameField.value?.focus()
+    return
+  }
   if (!termsAgreed.value || !privacyAgreed.value) return
   if (props.local && ([...password.value].length < 12 || new TextEncoder().encode(password.value).length > 72)) {
     error.value = '비밀번호는 12자 이상, UTF-8 기준 72바이트 이하로 입력해 주세요.'
@@ -64,6 +72,13 @@ async function submit() {
     await router.replace({ name: 'mypage' })
   } catch (cause) {
     const code = cause instanceof ApiError ? cause.code : ''
+    if (code === 'NICKNAME_TAKEN' || code === 'SOCIAL_SIGNUP_CONFLICT') {
+      nicknameError.value = code === 'NICKNAME_TAKEN'
+        ? '이미 사용 중인 닉네임이에요. 인증과 약관 동의는 유지돼요. 닉네임만 바꿔서 다시 가입해 주세요.'
+        : '가입이 완료되지 않았어요. 닉네임을 바꿔 다시 시도하거나 이미 가입했다면 같은 소셜 계정으로 로그인해 주세요.'
+      nicknameField.value?.focus()
+      return
+    }
     if (code === 'POLICY_VERSION_CHANGED') {
       termsAgreed.value = privacyAgreed.value = false
       policy.value = await registrationPolicy().catch(() => null)
@@ -78,7 +93,6 @@ async function submit() {
     }
     error.value = ({
       ACCOUNT_CONFLICT: '이미 사용 중인 아이디 또는 닉네임이에요.',
-      SOCIAL_SIGNUP_CONFLICT: '이미 사용 중인 닉네임이거나 가입된 계정이에요.',
       POLICY_VERSION_CHANGED: '약관이 바뀌었어요. 바뀐 내용을 확인해 주세요.',
       CSRF_INVALID: '가입 요청을 확인하지 못했어요. 화면을 새로고침하고 다시 시도해 주세요.',
       SOCIAL_CONSENT_REQUIRED: '이용약관과 개인정보처리방침에 모두 동의해 주세요.',
@@ -113,7 +127,7 @@ async function cancel() {
     <form v-else-if="policy && (local || status?.pendingProvider)" class="account-panel" @submit.prevent="submit">
       <p class="signup-note">
         {{ local ? '아이디와 비밀번호로 로그인해요.'
-          : '인증한 소셜 계정과 딸깍 계정을 연결해요.' }}
+          : '소셜 인증을 마쳤어요. 아래에서 가입을 완료하면 다음 로그인부터 닉네임을 다시 입력할 필요가 없어요.' }}
         개발자 프로필은 가입 후 따로 등록할 수 있어요.
       </p>
       <template v-if="local">
@@ -129,10 +143,11 @@ async function cancel() {
         <small id="signup-password-help">12자 이상, UTF-8 기준 72바이트 이하</small>
       </template>
       <label>딸깍 닉네임
-        <input v-model="nickname" required minlength="2" maxlength="20" autocomplete="nickname"
-          aria-describedby="signup-nickname-help">
+        <input ref="nicknameField" v-model="nickname" :aria-invalid="!!nicknameError" required minlength="2" maxlength="20" autocomplete="nickname"
+          :aria-describedby="nicknameError ? 'nickname-error' : 'signup-nickname-help'">
       </label>
-      <small id="signup-nickname-help" class="signup-note">2~20자. 공고와 프로젝트에서 표시될 수 있어요.</small>
+      <p v-if="nicknameError" id="nickname-error" class="account-error" role="alert">{{ nicknameError }}</p>
+      <small id="signup-nickname-help" class="signup-note">다른 회원과 겹치지 않는 2~20자. 공고와 프로젝트에서 표시될 수 있어요.</small>
       <details><summary>이용약관 보기</summary><p>{{ policy.terms.content }}</p></details>
       <label class="account-check"><input v-model="termsAgreed" required type="checkbox"> 이용약관에 동의합니다.</label>
       <details><summary>개인정보처리방침 보기</summary><p>{{ policy.privacy.content }}</p></details>
