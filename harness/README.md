@@ -2,6 +2,10 @@
 
 Python 3.13 표준 라이브러리 기반 진입점이다. Windows PowerShell에서 저장소 루트로 이동한 뒤 기존 venv Python을 사용한다. .\harness.ps1 check-environment처럼 wrapper를 호출해 설정된 Python으로 실행할 수도 있다. 로컬 환경 경로는 .harness/local.json 또는 DDALKKAK_<이름> 환경 변수에서 읽는다. 설정에 비밀번호나 API 키를 기록하지 않는다.
 
+## 공동 브랜치 비교
+
+`python3 -B harness/main.py check-backend-updates`는 원격을 확인한 뒤 변경 파일과 커밋을 보고한다. `peer_branch`의 기본값 `auto`는 수빈 작업 브랜치에서 하늘의 `feature/haneul-backend`를, 하늘 작업 브랜치와 develop에서는 수빈의 `feature/subin-ai-vue`를 확인한다. 기존 로컬 설정이 삭제된 브랜치를 가리킨다면 값을 `auto`로 바꾼다. 공동 브랜치와 현재 작업에 모두 반영된 공통 커밋을 기준으로 비교한다. 오프라인 결과는 원격 최신 확인이 아니다. 아래 safe-push 절차는 수빈 전용이다.
+
 ## 작업 순서
 
 - python -B harness/main.py check-environment

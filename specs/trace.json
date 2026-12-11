@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
-    "project/docs/service-design-v3/API/openapi.json": "e19a15358ba6f57e854fc4641a40ddba341486e4371f9f12d3917c38f973f429",
-    "specs/sdd3-review-index.json": "411078fd636988094f59262997100b923a8ed3043fd4dd8a3744ac250d0a1b82"
+    "project/docs/service-design-v3/API/openapi.json": "d150016b47a27f75dee577a6b29703f38eb34fe7e284349ce2eb0681c0a409be",
+    "specs/sdd3-review-index.json": "9b1fc482ffead5e654e1357f788ca40d4f9e67f13cd7f2cef3e6063870281a9b"
   },
   "requirements": [
     {
@@ -85,7 +85,7 @@
         {
           "method": "GET",
           "path": "/api/v1/social/status",
-          "openapi": false,
+          "openapi": true,
           "java_controllers": [
             "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java"
           ],
@@ -94,7 +94,7 @@
         {
           "method": "POST",
           "path": "/api/v1/social/signup",
-          "openapi": false,
+          "openapi": true,
           "java_controllers": [
             "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java"
           ],
@@ -103,9 +103,45 @@
         {
           "method": "POST",
           "path": "/api/v1/social/cancel",
-          "openapi": false,
+          "openapi": true,
           "java_controllers": [
             "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/social/links",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialLinkController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/social/links/start",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialLinkController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/social/links",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialLinkController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/social/links/pending",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialLinkController.java"
           ],
           "note": "actual runtime route candidate; old planning path remains in source"
         }
@@ -124,12 +160,14 @@
       "implementation_candidates": [
         "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/auth/MemberSession.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialLinkController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialOAuth.java",
         "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupService.java"
       ],
       "test_candidates": [
         "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialLinkTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialOAuthEntryTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupDatabaseTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupServiceTest.java",
@@ -154,6 +192,7 @@
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialLinkTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialOAuthEntryTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupDatabaseTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupServiceTest.java",
@@ -183,6 +222,7 @@
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialLinkTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialOAuthEntryTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupDatabaseTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/SocialSignupServiceTest.java",
@@ -4150,7 +4190,9 @@
           "path": "/api/v1/notifications",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/notification/NotificationController.java"
+          ]
         },
         {
           "method": "POST",
@@ -4160,7 +4202,17 @@
           "java_controllers": []
         }
       ],
-      "runtime_api_candidates": [],
+      "runtime_api_candidates": [
+        {
+          "method": "POST",
+          "path": "/api/v1/notifications/{id}/read",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/notification/NotificationController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
       "tables": {
         "notifications": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
@@ -4169,35 +4221,55 @@
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ]
       },
-      "implementation_candidates": [],
-      "test_candidates": [],
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/notification/NotificationController.java"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+      ],
       "acceptance_trace": [
         {
           "id": "FR-31-AC01",
           "expected": "한 사람의 보관·읽음이 상대 목록과 실제 할 일을 바꾸지 않아야 합니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+                "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
+                "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+              }
+            ],
+            "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+          ]
         },
         {
           "id": "FR-31-AC02",
           "expected": "다른 사람의 알림·보관을 변경할 수 없고 알림에 민감한 원문을 넣지 않습니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+                "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
+                "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+              }
+            ],
+            "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+          ]
         }
       ],
-      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
       "evidence": null
     },
     {
@@ -5837,11 +5909,11 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 155,
-    "static_java_routes": 130,
-    "tables": 64,
-    "with_code_candidates": 44,
-    "with_test_candidates": 41
+    "api_operations": 175,
+    "static_java_routes": 145,
+    "tables": 68,
+    "with_code_candidates": 45,
+    "with_test_candidates": 42
   },
   "errors": [],
   "findings": [
@@ -5944,11 +6016,6 @@
       "requirement": "FR-31",
       "type": "NO_STATIC_JAVA_ROUTE",
       "ref": "PUT /api/v1/workspaces/{workspaceId}/my-archive"
-    },
-    {
-      "requirement": "FR-31",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "GET /api/v1/notifications"
     },
     {
       "requirement": "FR-31",

@@ -1,0 +1,20 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import * as session from './session-api-client'
+export const useAuthStore = defineStore('team-auth', () => {
+  const member = ref<session.Member | null>(null)
+  const notice = ref('')
+  let boot: Promise<void> | null = null
+  session.onSessionCleared(() => { member.value = null })
+  async function bootstrap() { return boot ??= session.restoreSession().then(value => { member.value = value }).catch(error => { notice.value = error instanceof Error ? error.message : '로그인 상태를 확인하지 못했습니다.' }) }
+  async function resumeSocialLogin() {
+    session.beginSocialLogin()
+    member.value = await session.restoreSession()
+    if (!member.value) throw new Error('회원 세션을 확인하지 못했습니다.')
+    notice.value = ''
+  }
+  async function login(id: string, password: string) { member.value = await session.signIn(id, password); notice.value = '' }
+  async function logout(scope: session.LogoutScope) { await session.signOut(scope); notice.value = '로그아웃했습니다.' }
+  async function reloadMember() { member.value = await session.request<session.Member>('/members/me') }
+  return { member, notice, bootstrap, resumeSocialLogin, login, logout, reloadMember }
+})

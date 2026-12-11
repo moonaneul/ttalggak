@@ -2,10 +2,15 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
 import type { Guide, Inspection, Job, Policy } from './change-api'
+import ManualInspection from './ManualInspection.vue'
 
-const props = defineProps<{ workspaceId: string; client: boolean }>()
+const props = defineProps<{ workspaceId: string; client: boolean; archived: boolean; initialInspection: string | null }>()
+const emit = defineEmits<{ inspectionUpdated: [] }>()
 const inspections = ref<Inspection[]>([])
 const selected = ref('')
+const cursor = ref<string | null>(null)
+const manualBusy = ref(false)
+const manualRevision = ref(0)
 const current = ref<Inspection | null>(null)
 const policy = ref<Policy | null>(null)
 const job = ref<Job<Guide> | null>(null)
@@ -14,30 +19,64 @@ const consent = ref(false)
 const info = ref('')
 const pending = new AbortController()
 let key = ''
+let guideGeneration = 0
+let activeOperations = 0
 onUnmounted(() => pending.abort())
 
-async function act(action: () => Promise<void>) {
+async function act(action: () => Promise<void>, onError = '검수 정보를 불러오지 못했어요. 다시 조회해 주세요.') {
+  activeOperations++
   busy.value = true
   info.value = ''
   try { await action() }
-  catch { if (!pending.signal.aborted) info.value = '검수 기록을 확인하지 못했습니다. 다시 조회하거나 수동 검수를 진행할 수 있습니다.' }
-  finally { busy.value = false }
+  catch { if (!pending.signal.aborted) info.value = onError }
+  finally {
+    activeOperations--
+    busy.value = activeOperations > 0
+  }
 }
-async function load() {
-  inspections.value = (await listInspections(props.workspaceId)).items
-  policy.value = props.client ? await getReviewPolicy() : null
+async function load(append = false) {
+  const response = await listInspections(props.workspaceId, append ? cursor.value ?? undefined : undefined)
+  inspections.value = append ? [...inspections.value, ...response.items] : response.items
+  cursor.value = response.nextCursor
+  if (!append && props.client && !props.archived) {
+    policy.value = await getReviewPolicy().catch(() => null)
+  }
 }
-onMounted(() => act(load))
+
+onMounted(async () => {
+  await act(load)
+  if (props.initialInspection && inspections.value.some(item => item.inspectionId === props.initialInspection)) {
+    selected.value = props.initialInspection
+    await openInspection()
+  }
+})
+
+function inspectionUpdated(updated: Inspection) {
+  guideGeneration++
+  current.value = updated
+  job.value = null
+  consent.value = false
+  key = ''
+  inspections.value = inspections.value.map(item => item.inspectionId === updated.inspectionId ? updated : item)
+  if (updated.status !== 'OPEN') emit('inspectionUpdated')
+}
 
 function openInspection() {
+  manualRevision.value++
   current.value = null
   consent.value = false
   job.value = null
   key = ''
-  if (!selected.value) return
+  const generation = ++guideGeneration
+  const id = selected.value
+  if (!id) return
   return act(async () => {
-    current.value = await getInspection(selected.value)
-    if (current.value.basisCurrent) job.value = (await latestReview(selected.value)).job
+    const row = await getInspection(id)
+    current.value = row
+    if (row.basisCurrent) {
+      const latest = await latestReview(id).catch(() => null)
+      if (generation === guideGeneration) job.value = latest?.job ?? null
+    }
   })
 }
 
@@ -45,17 +84,29 @@ function guide() {
   return act(async () => {
     if (!current.value?.basisCurrent || !consent.value || !policy.value) return
     const row = current.value
+    const generation = ++guideGeneration
     if (job.value?.status === 'FAILED') key = ''
     key ||= crypto.randomUUID()
-    job.value = await startReview(row, policy.value.version, key)
-    const id = job.value.aiRunId
+    const started = await startReview(row, policy.value.version, key).catch(cause => {
+      if (generation === guideGeneration) throw cause
+      return null
+    })
+    if (!started || generation !== guideGeneration) return
+    job.value = started
+    const id = started.aiRunId
     for (let i = 0; i < 42 && !pending.signal.aborted; i++) {
-      job.value = await readReview(id, pending.signal)
+      if (generation !== guideGeneration) return
+      const result = await readReview(id, pending.signal).catch(cause => {
+        if (generation === guideGeneration) throw cause
+        return null
+      })
+      if (!result || generation !== guideGeneration) return
+      job.value = result
       if (!['PENDING', 'RUNNING'].includes(job.value.status)) return
       await new Promise(resolve => setTimeout(resolve, 800))
     }
-    if (!pending.signal.aborted) info.value = '검수 안내를 작성 중입니다. 납품본을 다시 선택해 상태를 조회할 수 있습니다.'
-  })
+    if (!pending.signal.aborted && generation === guideGeneration) info.value = '검수 안내를 작성 중입니다. 납품본을 다시 선택해 상태를 조회할 수 있습니다.'
+  }, 'AI 검수 안내를 받지 못했어요. 계약 기준으로 직접 검수할 수 있어요.')
 }
 </script>
 
@@ -63,24 +114,32 @@ function guide() {
   <section class="review fields" aria-labelledby="review-title">
     <h2 id="review-title">계약 기준 검수</h2>
     <p v-if="info" role="alert">{{ info }}</p>
-    <p v-if="!inspections.length && !busy">등록된 검수 기록이 없습니다.</p>
+    <p v-if="!inspections.length && !busy && !info">등록된 검수 기록이 없습니다.</p>
+    <button v-if="!inspections.length && info" type="button" :disabled="busy" @click="act(load)">검수 목록 다시 불러오기</button>
     <label v-if="inspections.length">검수 납품본
-      <select v-model="selected" :disabled="busy" @change="openInspection">
+      <select v-model="selected" :disabled="busy || manualBusy" @change="openInspection">
         <option value="">납품본 선택</option>
         <option v-for="row in inspections" :key="row.inspectionId" :value="row.inspectionId">
           납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차
         </option>
       </select>
     </label>
+    <button v-if="cursor" type="button" :disabled="busy || manualBusy" @click="act(() => load(true))">이전 검수 더 보기</button>
+    <button v-if="selected && !current && info" type="button" :disabled="busy" @click="openInspection">검수 다시 불러오기</button>
     <template v-if="current">
       <p>계약 리비전 {{ current.revisionId }} · 납품 {{ current.delivery.deliveryNo }}차</p>
-      <ul><li v-for="criterion in current.criteria" :key="criterion.criterionId">{{ criterion.title }} · {{ criterion.expectedResult }}</li></ul>
+      <p v-if="current.reviewDeadlineAt">시스템에 표시된 검수 기한
+        {{ new Date(current.reviewDeadlineAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)
+      </p>
+      <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
+                        @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
       <p v-if="!current.basisCurrent">이전 납품본의 검수 기록입니다.</p>
-      <template v-else-if="client && policy && current.status === 'OPEN'">
+      <template v-else-if="client && !archived && policy && current.status === 'OPEN'">
         <details><summary>AI 검수 안내 이용 정책</summary><p>{{ policy.content }}</p></details>
         <label class="consent"><input v-model="consent" type="checkbox"> AI 검수 안내 이용에 동의합니다.</label>
-        <button :disabled="busy || !consent" type="button" @click="guide">AI 검수 안내 요청</button>
+        <button :disabled="busy || manualBusy || !consent" type="button" @click="guide">AI 검수 안내 요청</button>
       </template>
+      <p v-else-if="client && !archived && !policy && current.status === 'OPEN'">AI 검수 안내를 불러오지 못했어요. 계약 기준으로 직접 검수할 수 있어요.</p>
       <div v-if="job" aria-live="polite">
         <p v-if="job.status === 'FAILED'">AI 안내를 완료하지 못했습니다. 계약 기준으로 수동 검수를 진행할 수 있습니다.</p>
         <p v-else-if="job.status === 'STALE'">검수 기준이 바뀌었습니다. 최신 납품본을 선택해 주세요.</p>

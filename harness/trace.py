@@ -42,9 +42,14 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'ChangeController':'agreement/ChangeHttpIntegrationTest.java', 'DeliveryController':'agreement/DeliveryHttpIntegrationTest.java',
     'DirectInvitationController':'agreement/DirectInvitationHttpIntegrationTest.java', 'SettlementController':'agreement/SettlementHttpIntegrationTest.java',
     'ReviewController':'review/ReviewHttpIntegrationTest.java', 'DashboardController':'agreement/DashboardHttpIntegrationTest.java',
+    'NotificationController':'matching/LifecycleHttpIntegrationTest.java',
+    'SocialLinkController':'auth/SocialLinkTest.java',
     'WorkspaceController':'auth/AuthHttpIntegrationTest.java'}
 RUNTIME_CANDIDATES = {
-    'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel')],
+    'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel'),
+              ('GET','/api/v1/social/links'),('POST','/api/v1/social/links/start'),
+              ('POST','/api/v1/social/links'),('DELETE','/api/v1/social/links/pending')],
+    'FR-31':[('POST','/api/v1/notifications/{id}/read')],
     'FR-09':[('GET','/api/v1/workspaces/{workspaceId}/revisions/latest-initial')],
     'FR-12':[('POST','/api/v1/workspaces/{workspaceId}/work-requests'),('GET','/api/v1/workspaces/{workspaceId}/work-requests'),('GET','/api/v1/work-requests/{requestId}'),('PATCH','/api/v1/work-requests/{requestId}')],
     'FR-22':[('POST','/api/v1/work-requests/{requestId}/analyses'),('GET','/api/v1/work-requests/{requestId}/analyses')],

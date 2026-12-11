@@ -1,5 +1,5 @@
 {
-  "peer_branch": "feature/haneul-java",
+  "peer_branch": "auto",
   "peer_documents": [
     "PROGRESS.md",
     "CHANGELOG.md",

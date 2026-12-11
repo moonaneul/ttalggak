@@ -1,4 +1,15 @@
-# 딸깍 개발 에이전트 진입점
+# 딸깍 공동 개발
+
+공동 통합 기준은 `develop`이다. 하늘은 `feature/haneul-backend`에서 Java를, 수빈은 `feature/subin-ai-vue`에서 Vue와 AI를 개발한다. 기존 `integration/review-20261210`은 이전 통합 기록이다. `master`는 기존 공통 문서와 최종 제출용으로 유지한다.
+
+기능 개발 전과 푸시 전에 상대 브랜치와 develop의 최신 변경을 비교한다. API, DB, 인증이 겹치면 영향과 재검증 결과를 기록한다. 수빈의 전용 Push 도구는 수빈 브랜치에만 사용한다. 하늘은 사용자 승인 범위에서 본인 브랜치로 일반 Push한다. 통합은 양쪽 작업을 확인한 뒤 진행한다. 상대 브랜치에 대신 쓰지 않는다.
+
+- 기존 버전, 상태 전이, API, DB 스키마, 테스트를 먼저 확인하고 재사용한다. 공통 API나 스키마를 변경할 때는 Java, Vue, AI 사용처와 기존 데이터의 호환성을 함께 확인한다.
+- 각 작업은 설계, 코드 구현, 팀 연동, 테스트를 구분해 [진행 현황](PROGRESS.md)에 기록한다. 확정 원문이 확인된 사항은 승인 출처를 기록한다.
+- 커밋 전 `git diff --check`와 변경 범위에 맞는 테스트를 실행한다. 비밀정보, 실제 문서·결제 증빙, DB 덤프, 로컬 도구 및 빌드 결과물은 커밋 대상에서 제외한다.
+- Push는 일반 fast-forward 경로를 사용한다. 원격 작업이 앞서면 이력을 확인하고 충돌의 영향을 검토한다. 강제 Push와 브랜치 삭제는 별도 합의가 필요하다.
+
+## 수빈 작업 환경과 공동 검증 도구
 
 이 저장소는 Java·Vue·AI 공동 개발용이다. 기본 작업 환경은 ChatGPT Work다. Work에서 Drive 공통 8개를 읽고 파일 ID·해시·최신 표식을 대조한 뒤 검증 캐시를 seed한다. 다른 환경에서는 아래 검증 캐시를 사용한다.
 
@@ -7,7 +18,7 @@
 3. python -B harness/main.py start-task --purpose "<작업>" --feature FR-22 (ID는 대상에 맞춤)로 기준 고정. specs 및 harness/main.py trace --id <ID>에서 AC와 후보 코드를 본다.
 4. 로컬 .harness/local.json은 harness/config.example.json을 참고하여 설정한다. 환경 검사 및 실제 실행은 harness/README.md에 있다. 도구와 실제 데이터 처리는 기존 승인 범위와 격리 DB를 사용한다. 서비스 AI는 Java가 허용한 근거만 읽으며, 판단과 업무 확정은 Java DB 및 당사자에게 있다.
 5. 코드 수정 뒤 필요한 검증을 실행하고 실제 결과를 기록한다. python -B harness/main.py run-tests --profile smoke 또는 contract/java/social/real/vue/security/harness/full을 선택한다. finish-task로 작업 중 변경과 시험 SHA를 재대조한다.
-6. 원격 Push는 사용자 승인된 feature/subin-ai-vue만 허용. safe-push 기본은 사전 검사, --apply는 별도 명시 쓰기다. master/main/페어·팀 통합 브랜치는 읽기만 한다. finish-task로 현재 커밋의 시험과 원격 기준을 고정하고 safe-push 미리보기 및 --apply로 진행한다. 직접 git push는 Harness 내부 또는 명시적 예외에만 사용한다. 비밀·비공개 원본·실무 증빙·평가 정답·모델·로컬 설정은 저장소와 외부 모델에 업로드 금지. 코드 외부 에이전트 전송도 해당 승인 범위 안에서만 허용한다.
+6. 수빈 작업 환경에서 원격 Push는 사용자 승인된 feature/subin-ai-vue만 허용. safe-push 기본은 사전 검사, --apply는 별도 명시 쓰기다. master/main/페어·팀 통합 브랜치는 읽기만 한다. finish-task로 현재 커밋의 시험과 원격 기준을 고정하고 safe-push 미리보기 및 --apply로 진행한다. 직접 git push는 Harness 내부 또는 명시적 예외에만 사용한다. 비밀·비공개 원본·실무 증빙·평가 정답·모델·로컬 설정은 저장소와 외부 모델에 업로드 금지. 코드 외부 에이전트 전송도 해당 승인 범위 안에서만 허용한다.
 
 7. 구조와 공식 의무는 `specs/ARCHITECTURE.md`, `specs/architecture-rules.json`, `specs/ssafy-compliance.json`에서 확인한다. 대상 공식 ID와 프로젝트 FR/NFR·AC를 같이 추적하고 신규 코드의 계층, 허용 의존성과 재사용할 공통 경계를 정한다. Java Controller → Service → Mapper, Vue UI → API client, AI 업무 → model_gateway 및 Java DB의 권한을 유지한다.
 8. 완료 조건에 관련 기능·기술 계약·보안·구조·공식 명세 영향과 필요한 브라우저 증거를 포함한다. `run-tests --profile architecture`, `run-tests --profile compliance`, `finish-task --require <profile>`로 현재 커밋을 검증한다. 제출 판정은 `run-tests --profile compliance --mode submission`을 사용한다. 기존 구조 예외는 승인된 이유를 기록하고 critical은 예외로 처리하지 않는다. `specs/AI_WORK_HANDOFF.md`에 Work A/B 작업 폴더·DB·포트·GPU·Drive·Push 소유 범위를 유지한다.

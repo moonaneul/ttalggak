@@ -215,7 +215,7 @@ main { min-height: calc(100vh - 158px); }
 @media(max-width:710px) {
   .wrap { width: calc(100% - 28px); }
   .global-nav { grid-template-columns: 1fr 1fr; height: auto; min-height: 58px; padding-top: 7px; }
-  .main-links { grid-column: 1/-1; grid-row: 2; height: 36px; justify-content: space-between; gap: 10px; }
+  .main-links { grid-column: 1/-1; grid-row: 2; min-height: 36px; height: auto; flex-wrap: wrap; gap: 0 12px; }
   .nav-cta { grid-column: 2; grid-row: 1; min-height: 35px; }
   .route { padding-top: 16px; }
   .route-heading { align-items: start; flex-wrap: wrap; margin-block: 11px 15px; }

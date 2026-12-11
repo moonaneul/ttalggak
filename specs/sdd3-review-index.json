@@ -906,16 +906,28 @@
       "scope": "실모델 안내와 무권한 상태 불변을 검사하며 전체 운영 자료/도움 UI는 미검증이다."
     },
     "FR-31-AC01": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+          "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
+          "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+        }
+      ],
+      "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
     },
     "FR-31-AC02": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+          "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
+          "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+        }
+      ],
+      "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
     },
     "FR-32-AC01": {
       "target": "NOT_IMPLEMENTED",
@@ -1491,21 +1503,14 @@
       "planned": "PUT /api/v1/workspaces/{workspaceId}/my-archive",
       "category": "B",
       "runtime": null,
-      "finding": "일반 공동 공간 개인 보관/알림 읽음 API 미확인. 의뢰 초안 보관과 별개."
-    },
-    {
-      "requirement": "FR-31",
-      "planned": "GET /api/v1/notifications",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 공동 공간 개인 보관/알림 읽음 API 미확인. 의뢰 초안 보관과 별개."
+      "finding": "공동 공간의 개인 보관 기능은 미확인 상태다."
     },
     {
       "requirement": "FR-31",
       "planned": "POST /api/v1/notifications/read",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 공동 공간 개인 보관/알림 읽음 API 미확인. 의뢰 초안 보관과 별개."
+      "category": "A",
+      "runtime": "POST /api/v1/notifications/{id}/read",
+      "finding": "로그인 회원이 소유한 알림 한 건에 한해 읽음 처리를 지원한다."
     },
     {
       "requirement": "FR-32",
@@ -1550,24 +1555,5 @@
       "finding": "정본 공개 및 이용 승인 전 실제 참조 사업 조회 API 미확인."
     }
   ],
-  "runtime_not_in_openapi": [
-    {
-      "category": "E",
-      "requirement": "FR-01",
-      "runtime": "GET /api/v1/social/status",
-      "finding": "R-10 Java 및 09 DDL 구현. 승인 OpenAPI 반영은 대기."
-    },
-    {
-      "category": "E",
-      "requirement": "FR-01",
-      "runtime": "POST /api/v1/social/signup",
-      "finding": "R-10 Java 및 09 DDL 구현. 승인 OpenAPI 반영은 대기."
-    },
-    {
-      "category": "E",
-      "requirement": "FR-01",
-      "runtime": "POST /api/v1/social/cancel",
-      "finding": "R-10 Java 및 09 DDL 구현. 승인 OpenAPI 반영은 대기."
-    }
-  ]
+  "runtime_not_in_openapi": []
 }

@@ -1,0 +1,11 @@
+.account-page { width: min(480px, calc(100% - 2rem)); margin: clamp(1.5rem, 6vw, 4rem) auto; }
+.account-page h1 { margin: 0 0 1.25rem; }
+.account-panel { display: grid; gap: 1rem; margin-bottom: 1rem; padding: clamp(1rem, 4vw, 1.5rem);
+  background: var(--paper); border: 1px solid var(--border); border-radius: 16px; }
+.account-panel label:not(.account-check) { display: grid; gap: .4rem; font-weight: 650; }
+.account-panel input:not([type=checkbox]) { min-width: 0; width: 100%; padding: .65rem; font: inherit;
+  border: 1px solid var(--border); border-radius: .5rem; }
+.account-panel summary { cursor: pointer; font-weight: 650; }
+.account-panel details p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.account-panel .account-check { display: flex; align-items: baseline; gap: .4rem; }
+.account-error { color: #9a212e; }

@@ -25,6 +25,8 @@ function restart() {
         <RouterLink v-if="inJourney" to="/browse" exact-active-class="active">공고 찾기</RouterLink>
         <RouterLink to="/developers" exact-active-class="active">개발자 찾기</RouterLink>
         <RouterLink :to="inJourney ? '/project' : '/analysis'" exact-active-class="active">프로젝트</RouterLink>
+        <a href="/team/#/login">로그인</a>
+        <a href="/team/#/mypage">마이페이지</a>
       </nav>
       <RouterLink class="button primary nav-cta" :to="inJourney && journey.posting ? journey.current : '/consult'">{{ inJourney && journey.posting ? '진행 화면' : '의뢰 시작' }} <ChevronRight :size="16" /></RouterLink>
     </div>

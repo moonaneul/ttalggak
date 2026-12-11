@@ -39,6 +39,8 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.endpoint.DefaultMapOAuth2AccessTokenResponseConverter;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
+import org.springframework.security.config.ObjectPostProcessor;
+import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.client.RestClient;
@@ -56,6 +58,7 @@ public class SocialOAuth {
     private static final String START = "/api/v1/social/authorization";
     private static final String CALLBACK = "/api/v1/social/callback";
     private static final String TEAM = "/team/";
+    static final String LINK_INTENT = SocialOAuth.class.getName() + ".LINK_INTENT";
     private static final String SIGNUP_INTENT = SocialOAuth.class.getName() + ".SIGNUP_INTENT";
     private final SocialSignupService signup;
     private final MemberSession sessions;
@@ -123,7 +126,15 @@ public class SocialOAuth {
                 .redirectionEndpoint(endpoint -> endpoint.baseUri(CALLBACK + "/*"))
                 .tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(tokenClient))
                 .authorizedClientRepository(new DiscardedTokens())
-                .securityContextRepository(new NullSecurityContextRepository())
+                // Explicit-save configuration assigns the shared session repository during build.
+                // Override it on the final OAuth filter. Only MemberSession may persist a member.
+                .withObjectPostProcessor(new ObjectPostProcessor<OAuth2LoginAuthenticationFilter>() {
+                    @Override
+                    public <O extends OAuth2LoginAuthenticationFilter> O postProcess(O filter) {
+                        filter.setSecurityContextRepository(new NullSecurityContextRepository());
+                        return filter;
+                    }
+                })
                 .userInfoEndpoint(endpoint -> endpoint.userService(userInfo))
                 .successHandler(this::success)
                 .failureHandler(this::failure));
@@ -131,16 +142,27 @@ public class SocialOAuth {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                     throws ServletException, IOException {
-                String path = request.getServletPath();
+                String path = request.getRequestURI().substring(request.getContextPath().length());
                 if (path.startsWith(START + "/") || path.startsWith(CALLBACK + "/")) {
                     Authentication current = SecurityContextHolder.getContext().getAuthentication();
-                    if (current != null && current.getPrincipal() instanceof SessionActor) {
+                    var session = request.getSession(false);
+                    boolean starting = path.startsWith(START + "/");
+                    boolean linking = starting && "link".equals(request.getParameter("intent"));
+                    if (linking) {
+                        if (session == null || !(session.getAttribute(SocialLinkController.FLOW) instanceof SocialLinkController.Intent intent)
+                                || !intent.until().isAfter(Instant.now()) || !path.equals(START + "/" + intent.provider())) {
+                            response.sendRedirect(TEAM + "#/account?link=expired");
+                            return;
+                        }
+                        request.setAttribute(LINK_INTENT, intent);
+                    } else if (current != null && current.getPrincipal() instanceof SessionActor
+                            && (starting || session == null || !(session.getAttribute(SocialLinkController.FLOW) instanceof SocialLinkController.Intent))) {
                         response.sendRedirect(TEAM);
                         return;
                     }
-                    var session = request.getSession(false);
                     if (path.startsWith(START + "/") && session != null) {
                         session.removeAttribute(SocialSignupController.PENDING_SESSION_KEY);
+                        if (!linking) session.removeAttribute(SocialLinkController.FLOW);
                     }
                 }
                 chain.doFilter(request, response);
@@ -184,6 +206,10 @@ public class SocialOAuth {
         String provider = servletPath.endsWith("/naver") ? "naver"
                 : servletPath.endsWith("/kakao") ? "kakao" : "unknown";
         log.warn("Social login stopped: provider={}, stage={}", provider, reason);
+        if (request.getAttribute(LINK_INTENT) instanceof SocialLinkController.Intent) {
+            response.sendRedirect(TEAM + "#/account?link=failed");
+            return;
+        }
         response.sendRedirect(TEAM + "?social=" + reason);
     }
 
@@ -225,6 +251,16 @@ public class SocialOAuth {
         try {
             var social = (OAuth2AuthenticationToken) authentication;
             var identity = new SocialSignupService.Identity(social.getAuthorizedClientRegistrationId(), social.getName());
+            if (request.getAttribute(LINK_INTENT) instanceof SocialLinkController.Intent intent) {
+                boolean valid = SocialLinkController.verified(request.getSession(false), intent, identity);
+                response.sendRedirect(TEAM + "#/account?link=" + (valid ? "confirm" : "expired"));
+                return;
+            }
+            var existing = request.getSession(false);
+            if (existing != null && existing.getAttribute(SocialLinkController.FLOW) != null) {
+                response.sendRedirect(TEAM + "#/account?link=expired");
+                return;
+            }
             Member member = signup.findAccount(identity);
             boolean registering = Boolean.TRUE.equals(request.getAttribute(SIGNUP_INTENT));
             if (member != null) {
@@ -233,16 +269,15 @@ public class SocialOAuth {
                     return;
                 }
                 sessions.start(member, request, response);
+                request.getSession().setAttribute(SocialLinkController.RECENT, new SocialLinkController.Recent(
+                        new SessionActor(member.id(), member.authVersion(), member.accountType()), Instant.now().plusSeconds(300)));
                 response.sendRedirect(TEAM);
                 return;
             }
-            if (!registering) {
-                response.sendRedirect(TEAM + "?social=not_registered");
-                return;
-            }
+            // Reuse the verified identity only if the visitor chooses to finish signup.
             request.getSession().setAttribute(SocialSignupController.PENDING_SESSION_KEY,
                     new SocialSignupController.Pending(identity, Instant.now().plusSeconds(600)));
-            response.sendRedirect(TEAM + "?social=signup");
+            response.sendRedirect(TEAM + (registering ? "?social=signup" : "?social=not_registered"));
         } catch (ApiException exception) {
             log.warn("Social login stopped: stage=account");
             response.sendRedirect(TEAM + "?social=account");
@@ -266,7 +301,10 @@ public class SocialOAuth {
         @Override
         public void saveAuthorizationRequest(OAuth2AuthorizationRequest authorization,
                 HttpServletRequest request, HttpServletResponse response) {
-            if (authorization != null && "signup".equals(request.getParameter("intent"))) {
+            if (authorization != null && request.getAttribute(LINK_INTENT) instanceof SocialLinkController.Intent intent) {
+                authorization = OAuth2AuthorizationRequest.from(authorization)
+                        .attributes(attributes -> attributes.put(LINK_INTENT, intent)).build();
+            } else if (authorization != null && "signup".equals(request.getParameter("intent"))) {
                 authorization = OAuth2AuthorizationRequest.from(authorization)
                         .attributes(attributes -> attributes.put(SIGNUP_INTENT, true)).build();
             }
@@ -279,6 +317,7 @@ public class SocialOAuth {
             var authorization = delegate.removeAuthorizationRequest(request, response);
             if (authorization != null) {
                 request.setAttribute(SIGNUP_INTENT, authorization.getAttribute(SIGNUP_INTENT));
+                request.setAttribute(LINK_INTENT, authorization.getAttribute(LINK_INTENT));
             }
             return authorization;
         }
