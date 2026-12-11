@@ -12,6 +12,6 @@ public final class ContractDraftDtos {
  public record Selection(@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String replyId,@NotNull @Min(0)Long expectedThreadVersion,@NotBlank @Size(max=4000)String finalText,@NotNull Scope scopeType) {}
  // Full replacement of the selected set: omitted items revert to their original proposal basis.
  public record Apply(@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String candidateRevisionId,@NotNull @Min(0)Long expectedDraftVersion,@NotNull @Min(0)Long expectedEpoch,@NotNull @Min(0)Long expectedApplicationVersion,@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String postingRevisionId,@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String applicationRevisionId,@NotNull @Size(max=50)List<@NotNull @Valid Selection> selections) {}
- public record Item(String requirementId,String postingItemId,String title,String text,String scopeType,String originalAnswerState,String threadId,String replyId,long additionalAmountWon,int additionalDays) {}
+ public record Item(String requirementId,String postingItemId,String title,String text,String scopeType,String originalAnswerState,String threadId,String replyId,long additionalAmountWon,int additionalDays,String draftItemId) {}
  public record Draft(String workspaceId,String revisionId,String status,long rowVersion,long stateEpoch,String postingRevisionId,String applicationRevisionId,long applicationVersion,boolean basisCurrent,long baseAmountWon,long totalAmountWon,int baseDurationDays,int durationDays,String snapshotHash,JsonNode terms,List<Item> items) {}
 }
