@@ -10,6 +10,7 @@ const route = useRoute()
       <a class="brand" href="/demo/#/" aria-label="딸깍 홈">딸깍</a>
       <nav aria-label="계정 메뉴">
         <RouterLink v-if="!route.meta.requiresMember" :to="{ name: 'login' }">로그인</RouterLink>
+        <RouterLink v-if="route.meta.requiresMember" :to="{ name: 'intake' }">의뢰와 초대</RouterLink>
         <RouterLink :to="{ name: 'mypage' }">마이페이지</RouterLink>
       </nav>
     </div>

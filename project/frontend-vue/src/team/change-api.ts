@@ -71,7 +71,7 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string) { super(code) }
 }
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch('/api/v1' + path, { ...init, credentials: 'same-origin', cache: 'no-store' })
   const envelope = await response.json().catch(() => null) as Envelope<T> | null
   if (!response.ok || !envelope || !('data' in envelope)) {
@@ -80,11 +80,11 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return envelope.data
 }
 
-function post<T>(path: string, body: unknown, key?: string) {
+export function post<T>(path: string, body: unknown, key?: string) {
   return write<T>('POST', path, body, key)
 }
 
-async function write<T>(method: string, path: string, body: unknown, key?: string, version?: number) {
+export async function write<T>(method: string, path: string, body: unknown, key?: string, version?: number) {
   const csrf = await api<Csrf>('/csrf')
   const headers: Record<string, string> = { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token }
   if (key) headers['Idempotency-Key'] = key
@@ -92,7 +92,7 @@ async function write<T>(method: string, path: string, body: unknown, key?: strin
   return api<T>(path, { method, body: JSON.stringify(body), headers })
 }
 
-export const currentMember = () => api<{ nickname: string }>('/members/me')
+export const currentMember = () => api<{ memberId: string; loginId: string; nickname: string }>('/members/me')
 export const login = (loginId: string, password: string) =>
   post<{ nickname: string }>('/sessions', { loginId, password })
 export async function logout() {
