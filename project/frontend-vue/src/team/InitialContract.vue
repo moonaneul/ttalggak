@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DocumentPanel from './DocumentPanel.vue'
+import InvitationRequirements from './InvitationRequirements.vue'
 import { computed, onMounted, ref } from 'vue'
 import NegotiationClose from './NegotiationClose.vue'
 import ContractPreview from './ContractPreview.vue'
@@ -253,6 +254,7 @@ function copy() {
     <section v-if="workspace && invitation" class="account-panel">
       <h2>{{ invitation.draftSnapshot.title }}</h2>
       <p>{{ invitation.draftSnapshot.brief }}</p>
+      <InvitationRequirements :items="invitation.draftSnapshot.items" open />
       <RouterLink v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
       <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
     </section>

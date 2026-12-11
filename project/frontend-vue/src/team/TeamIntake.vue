@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DocumentPanel from './DocumentPanel.vue'
+import InvitationRequirements from './InvitationRequirements.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError, currentMember } from './change-api'
@@ -221,9 +222,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
         <p>초대한 회원 #{{ row.senderId }} · 초대받은 회원 #{{ row.recipientId }}</p>
         <p>{{ states[row.status] ?? row.status }} · 응답 기한 {{ new Date(row.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
         <p>{{ row.draftSnapshot.brief }}</p>
-        <details><summary>초대에 포함된 의뢰 항목</summary><ul>
-          <li v-for="item in row.draftSnapshot.items" :key="item.itemId ?? item.title">{{ item.title }} ({{ item.state === 'EXCLUDED' ? '제외' : item.state === 'UNDECIDED' ? '미정' : '정해짐' }}) · {{ item.text }}</li>
-        </ul></details>
+        <InvitationRequirements :items="row.draftSnapshot.items" />
         <RouterLink v-if="row.workspaceId" :to="{ name: 'initial-contract', params: { id: row.invitationId } }">계약 협의 열기</RouterLink>
         <template v-else-if="row.status === 'PENDING' && row.basisCurrent">
           <div v-if="box === 'RECEIVED'" class="actions">
