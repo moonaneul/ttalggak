@@ -201,4 +201,57 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     ok(result);
     assertEquals("PAUSED",data(result).path("postingStatus").asText());
  }
+
+ @Test void confirmedVersionsKeepOriginalTermsAndBothDecisions() throws Exception {
+    var a=active();
+    var first=a.agreement();
+    var owner=a.flow().c().owner();
+    var developer=a.flow().c().developer();
+    var base=space(a.flow().offer());
+    var pending=sendChange(a,changeDraft(a,request(a),200000,3));
+    var before=data(owner.call("GET",base+"/versions",null,null,false));
+    assertEquals(1,before.path("items").size(),before.toString());
+    assertEquals(first.path("revisionId"),before.path("currentRevisionId"));
+    error(owner.call("GET",base+"/agreement?versionNo=2",null,null,false),404,"RESOURCE_NOT_FOUND");
+    approve(a,pending);
+    var latest=current(a).agreement();
+    assertEquals(2,latest.path("versionNo").asInt());
+    var page=data(owner.call("GET",base+"/versions?limit=1",null,null,false));
+    assertEquals(latest.path("revisionId"),page.path("currentRevisionId"));
+    assertEquals(1,page.path("items").size());
+    assertEquals(latest.path("snapshotHash"),page.at("/items/0/snapshotHash"));
+    assertEquals(latest.at("/contract/amountWon").asLong(),page.at("/items/0/amountWon").asLong());
+    assertEquals(latest.at("/contract/durationDays"),page.at("/items/0/durationDays"));
+    assertEquals("2",page.path("nextCursor").asText());
+    var second=data(developer.call("GET",base+"/versions?cursor=2&limit=1",null,null,false));
+    assertEquals(before.path("items"),second.path("items"));
+    assertTrue(second.path("nextCursor").isNull());
+    assertEquals(latest.path("revisionId"),second.path("currentRevisionId"));
+    for(var b:List.of(owner,developer)){
+        assertEquals(first,data(b.call("GET",base+"/agreement?versionNo=1",null,null,false)));
+        assertEquals(latest,data(b.call("GET",base+"/agreement?versionNo=2",null,null,false)));
+        assertEquals(latest,data(b.call("GET",base+"/agreement",null,null,false)));
+    }
+    assertEquals(2,first.path("decisions").size());
+    assertNotEquals(first.path("snapshotHash"),latest.path("snapshotHash"));
+ }
+
+ @Test void confirmedVersionsHideCandidatesAndForeignWorkspaces() throws Exception {
+    publicRoute=true;
+    var f=complete(flow());
+    var owner=f.c().owner();
+    var base=space(f.offer());
+    var pending=submit(f,proposal(f));
+    var page=data(owner.call("GET",base+"/versions",null,null,false));
+    assertTrue(page.path("items").isArray() && page.path("items").isEmpty());
+    assertTrue(page.path("currentRevisionId").isNull());
+    error(owner.call("GET",base+"/agreement?versionNo=1",null,null,false),404,"RESOURCE_NOT_FOUND");
+    ok(f.c().developer().call("POST",pp(pending)+"/accept",decision(pending),key(),true));
+    var stranger=member();
+    for(var path:List.of("/versions","/agreement?versionNo=1"))
+        error(stranger.call("GET",base+path,null,null,false),404,"RESOURCE_NOT_FOUND");
+    for(var path:List.of("/versions?limit=51","/versions?cursor=0","/agreement?versionNo=0"))
+        error(owner.call("GET",base+path,null,null,false),400,"VALIDATION_FAILED");
+    assertEquals(1,data(owner.call("GET",base+"/versions",null,null,false)).at("/items/0/versionNo").asInt());
+ }
 }

@@ -6,6 +6,7 @@ import {
   readAnalysis, registerRequest, startAnalysis,
 } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
+import AgreementVersions from './AgreementVersions.vue'
 import RevisionPanel from './RevisionPanel.vue'
 import ReviewPanel from './ReviewPanel.vue'
 import DeliveryPanel from './DeliveryPanel.vue'
@@ -182,7 +183,8 @@ function analyze() {
       <div v-if="agreement" class="columns">
         <section class="panel fields">
           <h2>현행 계약 v{{ agreement.versionNo }}</h2>
-          <p>계약 리비전 {{ agreement.revisionId }}</p>
+          <AgreementVersions :key="selectedId + ':' + agreement.revisionId" :workspace="selectedId"
+            :current-id="agreement.revisionId" :busy="busy" @refresh="openProject" />
           <ul><li v-for="item in agreement.contract.items" :key="item.requirementId"><strong>{{ item.name }}</strong> {{ item.description }}</li></ul>
         </section>
         <section class="panel fields">

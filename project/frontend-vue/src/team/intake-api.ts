@@ -46,6 +46,19 @@ export type Proposal = {
   decisions: { actorId: string; action: string; snapshotHash: string; createdAt: string }[]
 }
 
+export type ConfirmedVersion = Pick<Proposal, 'workspaceId' | 'revisionId' | 'snapshotHash' | 'contract' | 'decisions'> & {
+  versionNo: number; confirmedAt: string
+}
+export type VersionSummary = Pick<ConfirmedVersion, 'revisionId' | 'snapshotHash' | 'versionNo' | 'confirmedAt'> & {
+  amountWon: number; durationDays: number
+}
+type VersionPage = Page<VersionSummary> & { workspaceId: string; currentRevisionId: string | null }
+export const listVersions = (workspace: string, cursor?: string | null) =>
+  api<VersionPage>('/workspaces/' + encodeURIComponent(workspace) + '/versions?' +
+    new URLSearchParams(cursor ? { limit: '10', cursor } : { limit: '10' }))
+export const getVersion = (workspace: string, versionNo: number) =>
+  api<ConfirmedVersion>('/workspaces/' + encodeURIComponent(workspace) + '/agreement?versionNo=' + versionNo)
+
 const query = (cursor?: string) => cursor ? '?' + new URLSearchParams({ cursor }) : ''
 export const listDrafts = (cursor?: string) => api<Page<DraftSummary>>('/drafts' + query(cursor))
 export const getDraft = (id: string) => api<IntakeDraft>('/drafts/' + id)

@@ -35,4 +35,21 @@ public interface AgreementMapper {
  @Update("UPDATE workspaces SET phase='DEVELOPING',current_revision_id=#{revision},state_epoch=state_epoch+1 WHERE id=#{id} AND phase='NEGOTIATING' AND current_revision_id IS NULL AND state_epoch=#{epoch}") int developing(@Param("id")long id,@Param("revision")long revision,@Param("epoch")long epoch);
  @Select("SELECT current_revision_id FROM workspaces WHERE id=#{space}") Long confirmedRevision(long space);
  @Insert("INSERT INTO agreement_revisions(created_at,workspace_id,revision_no,status,total_amount,duration_days,start_mode,tax_type,terms_json,snapshot_hash,row_version) VALUES(UTC_TIMESTAMP(6),#{space},#{number},'DRAFT',#{amount},#{days},'AGREED_START','UNDECIDED',#{terms},#{hash},1)") void cloneDraft(@Param("space")long space,@Param("number")int number,@Param("amount")long amount,@Param("days")int days,@Param("terms")String terms,@Param("hash")String hash);
+
+ record VersionRow(long id,int versionNo,String snapshotHash,LocalDateTime confirmedAt,long amountWon,int durationDays) {}
+
+ @Select("""
+     SELECT id,version_no,snapshot_hash,confirmed_at,CAST(total_amount AS SIGNED) AS amount_won,duration_days
+     FROM agreement_revisions
+     WHERE workspace_id=#{space} AND status='CONFIRMED' AND version_no IS NOT NULL
+       AND (#{cursor} IS NULL OR version_no < #{cursor})
+     ORDER BY version_no DESC LIMIT #{limit}
+     """)
+ List<VersionRow> versions(@Param("space") long space,@Param("cursor") Long cursor,@Param("limit") int limit);
+
+ @Select("""
+     SELECT id FROM agreement_revisions
+     WHERE workspace_id=#{space} AND status='CONFIRMED' AND version_no=#{number}
+     """)
+ Long versionId(@Param("space") long space,@Param("number") int number);
 }

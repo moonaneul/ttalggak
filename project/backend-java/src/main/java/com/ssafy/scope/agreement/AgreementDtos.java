@@ -27,4 +27,7 @@ public final class AgreementDtos {
  public record View(String proposalId,String workspaceId,String revisionId,String status,String proposerId,String responderId,String snapshotHash,long candidateRowVersion,long stateEpoch,boolean basisCurrent,boolean canAccept,OffsetDateTime expiresAt,JsonNode contract,List<Receipt> decisions) {}
  public record Page(List<View> items,String nextCursor) {}
  public record Confirmed(String workspaceId,String revisionId,int versionNo,String snapshotHash,OffsetDateTime confirmedAt,JsonNode contract,List<Receipt> decisions) {}
+ public record Version(String revisionId,int versionNo,String snapshotHash,OffsetDateTime confirmedAt,
+                       long amountWon,int durationDays) {}
+ public record Versions(String workspaceId,String currentRevisionId,List<Version> items,String nextCursor) {}
 }

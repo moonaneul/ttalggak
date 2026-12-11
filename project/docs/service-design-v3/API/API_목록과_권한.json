@@ -966,12 +966,31 @@
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/versions",
-      "summary": "확정 V 이력",
+      "summary": "확정 계약 버전 목록",
       "actor": "참여자",
-      "preconditions": "version_no 있는 CONFIRMED만; 후보 revision과 분리",
-      "request": {},
+      "preconditions": "참여자에게 해당 작업 공간의 확정 계약만 최신 버전부터 반환한다. 현행 계약은 currentRevisionId로 구분한다. 확정 전에는 빈 목록과 null을 반환한다.",
+      "request": {
+        "query": [
+          "cursor",
+          "limit"
+        ]
+      },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "workspaceId": "42",
+          "currentRevisionId": "52",
+          "items": [
+            {
+              "revisionId": "52",
+              "versionNo": 2,
+              "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "confirmedAt": "2026-12-11T02:00:00Z",
+              "amountWon": 3200000,
+              "durationDays": 23
+            }
+          ],
+          "nextCursor": "2"
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -982,11 +1001,11 @@
         "FR-11"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "ConfirmedVersionPage",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_VERSIONS"
     },
     {
       "method": "POST",
@@ -2970,9 +2989,11 @@
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/agreement",
       "summary": "확정 계약본과 양측 동의 기록",
-      "preconditions": "작업 공간 당사자만. 불변 전체 계약 SHA와 동일 해시의 서로 다른 두 당사자 동의 이력 확인. 이후 개발/변경/검수의 기준. 확정 후 협의 답변으로 자동 수정하지 않음.",
+      "preconditions": "참여자에게 원문과 같은 해시에 대한 양측의 동의 기록을 반환한다. versionNo 생략 시 현행 계약을 조회한다. 지정한 버전은 읽기 전용이며 변경과 검수 기준을 바꾸지 않는다.",
       "request": {
-        "schema": null
+        "query": [
+          "versionNo"
+        ]
       },
       "response": {
         "schema": "ConfirmedAgreementView"

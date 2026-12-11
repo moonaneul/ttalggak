@@ -6100,7 +6100,7 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>확정 V 이력</h2><b>GET /api/v1/workspaces/{workspaceId}/versions</b><p>version_no 있는 CONFIRMED만; 후보 revision과 분리</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_VERSIONS</small><h2>확정 계약 버전 목록</h2><b>GET /api/v1/workspaces/{workspaceId}/versions</b><p>참여자에게 해당 작업 공간의 확정 계약만 최신 버전부터 반환한다. 현행 계약은 currentRevisionId로 구분한다. 확정 전에는 빈 목록과 null을 반환한다.</p><details><summary>입력과 응답</summary><pre>{
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;workspaceId&quot;,
@@ -6108,21 +6108,42 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      }
+    },
+    {
+      &quot;name&quot;: &quot;cursor&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;required&quot;: false,
+      &quot;description&quot;: &quot;이전 응답의 nextCursor보다 작은 버전부터 조회&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1
+      }
+    },
+    {
+      &quot;name&quot;: &quot;limit&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;required&quot;: false,
+      &quot;description&quot;: &quot;조회 건수&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1,
+        &quot;default&quot;: 20,
+        &quot;maximum&quot;: 50
       }
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;확정 계약 버전 목록&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/ConfirmedVersionPage&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,
@@ -6188,38 +6209,8 @@
         }
       }
     },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;429&quot;: {
       &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -17129,7 +17120,7 @@
       }
     }
   }
-}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>확정 계약본과 양측 동의 기록</h2><b>GET /api/v1/workspaces/{workspaceId}/agreement</b><p>작업 공간 당사자만. 불변 전체 계약 SHA와 동일 해시의 서로 다른 두 당사자 동의 이력 확인. 이후 개발/변경/검수의 기준. 확정 후 협의 답변으로 자동 수정하지 않음.</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_AGREEMENT_06</small><h2>확정 계약본과 양측 동의 기록</h2><b>GET /api/v1/workspaces/{workspaceId}/agreement</b><p>참여자에게 원문과 같은 해시에 대한 양측의 동의 기록을 반환한다. versionNo 생략 시 현행 계약을 조회한다. 지정한 버전은 읽기 전용이며 변경과 검수 기준을 바꾸지 않는다.</p><details><summary>입력과 응답</summary><pre>{
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;workspaceId&quot;,
@@ -17138,6 +17129,16 @@
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
         &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      }
+    },
+    {
+      &quot;name&quot;: &quot;versionNo&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;required&quot;: false,
+      &quot;description&quot;: &quot;해당 작업 공간에서 확정된 계약 버전 번호&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1
       }
     }
   ],

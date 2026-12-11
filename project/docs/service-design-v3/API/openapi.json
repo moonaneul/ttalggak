@@ -7935,17 +7935,17 @@
     "/api/v1/workspaces/{workspaceId}/versions": {
       "get": {
         "operationId": "get_api_v1_workspaces_workspaceId_versions",
-        "summary": "확정 V 이력",
+        "summary": "확정 계약 버전 목록",
         "tags": [
           "기존 유지"
         ],
-        "description": "version_no 있는 CONFIRMED만; 후보 revision과 분리",
+        "description": "참여자에게 해당 작업 공간의 확정 계약만 최신 버전부터 반환한다. 현행 계약은 currentRevisionId로 구분한다. 확정 전에는 빈 목록과 null을 반환한다.",
         "x-requirements": [
           "FR-11"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_AGREEMENT_VERSIONS",
         "security": [
           {
             "SessionCookie": []
@@ -7961,21 +7961,42 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "이전 응답의 nextCursor보다 작은 버전부터 조회",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "조회 건수",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 50
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "확정 계약 버전 목록",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/ConfirmedVersionPage"
                     },
                     "meta": {
                       "type": "object",
@@ -8041,38 +8062,8 @@
               }
             }
           },
-          "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "429": {
             "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "AI_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -21345,7 +21336,7 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "작업 공간 당사자만. 불변 전체 계약 SHA와 동일 해시의 서로 다른 두 당사자 동의 이력 확인. 이후 개발/변경/검수의 기준. 확정 후 협의 답변으로 자동 수정하지 않음.",
+        "description": "참여자에게 원문과 같은 해시에 대한 양측의 동의 기록을 반환한다. versionNo 생략 시 현행 계약을 조회한다. 지정한 버전은 읽기 전용이며 변경과 검수 기준을 바꾸지 않는다.",
         "x-requirements": [
           "FR-10"
         ],
@@ -21368,6 +21359,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "versionNo",
+            "in": "query",
+            "required": false,
+            "description": "해당 작업 공간에서 확정된 계약 버전 번호",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         ],
@@ -37896,6 +37897,80 @@
           "phase",
           "stateEpoch",
           "postingStatus"
+        ],
+        "additionalProperties": false
+      },
+      "ConfirmedVersionSummary": {
+        "type": "object",
+        "properties": {
+          "revisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "versionNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "snapshotHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amountWon": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "durationDays": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "revisionId",
+          "versionNo",
+          "snapshotHash",
+          "confirmedAt",
+          "amountWon",
+          "durationDays"
+        ],
+        "additionalProperties": false
+      },
+      "ConfirmedVersionPage": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "currentRevisionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedVersionSummary"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]*$"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "currentRevisionId",
+          "items",
+          "nextCursor"
         ],
         "additionalProperties": false
       }
