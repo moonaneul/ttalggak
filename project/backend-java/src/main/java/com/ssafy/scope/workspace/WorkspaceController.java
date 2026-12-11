@@ -1,16 +1,52 @@
 package com.ssafy.scope.workspace;
+
 import com.ssafy.scope.auth.AccessPolicy;
-import com.ssafy.scope.common.*;
+import com.ssafy.scope.common.ApiException;
+import com.ssafy.scope.common.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
-@RestController @Profile("db")
+import tools.jackson.databind.JsonNode;
+
+@RestController
+@Profile("db")
 public class WorkspaceController {
- public record View(String workspaceId,String phase,String mySide,String currentRevisionId,String currentDeliveryId,long stateEpoch){}
- private final AccessPolicy access;
- public WorkspaceController(AccessPolicy access){this.access=access;}
- @GetMapping("/api/v1/workspaces/{workspaceId}") public ApiResponse<View> get(@PathVariable String workspaceId,HttpServletRequest r){
-  long id;try{id=Long.parseLong(workspaceId);if(id<1)throw new NumberFormatException();}catch(NumberFormatException e){throw ApiException.hidden();}
-  var x=access.requireWorkspace(id,null);return ApiResponse.of(new View(Long.toString(x.id()),x.phase(),x.side(),x.currentRevisionId()==null?null:x.currentRevisionId().toString(),x.currentDeliveryId()==null?null:x.currentDeliveryId().toString(),x.stateEpoch()),r);
- }
+    public record View(String workspaceId, String phase, String mySide, String currentRevisionId,
+                       String currentDeliveryId, long stateEpoch) {}
+    public record ArchiveRequest(JsonNode archived) {}
+
+    private final AccessPolicy access;
+    private final DashboardService dashboard;
+
+    public WorkspaceController(AccessPolicy access, DashboardService dashboard) {
+        this.access = access;
+        this.dashboard = dashboard;
+    }
+
+    @GetMapping("/api/v1/workspaces/{workspaceId}")
+    public ApiResponse<View> get(@PathVariable String workspaceId, HttpServletRequest request) {
+        var x = access.requireWorkspace(id(workspaceId), null);
+        return ApiResponse.of(new View(Long.toString(x.id()), x.phase(), x.side(),
+                x.currentRevisionId() == null ? null : x.currentRevisionId().toString(),
+                x.currentDeliveryId() == null ? null : x.currentDeliveryId().toString(), x.stateEpoch()), request);
+    }
+
+    @PutMapping("/api/v1/workspaces/{workspaceId}/my-archive")
+    public ApiResponse<DashboardDtos.ArchiveState> archive(@PathVariable String workspaceId,
+            @RequestBody ArchiveRequest input, HttpServletRequest request) {
+        if (input.archived() == null || !input.archived().isBoolean()) {
+            throw new ApiException(400, "VALIDATION_FAILED", "보관 여부를 true 또는 false로 보내 주세요.");
+        }
+        return ApiResponse.of(dashboard.setArchive(id(workspaceId), input.archived().asBoolean()), request);
+    }
+
+    private static long id(String raw) {
+        try {
+            long id = Long.parseLong(raw);
+            if (id > 0) return id;
+        } catch (NumberFormatException ignored) {
+            // Invalid and unknown workspace identifiers share the same response.
+        }
+        throw ApiException.hidden();
+    }
 }

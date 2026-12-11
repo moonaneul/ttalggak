@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import NegotiationClose from './NegotiationClose.vue'
 import ContractPreview from './ContractPreview.vue'
 import { labels, termInputs, won, environmentNote } from './contract-format'
 import { useRoute } from 'vue-router'
@@ -241,6 +242,10 @@ function copy() {
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error" role="alert" class="account-error">{{ error }}</p>
     <button class="button" type="button" :disabled="busy" @click="run(load)">최신 계약 상태 확인</button>
+    <NegotiationClose v-if="phase === 'NEGOTIATING'" :workspace="workspace" :epoch="epoch"
+      :direct="!selected" :disabled="busy || stale" @closed="phase = $event.phase; message = ''; error = ''" />
+    <p v-if="phase === 'NEGOTIATION_CLOSED'" role="status">종료된 협의입니다. 이 계약안을 더 이상 수정하거나 수락할 수 없어요.</p>
+    <template v-else>
     <p v-if="invitation && !workspace">개발자가 초대를 수락하면 계약 협의를 열 수 있어요.</p>
     <section v-if="workspace && invitation" class="account-panel">
       <h2>{{ invitation.draftSnapshot.title }}</h2>
@@ -335,6 +340,7 @@ function copy() {
       </template>
       <button v-if="mayCopy" class="button" type="button" :disabled="busy" @click="copy">이 계약안에서 새 초안 작성</button>
     </section>
+    </template>
   </main>
 </template>
 

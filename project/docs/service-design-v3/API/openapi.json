@@ -7298,13 +7298,13 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "NEGOTIATING; 사유/상대 안내; 선정 슬롯·공고 복귀 원자 처리",
+        "description": "최초 계약 확정 전 협의 중인 양측 참여자 중 한 명이 종료할 수 있다. 상대방에게 종료를 알리고 사유는 감사 기록에만 남긴다. 공개 모집은 해당 지원만 종료하고 선정 자리를 해제한다. 기한이 지났으면 마감하고 제한 중이면 일시 중지한다. 그 외에는 모집을 재개한다. 직접 초대는 원래 초안을 다시 쓸 수 있다.",
         "x-requirements": [
           "FR-08"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_NEGOTIATION_CLOSE",
         "security": [
           {
             "SessionCookie": [],
@@ -7321,8 +7321,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
             }
           },
           {
@@ -7331,22 +7331,23 @@
             "required": true,
             "schema": {
               "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$",
               "minLength": 1,
-              "maxLength": 120
+              "maxLength": 100
             },
             "description": "same actor+operation+key/body returns stored result; changed body=409"
           }
         ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "협의 종료 결과와 복구된 공고 상태",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/NegotiationCloseResult"
                     },
                     "meta": {
                       "type": "object",
@@ -7413,17 +7414,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT / IDEMPOTENCY_EXPIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7434,16 +7425,6 @@
           },
           "429": {
             "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "AI_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -11927,13 +11908,13 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "공동 상태/상대 목록 변경 없음",
+        "description": "로그인한 참여자의 목록에서만 프로젝트를 보관하거나 복구한다. 같은 상태를 반복 요청해도 보관 시각은 유지된다. 상대 목록과 공동 진행 단계, 할 일은 바뀌지 않는다.",
         "x-requirements": [
           "FR-31"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_DASHBOARD_ARCHIVE",
         "security": [
           {
             "SessionCookie": [],
@@ -11950,21 +11931,21 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "내 프로젝트의 보관 상태",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/WorkspaceArchiveState"
                     },
                     "meta": {
                       "type": "object",
@@ -12011,7 +11992,7 @@
             }
           },
           "403": {
-            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "description": "CSRF_INVALID",
             "content": {
               "application/json": {
                 "schema": {
@@ -12030,38 +12011,8 @@
               }
             }
           },
-          "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "429": {
             "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "AI_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -30792,7 +30743,15 @@
         "type": "object",
         "properties": {
           "reason": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "\\S"
+          },
+          "expectedEpoch": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "화면에서 확인한 작업 공간 버전. 제공하면 최신 버전과 일치해야 한다."
           }
         },
         "required": [
@@ -37881,6 +37840,62 @@
           "privacyAgreed",
           "termsVersion",
           "privacyVersion"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceArchiveState": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "archived"
+        ],
+        "additionalProperties": false
+      },
+      "NegotiationCloseResult": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "NEGOTIATION_CLOSED"
+            ]
+          },
+          "stateEpoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "postingStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "OPEN",
+              "EXPIRED",
+              "PAUSED",
+              null
+            ],
+            "description": "직접 초대는 null"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "phase",
+          "stateEpoch",
+          "postingStatus"
         ],
         "additionalProperties": false
       }

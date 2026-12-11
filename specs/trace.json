@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
-    "project/docs/service-design-v3/API/openapi.json": "d150016b47a27f75dee577a6b29703f38eb34fe7e284349ce2eb0681c0a409be",
-    "specs/sdd3-review-index.json": "9b1fc482ffead5e654e1357f788ca40d4f9e67f13cd7f2cef3e6063870281a9b"
+    "project/docs/service-design-v3/API/openapi.json": "61be2b2f9a7a18e09804aaa6d9d9ac07734c0a6d4d59a4301634d6a4edcb1a6e",
+    "specs/sdd3-review-index.json": "d5745d004c679238c3b90b385b304a5aaa68de6c70fb5aaaa577fa62989e1b70"
   },
   "requirements": [
     {
@@ -1078,7 +1078,9 @@
           "path": "/api/v1/workspaces/{workspaceId}/negotiation-close",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationController.java"
+          ]
         },
         {
           "method": "GET",
@@ -1106,7 +1108,13 @@
         ]
       },
       "implementation_candidates": [
-        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java",
+        "project/frontend-vue/src/team/InitialContract.vue",
+        "project/frontend-vue/src/team/NegotiationClose.vue",
+        "project/frontend-vue/src/team/pages/HomePage.vue"
       ],
       "test_candidates": [
         "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
@@ -1124,6 +1132,16 @@
                 "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
                 "method": "rolesAndUnrelatedMembersCannotWriteOrReadFinancialData",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "closeSelectionRestoresOnlyItsSlot",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "closeRollsBackIfPostingChangedAndNeverPublishesRestrictedPosting",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -1148,6 +1166,16 @@
               {
                 "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
                 "method": "removingMembershipRemovesListAndTaskAccess",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "closeDirectNegotiationIsPrivateAndReplayable",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "closeNegotiationRejectsConfirmedContract",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
@@ -4183,7 +4211,9 @@
           "path": "/api/v1/workspaces/{workspaceId}/my-archive",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java"
+          ]
         },
         {
           "method": "GET",
@@ -4222,9 +4252,17 @@
         ]
       },
       "implementation_candidates": [
-        "project/backend-java/src/main/java/com/ssafy/scope/notification/NotificationController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/notification/NotificationController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/notification/NotificationService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java",
+        "project/frontend-vue/src/team/pages/HomePage.vue",
+        "project/frontend-vue/src/team/pages/NotificationsPage.vue"
       ],
       "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
       ],
       "acceptance_trace": [
@@ -4240,11 +4278,18 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
                 "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
                 "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "personalArchiveDoesNotCompleteOrHideSharedTasks",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
-            "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
+            "scope": "개인 보관 및 복구, 반복 요청, 상대 목록과 양측 할 일 유지, 알림 읽음을 확인한다."
           },
           "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
           ]
         },
@@ -4260,11 +4305,18 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
                 "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
                 "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "archiveRejectsOutsidersAndForgedInputs",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
-            "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
+            "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다."
           },
           "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
           ]
         }
@@ -5910,18 +5962,13 @@
     "use_cases": 35,
     "screens": 36,
     "api_operations": 175,
-    "static_java_routes": 145,
+    "static_java_routes": 147,
     "tables": 68,
     "with_code_candidates": 45,
     "with_test_candidates": 42
   },
   "errors": [],
   "findings": [
-    {
-      "requirement": "FR-08",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "POST /api/v1/workspaces/{workspaceId}/negotiation-close"
-    },
     {
       "requirement": "FR-11",
       "type": "NO_STATIC_JAVA_ROUTE",
@@ -6011,11 +6058,6 @@
       "requirement": "FR-29",
       "type": "NO_STATIC_JAVA_ROUTE",
       "ref": "POST /api/v1/workspaces/{workspaceId}/analyses"
-    },
-    {
-      "requirement": "FR-31",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "PUT /api/v1/workspaces/{workspaceId}/my-archive"
     },
     {
       "requirement": "FR-31",

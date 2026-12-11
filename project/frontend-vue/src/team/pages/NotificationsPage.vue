@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { notifications, readNotification, errorMessage, type Notice } from '../policy-api'
 const rows = ref<Notice[]>([]), cursor = ref<string | null>(null), busy = ref(false), error = ref('')
-const title = (row: Notice) => row.eventKey.startsWith('POSTING_REVISED:') ? '지원한 공고의 조건이 변경되었어요' : row.eventKey.startsWith('POSTING_CANCELED:') ? '지원한 공고의 모집이 취소되었어요' : '새로운 안내가 도착했어요'
+const title = (row: Notice) => row.eventKey.startsWith('NEGOTIATION_CLOSED:') ? '상대방이 계약 협의를 종료했어요' : row.eventKey.startsWith('POSTING_REVISED:') ? '지원한 공고의 조건이 변경되었어요' : row.eventKey.startsWith('POSTING_CANCELED:') ? '지원한 공고의 모집이 취소되었어요' : '새로운 안내가 도착했어요'
 const date = (value: string) => new Date(value).toLocaleString('ko-KR')
 async function load(more = false) { if (busy.value) return; busy.value = true; error.value = ''; try { const page = await notifications(more ? cursor.value ?? undefined : undefined); rows.value = more ? [...rows.value, ...page.items] : page.items; cursor.value = page.nextCursor } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }
 async function read(row: Notice) { if (busy.value) return; busy.value = true; error.value = ''; try { await readNotification(row.id); row.readAt = new Date().toISOString() } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }

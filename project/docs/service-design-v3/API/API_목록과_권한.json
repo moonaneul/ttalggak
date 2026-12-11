@@ -885,12 +885,18 @@
       "path": "/api/v1/workspaces/{workspaceId}/negotiation-close",
       "summary": "V1 전 협의 종료",
       "actor": "참여자",
-      "preconditions": "NEGOTIATING; 사유/상대 안내; 선정 슬롯·공고 복귀 원자 처리",
+      "preconditions": "최초 계약 확정 전 협의 중인 양측 참여자 중 한 명이 종료할 수 있다. 상대방에게 종료를 알리고 사유는 감사 기록에만 남긴다. 공개 모집은 해당 지원만 종료하고 선정 자리를 해제한다. 기한이 지났으면 마감하고 제한 중이면 일시 중지한다. 그 외에는 모집을 재개한다. 직접 초대는 원래 초안을 다시 쓸 수 있다.",
       "request": {
-        "reason": ""
+        "reason": "일정 합의 불가",
+        "expectedEpoch": 3
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "workspaceId": "42",
+          "phase": "NEGOTIATION_CLOSED",
+          "stateEpoch": 4,
+          "postingStatus": "OPEN"
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -900,12 +906,12 @@
       "requirements": [
         "FR-08"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "LegacyInput35",
+      "response_schema": "NegotiationCloseResult",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_NEGOTIATION_CLOSE"
     },
     {
       "method": "POST",
@@ -1503,12 +1509,15 @@
       "path": "/api/v1/workspaces/{workspaceId}/my-archive",
       "summary": "개인 보관/복구",
       "actor": "본인 참여자",
-      "preconditions": "공동 상태/상대 목록 변경 없음",
+      "preconditions": "로그인한 참여자의 목록에서만 프로젝트를 보관하거나 복구한다. 같은 상태를 반복 요청해도 보관 시각은 유지된다. 상대 목록과 공동 진행 단계, 할 일은 바뀌지 않는다.",
       "request": {
         "archived": true
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "workspaceId": "42",
+          "archived": true
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -1518,12 +1527,12 @@
       "requirements": [
         "FR-31"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "LegacyInput62",
+      "response_schema": "WorkspaceArchiveState",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DASHBOARD_ARCHIVE"
     },
     {
       "method": "POST",

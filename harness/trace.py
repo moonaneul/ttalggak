@@ -13,6 +13,12 @@ TEST = 'project/backend-java/src/test/java/com/ssafy/scope/'
 PY = 'project/ai-service/'
 UI = 'project/frontend-vue/'
 EXTRA = {
+    'FR-08': ([BASE+'agreement/NegotiationService.java', BASE+'agreement/NegotiationMapper.java',
+               UI+'src/team/NegotiationClose.vue', UI+'src/team/InitialContract.vue',
+               UI+'src/team/pages/HomePage.vue'], [TEST+'agreement/DashboardHttpIntegrationTest.java']),
+    'FR-31': ([BASE+'workspace/DashboardService.java', BASE+'workspace/DashboardMapper.java',
+               BASE+'notification/NotificationService.java', UI+'src/team/pages/HomePage.vue',
+               UI+'src/team/pages/NotificationsPage.vue'], [TEST+'agreement/DashboardHttpIntegrationTest.java']),
     'FR-01': ([BASE+'auth/SocialSignupController.java', BASE+'auth/SocialSignupService.java', BASE+'auth/SocialOAuth.java', BASE+'auth/MemberSession.java'], [TEST+'auth/SocialSignupDatabaseTest.java', TEST+'auth/SocialOAuthEntryTest.java', TEST+'auth/SocialSignupServiceTest.java', TEST+'auth/SocialTokenResponseTest.java']),
     'FR-22': ([PY+'app/change_v3.py', UI+'src/team/TeamChange.vue', UI+'src/team/change-api.ts'], [PY+'tests/test_change_v3.py', TEST+'agreement/ChangeHttpIntegrationTest.java', UI+'tests/change-live.mjs']),
     'FR-30': ([PY+'app/review_v3.py', UI+'src/team/ReviewPanel.vue', UI+'src/team/change-api.ts'], [PY+'tests/test_phase2.py', TEST+'agreement/DeliveryHttpIntegrationTest.java', UI+'tests/change-live.mjs']),
@@ -44,6 +50,7 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'ReviewController':'review/ReviewHttpIntegrationTest.java', 'DashboardController':'agreement/DashboardHttpIntegrationTest.java',
     'NotificationController':'matching/LifecycleHttpIntegrationTest.java',
     'SocialLinkController':'auth/SocialLinkTest.java',
+    'NegotiationController':'agreement/DashboardHttpIntegrationTest.java',
     'WorkspaceController':'auth/AuthHttpIntegrationTest.java'}
 RUNTIME_CANDIDATES = {
     'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel'),

@@ -250,7 +250,8 @@ onMounted(() => run(reload))
             <button class="button">질문 보내기</button>
           </form>
           <p v-if="offer">선정 요청 {{ labels[offer.status] ?? offer.status }} / 응답 기한 {{ time(offer.expiresAt) }}</p>
-          <RouterLink v-if="offer?.workspaceId" :to="{ name: 'selected-contract', params: { id: application.applicationId } }">계약 협의 열기</RouterLink>
+          <p v-if="offer?.workspaceId && application.status === 'CLOSED'">협의 종료</p>
+          <RouterLink v-else-if="offer?.workspaceId" :to="{ name: 'selected-contract', params: { id: application.applicationId } }">계약 협의 열기</RouterLink>
           <template v-else-if="offer?.status === 'PENDING'">
             <button v-if="owner" class="button" @click="decide(offer,'cancel')">선정 요청 취소</button>
             <template v-else>

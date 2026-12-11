@@ -216,6 +216,16 @@
           "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
           "method": "rolesAndUnrelatedMembersCannotWriteOrReadFinancialData",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeSelectionRestoresOnlyItsSlot",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeRollsBackIfPostingChangedAndNeverPublishesRestrictedPosting",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -232,6 +242,16 @@
         {
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "removingMembershipRemovesListAndTaskAccess",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeDirectNegotiationIsPrivateAndReplayable",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeNegotiationRejectsConfirmedContract",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
@@ -913,9 +933,14 @@
           "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
           "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
           "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "personalArchiveDoesNotCompleteOrHideSharedTasks",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
-      "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
+      "scope": "개인 보관 및 복구, 반복 요청, 상대 목록과 양측 할 일 유지, 알림 읽음을 확인한다."
     },
     "FR-31-AC02": {
       "target": "PARTIAL",
@@ -925,9 +950,14 @@
           "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
           "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
           "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "archiveRejectsOutsidersAndForgedInputs",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
-      "scope": "지원자 알림의 생성과 본인 읽음, 타인 읽음 거절을 검증한다. 개인 보관과 전체 인수 조건은 미검증 상태다."
+      "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다."
     },
     "FR-32-AC01": {
       "target": "NOT_IMPLEMENTED",
@@ -1366,13 +1396,6 @@
   },
   "legacy_api": [
     {
-      "requirement": "FR-08",
-      "planned": "POST /api/v1/workspaces/{workspaceId}/negotiation-close",
-      "category": "B",
-      "runtime": null,
-      "finding": "전체 협의 종료 API 미확인. 개별 초대·제안 철회와 별개."
-    },
-    {
       "requirement": "FR-11",
       "planned": "GET /api/v1/workspaces/{workspaceId}/versions",
       "category": "A",
@@ -1497,13 +1520,6 @@
       "category": "A",
       "runtime": "POST /api/v1/applications/{applicationId}/analyses",
       "finding": "지원서 단위 ReviewController와 COMPARE DTO. FastAPI 실모델 연결 전."
-    },
-    {
-      "requirement": "FR-31",
-      "planned": "PUT /api/v1/workspaces/{workspaceId}/my-archive",
-      "category": "B",
-      "runtime": null,
-      "finding": "공동 공간의 개인 보관 기능은 미확인 상태다."
     },
     {
       "requirement": "FR-31",

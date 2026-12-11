@@ -10,6 +10,33 @@ export const ownPostings = (cursor?: string) => request<Page<Summary>>('/members
 export const postingDetail = (id: string) => request<Posting>('/postings/' + encodeURIComponent(id))
 export const deletePosting = (posting: Posting, key: string) => mutate<{ outcome: 'DELETED' | 'CANCELED' }>('/postings/' + posting.postingId, 'DELETE', { expectedPostingVersion: posting.rowVersion, basePostingRevisionId: posting.postingRevisionId, confirmDeletion: true }, key)
 export const revisePosting = (posting: Posting, values: { title: string; brief: string; budgetMode: string; budgetAmountWon: number | null; deadlineMode: string; desiredCompletionDate: string | null }, key: string) => mutate<Posting>('/postings/' + posting.postingId + '/revisions', 'POST', { ...values, expectedPostingVersion: posting.rowVersion, basePostingRevisionId: posting.postingRevisionId, items: posting.items.map(({ itemId: _, ...item }) => item) }, key)
+export type NegotiationResult = {
+  workspaceId: string
+  phase: 'NEGOTIATION_CLOSED'
+  stateEpoch: number
+  postingStatus: 'OPEN' | 'EXPIRED' | 'PAUSED' | null
+}
+export const closeNegotiation = (id: string, expectedEpoch: number, reason: string, key: string) =>
+  mutate<NegotiationResult>('/workspaces/' + encodeURIComponent(id) + '/negotiation-close',
+    'POST', { reason, expectedEpoch }, key)
+export type DashboardProject = {
+  stateEpoch: number
+  entryRoute: 'POSTING' | 'DIRECT_INVITATION'
+  workspaceId: string
+  title: string
+  mySide: 'CLIENT' | 'DEVELOPER'
+  phase: string
+  archived: boolean
+  counterpartNickname: string
+  nextAction: { label: string; canAct: boolean } | null
+}
+export function myProjects(archived: boolean, cursor?: string | null) {
+  const query = new URLSearchParams({ limit: '20', archive: archived ? 'ONLY' : 'EXCLUDE' })
+  if (cursor) query.set('cursor', cursor)
+  return request<Page<DashboardProject>>('/members/me/workspaces?' + query)
+}
+export const setProjectArchive = (id: string, archived: boolean) =>
+  mutate<{ workspaceId: string; archived: boolean }>('/workspaces/' + encodeURIComponent(id) + '/my-archive', 'PUT', { archived })
 export const notifications = (cursor?: string) => request<Page<Notice>>('/notifications?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''))
 export const readNotification = (id: string) => mutate('/notifications/' + id + '/read', 'POST')
 export const withdrawalPreview = () => request<Withdrawal>('/members/me/withdrawal')

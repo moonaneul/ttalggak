@@ -8,6 +8,19 @@ import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
 public interface DashboardMapper {
     @Select("SELECT UTC_TIMESTAMP(6)") LocalDateTime now();
+    @Select("""
+        SELECT archived_at IS NOT NULL FROM workspace_members
+        WHERE workspace_id=#{workspace} AND member_id=#{actor} FOR UPDATE
+        """)
+    Boolean lockArchive(@Param("workspace") long workspace, @Param("actor") long actor);
+
+    @Update("""
+        UPDATE workspace_members SET archived_at=IF(#{archived},UTC_TIMESTAMP(6),NULL)
+        WHERE workspace_id=#{workspace} AND member_id=#{actor}
+        """)
+    int setArchive(@Param("workspace") long workspace, @Param("actor") long actor,
+                   @Param("archived") boolean archived);
+
     record Head(long id,String title,String entryRoute,String side,String phase,long epoch,boolean archived,
                 long clientId,long developerId,long counterpartId,String counterpartNickname,String counterpartStatus,
                 Long revisionId,Integer contractVersion,Long amount,Integer durationDays,String agreementHash,

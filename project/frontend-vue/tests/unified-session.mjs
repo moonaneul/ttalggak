@@ -11,7 +11,12 @@ globalThis.sessionStorage = {
 globalThis.BroadcastChannel = undefined
 const source = await readFile(new URL('../src/team/session-api-client.ts', import.meta.url), 'utf8')
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
-const client = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
+const clientUrl = 'data:text/javascript;base64,' + Buffer.from(js).toString('base64')
+const client = await import(clientUrl)
+const policySource = await readFile(new URL('../src/team/policy-api.ts', import.meta.url), 'utf8')
+const policyJs = ts.transpileModule(policySource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const policy = await import('data:text/javascript;base64,' + Buffer.from(policyJs.replace('./session-api-client', clientUrl)).toString('base64'))
+let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
 let cookie = true
@@ -26,6 +31,28 @@ globalThis.fetch = async (url, init) => {
     : Response.json({ error: { code: 'AUTHENTICATION_REQUIRED' } }, { status: 401 })
   if (path === '/token-sessions/refresh') return ok({ accessToken: 'synthetic', expiresInSeconds: 30 })
   if (path === '/sessions/current?scope=CURRENT') { cookie = false; return ok(true) }
+  if (path.startsWith('/members/me/workspaces?')) {
+    const query = new URL(url, 'http://localhost').searchParams
+    assert.equal(query.get('archive'), archived ? 'ONLY' : 'EXCLUDE')
+    assert.equal(query.get('cursor'), archived ? '32' : null)
+    return ok({ items: [{ workspaceId: '14', archived }], nextCursor: null })
+  }
+  if (path === '/workspaces/14/negotiation-close') {
+    assert.equal(init.method, 'POST')
+    assert.equal(headers.get('Idempotency-Key'), 'close-14')
+    assert.deepEqual(JSON.parse(init.body), { reason: '조건 재검토', expectedEpoch: 3 })
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    return ok({ workspaceId: '14', phase: 'NEGOTIATION_CLOSED', stateEpoch: 4, postingStatus: 'OPEN' })
+  }
+  if (path === '/workspaces/14/my-archive') {
+    assert.equal(init.method, 'PUT')
+    assert.deepEqual(JSON.parse(init.body), { archived: !archived })
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    archived = !archived
+    return ok({ workspaceId: '14', archived })
+  }
   if (path === '/social/links/start' || path === '/members/me/experiences/22') {
     if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
     else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
@@ -42,6 +69,11 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal(history.includes('/token-sessions/refresh'), mode === 'jwt')
   assert.equal(await client.mutate('/members/me/experiences/22', 'DELETE', undefined, 'request-1', 3), true)
   assert.equal(await client.mutate('/social/links/start', 'POST', { provider: 'naver' }), true)
+  assert.equal((await policy.closeNegotiation('14', 3, '조건 재검토', 'close-14')).phase, 'NEGOTIATION_CLOSED')
+  assert.equal((await policy.myProjects(false)).items[0].archived, false)
+  assert.deepEqual(await policy.setProjectArchive('14', true), { workspaceId: '14', archived: true })
+  assert.equal((await policy.myProjects(true, '32')).items[0].archived, true)
+  assert.deepEqual(await policy.setProjectArchive('14', false), { workspaceId: '14', archived: false })
   if (cookie) {
     await client.signOut('CURRENT')
     assert.equal(await client.restoreSession(), null)
@@ -53,4 +85,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore and negotiation close')
