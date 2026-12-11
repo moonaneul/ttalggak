@@ -7663,7 +7663,7 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>원문 업로드</h2><b>POST /api/v1/workspaces/{workspaceId}/documents</b><p>PDF/TXT 내용·크기 검사; 기본 소유자 비공개</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_DOCUMENT_SHARING</small><h2>프로젝트 첨부 파일 업로드</h2><b>POST /api/v1/workspaces/{workspaceId}/documents</b><p>종료 전 프로젝트의 참여자가 PDF 또는 UTF-8 TXT를 10MiB까지 올립니다. 기본 비공개입니다.</p><details><summary>입력과 응답</summary><pre>{
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;workspaceId&quot;,
@@ -7671,21 +7671,29 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
+      }
+    },
+    {
+      &quot;in&quot;: &quot;header&quot;,
+      &quot;name&quot;: &quot;Idempotency-Key&quot;,
+      &quot;required&quot;: false,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[A-Za-z0-9._:-]{1,100}$&quot;
       }
     }
   ],
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+    &quot;201&quot;: {
+      &quot;description&quot;: &quot;업로드 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/DocumentView&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,
@@ -7761,26 +7769,6 @@
         }
       }
     },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
       &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
@@ -7790,9 +7778,56 @@
           }
         }
       }
+    },
+    &quot;413&quot;: {
+      &quot;description&quot;: &quot;DOCUMENT_TOO_LARGE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;415&quot;: {
+      &quot;description&quot;: &quot;UNSUPPORTED_DOCUMENT&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    }
+  },
+  &quot;example&quot;: {
+    &quot;data&quot;: {
+      &quot;documentId&quot;: &quot;42&quot;,
+      &quot;originalName&quot;: &quot;요구사항.txt&quot;,
+      &quot;mimeType&quot;: &quot;text/plain&quot;,
+      &quot;sizeBytes&quot;: 24,
+      &quot;sha256&quot;: &quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;,
+      &quot;uploadedAt&quot;: &quot;2026-12-12T00:00:00Z&quot;,
+      &quot;owned&quot;: true,
+      &quot;shareEnabled&quot;: false,
+      &quot;ownerAiAllowed&quot;: false,
+      &quot;aiAllowed&quot;: false
+    },
+    &quot;meta&quot;: {
+      &quot;requestId&quot;: &quot;서버 추적 ID&quot;
+    }
+  },
+  &quot;requestBody&quot;: {
+    &quot;required&quot;: true,
+    &quot;content&quot;: {
+      &quot;multipart/form-data&quot;: {
+        &quot;schema&quot;: {
+          &quot;$ref&quot;: &quot;#/components/schemas/DocumentUpload&quot;
+        }
+      }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>공유 자료 목록</h2><b>GET /api/v1/workspaces/{workspaceId}/documents</b><p>공유 허용 자료와 본인 비공개 자료만</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_DOCUMENT_SHARING</small><h2>프로젝트 첨부 파일 목록</h2><b>GET /api/v1/workspaces/{workspaceId}/documents</b><p>참여자에게 명시적으로 공유된 파일과 자신의 파일을 조회합니다. 프로젝트의 원본 초안에 연결된 내 파일도 표시합니다.</p><details><summary>입력과 응답</summary><pre>{
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;workspaceId&quot;,
@@ -7800,21 +7835,38 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
+      }
+    },
+    {
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;name&quot;: &quot;cursor&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
+      }
+    },
+    {
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;name&quot;: &quot;limit&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1,
+        &quot;maximum&quot;: 50,
+        &quot;default&quot;: 20
       }
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;문서 정보&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/DocumentPage&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,
@@ -7880,36 +7932,6 @@
         }
       }
     },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
       &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
@@ -7920,8 +7942,30 @@
         }
       }
     }
+  },
+  &quot;example&quot;: {
+    &quot;data&quot;: {
+      &quot;items&quot;: [
+        {
+          &quot;documentId&quot;: &quot;42&quot;,
+          &quot;originalName&quot;: &quot;요구사항.txt&quot;,
+          &quot;mimeType&quot;: &quot;text/plain&quot;,
+          &quot;sizeBytes&quot;: 24,
+          &quot;sha256&quot;: &quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;,
+          &quot;uploadedAt&quot;: &quot;2026-12-12T00:00:00Z&quot;,
+          &quot;owned&quot;: true,
+          &quot;shareEnabled&quot;: false,
+          &quot;ownerAiAllowed&quot;: false,
+          &quot;aiAllowed&quot;: false
+        }
+      ],
+      &quot;nextCursor&quot;: null
+    },
+    &quot;meta&quot;: {
+      &quot;requestId&quot;: &quot;서버 추적 ID&quot;
+    }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>공유/AI 허용 설정</h2><b>PUT /api/v1/documents/{documentId}/grants/{workspaceId}</b><p>참여자·확정근거 보존 여부 검사</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_DOCUMENT_SHARING</small><h2>프로젝트 문서 공유 및 AI 허용 설정</h2><b>PUT /api/v1/documents/{documentId}/grants/{workspaceId}</b><p>소유자가 같은 프로젝트에 연결된 파일의 공유와 AI 사용 허용을 설정합니다. 확정 근거로 보존되는 파일은 공유 해제가 제한됩니다.</p><details><summary>입력과 응답</summary><pre>{
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;documentId&quot;,
@@ -7929,8 +7973,7 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
       }
     },
     {
@@ -7939,21 +7982,20 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
       }
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;문서 정보&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/DocumentView&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,
@@ -8029,26 +8071,6 @@
         }
       }
     },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
       &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
@@ -8059,8 +8081,35 @@
         }
       }
     }
+  },
+  &quot;example&quot;: {
+    &quot;data&quot;: {
+      &quot;documentId&quot;: &quot;42&quot;,
+      &quot;originalName&quot;: &quot;요구사항.txt&quot;,
+      &quot;mimeType&quot;: &quot;text/plain&quot;,
+      &quot;sizeBytes&quot;: 24,
+      &quot;sha256&quot;: &quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;,
+      &quot;uploadedAt&quot;: &quot;2026-12-12T00:00:00Z&quot;,
+      &quot;owned&quot;: true,
+      &quot;shareEnabled&quot;: true,
+      &quot;ownerAiAllowed&quot;: false,
+      &quot;aiAllowed&quot;: false
+    },
+    &quot;meta&quot;: {
+      &quot;requestId&quot;: &quot;서버 추적 ID&quot;
+    }
+  },
+  &quot;requestBody&quot;: {
+    &quot;required&quot;: true,
+    &quot;content&quot;: {
+      &quot;application/json&quot;: {
+        &quot;schema&quot;: {
+          &quot;$ref&quot;: &quot;#/components/schemas/DocumentGrantInput&quot;
+        }
+      }
+    }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>보호 다운로드</h2><b>GET /api/v1/documents/{documentId}/content</b><p>다운로드마다 인가; 미권한 404, signed URL 쓰면 짧은 만료·발급 전 인가</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_DOCUMENT_SHARING</small><h2>첨부 파일 다운로드</h2><b>GET /api/v1/documents/{documentId}/content</b><p>파일 소유권과 현재 공유 권한을 검증한 뒤 원본 바이트를 첨부 응답으로 전송합니다.</p><details><summary>입력과 응답</summary><pre>{
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;documentId&quot;,
@@ -8068,42 +8117,50 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
       }
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
+      &quot;description&quot;: &quot;파일 원본 첨부 다운로드&quot;,
+      &quot;headers&quot;: {
+        &quot;Content-Disposition&quot;: {
           &quot;schema&quot;: {
-            &quot;type&quot;: &quot;object&quot;,
-            &quot;properties&quot;: {
-              &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
-              },
-              &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
-              }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;description&quot;: &quot;attachment 및 원본 파일 이름&quot;
+        },
+        &quot;Cache-Control&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;description&quot;: &quot;no-store, private&quot;
+        },
+        &quot;X-Content-Type-Options&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;description&quot;: &quot;nosniff&quot;
+        },
+        &quot;Content-Security-Policy&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;description&quot;: &quot;sandbox; default-src &#x27;none&#x27;&quot;
+        }
+      },
+      &quot;content&quot;: {
+        &quot;application/pdf&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;format&quot;: &quot;binary&quot;
+          }
+        },
+        &quot;text/plain&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;string&quot;,
+            &quot;format&quot;: &quot;binary&quot;
           }
         }
       }
@@ -8148,36 +8205,6 @@
         }
       }
     },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
       &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
@@ -8188,6 +8215,13 @@
         }
       }
     }
+  },
+  &quot;example&quot;: {
+    &quot;contentTypes&quot;: [
+      &quot;application/pdf&quot;,
+      &quot;text/plain&quot;
+    ],
+    &quot;attachment&quot;: true
   }
 }</pre></details></article><article><small>IMPLEMENTED_DELIVERY_08</small><h2>개발자 납품 초안</h2><b>POST /api/v1/workspaces/{workspaceId}/deliveries</b><p>개발 진행 중·현재 확정 계약/epoch. 전체 검수 기준 자체 확인과 증빙 링크 필수. 재납품은 이전 수정 요청 전체를 연결. 자체 확인은 사장님 검수 결과를 대신하지 않음.</p><details><summary>입력·응답</summary><pre>{
   &quot;parameters&quot;: [
@@ -11306,7 +11340,7 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>개인 문서 업로드</h2><b>POST /api/v1/drafts/{draftId}/documents</b><p>비공개 PDF/TXT 및 소유자 AI 허용 분리</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_DOCUMENT_SHARING</small><h2>초안 첨부 파일 업로드</h2><b>POST /api/v1/drafts/{draftId}/documents</b><p>편집 가능한 초안의 소유자가 PDF 또는 UTF-8 TXT를 10MiB까지 올립니다. 기본 비공개입니다.</p><details><summary>입력과 응답</summary><pre>{
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;draftId&quot;,
@@ -11314,21 +11348,29 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
+      }
+    },
+    {
+      &quot;in&quot;: &quot;header&quot;,
+      &quot;name&quot;: &quot;Idempotency-Key&quot;,
+      &quot;required&quot;: false,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[A-Za-z0-9._:-]{1,100}$&quot;
       }
     }
   ],
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+    &quot;201&quot;: {
+      &quot;description&quot;: &quot;업로드 완료&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/DocumentView&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,
@@ -11404,8 +11446,8 @@
         }
       }
     },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
+    &quot;503&quot;: {
+      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -11414,8 +11456,151 @@
         }
       }
     },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
+    &quot;413&quot;: {
+      &quot;description&quot;: &quot;DOCUMENT_TOO_LARGE&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;415&quot;: {
+      &quot;description&quot;: &quot;UNSUPPORTED_DOCUMENT&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    }
+  },
+  &quot;example&quot;: {
+    &quot;data&quot;: {
+      &quot;documentId&quot;: &quot;42&quot;,
+      &quot;originalName&quot;: &quot;요구사항.txt&quot;,
+      &quot;mimeType&quot;: &quot;text/plain&quot;,
+      &quot;sizeBytes&quot;: 24,
+      &quot;sha256&quot;: &quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;,
+      &quot;uploadedAt&quot;: &quot;2026-12-12T00:00:00Z&quot;,
+      &quot;owned&quot;: true,
+      &quot;shareEnabled&quot;: false,
+      &quot;ownerAiAllowed&quot;: false,
+      &quot;aiAllowed&quot;: false
+    },
+    &quot;meta&quot;: {
+      &quot;requestId&quot;: &quot;서버 추적 ID&quot;
+    }
+  },
+  &quot;requestBody&quot;: {
+    &quot;required&quot;: true,
+    &quot;content&quot;: {
+      &quot;multipart/form-data&quot;: {
+        &quot;schema&quot;: {
+          &quot;$ref&quot;: &quot;#/components/schemas/DocumentUpload&quot;
+        }
+      }
+    }
+  }
+}</pre></details></article><article><small>IMPLEMENTED_DOCUMENT_SHARING</small><h2>초안 첨부 파일 목록</h2><b>GET /api/v1/drafts/{draftId}/documents</b><p>초안 소유자에게만 원본 정보를 최신 업로드 순으로 반환합니다.</p><details><summary>입력과 응답</summary><pre>{
+  &quot;parameters&quot;: [
+    {
+      &quot;name&quot;: &quot;draftId&quot;,
+      &quot;in&quot;: &quot;path&quot;,
+      &quot;required&quot;: true,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
+      }
+    },
+    {
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;name&quot;: &quot;cursor&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
+      }
+    },
+    {
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;name&quot;: &quot;limit&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1,
+        &quot;maximum&quot;: 50,
+        &quot;default&quot;: 20
+      }
+    }
+  ],
+  &quot;responses&quot;: {
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;문서 정보&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/DocumentPage&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;,
+                    &quot;minLength&quot;: 1,
+                    &quot;maxLength&quot;: 120
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    },
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -11433,6 +11618,28 @@
           }
         }
       }
+    }
+  },
+  &quot;example&quot;: {
+    &quot;data&quot;: {
+      &quot;items&quot;: [
+        {
+          &quot;documentId&quot;: &quot;42&quot;,
+          &quot;originalName&quot;: &quot;요구사항.txt&quot;,
+          &quot;mimeType&quot;: &quot;text/plain&quot;,
+          &quot;sizeBytes&quot;: 24,
+          &quot;sha256&quot;: &quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&quot;,
+          &quot;uploadedAt&quot;: &quot;2026-12-12T00:00:00Z&quot;,
+          &quot;owned&quot;: true,
+          &quot;shareEnabled&quot;: false,
+          &quot;ownerAiAllowed&quot;: false,
+          &quot;aiAllowed&quot;: false
+        }
+      ],
+      &quot;nextCursor&quot;: null
+    },
+    &quot;meta&quot;: {
+      &quot;requestId&quot;: &quot;서버 추적 ID&quot;
     }
   }
 }</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>원문 구조화 분석</h2><b>POST /api/v1/documents/{documentId}/extractions</b><p>원본 scope·공유·AI 전송 허용. 개인 문서 결과는 소유자만</p><details><summary>입력·응답</summary><pre>{

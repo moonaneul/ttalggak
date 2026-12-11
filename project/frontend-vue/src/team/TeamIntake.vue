@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DocumentPanel from './DocumentPanel.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError, currentMember } from './change-api'
@@ -184,6 +185,8 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <button class="button primary" type="submit">의뢰 초안 저장</button>
         </fieldset>
       </form>
+      <DocumentPanel v-if="editing && draft" :key="draft.draftId" scope="draft" :target-id="draft.draftId"
+        :upload-disabled="!draft.editable" />
       <ConsultPanel v-if="editing && draft?.editable && !dirty && !stale" :key="draft.draftId + ':' + draft.rowVersion"
         :draft="draft" @working="consulting = $event" @updated="editDraft" />
       <p v-if="dirty && draft?.consultationAnswers?.length">의뢰 내용을 직접 수정해 저장하면 기존 상담 답변이 초기화돼요.</p>

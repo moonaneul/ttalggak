@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
-    "project/docs/service-design-v3/API/openapi.json": "277115b70ec890c1ef25db5fcf0938919e4b6b6c719805c0c9cb10726881fa17",
-    "specs/sdd3-review-index.json": "d9d63310d00b7051858509629c63f0e1a1830d982c8382e9c5bdc2d64dfa00b9"
+    "project/docs/service-design-v3/API/openapi.json": "ee63d620f8ee525b752ea47f7fe1c00d6f59b81cf2bb28764f7e52d5922e1888",
+    "specs/sdd3-review-index.json": "9bc501bfced74006c01c8bd0ebdbf228c99ec91fcae37b30cfaadf25e595f3ae"
   },
   "requirements": [
     {
@@ -2172,38 +2172,58 @@
           "path": "/api/v1/workspaces/{workspaceId}/documents",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentController.java"
+          ]
         },
         {
           "method": "PUT",
           "path": "/api/v1/documents/{documentId}/grants/{workspaceId}",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentController.java"
+          ]
         },
         {
           "method": "GET",
           "path": "/api/v1/documents/{documentId}/content",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentController.java"
+          ]
         },
         {
           "method": "GET",
           "path": "/api/v1/workspaces/{workspaceId}/documents",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentController.java"
+          ]
         },
         {
           "method": "POST",
           "path": "/api/v1/drafts/{draftId}/documents",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentController.java"
+          ]
         }
       ],
-      "runtime_api_candidates": [],
+      "runtime_api_candidates": [
+        {
+          "method": "GET",
+          "path": "/api/v1/drafts/{draftId}/documents",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentController.java"
+          ],
+          "note": "actual runtime route candidate; old planning path remains in source"
+        }
+      ],
       "tables": {
         "document_grants": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
@@ -2215,35 +2235,74 @@
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ]
       },
-      "implementation_candidates": [],
-      "test_candidates": [],
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentFormat.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/document/DocumentStorage.java",
+        "project/frontend-vue/src/team/DocumentPanel.vue",
+        "project/frontend-vue/src/team/document-api.ts"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java",
+        "project/frontend-vue/tests/unified-session.mjs"
+      ],
       "acceptance_trace": [
         {
           "id": "FR-15-AC01",
           "expected": "공유 전에는 소유자만, 공유 후에는 허용된 참여자만 접근하고 원본 정보가 보존되어야 합니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+                "method": "workspaceShareControlsVisibilityAndDownloads",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+                "method": "draftDocumentCanOnlyBeSharedInItsOriginWorkspace",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+              }
+            ],
+            "scope": "격리 MySQL HTTP의 소유권과 원본 초안 공유, AI 허용 분리, 권한 재검증."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
+          ]
         },
         {
           "id": "FR-15-AC02",
           "expected": "파일 형식·내용·크기를 검사하고 미권한 다운로드는 차단합니다. 저장 위치를 공개하지 않고 외부 링크를 서버가 임의로 가져오지 않습니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+                "method": "workspaceShareControlsVisibilityAndDownloads",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+                "method": "rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+              }
+            ],
+            "scope": "PDF 헤더와 교차 참조, UTF-8 TXT, 크기, 파일명, 비공개 원본의 다운로드 단언."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
+          ]
         }
       ],
-      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
       "evidence": null
     },
     {
@@ -4981,10 +5040,21 @@
           "expected": "금지 형식·초과 크기·경로 조작을 막고 허용 파일의 원본 지문이 유지되어야 합니다.",
           "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_RUN",
+            "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
-            "tests": [],
-            "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+            "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+                "method": "workspaceShareControlsVisibilityAndDownloads",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+                "method": "rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+              }
+            ],
+            "scope": "합성 업로드의 크기·형식·경로 차단 및 SHA-256과 내려받은 바이트 단언."
           },
           "test_candidates": []
         },
@@ -5005,6 +5075,11 @@
                 "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
                 "method": "safeLinksAndCompleteDeveloperChecksAreRequired",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+                "method": "workspaceShareControlsVisibilityAndDownloads",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
               }
             ],
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -6036,11 +6111,11 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 175,
-    "static_java_routes": 154,
+    "api_operations": 176,
+    "static_java_routes": 160,
     "tables": 68,
-    "with_code_candidates": 45,
-    "with_test_candidates": 42
+    "with_code_candidates": 46,
+    "with_test_candidates": 43
   },
   "errors": [],
   "findings": [
@@ -6068,31 +6143,6 @@
       "requirement": "FR-14",
       "type": "NO_STATIC_JAVA_ROUTE",
       "ref": "POST /api/v1/requests/{requestId}/events"
-    },
-    {
-      "requirement": "FR-15",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "POST /api/v1/workspaces/{workspaceId}/documents"
-    },
-    {
-      "requirement": "FR-15",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "PUT /api/v1/documents/{documentId}/grants/{workspaceId}"
-    },
-    {
-      "requirement": "FR-15",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "GET /api/v1/documents/{documentId}/content"
-    },
-    {
-      "requirement": "FR-15",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "GET /api/v1/workspaces/{workspaceId}/documents"
-    },
-    {
-      "requirement": "FR-15",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "POST /api/v1/drafts/{draftId}/documents"
     },
     {
       "requirement": "FR-22",

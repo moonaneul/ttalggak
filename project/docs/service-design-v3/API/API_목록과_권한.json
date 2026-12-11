@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 153,
+  "total": 154,
   "endpoints": [
     {
       "method": "POST",
@@ -1279,15 +1279,28 @@
     {
       "method": "POST",
       "path": "/api/v1/workspaces/{workspaceId}/documents",
-      "summary": "원문 업로드",
+      "summary": "프로젝트 첨부 파일 업로드",
       "actor": "참여자",
-      "preconditions": "PDF/TXT 내용·크기 검사; 기본 소유자 비공개",
+      "preconditions": "종료 전 프로젝트의 참여자가 PDF 또는 UTF-8 TXT를 10MiB까지 올립니다. 기본 비공개입니다.",
       "request": {
-        "multipart": "file",
-        "ownerAiAllowed": false
+        "multipart": {
+          "file": "PDF 또는 UTF-8 TXT",
+          "ownerAiAllowed": false
+        }
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "documentId": "42",
+          "originalName": "요구사항.txt",
+          "mimeType": "text/plain",
+          "sizeBytes": 24,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "uploadedAt": "2026-12-12T00:00:00Z",
+          "owned": true,
+          "shareEnabled": false,
+          "ownerAiAllowed": false,
+          "aiAllowed": false
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -1297,25 +1310,36 @@
       "requirements": [
         "FR-15"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "DocumentUpload",
+      "response_schema": "DocumentView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "PUT",
       "path": "/api/v1/documents/{documentId}/grants/{workspaceId}",
-      "summary": "공유/AI 허용 설정",
+      "summary": "프로젝트 문서 공유 및 AI 허용 설정",
       "actor": "문서 소유자",
-      "preconditions": "참여자·확정근거 보존 여부 검사",
+      "preconditions": "소유자가 같은 프로젝트에 연결된 파일의 공유와 AI 사용 허용을 설정합니다. 확정 근거로 보존되는 파일은 공유 해제가 제한됩니다.",
       "request": {
         "shareEnabled": true,
         "aiAllowed": false
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "documentId": "42",
+          "originalName": "요구사항.txt",
+          "mimeType": "text/plain",
+          "sizeBytes": 24,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "uploadedAt": "2026-12-12T00:00:00Z",
+          "owned": true,
+          "shareEnabled": true,
+          "ownerAiAllowed": false,
+          "aiAllowed": false
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -1325,25 +1349,26 @@
       "requirements": [
         "FR-15"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "DocumentGrantInput",
+      "response_schema": "DocumentView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "GET",
       "path": "/api/v1/documents/{documentId}/content",
-      "summary": "보호 다운로드",
+      "summary": "첨부 파일 다운로드",
       "actor": "소유자/명시 공유 참여자",
-      "preconditions": "다운로드마다 인가; 미권한 404, signed URL 쓰면 짧은 만료·발급 전 인가",
+      "preconditions": "파일 소유권과 현재 공유 권한을 검증한 뒤 원본 바이트를 첨부 응답으로 전송합니다.",
       "request": {},
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "contentTypes": [
+          "application/pdf",
+          "text/plain"
+        ],
+        "attachment": true
       },
       "transaction": false,
       "idempotency_required": false,
@@ -1351,11 +1376,11 @@
         "FR-15"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "BinaryDocument",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "POST",
@@ -2084,12 +2109,33 @@
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/documents",
-      "summary": "공유 자료 목록",
+      "summary": "프로젝트 첨부 파일 목록",
       "actor": "공동 참여자",
-      "preconditions": "공유 허용 자료와 본인 비공개 자료만",
-      "request": {},
+      "preconditions": "참여자에게 명시적으로 공유된 파일과 자신의 파일을 조회합니다. 프로젝트의 원본 초안에 연결된 내 파일도 표시합니다.",
+      "request": {
+        "query": [
+          "cursor",
+          "limit"
+        ]
+      },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "items": [
+            {
+              "documentId": "42",
+              "originalName": "요구사항.txt",
+              "mimeType": "text/plain",
+              "sizeBytes": 24,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "uploadedAt": "2026-12-12T00:00:00Z",
+              "owned": true,
+              "shareEnabled": false,
+              "ownerAiAllowed": false,
+              "aiAllowed": false
+            }
+          ],
+          "nextCursor": null
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -2100,24 +2146,37 @@
         "FR-15"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "DocumentPage",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "POST",
       "path": "/api/v1/drafts/{draftId}/documents",
-      "summary": "개인 문서 업로드",
+      "summary": "초안 첨부 파일 업로드",
       "actor": "초안 작성자",
-      "preconditions": "비공개 PDF/TXT 및 소유자 AI 허용 분리",
+      "preconditions": "편집 가능한 초안의 소유자가 PDF 또는 UTF-8 TXT를 10MiB까지 올립니다. 기본 비공개입니다.",
       "request": {
-        "multipart": "file",
-        "ownerAiAllowed": false
+        "multipart": {
+          "file": "PDF 또는 UTF-8 TXT",
+          "ownerAiAllowed": false
+        }
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "documentId": "42",
+          "originalName": "요구사항.txt",
+          "mimeType": "text/plain",
+          "sizeBytes": 24,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "uploadedAt": "2026-12-12T00:00:00Z",
+          "owned": true,
+          "shareEnabled": false,
+          "ownerAiAllowed": false,
+          "aiAllowed": false
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -2127,12 +2186,58 @@
       "requirements": [
         "FR-15"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "DocumentUpload",
+      "response_schema": "DocumentView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/drafts/{draftId}/documents",
+      "summary": "초안 첨부 파일 목록",
+      "actor": "초안 작성자",
+      "preconditions": "초안 소유자에게만 원본 정보를 최신 업로드 순으로 반환합니다.",
+      "request": {
+        "query": [
+          "cursor",
+          "limit"
+        ]
+      },
+      "response": {
+        "data": {
+          "items": [
+            {
+              "documentId": "42",
+              "originalName": "요구사항.txt",
+              "mimeType": "text/plain",
+              "sizeBytes": 24,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "uploadedAt": "2026-12-12T00:00:00Z",
+              "owned": true,
+              "shareEnabled": false,
+              "ownerAiAllowed": false,
+              "aiAllowed": false
+            }
+          ],
+          "nextCursor": null
+        },
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-15"
+      ],
+      "body_schema": null,
+      "response_schema": "DocumentPage",
+      "source": "v3 문서 목록",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "POST",

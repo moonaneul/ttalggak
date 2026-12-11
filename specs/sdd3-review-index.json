@@ -472,16 +472,38 @@
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-15-AC01": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "draftDocumentCanOnlyBeSharedInItsOriginWorkspace",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "격리 MySQL HTTP의 소유권과 원본 초안 공유, AI 허용 분리, 권한 재검증."
     },
     "FR-15-AC02": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "PDF 헤더와 교차 참조, UTF-8 TXT, 크기, 파일명, 비공개 원본의 다운로드 단언."
     },
     "FR-16-AC01": {
       "target": "PARTIAL",
@@ -1173,10 +1195,21 @@
       "scope": "실모델 장애도 별도 실행하되 문자 위치 등 복합 조건 전체를 확정하지 않는다."
     },
     "NFR-06-AC01": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "합성 업로드의 크기·형식·경로 차단 및 SHA-256과 내려받은 바이트 단언."
     },
     "NFR-06-AC02": {
       "target": "PARTIAL",
@@ -1191,6 +1224,11 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "safeLinksAndCompleteDeveloperChecksAreRequired",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -1470,41 +1508,6 @@
       "category": "B",
       "runtime": null,
       "finding": "일반 요청 events API 미확인. 납품/재검수 보완은 별도 업무 경로."
-    },
-    {
-      "requirement": "FR-15",
-      "planned": "POST /api/v1/workspaces/{workspaceId}/documents",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 자료 저장·부여·다운로드 서버 경로 미확인. 검수 증빙 링크와 별개."
-    },
-    {
-      "requirement": "FR-15",
-      "planned": "PUT /api/v1/documents/{documentId}/grants/{workspaceId}",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 자료 저장·부여·다운로드 서버 경로 미확인. 검수 증빙 링크와 별개."
-    },
-    {
-      "requirement": "FR-15",
-      "planned": "GET /api/v1/documents/{documentId}/content",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 자료 저장·부여·다운로드 서버 경로 미확인. 검수 증빙 링크와 별개."
-    },
-    {
-      "requirement": "FR-15",
-      "planned": "GET /api/v1/workspaces/{workspaceId}/documents",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 자료 저장·부여·다운로드 서버 경로 미확인. 검수 증빙 링크와 별개."
-    },
-    {
-      "requirement": "FR-15",
-      "planned": "POST /api/v1/drafts/{draftId}/documents",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 자료 저장·부여·다운로드 서버 경로 미확인. 검수 증빙 링크와 별개."
     },
     {
       "requirement": "FR-22",

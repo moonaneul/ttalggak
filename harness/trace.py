@@ -13,6 +13,10 @@ TEST = 'project/backend-java/src/test/java/com/ssafy/scope/'
 PY = 'project/ai-service/'
 UI = 'project/frontend-vue/'
 EXTRA = {
+    'FR-15': ([BASE+'document/DocumentService.java', BASE+'document/DocumentMapper.java',
+               BASE+'document/DocumentStorage.java', BASE+'document/DocumentFormat.java',
+               UI+'src/team/DocumentPanel.vue', UI+'src/team/document-api.ts'],
+              [TEST+'agreement/DocumentHttpIntegrationTest.java', UI+'tests/unified-session.mjs']),
     'FR-34': ([BASE+'agreement/InspectionService.java', UI+'src/team/ManualInspection.vue',
                UI+'src/team/InspectionHelpPanel.vue', UI+'src/team/change-api.ts'],
               [TEST+'agreement/DashboardHttpIntegrationTest.java', UI+'tests/unified-session.mjs']),
@@ -54,6 +58,7 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'ConsultationController':'consultation/ConsultationHttpIntegrationTest.java', 'PostingController':'posting/PostingHttpIntegrationTest.java',
     'MatchingController':'matching/MatchingHttpIntegrationTest.java', 'LifecycleController':'matching/LifecycleHttpIntegrationTest.java',
     'AgreementController':'agreement/AgreementHttpIntegrationTest.java', 'ContractDraftController':'agreement/ContractDraftHttpIntegrationTest.java',
+    'DocumentController':'agreement/DocumentHttpIntegrationTest.java',
     'ChangeController':'agreement/ChangeHttpIntegrationTest.java', 'DeliveryController':'agreement/DeliveryHttpIntegrationTest.java',
     'DirectInvitationController':'agreement/DirectInvitationHttpIntegrationTest.java', 'SettlementController':'agreement/SettlementHttpIntegrationTest.java',
     'ReviewController':'review/ReviewHttpIntegrationTest.java', 'DashboardController':'agreement/DashboardHttpIntegrationTest.java',
@@ -62,6 +67,7 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'NegotiationController':'agreement/DashboardHttpIntegrationTest.java',
     'WorkspaceController':'auth/AuthHttpIntegrationTest.java'}
 RUNTIME_CANDIDATES = {
+    'FR-15':[('GET','/api/v1/drafts/{draftId}/documents')],
     'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel'),
               ('GET','/api/v1/social/links'),('POST','/api/v1/social/links/start'),
               ('POST','/api/v1/social/links'),('DELETE','/api/v1/social/links/pending')],

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DocumentPanel from './DocumentPanel.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -222,6 +223,8 @@ function analyze() {
           </div>
         </section>
       </div>
+      <DocumentPanel v-if="agreement && selected" :key="selectedId" scope="workspace" :target-id="selectedId"
+        :upload-disabled="['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(selected.phase)" />
       <RevisionPanel v-if="agreement && selected" :key="selectedId + ':' + agreement.revisionId + ':' + request?.workRequestId"
         :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived"
         @refresh="openProject" @analyze="showAnalysis" />

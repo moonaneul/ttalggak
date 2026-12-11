@@ -25,6 +25,9 @@ for (const [entryRoute, mySide, to] of [
 const changeSource = await readFile(new URL('../src/team/change-api.ts', import.meta.url), 'utf8')
 const changeJs = ts.transpileModule(changeSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const change = await import('data:text/javascript;base64,' + Buffer.from(changeJs.replaceAll('./session-api-client', clientUrl)).toString('base64'))
+const documentSource = await readFile(new URL('../src/team/document-api.ts', import.meta.url), 'utf8')
+const documentJs = ts.transpileModule(documentSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const attachments = await import('data:text/javascript;base64,' + Buffer.from(documentJs.replace('./session-api-client', clientUrl)).toString('base64'))
 let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
@@ -111,6 +114,29 @@ globalThis.fetch = async (url, init) => {
     archived = !archived
     return ok({ workspaceId: '14', archived })
   }
+  if (path === '/drafts/9/documents' && init.method === 'POST') {
+    assert.equal(headers.get('Content-Type'), null)
+    assert.equal(headers.get('Idempotency-Key'), 'document-9')
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    assert.equal(await init.body.get('file').text(), '첨부 파일')
+    assert.equal(init.body.get('ownerAiAllowed'), 'true')
+    return ok({ documentId: '42' })
+  }
+  if (path === '/documents/42/grants/14') {
+    assert.equal(init.method, 'PUT')
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    assert.deepEqual(JSON.parse(init.body), { shareEnabled: true, aiAllowed: false })
+    return ok({ documentId: '42', shareEnabled: true })
+  }
+  if (path === '/documents/42/content') {
+    if (!cookie) assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    return new Response('첨부 파일', { headers: { 'Content-Type': 'text/plain' } })
+  }
+  if (path === '/documents/43/content') {
+    return Response.json({ error: { code: 'RESOURCE_NOT_FOUND' } }, { status: 404 })
+  }
   if (path === '/social/links/start' || path === '/members/me/experiences/22') {
     if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
     else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
@@ -136,6 +162,11 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal((await policy.readFeedback('14')).mine, null)
   assert.equal((await policy.submitFeedback('14', { body: '명확했어요', tags: ['CLEAR'], confirmProfileSharing: true }, 'submit-1')).mine.body, '명확했어요')
   assert.equal((await policy.reportFeedback('14', 'PRIVACY', 'report-1')).reported, true)
+  const attachment = new File(['첨부 파일'], '요구사항.txt', { type: 'text/plain' })
+  assert.equal((await attachments.uploadDocument('draft', '9', attachment, true, 'document-9')).documentId, '42')
+  assert.equal((await attachments.shareDocument('42', '14', true)).shareEnabled, true)
+  assert.equal(await (await attachments.downloadDocument('42')).text(), '첨부 파일')
+  await assert.rejects(attachments.downloadDocument('43'), { status: 404, code: 'RESOURCE_NOT_FOUND' })
   const events = await policy.projectHistory('14')
   assert.equal(events.items[0].kind, 'CHANGE_CONFIRMED')
   assert.equal((await policy.projectHistory('14', events.nextCursor)).items[0].kind, 'WORKSPACE_OPENED')
@@ -155,4 +186,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history and feedback')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download and feedback')

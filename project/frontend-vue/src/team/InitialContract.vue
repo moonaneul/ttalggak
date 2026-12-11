@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DocumentPanel from './DocumentPanel.vue'
 import { computed, onMounted, ref } from 'vue'
 import NegotiationClose from './NegotiationClose.vue'
 import ContractPreview from './ContractPreview.vue'
@@ -242,6 +243,8 @@ function copy() {
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error" role="alert" class="account-error">{{ error }}</p>
     <button class="button" type="button" :disabled="busy" @click="run(load)">최신 계약 상태 확인</button>
+    <DocumentPanel v-if="workspace && phase" :key="workspace" scope="workspace" :target-id="workspace"
+      :upload-disabled="['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(phase)" />
     <NegotiationClose v-if="phase === 'NEGOTIATING'" :workspace="workspace" :epoch="epoch"
       :direct="!selected" :disabled="busy || stale" @closed="phase = $event.phase; message = ''; error = ''" />
     <p v-if="phase === 'NEGOTIATION_CLOSED'" role="status">종료된 협의입니다. 이 계약안을 더 이상 수정하거나 수락할 수 없어요.</p>

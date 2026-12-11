@@ -30,13 +30,18 @@ channel?.addEventListener('message', event => {
   if (event.data === 'signed-out' || event.data === 'account-changed') clearSession(true)
 })
 function unchanged(expected: number) { if (expected !== generation) throw new ApiError(401, 'SESSION_CHANGED', '로그인 상태가 변경되었습니다. 다시 확인해 주세요.') }
-async function raw<T>(path: string, init: RequestInit = {}): Promise<T> {
+function rawResponse(path: string, init: RequestInit = {}) {
   const timeout = AbortSignal.timeout(15000)
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
-  const response = await fetch('/api/v1' + path, { ...init, signal, credentials: 'same-origin', cache: 'no-store' })
+  return fetch('/api/v1' + path, { ...init, signal, credentials: 'same-origin', cache: 'no-store' })
+}
+async function readEnvelope<T>(response: Response): Promise<T> {
   const envelope = await response.json().catch(() => null) as Envelope<T> | null
   if (!response.ok || !envelope || !('data' in envelope)) throw new ApiError(response.status, envelope?.error?.code ?? 'SERVICE_UNAVAILABLE', envelope?.error?.message ?? '연결을 확인하고 다시 시도해 주세요.')
   return envelope.data
+}
+async function raw<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return readEnvelope<T>(await rawResponse(path, init))
 }
 async function csrf() {
   try { return await raw<{ headerName: string; token: string }>('/csrf') }
@@ -93,29 +98,43 @@ export async function signIn(loginId: string, password: string): Promise<Member>
   } else { member = await cookieCommand<Member>('/sessions', 'POST', { loginId, password }); mode = 'COOKIE' }
   unchanged(expected); identity = member.memberId; channel?.postMessage('account-changed'); return member
 }
-export async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+async function authenticated<T>(path: string, init: RequestInit, send: (path: string, init: RequestInit) => Promise<T>, retry = true): Promise<T> {
   const expected = generation
   if (mode === null) throw new ApiError(401, 'AUTHENTICATION_REQUIRED', '로그인이 필요합니다.')
   if (mode === 'JWT' && expiresAt <= Date.now() + 3000) await refresh()
   unchanged(expected)
   const headers = new Headers(init.headers)
   if (access) headers.set('Authorization', 'Bearer ' + access)
-  try { const result = await raw<T>(path, { ...init, headers }); unchanged(expected); return result }
+  try { const result = await send(path, { ...init, headers }); unchanged(expected); return result }
   catch (e) {
     unchanged(expected)
-    if (retry && mode === 'JWT' && e instanceof ApiError && e.status === 401 && e.code === 'AUTHENTICATION_REQUIRED') { await refresh(); return request<T>(path, init, false) }
+    if (retry && mode === 'JWT' && e instanceof ApiError && e.status === 401 && e.code === 'AUTHENTICATION_REQUIRED') { await refresh(); unchanged(expected); return authenticated(path, init, send, false) }
     if (e instanceof ApiError && e.status === 401 && e.code === 'AUTHENTICATION_REQUIRED') clearSession()
     throw e
   }
 }
+export function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return authenticated(path, init, raw<T>)
+}
+export function downloadBlob(path: string): Promise<Blob> {
+  return authenticated(path, {}, async (url, init) => {
+    const response = await rawResponse(url, init)
+    if (!response.ok) return readEnvelope<Blob>(response)
+    if (!['application/pdf', 'text/plain'].includes(response.headers.get('Content-Type')?.split(';')[0].trim() ?? '')) {
+      throw new ApiError(response.status, 'UNEXPECTED_DOCUMENT_RESPONSE', '첨부 파일을 내려받지 못했어요.')
+    }
+    return response.blob()
+  })
+}
 export async function mutate<T>(path: string, method: string, body?: unknown, key?: string, version?: number): Promise<T> {
   const expected = generation
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const isForm = body instanceof FormData
+  const headers: Record<string, string> = isForm ? {} : { 'Content-Type': 'application/json' }
   if (!access) { const token = await csrf(); headers[token.headerName] = token.token }
   unchanged(expected)
   if (version !== undefined) headers['If-Match'] = '"' + version + '"'
   if (key) headers['Idempotency-Key'] = key
-  return request<T>(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  return request<T>(path, { method, headers, body: isForm ? body : body === undefined ? undefined : JSON.stringify(body) })
 }
 export async function signOut(scope: LogoutScope) {
   if (mode === 'JWT' && expiresAt <= Date.now()) await refresh()
