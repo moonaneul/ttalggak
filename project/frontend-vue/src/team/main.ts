@@ -40,4 +40,17 @@ router.beforeEach(async to => {
   if (!to.meta.public && !auth.member) return { name: 'login', query: { next: String(to.name ?? '') } }
   if (to.meta.public && auth.member) return '/'
 })
+const pageTitles: Record<string, string> = {
+  '/': '내 작업', '/home': '내 작업', '/login': '로그인', '/register': '회원가입',
+  '/signup/local': '회원가입', '/signup': '테스트 회원가입', '/account': '회원정보',
+  '/postings': '내 공고', '/postings/new': '공고 작성', '/postings/:id': '공고 상세',
+  '/notifications': '알림', '/change': '계약 및 검수', '/projects': '계약 및 검수',
+  '/intake': '의뢰와 초대', '/profile': '개발자 프로필', '/mypage': '마이페이지',
+  '/recruitment': '공개 모집', '/initial-contract/:id': '최초 계약 협의',
+  '/selected-contract/:id': '선정 후 계약 협의',
+}
+router.afterEach(to => {
+  const title = pageTitles[to.matched.at(-1)?.path ?? '/']
+  document.title = title ? '딸깍 | ' + title : '딸깍'
+})
 createApp(TeamApp).use(pinia).use(router).mount('#app')

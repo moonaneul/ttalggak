@@ -207,3 +207,8 @@ FastAPI v3의 로컬 실제 모델 연결 코드는 `CONSULT`, `CHANGE`와 `REVI
 - 코드 구현 — Spring Security가 공용 저장소를 지정한 뒤 OAuth 로그인 필터에만 NullSecurityContextRepository를 적용했다. 가입 완료와 기존 회원 로그인은 MemberSession을 유지한다.
 - 팀 연동 — Java 작업본과 localhost:5173에 연결된 별도 통합본 소스에 반영했다. Vue, API, DB 변경 없음. 원격 조회는 DNS 오류로 실패했다. 실행 중인 서버 재시작과 실제 계정 검증은 남아 있다.
 - 테스트 — 통합본에서 변경 전 두 제공자 모두 OAuth 인증이 세션에 남는 현상을 재현했다. 변경 후 SocialSessionBoundaryTest 2건, SocialOAuthEntryTest 8건, SocialSignupServiceTest 4건 통과. Java 작업본 변경 파일 컴파일 통과.
+
+## 통합 화면 확인 | 2026-12-11
+
+- 기존 합성 계정용 서버에서 변경된 일반 회원가입 안내와 필수 동의 전 제출 차단을 브라우저로 확인했다. 이전 서버에서는 신규 연결 API를 검증하지 않았다.
+- 로그인 및 가입 탭의 제목에 계약 변경 화면 이름이 남아 있어 각 경로별 제목으로 수정했다. API와 데이터 변경은 없다.
