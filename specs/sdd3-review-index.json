@@ -343,6 +343,11 @@
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "confirmedVersionsKeepOriginalTermsAndBothDecisions",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "historyPagesCoverConfirmedChangesThroughCompletion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -364,6 +369,16 @@
         {
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "confirmedVersionsHideCandidatesAndForeignWorkspaces",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "historyHidesDraftsAndRejectsForeignAccessAndCursors",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "historyShowsClosedNegotiationWithoutReasonOrUnsentCandidate",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
@@ -1415,13 +1430,6 @@
     }
   },
   "legacy_api": [
-    {
-      "requirement": "FR-11",
-      "planned": "GET /api/v1/workspaces/{workspaceId}/history",
-      "category": "A",
-      "runtime": "GET /api/v1/workspaces/{workspaceId}/proposals",
-      "finding": "현재 확정 계약과 제안 이력은 별도. 범용 버전·이력 경로의 직접 대체가 아니다."
-    },
     {
       "requirement": "FR-12",
       "planned": "POST /api/v1/workspaces/{workspaceId}/requests",

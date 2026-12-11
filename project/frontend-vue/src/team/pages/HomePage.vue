@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import WorkspaceHistory from '../WorkspaceHistory.vue'
 import NegotiationClose from '../NegotiationClose.vue'
 import { useAuthStore } from '../auth-store'
 import { errorMessage, myProjects, negotiationLink, phaseName, setProjectArchive, type DashboardProject, type NegotiationResult } from '../policy-api'
@@ -144,6 +145,7 @@ onMounted(() => load())
           {{ project.archived ? '복구' : '보관' }}
         </button>
       </div>
+      <WorkspaceHistory :key="project.workspaceId + ':' + project.stateEpoch" :workspace="project.workspaceId" />
     </article>
   </div>
   <button v-if="cursor" :disabled="busy" @click="load(archived, true)">프로젝트 더 보기</button>

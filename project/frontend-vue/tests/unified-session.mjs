@@ -63,6 +63,17 @@ globalThis.fetch = async (url, init) => {
       : { expectedVersion: 1, expectedInspectionVersion: 5, expectedEpoch: 11, instructions: '메뉴 열기', evidenceText: '승인 내역' })
     return ok({ helpRequestId: '18', rowVersion: 1, inspectionVersion: 5, stateEpoch: 11, status: asking ? 'OPEN' : 'ANSWERED' })
   }
+  if (path.startsWith('/workspaces/14/history?')) {
+    assert.equal(init.method ?? 'GET', 'GET')
+    if (!cookie) assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    const query = new URL(url, 'http://localhost').searchParams
+    assert.equal(query.get('limit'), '10')
+    if (query.has('cursor')) {
+      assert.equal(query.get('cursor'), 'page+/=')
+      return ok({ items: [{ kind: 'WORKSPACE_OPENED' }], nextCursor: null })
+    }
+    return ok({ items: [{ kind: 'CHANGE_CONFIRMED' }], nextCursor: 'page+/=' })
+  }
   if (path === '/workspaces/14/negotiation-close') {
     assert.equal(init.method, 'POST')
     assert.equal(headers.get('Idempotency-Key'), 'close-14')
@@ -99,6 +110,9 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal(help.status, 'OPEN')
   assert.equal((await change.replyInspectionHelp(help, '메뉴 열기', '승인 내역', 'answer-18')).status, 'ANSWERED')
   assert.equal((await change.readInspectionHelp('18', '29')).responses[0].responseId, '30')
+  const events = await policy.projectHistory('14')
+  assert.equal(events.items[0].kind, 'CHANGE_CONFIRMED')
+  assert.equal((await policy.projectHistory('14', events.nextCursor)).items[0].kind, 'WORKSPACE_OPENED')
   assert.equal((await policy.closeNegotiation('14', 3, '조건 재검토', 'close-14')).phase, 'NEGOTIATION_CLOSED')
   assert.equal((await policy.myProjects(false)).items[0].archived, false)
   assert.deepEqual(await policy.setProjectArchive('14', true), { workspaceId: '14', archived: true })
@@ -115,4 +129,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links and inspection help')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help and project history')

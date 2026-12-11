@@ -12659,17 +12659,17 @@
     "/api/v1/workspaces/{workspaceId}/history": {
       "get": {
         "operationId": "get_api_v1_workspaces_workspaceId_history",
-        "summary": "내 공동 업무 이력",
+        "summary": "프로젝트 진행 이력",
         "tags": [
           "기존 유지"
         ],
-        "description": "거래에 필요한 최소 이력만; 관리자 운영 로그 분리",
+        "description": "현재 참여자에게 해당 프로젝트의 공동 업무 이력을 최신순으로 반환한다. 작성 중인 계약안과 납품본, 사유와 증빙 원문, 관리자 운영 기록은 제외한다. 보관하거나 종료해도 참여자는 조회할 수 있다.",
         "x-requirements": [
           "FR-11"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
+        "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-implementation-status": "IMPLEMENTED_WORKSPACE_HISTORY",
         "security": [
           {
             "SessionCookie": []
@@ -12685,21 +12685,42 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "같은 프로젝트의 이전 응답에서 받은 nextCursor",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "조회 건수",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 50
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "프로젝트 진행 이력",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/WorkspaceHistoryPage"
                     },
                     "meta": {
                       "type": "object",
@@ -12765,38 +12786,8 @@
               }
             }
           },
-          "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "429": {
             "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "AI_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -37969,6 +37960,89 @@
         "required": [
           "workspaceId",
           "currentRevisionId",
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceHistoryEvent": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "description": "작업 공간 안에서 이력을 구분하는 키"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSPACE_OPENED",
+              "NEGOTIATION_CLOSED",
+              "CONTRACT_PROPOSED",
+              "CONTRACT_REJECTED",
+              "CONTRACT_WITHDRAWN",
+              "CONTRACT_STALE",
+              "CONTRACT_CONFIRMED",
+              "REQUEST_CREATED",
+              "CHANGE_PROPOSED",
+              "CHANGE_REJECTED",
+              "CHANGE_WITHDRAWN",
+              "CHANGE_STALE",
+              "CHANGE_CONFIRMED",
+              "DELIVERED",
+              "REDELIVERED",
+              "ACCESS_CONFIRMED",
+              "INSPECTION_STARTED",
+              "HELP_REQUESTED",
+              "HELP_ANSWERED",
+              "CORRECTION_REQUESTED",
+              "INSPECTION_ACCEPTED",
+              "SETTLEMENT_STARTED",
+              "PAYMENT_RECORDED",
+              "PAYMENT_CORRECTED",
+              "RECEIPT_CONFIRMED",
+              "RECEIPT_DISPUTED",
+              "SETTLEMENT_COMPLETED",
+              "PROJECT_COMPLETED",
+              "PROJECT_CLOSED_EARLY"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sequenceNo": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "계약 버전, 납품 차수 또는 검수 회차. 그 외에는 null"
+          }
+        },
+        "required": [
+          "eventId",
+          "kind",
+          "occurredAt",
+          "sequenceNo"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceHistoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceHistoryEvent"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
           "items",
           "nextCursor"
         ],

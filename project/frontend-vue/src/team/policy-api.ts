@@ -3,6 +3,12 @@ export type PostingItem = { itemId: string; itemKey: string; kind: string; audie
 export type Posting = { postingId: string; postingRevisionId: string; rowVersion: number; status: string; title: string; brief: string; budgetMode: 'AMOUNT' | 'NEGOTIABLE'; budgetAmountWon: number | null; deadlineMode: 'DATE' | 'NEGOTIABLE'; desiredCompletionDate: string | null; items: PostingItem[] }
 export type Summary = Pick<Posting, 'postingId' | 'postingRevisionId' | 'title' | 'status' | 'budgetMode' | 'budgetAmountWon' | 'deadlineMode' | 'desiredCompletionDate'>
 export type Page<T> = { items: T[]; nextCursor: string | null }
+export type HistoryEvent = { eventId: string; kind: string; occurredAt: string; sequenceNo: number | null }
+export function projectHistory(workspace: string, cursor: string | null = null) {
+  const query = new URLSearchParams({ limit: '10' })
+  if (cursor) query.set('cursor', cursor)
+  return request<Page<HistoryEvent>>('/workspaces/' + encodeURIComponent(workspace) + '/history?' + query)
+}
 export type Notice = { id: string; eventKey: string; targetKind: string; targetId: string | null; createdAt: string; readAt: string | null }
 export type Withdrawal = { canWithdraw: boolean; activeWorkspaces: { workspaceId: string; phase: string }[]; request: { requestedAt: string; completedAt: string | null } | null; nextAction: string }
 export type Profile = { headline: string; bio: string; field: string; skills: { skillId: string; name: string }[]; matchingOptIn: boolean; isPublic: boolean; availableForNewWork: boolean; rowVersion: number }

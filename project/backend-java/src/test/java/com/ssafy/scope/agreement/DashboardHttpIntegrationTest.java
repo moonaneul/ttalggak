@@ -306,4 +306,93 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     assertEquals("EVIDENCE_PENDING",result.at("/criteria/1/result").asText());
     assertEquals("OPEN",result.path("status").asText());
  }
+
+ private JsonNode history(Browser viewer, Flow flow, String query) throws Exception {
+    var response=viewer.call("GET",space(flow.offer())+"/history"+query,null,null,false);
+    ok(response);
+    return data(response);
+ }
+
+ @Test void historyPagesCoverConfirmedChangesThroughCompletion() throws Exception {
+    var r=ready(true);
+    var f=r.a().flow();
+    var s=pay(r,open(r),3210000,null);
+    s=received(r,s,"DISPUTE","합성 비공개 이의 사유");
+    s=pay(r,s,3210000,s.path("payments").get(0).path("paymentRecordId").asText());
+    closed(r,settled(r,received(r,s,"CONFIRM",null)));
+    var full=history(f.c().owner(),f,"?limit=50");
+    var expected=full.path("items").valueStream().toList();
+    assertTrue(full.path("nextCursor").isNull());
+    var kinds=expected.stream().map(e->e.path("kind").asText()).toList();
+    assertEquals("PROJECT_COMPLETED",kinds.getFirst());
+    assertEquals("WORKSPACE_OPENED",kinds.getLast());
+    assertEquals(List.of("PROJECT_COMPLETED","SETTLEMENT_COMPLETED","RECEIPT_CONFIRMED","PAYMENT_CORRECTED",
+        "RECEIPT_DISPUTED","PAYMENT_RECORDED","SETTLEMENT_STARTED","INSPECTION_ACCEPTED","INSPECTION_STARTED",
+        "REDELIVERED","CORRECTION_REQUESTED","INSPECTION_STARTED","DELIVERED","CHANGE_CONFIRMED",
+        "CHANGE_PROPOSED","REQUEST_CREATED","CONTRACT_CONFIRMED","CONTRACT_PROPOSED","WORKSPACE_OPENED"),
+        kinds.stream().filter(k->!k.equals("ACCESS_CONFIRMED")).toList());
+    assertEquals(2,expected.get(kinds.indexOf("CHANGE_CONFIRMED")).path("sequenceNo").asInt());
+    assertFalse(full.toString().contains("비공개"));
+    assertFalse(full.toString().contains("실제 송금"));
+    var paged=new ArrayList<JsonNode>();
+    String query="?limit=3";
+    while(true) {
+        var page=history(f.c().developer(),f,query);
+        paged.addAll(page.path("items").valueStream().toList());
+        if(page.path("nextCursor").isNull()) break;
+        assertTrue(paged.size()<expected.size());
+        query="?limit=3&cursor="+page.path("nextCursor").asText();
+    }
+    assertEquals(expected,paged);
+    assertEquals(expected.size(),paged.stream().map(e->e.path("eventId").asText()).distinct().count());
+    for(int i=1;i<paged.size();i++) {
+        var previous=java.time.Instant.parse(paged.get(i-1).path("occurredAt").asText());
+        assertFalse(java.time.Instant.parse(paged.get(i).path("occurredAt").asText()).isAfter(previous));
+    }
+ }
+
+ @Test void historyHidesDraftsAndRejectsForeignAccessAndCursors() throws Exception {
+    publicRoute=true;
+    var a=active();
+    var f=a.flow();
+    var owner=f.c().owner();
+    var path=space(f.offer())+"/history";
+    var before=history(owner,f,"");
+    var draft=delivery(a,null,List.of());
+    assertEquals(before,history(owner,f,""));
+    assertEquals(before,history(f.c().developer(),f,""));
+    error(member().call("GET",path,null,null,false),404,"RESOURCE_NOT_FOUND");
+    for(String suffix:List.of("?limit=0","?limit=51","?cursor=bogus"))
+        error(owner.call("GET",path+suffix,null,null,false),400,"VALIDATION_FAILED");
+    var other=active().flow();
+    var foreign=history(other.c().owner(),other,"?limit=1").path("nextCursor").asText();
+    error(owner.call("GET",path+"?cursor="+foreign,null,null,false),400,"VALIDATION_FAILED");
+    var i=observe(a,review(a,submitDelivery(a,draft)),"BLOCKED");
+    help(a,i);
+    assertEquals("HELP_REQUESTED",history(owner,f,"").path("items").get(0).path("kind").asText());
+ }
+
+ @Test void historyRequiresMembershipEvenAfterAnEarlierRead() throws Exception {
+    var f=flow();
+    var owner=f.c().owner();
+    var id=f.offer().path("workspaceId").asLong();
+    var page=history(owner,f,"");
+    jdbc.update("UPDATE workspace_members SET archived_at=UTC_TIMESTAMP(6) WHERE workspace_id=? AND member_id=?",id,owner.id);
+    assertEquals(page,history(owner,f,""));
+    jdbc.update("DELETE FROM workspace_members WHERE workspace_id=? AND member_id=?",id,owner.id);
+    error(owner.call("GET",space(f.offer())+"/history",null,null,false),404,"RESOURCE_NOT_FOUND");
+ }
+
+ @Test void historyShowsClosedNegotiationWithoutReasonOrUnsentCandidate() throws Exception {
+    var f=complete(flow());
+    proposal(f);
+    var owner=f.c().owner();
+    assertEquals(1,history(owner,f,"").path("items").size());
+    ok(owner.call("POST",space(f.offer())+"/negotiation-close",Map.of("reason","합성 예산 재검토"),key(),true));
+    var page=history(f.c().developer(),f,"");
+    assertEquals(List.of("NEGOTIATION_CLOSED","WORKSPACE_OPENED"),
+        page.path("items").valueStream().map(e->e.path("kind").asText()).toList());
+    assertFalse(page.toString().contains("재검토"));
+ }
+
 }

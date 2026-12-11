@@ -17,8 +17,10 @@ public class WorkspaceController {
 
     private final AccessPolicy access;
     private final DashboardService dashboard;
+    private final WorkspaceHistoryService history;
 
-    public WorkspaceController(AccessPolicy access, DashboardService dashboard) {
+    public WorkspaceController(AccessPolicy access, DashboardService dashboard, WorkspaceHistoryService history) {
+        this.history = history;
         this.access = access;
         this.dashboard = dashboard;
     }
@@ -29,6 +31,13 @@ public class WorkspaceController {
         return ApiResponse.of(new View(Long.toString(x.id()), x.phase(), x.side(),
                 x.currentRevisionId() == null ? null : x.currentRevisionId().toString(),
                 x.currentDeliveryId() == null ? null : x.currentDeliveryId().toString(), x.stateEpoch()), request);
+    }
+
+    @GetMapping("/api/v1/workspaces/{workspaceId}/history")
+    public ApiResponse<WorkspaceHistoryService.Page> history(@PathVariable String workspaceId,
+            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int limit,
+            HttpServletRequest request) {
+        return ApiResponse.of(history.page(id(workspaceId), cursor, limit), request);
     }
 
     @PutMapping("/api/v1/workspaces/{workspaceId}/my-archive")
