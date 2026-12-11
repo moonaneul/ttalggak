@@ -254,4 +254,56 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
         error(owner.call("GET",base+path,null,null,false),400,"VALIDATION_FAILED");
     assertEquals(1,data(owner.call("GET",base+"/versions",null,null,false)).at("/items/0/versionNo").asInt());
  }
+
+ @Test void partialRecheckReleasesOnlyObsoleteHelpGroups() throws Exception {
+    var a=active();
+    var owner=a.flow().c().owner();
+    var dev=a.flow().c().developer();
+    var i=reviewing(a);
+    String path=ip(i);
+    String first=i.at("/criteria/0/criterionId").asText();
+    String second=i.at("/criteria/1/criterionId").asText();
+    assertFalse(second.isBlank());
+    var save=owner.call("POST",path+"/observations",Map.of(
+        "expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),
+        "observations",List.of(
+            Map.of("criterionId",first,"result","BLOCKED","actualResult","메뉴를 찾을 수 없어요.","evidenceArtifactIds",List.of()),
+            Map.of("criterionId",second,"result","EVIDENCE_PENDING","actualResult","운영 화면 설명 필요","evidenceArtifactIds",List.of()))),key(),true);
+    ok(save);
+    var blocked=data(save);
+    var body=Map.of("expectedVersion",blocked.path("rowVersion").asLong(),"expectedEpoch",blocked.path("stateEpoch").asLong(),
+            "criterionIds",List.of(first,second));
+    String command=key();
+    var submitted=owner.call("POST",path+"/help-requests",body,command,true);
+    assertEquals(201,submitted.statusCode(),submitted.body());
+    var help=data(submitted);
+    assertEquals(help,data(owner.call("POST",path+"/help-requests",body,command,true)));
+    String old="/inspection-help/"+help.path("helpRequestId").asText();
+    error(member().call("GET",old,null,null,false),404,"RESOURCE_NOT_FOUND");
+    error(owner.call("POST",path+"/help-requests",Map.of("expectedVersion",help.path("inspectionVersion").asLong(),
+          "expectedEpoch",help.path("stateEpoch").asLong(),"criterionIds",List.of(second)),key(),true),409,"STATE_CONFLICT");
+    var recheck=owner.call("POST",path+"/observations",Map.of(
+        "expectedVersion",help.path("inspectionVersion").asLong(),"expectedEpoch",help.path("stateEpoch").asLong(),
+        "observations",List.of(Map.of("criterionId",first,"result","PASS","actualResult","메뉴 확인 완료",
+        "evidenceArtifactIds",List.of(i.at("/delivery/artifacts/0/artifactId").asText())))),key(),true);
+    ok(recheck);
+    var after=data(recheck);
+    assertFalse(data(dev.call("GET",old,null,null,false)).path("basisCurrent").asBoolean());
+    var retry=owner.call("POST",path+"/help-requests",Map.of("expectedVersion",after.path("rowVersion").asLong(),
+          "expectedEpoch",after.path("stateEpoch").asLong(),"criterionIds",List.of(second)),key(),true);
+    assertEquals(201,retry.statusCode(),retry.body());
+    var current=data(retry);
+    assertTrue(current.path("basisCurrent").asBoolean());
+    var response=Map.of("expectedVersion",current.path("rowVersion").asLong(),
+          "expectedInspectionVersion",current.path("inspectionVersion").asLong(),"expectedEpoch",current.path("stateEpoch").asLong(),
+          "instructions","운영 메뉴를 여세요.","evidenceText","메뉴 화면에 승인 내역이 표시됩니다.");
+    error(dev.call("POST",old+"/responses",response,key(),true),409,"STALE_REVISION");
+    var answered=dev.call("POST","/inspection-help/"+current.path("helpRequestId").asText()+"/responses",response,key(),true);
+    ok(answered);
+    var result=data(owner.call("GET",path,null,null,false));
+    assertEquals(2,result.path("helpRequestIds").size());
+    assertEquals("PASS",result.at("/criteria/0/result").asText());
+    assertEquals("EVIDENCE_PENDING",result.at("/criteria/1/result").asText());
+    assertEquals("OPEN",result.path("status").asText());
+ }
 }

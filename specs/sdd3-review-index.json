@@ -1343,6 +1343,11 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "partialRecheckReleasesOnlyObsoleteHelpGroups",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -1360,6 +1365,11 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "partialRecheckReleasesOnlyObsoleteHelpGroups",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."

@@ -5,7 +5,7 @@
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
     "project/docs/service-design-v3/API/openapi.json": "747fc0b2e767d421b2c6faaea757d537f2ec1320b7d93c0f1d5cc2572f753175",
-    "specs/sdd3-review-index.json": "ee4b8582cb63bfcf301c0ae95450c9b7ca5e5b59d6f9937d1ec7671eab3f8194"
+    "specs/sdd3-review-index.json": "d26a0efcc34bb2032513b4fdae8d72b7a3c4a3a6c2140ddbdccb6ec8b7892c48"
   },
   "requirements": [
     {
@@ -5763,10 +5763,16 @@
         ]
       },
       "implementation_candidates": [
-        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/InspectionService.java",
+        "project/frontend-vue/src/team/InspectionHelpPanel.vue",
+        "project/frontend-vue/src/team/ManualInspection.vue",
+        "project/frontend-vue/src/team/change-api.ts"
       ],
       "test_candidates": [
-        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+        "project/frontend-vue/tests/unified-session.mjs"
       ],
       "acceptance_trace": [
         {
@@ -5781,12 +5787,19 @@
                 "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
                 "method": "blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "partialRecheckReleasesOnlyObsoleteHelpGroups",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
           ]
         },
         {
@@ -5806,12 +5819,19 @@
                 "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
                 "method": "blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "partialRecheckReleasesOnlyObsoleteHelpGroups",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
           ]
         }
       ],

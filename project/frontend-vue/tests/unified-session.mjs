@@ -22,6 +22,9 @@ for (const [entryRoute, mySide, to] of [
   ['POSTING', 'CLIENT', '/recruitment?tab=mine'],
   ['POSTING', 'DEVELOPER', '/recruitment?tab=applied'],
 ]) assert.equal(policy.negotiationLink({ entryRoute, mySide }).to, to)
+const changeSource = await readFile(new URL('../src/team/change-api.ts', import.meta.url), 'utf8')
+const changeJs = ts.transpileModule(changeSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const change = await import('data:text/javascript;base64,' + Buffer.from(changeJs.replaceAll('./session-api-client', clientUrl)).toString('base64'))
 let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
@@ -44,6 +47,21 @@ globalThis.fetch = async (url, init) => {
     assert.equal(query.get('side'), archived ? 'DEVELOPER' : 'ALL')
     assert.equal(query.get('phase'), archived ? 'NEGOTIATING' : 'ALL')
     return ok({ items: [{ workspaceId: '14', archived }], nextCursor: null })
+  }
+  if (path === '/inspection-help/18?cursor=29') {
+    assert.equal(init.method ?? 'GET', 'GET')
+    return ok({ helpRequestId: '18', responses: [{ responseId: '30' }], nextCursor: null })
+  }
+  if (path === '/inspections/8/help-requests' || path === '/inspection-help/18/responses') {
+    assert.equal(init.method, 'POST')
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    const asking = path.endsWith('help-requests')
+    assert.equal(headers.get('Idempotency-Key'), asking ? 'ask-8' : 'answer-18')
+    assert.deepEqual(JSON.parse(init.body), asking
+      ? { expectedVersion: 4, expectedEpoch: 11, criterionIds: ['9', '10'] }
+      : { expectedVersion: 1, expectedInspectionVersion: 5, expectedEpoch: 11, instructions: '메뉴 열기', evidenceText: '승인 내역' })
+    return ok({ helpRequestId: '18', rowVersion: 1, inspectionVersion: 5, stateEpoch: 11, status: asking ? 'OPEN' : 'ANSWERED' })
   }
   if (path === '/workspaces/14/negotiation-close') {
     assert.equal(init.method, 'POST')
@@ -77,6 +95,10 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal(history.includes('/token-sessions/refresh'), mode === 'jwt')
   assert.equal(await client.mutate('/members/me/experiences/22', 'DELETE', undefined, 'request-1', 3), true)
   assert.equal(await client.mutate('/social/links/start', 'POST', { provider: 'naver' }), true)
+  const help = await change.requestInspectionHelp({ inspectionId: '8', rowVersion: 4, stateEpoch: 11 }, ['9', '10'], 'ask-8')
+  assert.equal(help.status, 'OPEN')
+  assert.equal((await change.replyInspectionHelp(help, '메뉴 열기', '승인 내역', 'answer-18')).status, 'ANSWERED')
+  assert.equal((await change.readInspectionHelp('18', '29')).responses[0].responseId, '30')
   assert.equal((await policy.closeNegotiation('14', 3, '조건 재검토', 'close-14')).phase, 'NEGOTIATION_CLOSED')
   assert.equal((await policy.myProjects(false)).items[0].archived, false)
   assert.deepEqual(await policy.setProjectArchive('14', true), { workspaceId: '14', archived: true })
@@ -93,4 +115,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters and role links')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links and inspection help')

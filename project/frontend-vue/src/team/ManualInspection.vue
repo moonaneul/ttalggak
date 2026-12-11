@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import InspectionHelpPanel from './InspectionHelpPanel.vue'
 import { ApiError, submitInspection } from './change-api'
 import type { Inspection, InspectionObservation, InspectionResult } from './change-api'
 
@@ -63,6 +64,13 @@ async function save(action: Parameters<typeof submitInspection>[1], details: Par
   }
 }
 
+function helpUpdated(updated: Inspection, message: string) {
+  confirmAcceptance.value = false
+  error.value = ''
+  notice.value = message
+  emit('updated', updated)
+}
+
 function record() {
   const observation = editor.value
   if (!observation) return
@@ -119,6 +127,9 @@ function record() {
       </form>
       <button v-else-if="writable" type="button" :disabled="busy || stale || !!editor" @click="edit(item)">결과 기록</button>
     </article>
+    <InspectionHelpPanel :key="row.inspectionId + ':' + row.rowVersion" :row="row" :client="client"
+      :archived="archived" :disabled="busy || stale || !!editor" @updated="helpUpdated"
+      @busy="busy = $event; emit('busy', $event)" @refresh="emit('refresh')" />
     <template v-if="writable">
       <form v-if="failed.length" class="fields" @submit.prevent="save('changes-request',
         { criterionIds: failed.map(item => item.criterionId), message: correction.trim() }, '수정 요청을 보냈어요.')">

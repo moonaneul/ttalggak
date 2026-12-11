@@ -62,6 +62,7 @@ export type Inspection = {
     environmentNote: string; developerResult: string | null; developerEvidence: string | null })[]
   delivery: Delivery
   reviewDeadlineAt: string | null
+  helpRequestIds: string[]
   correctionRequests: { workRequestId: string; criterionId: string; status: string }[]
 }
 export type Guide = {
@@ -160,6 +161,23 @@ export const submitInspection = (row: Inspection, action: 'observations' | 'chan
     | { confirmAcceptance: true }, key: string) =>
   post<Inspection>('/inspections/' + row.inspectionId + '/' + action, {
     expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, ...details,
+  }, key)
+export type InspectionHelp = {
+  helpRequestId: string; inspectionId: string; deliveryId: string; status: 'OPEN' | 'ANSWERED' | 'CLOSED'
+  rowVersion: number; inspectionVersion: number; stateEpoch: number; basisCurrent: boolean
+  criterionIds: string[]; nextCursor: string | null
+  responses: { responseId: string; respondedBy: string; instructions: string; evidenceText: string; createdAt: string }[]
+}
+export const requestInspectionHelp = (row: Inspection, criterionIds: string[], key: string) =>
+  post<InspectionHelp>('/inspections/' + row.inspectionId + '/help-requests', {
+    expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, criterionIds,
+  }, key)
+export const readInspectionHelp = (id: string, cursor?: string | null) =>
+  api<InspectionHelp>('/inspection-help/' + encodeURIComponent(id) + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
+export const replyInspectionHelp = (help: InspectionHelp, instructions: string, evidenceText: string, key: string) =>
+  post<InspectionHelp>('/inspection-help/' + help.helpRequestId + '/responses', {
+    expectedVersion: help.rowVersion, expectedInspectionVersion: help.inspectionVersion,
+    expectedEpoch: help.stateEpoch, instructions, evidenceText,
   }, key)
 export const getInspection = (id: string) => api<Inspection>('/inspections/' + id)
 export const getReviewPolicy = () => api<Policy>('/ai-review-guide-policy')
