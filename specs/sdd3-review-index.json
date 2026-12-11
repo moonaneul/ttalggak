@@ -448,10 +448,16 @@
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-14-AC01": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "검수에서 요청한 보완의 합성 MySQL HTTP 흐름. 납품 초안은 WAITING, 재납품과 검수 관찰 후 AWAITING_CHECK, 의뢰인이 명시 승인하면 DONE을 검증한다."
     },
     "FR-14-AC02": {
       "target": "PARTIAL",

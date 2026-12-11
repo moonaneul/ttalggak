@@ -5,7 +5,7 @@
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
     "project/docs/service-design-v3/API/openapi.json": "277115b70ec890c1ef25db5fcf0938919e4b6b6c719805c0c9cb10726881fa17",
-    "specs/sdd3-review-index.json": "0e79f70847721b981105bf2f557d108540f904003f46f1a0cc253dd87f34e967"
+    "specs/sdd3-review-index.json": "d9d63310d00b7051858509629c63f0e1a1830d982c8382e9c5bdc2d64dfa00b9"
   },
   "requirements": [
     {
@@ -2110,10 +2110,16 @@
           "expected": "수정 결과 등록 뒤에는 상대 확인 대기로 남고, 확인 후에 완료되어야 합니다.",
           "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_RUN",
+            "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
-            "tests": [],
-            "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+            "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+                "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+              }
+            ],
+            "scope": "검수에서 요청한 보완의 합성 MySQL HTTP 흐름. 납품 초안은 WAITING, 재납품과 검수 관찰 후 AWAITING_CHECK, 의뢰인이 명시 승인하면 DONE을 검증한다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
