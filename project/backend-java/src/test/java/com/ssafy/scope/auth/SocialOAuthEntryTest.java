@@ -58,7 +58,7 @@ class SocialOAuthEntryTest {
 
         assertEquals(redirect, response.getRedirectedUrl());
         var pending = callback.getSession().getAttribute(SocialSignupController.PENDING_SESSION_KEY);
-        if (registering && !registered) {
+        if (!registered) {
             assertEquals(identity, assertInstanceOf(SocialSignupController.Pending.class, pending).identity());
         } else {
             assertNull(pending);
