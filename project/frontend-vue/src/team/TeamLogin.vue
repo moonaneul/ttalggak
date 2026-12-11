@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, currentMember, login, socialStatus } from './change-api'
+import { ApiError, cancelSocialSignup, currentMember, login, socialStatus } from './change-api'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,6 +12,8 @@ const socialProviders = [
   { id: 'naver', name: '네이버', statusKey: 'naverEnabled' },
 ] as const
 const providers = ref<Awaited<ReturnType<typeof socialStatus>> | null>(null)
+const pending = computed(() => route.query.social === 'not_registered'
+  ? socialProviders.find(item => item.id === providers.value?.pendingProvider) : undefined)
 const busy = ref(false)
 const loading = ref(true)
 const error = ref('')
@@ -47,6 +49,21 @@ onMounted(async () => {
   }
 })
 
+async function useAnotherAccount() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await cancelSocialSignup()
+    if (providers.value) providers.value.pendingProvider = null
+    error.value = ''
+    await router.replace({ name: 'login' })
+  } catch {
+    error.value = '가입 대기를 취소하지 못했어요. 다시 시도해 주세요.'
+  } finally {
+    busy.value = false
+  }
+}
+
 async function signIn() {
   if (busy.value) return
   busy.value = true
@@ -72,39 +89,42 @@ async function signIn() {
     <p v-else-if="notice" role="status">{{ notice }}</p>
     <p v-if="loading" role="status">로그인 상태를 확인하고 있어요.</p>
     <template v-else>
-      <section v-if="route.query.social === 'not_registered'" class="account-panel" aria-label="처음 이용하는 계정">
-        <p role="status">소셜 인증은 끝났지만 이 계정으로 딸깍에 가입한 기록이 없어요. 방금 인증한 서비스로 회원가입을 완료해 주세요.</p>
-        <template v-for="provider in socialProviders" :key="provider.id">
-          <a v-if="providers?.[provider.statusKey]" :class="['provider', provider.id]"
-            :href="'/api/v1/social/authorization/' + provider.id + '?intent=signup'">{{ provider.name }}로 회원가입</a>
-        </template>
-        <RouterLink :to="{ name: 'login' }">다른 계정으로 로그인</RouterLink>
+      <section v-if="pending" class="account-panel" aria-label="처음 이용하는 계정">
+        <p role="status">{{ pending.name }} 인증을 마쳤어요. 이 계정은 아직 딸깍 회원이 아니에요.</p>
+        <RouterLink :class="['button', 'provider', pending.id]" :to="{ name: 'signup' }">
+          {{ pending.name }}로 회원가입 이어가기
+        </RouterLink>
+        <p class="provider-note">인증 후 10분 안에 닉네임을 정하고 약관에 동의하면 가입이 완료돼요.</p>
+        <button class="button" type="button" :disabled="busy" @click="useAnotherAccount">다른 계정으로 로그인</button>
       </section>
       <template v-else>
-      <section class="account-panel" aria-label="로그인 방법">
-        <form class="login-form" @submit.prevent="signIn">
-          <label>아이디<input v-model="loginId" required autocomplete="username"></label>
-          <label>비밀번호<input v-model="password" type="password" required autocomplete="current-password"></label>
-          <button class="button primary" :disabled="busy" type="submit">로그인</button>
-        </form>
-        <template v-for="provider in socialProviders" :key="provider.id">
-          <a v-if="providers?.[provider.statusKey]" :class="['provider', provider.id]"
-            :href="'/api/v1/social/authorization/' + provider.id">{{ provider.name }}로 로그인</a>
-          <button v-else :class="['provider', provider.id]" type="button" disabled>{{ provider.name }}로 로그인</button>
-        </template>
-      </section>
-      <section class="account-panel" aria-labelledby="signup-title">
-        <h2 id="signup-title">회원가입</h2>
-        <RouterLink class="button provider" :to="{ name: 'local-signup' }">일반 회원가입</RouterLink>
-        <template v-for="provider in socialProviders" :key="provider.id">
-          <a v-if="providers?.[provider.statusKey]" :class="['provider', provider.id]"
-            :href="'/api/v1/social/authorization/' + provider.id + '?intent=signup'">{{ provider.name }}로 회원가입</a>
-          <button v-else :class="['provider', provider.id]" type="button" disabled>{{ provider.name }}로 회원가입</button>
-        </template>
-        <p v-if="!providers?.kakaoEnabled || !providers?.naverEnabled" class="provider-note">
-          비활성화된 소셜 버튼은 현재 서버에서 사용할 수 없어요.
+        <p v-if="route.query.social === 'not_registered'" role="status">
+          연결된 계정이 없어요. 아래 회원가입에서 방금 사용한 서비스를 선택해 다시 인증해 주세요.
         </p>
-      </section>
+        <section class="account-panel" aria-label="로그인 방법">
+          <form class="login-form" @submit.prevent="signIn">
+            <label>아이디<input v-model="loginId" required autocomplete="username"></label>
+            <label>비밀번호<input v-model="password" type="password" required autocomplete="current-password"></label>
+            <button class="button primary" :disabled="busy" type="submit">로그인</button>
+          </form>
+          <template v-for="provider in socialProviders" :key="provider.id">
+            <a v-if="providers?.[provider.statusKey]" :class="['provider', provider.id]"
+              :href="'/api/v1/social/authorization/' + provider.id">{{ provider.name }}로 로그인</a>
+            <button v-else :class="['provider', provider.id]" type="button" disabled>{{ provider.name }}로 로그인</button>
+          </template>
+        </section>
+        <section class="account-panel" aria-labelledby="signup-title">
+          <h2 id="signup-title">회원가입</h2>
+          <RouterLink class="button provider" :to="{ name: 'local-signup' }">일반 회원가입</RouterLink>
+          <template v-for="provider in socialProviders" :key="provider.id">
+            <a v-if="providers?.[provider.statusKey]" :class="['provider', provider.id]"
+              :href="'/api/v1/social/authorization/' + provider.id + '?intent=signup'">{{ provider.name }}로 회원가입</a>
+            <button v-else :class="['provider', provider.id]" type="button" disabled>{{ provider.name }}로 회원가입</button>
+          </template>
+          <p v-if="!providers?.kakaoEnabled || !providers?.naverEnabled" class="provider-note">
+            비활성화된 소셜 버튼은 현재 서버에서 사용할 수 없어요.
+          </p>
+        </section>
       </template>
     </template>
   </main>
