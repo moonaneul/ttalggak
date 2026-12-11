@@ -11,11 +11,12 @@ const route = useRoute()
       <nav aria-label="계정 메뉴">
         <RouterLink v-if="!route.meta.requiresMember" :to="{ name: 'login' }">로그인</RouterLink>
         <RouterLink v-if="route.meta.requiresMember" :to="{ name: 'intake' }">의뢰와 초대</RouterLink>
+        <RouterLink v-if="route.meta.requiresMember" :to="{ name: 'recruitment' }">공개 모집</RouterLink>
         <RouterLink :to="{ name: 'mypage' }">마이페이지</RouterLink>
       </nav>
     </div>
   </header>
-  <RouterView />
+  <RouterView :key="route.path" />
 </template>
 
 <style scoped>

@@ -9,6 +9,7 @@ import TeamLogin from './TeamLogin.vue'
 import TeamSignup from './TeamSignup.vue'
 import MyPage from './MyPage.vue'
 import TeamProfile from './TeamProfile.vue'
+import Recruitment from './Recruitment.vue'
 import TeamIntake from './TeamIntake.vue'
 import InitialContract from './InitialContract.vue'
 import { ApiError, currentMember } from './change-api'
@@ -31,6 +32,8 @@ const router = createRouter({
     { path: '/signup/local', name: 'local-signup', component: TeamSignup, props: { local: true }, meta: { title: '일반 회원가입' } },
     { path: '/mypage', name: 'mypage', component: MyPage, meta: { title: '마이페이지', requiresMember: true } },
     { path: '/profile', name: 'profile', component: TeamProfile, meta: { title: '개발자 프로필', requiresMember: true } },
+    { path: '/recruitment', name: 'recruitment', component: Recruitment, meta: { title: '공개 모집', requiresMember: true } },
+    { path: '/selected-contract/:id', name: 'selected-contract', component: InitialContract, meta: { title: '선정 후 계약 협의', requiresMember: true } },
     { path: '/intake', name: 'intake', component: TeamIntake, meta: { title: '의뢰와 초대', requiresMember: true } },
     { path: '/initial-contract/:id', name: 'initial-contract', component: InitialContract, meta: { title: '최초 계약 협의', requiresMember: true } },
     { path: '/projects', name: 'projects', component: TeamChange, meta: { title: '계약 변경 비교', requiresMember: true } },

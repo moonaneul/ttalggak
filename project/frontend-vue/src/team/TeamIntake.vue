@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, currentMember } from './change-api'
+import { watch } from 'vue'
+import { publish } from './recruitment'
 import { decideInvitation, getDraft, invite, listDrafts, listInvitations, saveDraft } from './intake-api'
 import type { DraftInput, IntakeDraft, Invitation, RequestItem } from './intake-api'
 
@@ -103,6 +105,23 @@ function save() {
     message.value = '의뢰 초안을 저장했어요.'
   })
 }
+const deadline = ref('')
+const confirmed = ref(false)
+watch([draft, dirty, deadline], () => { confirmed.value = false })
+function publishDraft() {
+  const selected = draft.value
+  if (!selected?.editable || dirty.value || stale.value || !confirmed.value) return
+  if (!(Date.parse(deadline.value) > Date.now())) {
+    error.value = '모집 마감은 현재 시각 이후로 정해 주세요.'
+    return
+  }
+  return run(async () => {
+    await publish(selected, deadline.value, key('publish', [selected.draftId, selected.rowVersion, deadline.value]))
+    draft.value = { ...selected, editable: false }
+    message.value = '공고를 등록했어요. 공개 모집의 내 공고에서 지원자를 확인하세요.'
+    await loadDrafts()
+  })
+}
 function sendInvite() {
   const selected = draft.value
   const loginId = invitee.value.trim()
@@ -161,6 +180,15 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <button class="button primary" type="submit">의뢰 초안 저장</button>
         </fieldset>
       </form>
+      <form v-if="editing && draft?.editable" @submit.prevent="publishDraft">
+        <fieldset :disabled="busy || !!dirty || stale">
+          <legend>공개 모집</legend>
+          <label>모집 마감 (현지 시각)<input v-model="deadline" type="datetime-local" required></label>
+          <label><input v-model="confirmed" type="checkbox" required> 닉네임과 저장한 의뢰 내용, 예산, 희망 완료일을 공개합니다. 연락처 등 개인 정보가 없는지 확인했어요.</label>
+          <button class="button primary" :disabled="!confirmed">공고 등록</button>
+        </fieldset>
+      </form>
+      <RouterLink :to="{ name: 'recruitment' }">공개 모집과 내 공고 보기</RouterLink>
       <p v-if="draft && !draft.editable">초대가 수락됐거나 공고에 연결된 의뢰 초안이에요.</p>
       <form v-if="editing && draft?.editable" @submit.prevent="sendInvite">
         <fieldset :disabled="busy || !!dirty || stale">

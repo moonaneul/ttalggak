@@ -17,8 +17,9 @@ export type Invitation = {
   snapshotHash: string; basisCurrent: boolean; workspaceId: string | null; draftSnapshot: IntakeDraft
 }
 export type Scope = 'INCLUDED' | 'EXCLUDED' | 'DEFERRED'
-export type ContractItem = { requirementId: string; title: string; text: string; scopeType: Scope; draftItemId: string | null }
+export type ContractItem = { postingItemId: string | null; replyId: string | null; requirementId: string; title: string; text: string; scopeType: Scope; draftItemId: string | null }
 export type InitialDraft = {
+  applicationVersion: number; applicationRevisionId: string | null; postingRevisionId: string | null
   revisionId: string; rowVersion: number; stateEpoch: number; snapshotHash: string; status: string; basisCurrent: boolean
   totalAmountWon: number; durationDays: number; items: ContractItem[]
   terms: { supplement?: Record<string, string> }
@@ -26,7 +27,7 @@ export type InitialDraft = {
 export type ContractSnapshot = {
   amountWon: number; durationDays: number
   parties: { clientId: string; developerId: string }
-  terms: { supplement?: Record<string, string>; invitationId?: string; change?: object }
+  terms: { supplement?: Record<string, string>; invitationId?: string; applicationRevisionId?: string; change?: object }
   scheduleAndReview: Record<string, string | number | null>
   items: { title?: string; name?: string; description: string; scopeType: Scope; requirementId: string }[]
   criteria: { id: string; method: string; expectedResult: string; environmentJson: string; requirementId: string; inspectorType: string; isRequired: boolean }[]
@@ -63,9 +64,17 @@ export const saveDirectDraft = (workspace: string, input: {
   expectedEpoch: number; expectedDraftVersion: number; amountWon: number; durationDays: number
   items: { draftItemId: string; text: string; scopeType: Scope }[]
 }, key: string) => write<InitialDraft>('PUT', '/workspaces/' + workspace + '/direct-contract-draft', input, key)
+function applicationBasis(draft: InitialDraft) {
+  if (!draft.applicationRevisionId) return {}
+  return {
+    expectedApplicationVersion: draft.applicationVersion,
+    applicationRevisionId: draft.applicationRevisionId,
+    postingRevisionId: draft.postingRevisionId,
+  }
+}
 export const supplementDraft = (workspace: string, draft: InitialDraft, terms: object, key: string) =>
   write<InitialDraft>('PATCH', '/workspaces/' + workspace + '/revisions/' + draft.revisionId,
-    { ...terms, expectedDraftVersion: draft.rowVersion, expectedEpoch: draft.stateEpoch }, key)
+    { ...terms, ...applicationBasis(draft), expectedDraftVersion: draft.rowVersion, expectedEpoch: draft.stateEpoch }, key)
 export const prepareProposal = (workspace: string, draft: InitialDraft, key: string) =>
   post<Proposal>('/workspaces/' + workspace + '/proposals', {
     candidateRevisionId: draft.revisionId, expectedEpoch: draft.stateEpoch,
@@ -82,5 +91,5 @@ export const decideProposal = (proposal: Proposal, action: 'accept' | 'reject' |
   }, key)
 export const copyInitialDraft = (workspace: string, draft: InitialDraft, key: string) =>
   post<InitialDraft>('/workspaces/' + workspace + '/revisions/' + draft.revisionId + '/copy', {
-    expectedEpoch: draft.stateEpoch,
+    ...applicationBasis(draft), expectedEpoch: draft.stateEpoch,
   }, key)

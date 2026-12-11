@@ -8,7 +8,15 @@ import {
 } from './intake-api'
 import type { InitialDraft, Invitation, Proposal, Scope } from './intake-api'
 
+import { applyReplies, getApplication, latestOffer, startContract, threads } from './recruitment'
+import type { Application, Offer, Thread } from './recruitment'
+
 const route = useRoute()
+const selected = route.name === 'selected-contract'
+const application = ref<Application>()
+const offer = ref<Offer | null>()
+const replies = ref<Thread[]>([])
+const choices = ref<Record<string,string>>({})
 const invitation = ref<Invitation | null>(null)
 const draft = ref<InitialDraft | null>(null)
 const proposal = ref<Proposal | null>(null)
@@ -39,8 +47,10 @@ const terms = ref({
   reviewStartRule: '', explicitReviewDate: '', paymentDueDate: '', paymentClause: '', additionalCosts: '',
   sourceCodeClause: '', defectSupportClause: '', cancellationClause: '',
 })
-const sender = computed(() => !!invitation.value && invitation.value.senderId === memberId.value)
-const workspace = computed(() => invitation.value?.workspaceId ?? '')
+const sender = computed(() => selected
+  ? !!application.value && application.value.applicantId !== memberId.value
+  : invitation.value?.senderId === memberId.value)
+const workspace = computed(() => offer.value?.workspaceId ?? invitation.value?.workspaceId ?? '')
 const mayEdit = computed(() => sender.value && phase.value === 'NEGOTIATING' && !stale.value
   && (!draft.value || (draft.value.status === 'DRAFT' && draft.value.basisCurrent)) && !proposal.value)
 const mayCopy = computed(() => sender.value && !stale.value && phase.value === 'NEGOTIATING' &&
@@ -74,6 +84,7 @@ function environmentNote(source: string) {
 }
 function restoreScope() {
   const current = draft.value
+  choices.value = Object.fromEntries((current?.items ?? []).map(item => [item.requirementId, item.replyId ?? '']))
   scopeEdited.value = termsEdited.value = false
   amount.value = current?.totalAmountWon ?? null
   duration.value = current?.durationDays ?? null
@@ -91,7 +102,16 @@ function restoreScope() {
 }
 async function load() {
   memberId.value = (await currentMember()).memberId
-  invitation.value = await getInvitation(String(route.params.id))
+  const id = String(route.params.id)
+  if (selected) {
+    const [app, latest, list] = await Promise.all([getApplication(id), latestOffer(id), threads(id)])
+    application.value = app
+    offer.value = latest
+    replies.value = list.filter(t => t.basisCurrent && t.status === 'ANSWERED' && t.latestReply)
+    if (!latest?.workspaceId || latest.status !== 'ACCEPTED') throw new ApiError(409, 'STATE_CONFLICT')
+  } else {
+    invitation.value = await getInvitation(id)
+  }
   if (!workspace.value) return
   const [project, latest, results] = await Promise.all([currentProject(workspace.value), latestInitial(workspace.value), proposals(workspace.value)])
   if (latest && latest.stateEpoch !== project.stateEpoch) throw new ApiError(409, 'STALE_REVISION')
@@ -100,7 +120,9 @@ async function load() {
   draft.value = latest
   let page = results
   const matches = (item: Proposal) => latest ? item.revisionId === latest.revisionId :
-    item.status === 'APPROVED' && item.contract.terms.invitationId === invitation.value?.invitationId && !item.contract.terms.change
+    item.status === 'APPROVED' && !item.contract.terms.change &&
+      (selected ? item.contract.terms.applicationRevisionId === application.value?.applicationRevisionId
+        : item.contract.terms.invitationId === invitation.value?.invitationId)
   while (page.nextCursor && !page.items.some(matches)) page = await proposals(workspace.value, page.nextCursor)
   proposal.value = page.items.find(matches) ?? null
   preparedId.value = null
@@ -135,6 +157,27 @@ function saveScope() {
     epoch.value = draft.value.stateEpoch
     restoreScope()
   }, '금액과 작업 범위를 저장했어요.')
+}
+function saveSelection(app: Application) {
+  if (!mayEdit.value) return
+  return run(async () => {
+    const current = draft.value
+    if (!current) {
+      draft.value = await startContract(workspace.value, app, epoch.value, key('create', [app.applicationId, epoch.value]))
+    } else {
+      const selections = current.items.flatMap(item => {
+        const id = choices.value[item.requirementId]
+        if (!id) return []
+        const thread = replies.value.find(t => t.itemId === item.postingItemId && t.latestReply?.replyId === id)
+        if (!thread?.latestReply) throw new ApiError(409, 'STALE_REVISION')
+        return [{ replyId: id, expectedThreadVersion: thread.rowVersion,
+          finalText: thread.latestReply.proposedTerm, scopeType: 'INCLUDED' as const }]
+      })
+      draft.value = await applyReplies(workspace.value, app, current, selections, key('replies', [current.stateEpoch, selections]))
+    }
+    epoch.value = draft.value.stateEpoch
+    restoreScope()
+  }, '계약 범위와 합계 금액을 확인해 주세요.')
 }
 function saveTerms() {
   const current = draft.value
@@ -216,7 +259,8 @@ function copy() {
 
 <template>
   <main class="account-page initial-page">
-    <RouterLink :to="{ name:'intake' }">의뢰와 초대</RouterLink>
+    <RouterLink v-if="selected" to="/recruitment">공개 모집</RouterLink>
+    <RouterLink v-else :to="{ name:'intake' }">의뢰와 초대</RouterLink>
     <h1>최초 계약 협의</h1>
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error" role="alert" class="account-error">{{ error }}</p>
@@ -228,7 +272,34 @@ function copy() {
       <RouterLink v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
       <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
     </section>
-    <form v-if="mayEdit && workspace" class="account-panel" @input="scopeEdited = true" @submit.prevent="saveScope">
+    <section v-if="application && workspace" class="account-panel">
+      <h2>선정한 지원서 #{{ application.applicationId }}</h2>
+      <p>최초 견적 {{ won(application.quoteAmountWon) }} / {{ application.durationDays }}일</p>
+      <p>{{ application.workPlan }} / 추가 비용 조건 — {{ application.additionalCosts }}</p>
+      <RouterLink v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
+      <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
+      <form v-if="mayEdit" @submit.prevent="saveSelection(application)">
+        <template v-if="draft">
+          <h3>저장된 계약 범위 {{ won(draft.totalAmountWon) }} / {{ draft.durationDays }}일</h3>
+          <div v-for="item in draft.items" :key="item.requirementId">
+            <p>{{ item.title }} ({{ labels[item.scopeType] }}) — {{ item.text }}</p>
+            <label v-if="replies.some(t => t.itemId === item.postingItemId)">
+              포함할 답변
+              <select v-model="choices[item.requirementId]" @change="scopeEdited = true">
+                <option value="">원래 지원 범위 사용</option>
+                <option v-for="t in replies.filter(t => t.itemId === item.postingItemId)" :key="t.threadId" :value="t.latestReply!.replyId">
+                  {{ t.latestReply!.proposedTerm }} (+{{ won(t.latestReply!.additionalAmountWon) }}, +{{ t.latestReply!.additionalDays }}일)
+                </option>
+              </select>
+            </label>
+          </div>
+          <p v-if="draft.items.some(i => i.scopeType === 'DEFERRED')">미정 항목은 지원자의 답변을 선택해 범위를 확정해 주세요.</p>
+          <p v-if="scopeEdited">범위를 저장한 뒤 검수와 지급 조건을 다시 입력해 주세요.</p>
+        </template>
+        <button v-if="!draft || scopeEdited" class="button primary" :disabled="busy">{{ draft ? '선택한 답변 반영' : '지원서로 계약 초안 만들기' }}</button>
+      </form>
+    </section>
+    <form v-if="mayEdit && workspace && !selected" class="account-panel" @input="scopeEdited = true" @submit.prevent="saveScope">
       <h2>계약 금액과 범위</h2>
       <label>계약 금액 (원)<input v-model.number="amount" type="number" required min="1" max="999999999999999"></label>
       <label>작업 기간 (일)<input v-model.number="duration" type="number" required min="1" max="36500"></label>
