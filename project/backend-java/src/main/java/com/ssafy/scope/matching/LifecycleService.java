@@ -7,8 +7,8 @@ import static com.ssafy.scope.matching.LifecycleDtos.*;
 
 @Service @Profile("db") @Transactional(isolation=Isolation.READ_COMMITTED)
 public class LifecycleService {
- private final MatchingAccess access;private final MatchingMapper matching;private final LifecycleMapper rows;private final PostingMapper postings;private final PostingService postingService;private final MatchingService applications;private final ReviewMapper review;private final ProfileMapper profiles;private final ProfileService profileService;private final IdempotentCommands commands;private final DraftHash hashes;private final JsonMapper json;
- public LifecycleService(MatchingAccess access,MatchingMapper matching,LifecycleMapper rows,PostingMapper postings,PostingService postingService,MatchingService applications,ReviewMapper review,ProfileMapper profiles,ProfileService profileService,IdempotentCommands commands,DraftHash hashes,JsonMapper json){this.access=access;this.matching=matching;this.rows=rows;this.postings=postings;this.postingService=postingService;this.applications=applications;this.review=review;this.profiles=profiles;this.profileService=profileService;this.commands=commands;this.hashes=hashes;this.json=json;}
+ private final com.ssafy.scope.notification.NotificationMapper notifications;private final MatchingAccess access;private final MatchingMapper matching;private final LifecycleMapper rows;private final PostingMapper postings;private final PostingService postingService;private final MatchingService applications;private final ReviewMapper review;private final ProfileMapper profiles;private final ProfileService profileService;private final IdempotentCommands commands;private final DraftHash hashes;private final JsonMapper json;
+ public LifecycleService(com.ssafy.scope.notification.NotificationMapper notifications,MatchingAccess access,MatchingMapper matching,LifecycleMapper rows,PostingMapper postings,PostingService postingService,MatchingService applications,ReviewMapper review,ProfileMapper profiles,ProfileService profileService,IdempotentCommands commands,DraftHash hashes,JsonMapper json){this.notifications=notifications;this.access=access;this.matching=matching;this.rows=rows;this.postings=postings;this.postingService=postingService;this.applications=applications;this.review=review;this.profiles=profiles;this.profileService=profileService;this.commands=commands;this.hashes=hashes;this.json=json;}
 
  public PostingDtos.Detail revisePosting(long id,RevisePosting in,String key){var actor=access.actor(true);return commands.run(actor.id(),"POSTING_REVISE",key,List.of(id,in),PostingDtos.Detail.class,()->{
   var p=access.posting(id,actor.id(),false);postingProof(p,in.expectedPostingVersion(),in.basePostingRevisionId());mutablePosting(p);if(p.isRestricted())throw conflict("운영 제한 중인 공고는 수정할 수 없습니다.");
@@ -18,13 +18,27 @@ public class LifecycleService {
   if(in.budgetMode()==DraftDtos.BudgetMode.AMOUNT?in.budgetAmountWon()==null:in.budgetAmountWon()!=null)throw invalid("예산 금액 또는 협의 중 하나를 선택해 주세요.");
   if(in.deadlineMode()==DraftDtos.DeadlineMode.DATE?in.desiredCompletionDate()==null:in.desiredCompletionDate()!=null)throw invalid("희망 완료일 또는 협의 중 하나를 선택해 주세요.");date(in.desiredCompletionDate());
   var content=new PostingDtos.Snapshot("posting-public-v1",old.sourceDraftVersion(),old.sourceScopeHash(),in.title(),in.brief(),List.copyOf(items),in.budgetMode(),in.budgetAmountWon(),in.deadlineMode(),in.desiredCompletionDate());
+  boolean coreChanged=!old.items().equals(content.items())||old.budgetMode()!=content.budgetMode()||!Objects.equals(old.budgetAmountWon(),content.budgetAmountWon())||old.deadlineMode()!=content.deadlineMode()||!Objects.equals(old.desiredCompletionDate(),content.desiredCompletionDate());
   long revision=store(id,content);String state=p.status().equals("OPEN")&&!p.recruitDeadline().isAfter(p.dbNow())?"EXPIRED":p.status();
-  advance(p,revision,state,p.recruitDeadline());int affected=rows.reconfirm(id,false);invalidate(id);audit(actor.id(),"POSTING_REVISED","POSTING",id,Map.of("oldRevisionId",str(p.revisionId()),"revisionId",str(revision),"applicationsRequireReconfirmation",affected));return postingService.get(id);
+  advance(p,revision,state,p.recruitDeadline());int affected=rows.reconfirm(id,false);invalidate(id);if(coreChanged)notifications.applicants(id,"POSTING_REVISED:"+id+":"+revision);audit(actor.id(),"POSTING_REVISED","POSTING",id,Map.of("oldRevisionId",str(p.revisionId()),"revisionId",str(revision),"applicationsRequireReconfirmation",affected));return postingService.get(id);
  });}
  public PostingDtos.Detail cancelPosting(long id,PostingProof in,String key){var actor=access.actor(false);return commands.run(actor.id(),"POSTING_CANCEL",key,List.of(id,in),PostingDtos.Detail.class,()->{
   var p=access.posting(id,actor.id(),false);postingProof(p,in.expectedPostingVersion(),in.basePostingRevisionId());mutablePosting(p);if(p.status().equals("CANCELED"))throw conflict("이미 모집이 취소된 공고입니다.");
-  advance(p,p.revisionId(),"CANCELED",p.recruitDeadline());int closed=rows.closeApplications(id);invalidate(id);audit(actor.id(),"POSTING_CANCELED","POSTING",id,Map.of("revisionId",str(p.revisionId()),"closedApplications",closed));return postingViewOwned(p);
+  advance(p,p.revisionId(),"CANCELED",p.recruitDeadline());int closed=rows.closeApplications(id);invalidate(id);notifications.applicants(id,"POSTING_CANCELED:"+id+":"+(p.rowVersion()+1));audit(actor.id(),"POSTING_CANCELED","POSTING",id,Map.of("revisionId",str(p.revisionId()),"closedApplications",closed));return postingViewOwned(p);
  });}
+
+ public record DeleteResult(String postingId,String outcome) {}
+ public DeleteResult deletePosting(long id,PostingProof proof,boolean confirmed,String key){
+  if(!confirmed)throw invalid("공고 삭제 또는 모집 취소를 확인해 주세요.");
+  var actor=access.actor(false);
+  return commands.run(actor.id(),"POSTING_DELETE",key,List.of(id,proof,confirmed),DeleteResult.class,()->{
+   var p=access.posting(id,actor.id(),false);postingProof(p,proof.expectedPostingVersion(),proof.basePostingRevisionId());mutablePosting(p);
+   if(rows.applicationCount(id)>0){cancelPosting(id,proof,key);return new DeleteResult(str(id),"CANCELED");}
+   invalidate(id);if(rows.softDelete(id,p.rowVersion())!=1)throw stale();
+   audit(actor.id(),"POSTING_DELETED","POSTING",id,Map.of("revisionId",str(p.revisionId())));
+   return new DeleteResult(str(id),"DELETED");
+  });
+ }
  public PostingDtos.Detail reopenPosting(long id,ReopenPosting in,String key){var actor=access.actor(true);return commands.run(actor.id(),"POSTING_REOPEN",key,List.of(id,in),PostingDtos.Detail.class,()->{
   var p=access.posting(id,actor.id(),false);postingProof(p,in.expectedPostingVersion(),in.basePostingRevisionId());mutablePosting(p);if(p.isRestricted())throw conflict("운영 제한 중인 공고는 재모집할 수 없습니다.");
   boolean expired=p.status().equals("EXPIRED")||p.status().equals("OPEN")&&!p.recruitDeadline().isAfter(p.dbNow());if(!expired&&!Set.of("PAUSED","CANCELED").contains(p.status()))throw conflict("마감·일시중지·취소된 공고만 새 마감일로 재모집할 수 있습니다.");

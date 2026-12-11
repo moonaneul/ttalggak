@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ApiError, currentMember, logout, projectList, taskList } from './change-api'
+import { ApiError, currentMember, projectList, taskList } from './change-api'
 import type { Project, TaskGroup } from './change-api'
 
 const router = useRouter()
@@ -67,8 +67,7 @@ onMounted(loadPage)
       </div>
       <div v-if="member" class="section-heading">
         <RouterLink class="button" :to="{ name: 'profile' }">개발자 프로필</RouterLink>
-        <button class="button" type="button" :disabled="busy"
-                @click="act(async () => { await logout(); await router.replace({ name: 'login' }) })">로그아웃</button>
+        <RouterLink class="button" to="/account">회원정보</RouterLink>
       </div>
     </div>
 

@@ -23,7 +23,7 @@ try {
   await page.getByLabel('아이디', { exact: true }).fill(fixture.loginId)
   await page.getByLabel('비밀번호', { exact: true }).fill(fixture.password)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
-  await page.getByRole('link', { name: '계약 변경·검수', exact: true }).click()
+  await page.getByRole('link', { name: '계약·검수', exact: true }).click()
   await page.getByLabel('내 프로젝트').selectOption(fixture.workspaceId)
   if (fixture.inspectionId) {
     await page.getByLabel('검수 납품본').selectOption(fixture.inspectionId)

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("db")
 public class SocialSignupService {
     record Identity(String provider, String subject) {
+        @Override public String toString() { return "Identity[redacted]"; }
         Identity {
             if (!("kakao".equals(provider) || "naver".equals(provider))
                     || subject == null || subject.isBlank()
@@ -35,6 +36,24 @@ public class SocialSignupService {
             throw new ApiException(401, "SOCIAL_ACCOUNT_UNAVAILABLE", "로그인할 수 없는 계정입니다.");
         }
         return member;
+    }
+
+    static ApiException conflict() {
+        return new ApiException(409, "SOCIAL_LINK_CONFLICT", "이미 연결된 로그인 수단입니다. 기존 연결은 바뀌지 않았어요.");
+    }
+
+    @Transactional
+    public void link(SessionActor actor, Identity identity) {
+        var member = members.lock(actor.memberId());
+        if (member == null || member.authVersion() != actor.authVersion()
+                || !member.accountType().equals(actor.accountType()) || !"USER".equals(member.accountType())
+                || !"ACTIVE".equals(member.status())) throw ApiException.unauthorized();
+        try {
+            // Both (provider, subject) and (member, provider) are unique in migration 09.
+            members.insertSocial(identity.provider(), identity.subject(), member.id());
+        } catch (DuplicateKeyException e) {
+            throw conflict();
+        }
     }
 
     @Transactional

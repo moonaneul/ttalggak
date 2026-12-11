@@ -21,6 +21,12 @@ public class MemberSession {
     }
 
     public void start(Member member, HttpServletRequest request, HttpServletResponse response) {
+        var session = request.getSession(false);
+        if (session != null) {
+            session.removeAttribute(SocialLinkController.FLOW);
+            session.removeAttribute(SocialLinkController.RECENT);
+            session.removeAttribute(SocialSignupController.PENDING_SESSION_KEY);
+        }
         var actor = new SessionActor(member.id(), member.authVersion(), member.accountType());
         var authentication = UsernamePasswordAuthenticationToken.authenticated(actor, null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + member.accountType())));

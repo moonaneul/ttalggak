@@ -1,6 +1,5 @@
-type Csrf = { headerName: string; token: string }
-type Envelope<T> = { data: T; error?: { code: string; message?: string } }
-
+import { request, mutate, publicGet, publicPost } from './session-client'
+export { ApiError } from './session-client'
 export type Project = {
   workspaceId: string; title: string; mySide: string; currentRevisionId: string | null; archived: boolean
   nextAction: Action | null
@@ -68,51 +67,25 @@ export type Guide = {
   missing_environment: string[]; execution_status: 'NOT_EXECUTED'; overall_acceptance: 'NOT_DECIDED';
 }
 
-export class ApiError extends Error {
-  constructor(public status: number, public code: string) { super(code) }
-}
-
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch('/api/v1' + path, { ...init, credentials: 'same-origin', cache: 'no-store' })
-  const envelope = await response.json().catch(() => null) as Envelope<T> | null
-  if (!response.ok || !envelope || !('data' in envelope)) {
-    throw new ApiError(response.status, envelope?.error?.code ?? 'SERVICE_UNAVAILABLE')
-  }
-  return envelope.data
-}
-
+export const api = request
 export function post<T>(path: string, body: unknown, key?: string) {
-  return write<T>('POST', path, body, key)
+  return mutate<T>(path, 'POST', body, key)
 }
-
-export async function write<T>(method: string, path: string, body: unknown, key?: string, version?: number) {
-  const csrf = await api<Csrf>('/csrf')
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token }
-  if (key) headers['Idempotency-Key'] = key
-  if (version !== undefined) headers['If-Match'] = '"' + version + '"'
-  return api<T>(path, { method, body: JSON.stringify(body), headers })
-}
+export const write = <T>(method: string, path: string, body: unknown, key?: string, version?: number) =>
+  mutate<T>(path, method, body, key, version)
 
 export const currentMember = () => api<{ memberId: string; loginId: string; nickname: string }>('/members/me')
-export const login = (loginId: string, password: string) =>
-  post<{ nickname: string }>('/sessions', { loginId, password })
-export async function logout() {
-  const csrf = await api<Csrf>('/csrf')
-  return api<{ loggedOut: boolean }>('/sessions/current', {
-    method: 'DELETE', headers: { [csrf.headerName]: csrf.token },
-  })
-}
-export const socialStatus = () => api<{
-  kakaoEnabled: boolean; naverEnabled: boolean; pendingProvider: 'kakao' | 'naver' | null
+export const socialStatus = () => publicGet<{
+  testSignupEnabled: boolean; kakaoEnabled: boolean; naverEnabled: boolean; pendingProvider: 'kakao' | 'naver' | null
 }>('/social/status')
-export const registrationPolicy = () => api<{ terms: Policy; privacy: Policy }>('/registration-policy')
+export const registrationPolicy = () => publicGet<{ terms: Policy; privacy: Policy }>('/registration-policy')
 export const localSignup = (loginId: string, password: string, nickname: string,
   termsVersion: string, privacyVersion: string) =>
-  post<{ nickname: string }>('/members', { loginId, password, nickname, termsVersion, privacyVersion })
-export const cancelSocialSignup = () => post<boolean>('/social/cancel', {})
+  publicPost<{ nickname: string }>('/members', { loginId, password, nickname, termsVersion, privacyVersion })
+export const cancelSocialSignup = () => publicPost<boolean>('/social/cancel', {})
 export const socialSignup = (nickname: string, termsVersion: string, privacyVersion: string,
   termsAgreed: boolean, privacyAgreed: boolean) =>
-  post<{ nickname: string }>('/social/signup', {
+  publicPost<{ nickname: string }>('/social/signup', {
     nickname, termsVersion, privacyVersion, termsAgreed, privacyAgreed,
   })
 export type Skill = { skillId: string; code: string; name: string }

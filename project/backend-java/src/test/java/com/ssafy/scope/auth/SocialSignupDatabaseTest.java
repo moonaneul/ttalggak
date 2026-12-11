@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.ai.worker.enabled=false",
         "app.matching.worker.enabled=false"
 })
-@ActiveProfiles({"db", "v3"})
+@ActiveProfiles({"db", "v3", "social-signup-test"})
 @EnabledIfEnvironmentVariable(named = "RUN_SOCIAL_DB_INTEGRATION", matches = "true")
 @Transactional
 class SocialSignupDatabaseTest {
@@ -38,6 +38,30 @@ class SocialSignupDatabaseTest {
     @Autowired FilterChainProxy security;
     @Autowired JsonMapper json;
     @Autowired MemberMapper members;
+    @Autowired SocialSignupService social;
+
+    @Test
+    void localAndBothProvidersShareOneMemberWithoutTransferringAnotherMembersLogin() {
+        String tag = UUID.randomUUID().toString().substring(0, 10);
+        members.insert("one_" + tag, "첫" + tag, "synthetic-test-only");
+        members.insert("two_" + tag, "둘" + tag, "synthetic-test-only");
+        var owner = members.findLogin("one_" + tag);
+        var other = members.findLogin("two_" + tag);
+        long before = jdbc.queryForObject("SELECT COUNT(*) FROM members", Long.class);
+        var actor = new SessionActor(owner.id(), owner.authVersion(), owner.accountType());
+        for (String provider : List.of("kakao","naver")) {
+            var identity = new SocialSignupService.Identity(provider, "synthetic-" + tag);
+            social.link(actor, identity);
+            assertEquals(owner.id(), social.findAccount(identity).id());
+            var conflict = assertThrows(com.ssafy.scope.common.ApiException.class, () ->
+                    social.link(new SessionActor(other.id(), other.authVersion(), other.accountType()), identity));
+            assertEquals("SOCIAL_LINK_CONFLICT", conflict.code);
+            assertEquals(owner.id(), social.findAccount(identity).id());
+        }
+        assertEquals(List.of("kakao","naver"), members.linkedProviders(owner.id()));
+        assertEquals(before, jdbc.queryForObject("SELECT COUNT(*) FROM members", Long.class));
+    }
+
     @Autowired RegistrationPolicy policy;
     @Autowired JdbcTemplate jdbc;
 

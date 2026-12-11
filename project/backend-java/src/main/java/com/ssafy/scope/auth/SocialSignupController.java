@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 public class SocialSignupController {
     static final String PENDING_SESSION_KEY = SocialSignupController.class.getName() + ".PENDING";
     record Pending(SocialSignupService.Identity identity, Instant expiresAt) {}
-    public record Status(boolean kakaoEnabled, boolean naverEnabled, String pendingProvider) {}
+    public record Status(boolean kakaoEnabled, boolean naverEnabled, String pendingProvider, boolean testSignupEnabled) {}
     public record Signup(@NotBlank @Size(min = 2, max = 20) String nickname,
                          boolean termsAgreed, boolean privacyAgreed,
                          @NotBlank @Size(max = 40) String termsVersion,
@@ -29,9 +29,12 @@ public class SocialSignupController {
     private final ObjectProvider<ClientRegistrationRepository> registrations;
     private final SocialSignupService signup;
     private final MemberSession sessions;
+    private final boolean testSignupEnabled;
 
     public SocialSignupController(ObjectProvider<ClientRegistrationRepository> registrations,
-                                  SocialSignupService signup, MemberSession sessions) {
+                                  SocialSignupService signup, MemberSession sessions,
+                                  org.springframework.core.env.Environment env, RegistrationPolicy policy) {
+        this.testSignupEnabled = env.matchesProfiles("social-signup-test") && "DRAFT".equals(policy.view().status());
         this.registrations = registrations;
         this.signup = signup;
         this.sessions = sessions;
@@ -43,12 +46,15 @@ public class SocialSignupController {
         Pending pending = pending(request.getSession(false));
         return ApiResponse.of(new Status(clients != null && clients.findByRegistrationId("kakao") != null,
                 clients != null && clients.findByRegistrationId("naver") != null,
-                pending == null ? null : pending.identity().provider()), request);
+                !testSignupEnabled || pending == null ? null : pending.identity().provider(), testSignupEnabled), request);
     }
 
     @PostMapping("/signup")
     public ApiResponse<AuthDtos.MemberView> register(@Valid @RequestBody Signup input,
             HttpServletRequest request, HttpServletResponse response) {
+        if (!testSignupEnabled) {
+            throw new ApiException(409, "SOCIAL_LINK_REQUIRED", "기존 회원으로 로그인한 후 회원정보에서 연결해 주세요.");
+        }
         if (request.getUserPrincipal() != null) {
             throw new ApiException(409, "ALREADY_AUTHENTICATED", "로그아웃 후 가입해 주세요.");
         }

@@ -314,7 +314,7 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "CSRF·현재 세션 폐기·쿠키 삭제",
+        "description": "현재 로그인 또는 명시한 ALL 범위를 폐기. ALL은 쿠키·JWT 모두 auth_version을 갱신하여 기존 로그인을 차단한다. 범위 기본값 정책은 미확정이며 화면은 반드시 선택을 받는다.",
         "x-requirements": [
           "FR-01"
         ],
@@ -325,9 +325,26 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "Bearer 로그인에서 필수. 쿠키 로그인도 ALL을 지원하며 생략 시 기존 현재 세션 폐기 동작을 유지한다. 화면은 CURRENT/ALL을 명시한다.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CURRENT",
+                "ALL"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "요청 처리 또는 비동기 AI 작업 접수",
@@ -463,6 +480,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -584,25 +604,34 @@
         }
       },
       "patch": {
-        "operationId": "patch_api_v1_members_me",
-        "summary": "닉네임 등 변경",
+        "operationId": "policy_patch_api_v1_members_me",
+        "summary": "본인 닉네임 수정",
         "tags": [
-          "기존 유지"
+          "정책 수명주기"
         ],
-        "description": "rowVersion 검사",
-        "x-requirements": [
-          "FR-23"
-        ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "description": "",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
         "security": [
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "요청 처리 또는 비동기 AI 작업 접수",
@@ -612,7 +641,7 @@
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/MemberView"
                     },
                     "meta": {
                       "type": "object",
@@ -724,7 +753,308 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LegacyInput4"
+                "$ref": "#/components/schemas/PolicyNicknameInput"
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "policy_put_api_v1_members_me",
+        "summary": "본인 닉네임 수정",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MemberView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyNicknameInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "policy_delete_api_v1_members_me",
+        "summary": "계약 종료 후 탈퇴",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "진행 중 계약이 있으면 ACTIVE_CONTRACTS. 불변 스냅샷은 보존 정책 검토 대기열에 남으며 전체 개인정보 파기 완료가 아니다.",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyWithdrawalView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyConfirmation"
               }
             }
           }
@@ -750,6 +1080,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -899,6 +1232,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -1056,6 +1392,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -1200,6 +1539,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -1357,6 +1699,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -1520,6 +1865,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -1665,6 +2013,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -1832,6 +2183,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -2000,6 +2354,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -2165,6 +2522,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -2330,6 +2690,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -2776,6 +3139,171 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "policy_delete_api_v1_postings_postingId",
+        "summary": "이력에 따른 공고 삭제 또는 취소",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "postingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyDeletePostingView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyDeletePostingInput"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/postings/{postingId}/revisions": {
@@ -2796,6 +3324,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -2954,6 +3485,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -3112,6 +3646,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -3273,6 +3810,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -3434,6 +3974,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -3600,6 +4143,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -3739,6 +4285,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -3886,6 +4435,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -4055,6 +4607,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -4214,6 +4769,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -4373,6 +4931,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -4532,6 +5093,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -4691,6 +5255,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -4857,6 +5424,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -5014,6 +5584,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -5154,6 +5727,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -5312,6 +5888,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -5470,6 +6049,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -5631,6 +6213,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -5788,6 +6373,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -5938,6 +6526,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -6103,6 +6694,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -6261,6 +6855,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -6409,6 +7006,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -6556,6 +7156,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -6706,6 +7309,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -6878,6 +7484,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -7043,6 +7652,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -7208,6 +7820,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -7353,6 +7968,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -7503,6 +8121,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -7665,6 +8286,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -7820,6 +8444,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -7978,6 +8605,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -8136,6 +8766,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -8294,6 +8927,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -8453,6 +9089,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -8621,6 +9260,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -8771,6 +9413,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -8931,6 +9576,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -9102,6 +9750,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -9262,6 +9913,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -9419,6 +10073,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -9569,6 +10226,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -9738,6 +10398,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -9888,6 +10551,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -10056,6 +10722,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -10217,6 +10886,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -10381,6 +11053,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -10552,6 +11227,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -10716,6 +11394,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -10879,6 +11560,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -11054,6 +11738,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -11251,6 +11938,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -11411,6 +12101,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -11559,6 +12252,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -11698,6 +12394,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -11869,6 +12568,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -12029,6 +12731,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -12163,24 +12868,41 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "operationId": "get_api_v1_notifications",
-        "summary": "내 알림(P1)",
+        "operationId": "policy_get_api_v1_notifications",
+        "summary": "본인 인앱 알림 조회",
         "tags": [
-          "기존 유지"
+          "정책 수명주기"
         ],
-        "description": "민감 본문 제외",
-        "x-requirements": [
-          "FR-31"
-        ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P1",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "description": "",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "요청 처리 또는 비동기 AI 작업 접수",
@@ -12190,7 +12912,7 @@
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/PolicyNotificationPage"
                     },
                     "meta": {
                       "type": "object",
@@ -12317,6 +13039,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -12465,6 +13190,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -12613,6 +13341,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -12756,149 +13487,6 @@
         }
       }
     },
-    "/api/v1/applications/{applicationId}/latest-selection-offer": {
-      "get": {
-        "operationId": "getLatestSelectionOffer",
-        "summary": "지원서별 최근 선정 요청 조회",
-        "tags": [
-          "기존 유지"
-        ],
-        "description": "공고 작성자와 해당 지원자만 조회한다. 요청 이력이 없으면 data는 null이다.",
-        "x-requirements": [
-          "FR-07"
-        ],
-        "x-contract-level": "V3_TYPED",
-        "x-priority": "P0",
-        "x-implementation-status": "IMPLEMENTED_CONTRACT_DRAFT_05B",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "applicationId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[1-9][0-9]{0,18}$"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTHENTICATION_REQUIRED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "RESOURCE_NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "AI_UNAVAILABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "최근 선정 요청 또는 null",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/SelectionOfferView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/selection-offers/{offerId}": {
       "get": {
         "operationId": "get_api_v1_selection_offers_offerId",
@@ -12916,6 +13504,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -13052,6 +13643,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -13191,6 +13785,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -13327,6 +13924,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -13476,6 +14076,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -13618,6 +14221,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -13761,6 +14367,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -13921,6 +14530,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -14081,6 +14693,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -14806,6 +15421,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -14962,6 +15580,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -15117,6 +15738,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -15277,6 +15901,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -15445,6 +16072,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -15613,6 +16243,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -15784,6 +16417,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -15954,6 +16590,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -16123,6 +16762,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -16267,6 +16909,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -16437,6 +17082,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -16599,6 +17247,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -16761,6 +17412,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -16922,6 +17576,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -17080,6 +17737,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -17250,6 +17910,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -17391,6 +18054,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -17562,6 +18228,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -17725,6 +18394,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -17866,6 +18538,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -18030,6 +18705,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -18167,6 +18845,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -18336,6 +19017,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -18513,6 +19197,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -18690,6 +19377,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -18827,6 +19517,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -18983,6 +19676,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -19138,6 +19834,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -19267,6 +19966,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -19405,6 +20107,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -19566,6 +20271,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -19727,6 +20435,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -19887,6 +20598,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -20046,6 +20760,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -20179,6 +20896,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -20341,6 +21061,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -20505,6 +21228,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -20678,6 +21404,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -20815,6 +21544,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -20983,6 +21715,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -21143,6 +21878,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -21284,6 +22022,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -21448,6 +22189,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -21611,6 +22355,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -21744,6 +22491,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -21912,6 +22662,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -22055,6 +22808,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -22226,6 +22982,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -22389,6 +23148,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -22550,6 +23312,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -22713,6 +23478,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -22874,6 +23642,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -23037,6 +23808,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [],
@@ -23170,6 +23944,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -23338,6 +24115,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -23480,6 +24260,9 @@
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -23623,6 +24406,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -23787,6 +24573,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -23951,6 +24740,9 @@
           {
             "SessionCookie": [],
             "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
           }
         ],
         "parameters": [
@@ -24086,6 +24878,1274 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DirectContractSave"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/members/me/withdrawal": {
+      "get": {
+        "operationId": "policy_get_api_v1_members_me_withdrawal",
+        "summary": "탈퇴 가능 여부와 계약 처리 안내",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyWithdrawalPreview"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/members/me/withdrawal-requests": {
+      "post": {
+        "operationId": "policy_post_api_v1_members_me_withdrawal_requests",
+        "summary": "탈퇴 요청 접수",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "계약을 일방 종료하거나 미응답 기간을 자동 적용하지 않는다.",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyWithdrawalPreview"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyConfirmation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "operationId": "policy_post_api_v1_notifications_id_read",
+        "summary": "본인 알림 읽음 처리",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyReadView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/token-sessions": {
+      "post": {
+        "operationId": "policy_post_api_v1_token_sessions",
+        "summary": "JWT 로그인",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "JWT_ENABLED=true, 키와 Access/Refresh 수명 명시 필요. CSRF 필수. Refresh는 응답 JSON에 포함되지 않고 HttpOnly 쿠키로만 발급.",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyTokenView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/token-sessions/refresh": {
+      "post": {
+        "operationId": "policy_post_api_v1_token_sessions_refresh",
+        "summary": "Refresh 일회성 회전",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "과거 Refresh 재사용은 세션 전체 폐기 후 401. 클라이언트는 갱신을 직렬화한다.",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "RefreshCookie": [],
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyTokenView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/token-sessions/current": {
+      "delete": {
+        "operationId": "policy_delete_api_v1_token_sessions_current",
+        "summary": "명시한 범위의 JWT 로그아웃",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED_API_ONLY",
+        "security": [
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyLogoutView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyLogoutInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth-capabilities": {
+      "get": {
+        "operationId": "policy_get_auth_capabilities",
+        "summary": "현재 서버의 JWT 로그인 사용 가능 여부",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "현재 서버의 JWT 로그인 사용 가능 여부",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AuthCapabilitiesView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/members/me/security": {
+      "get": {
+        "operationId": "policy_get_member_security",
+        "summary": "본인 계정의 비밀번호 변경 가능 여부",
+        "tags": [
+          "정책 수명주기"
+        ],
+        "description": "본인 계정의 비밀번호 변경 가능 여부",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_AND_TESTED",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MemberSecurityView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications/{applicationId}/latest-selection-offer": {
+      "get": {
+        "operationId": "getLatestSelectionOffer",
+        "summary": "지원서별 최근 선정 요청 조회",
+        "tags": [
+          "기존 유지"
+        ],
+        "description": "공고 작성자와 해당 지원자만 조회한다. 요청 이력이 없으면 data는 null이다.",
+        "x-requirements": [
+          "FR-07"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_CONTRACT_DRAFT_05B",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_REVISION / STATE_CONFLICT / IDEMPOTENCY_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AI_OUTPUT_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "최근 선정 요청 또는 null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/SelectionOfferView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
               }
             }
           }
@@ -24235,6 +26295,1044 @@
           }
         }
       }
+    },
+    "/api/v1/social/status": {
+      "get": {
+        "operationId": "socialStatus",
+        "summary": "사용 가능한 로그인 수단과 테스트 가입 여부",
+        "tags": [
+          "계정 연결"
+        ],
+        "description": "사용 가능한 로그인 수단과 테스트 가입 여부",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "처리 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SocialStatus"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED / ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_LINK_CONFLICT / LINK_EXPIRED / SOCIAL_LINK_REQUIRED / SOCIAL_SIGNUP_EXPIRED / NICKNAME_TAKEN / SOCIAL_ACCOUNT_EXISTS / POLICY_VERSION_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/cancel": {
+      "post": {
+        "operationId": "cancelSocialSignup",
+        "summary": "테스트 가입 인증 취소",
+        "tags": [
+          "계정 연결"
+        ],
+        "description": "테스트 가입 인증 취소",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED",
+        "security": [
+          {
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "처리 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "boolean"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED / ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_LINK_CONFLICT / LINK_EXPIRED / SOCIAL_LINK_REQUIRED / SOCIAL_SIGNUP_EXPIRED / NICKNAME_TAKEN / SOCIAL_ACCOUNT_EXISTS / POLICY_VERSION_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/signup": {
+      "post": {
+        "operationId": "testSocialSignup",
+        "summary": "격리한 테스트에서만 소셜 신규 가입. 기본 설정은 409로 거부",
+        "tags": [
+          "계정 연결"
+        ],
+        "description": "격리한 테스트에서만 소셜 신규 가입. 기본 설정은 409로 거부",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED",
+        "security": [
+          {
+            "CsrfHeader": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "처리 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MemberView"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED / ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_LINK_CONFLICT / LINK_EXPIRED / SOCIAL_LINK_REQUIRED / SOCIAL_SIGNUP_EXPIRED / NICKNAME_TAKEN / SOCIAL_ACCOUNT_EXISTS / POLICY_VERSION_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialTestSignup"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/links": {
+      "get": {
+        "operationId": "listSocialLinks",
+        "summary": "연결한 제공자와 본인 세션의 확인 대기 건 조회",
+        "tags": [
+          "계정 연결"
+        ],
+        "description": "연결한 제공자와 본인 세션의 확인 대기 건 조회",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "처리 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SocialLinks"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED / ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_LINK_CONFLICT / LINK_EXPIRED / SOCIAL_LINK_REQUIRED / SOCIAL_SIGNUP_EXPIRED / NICKNAME_TAKEN / SOCIAL_ACCOUNT_EXISTS / POLICY_VERSION_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "confirmSocialLink",
+        "summary": "인증 결과를 확인하고 기존 회원에 로그인 수단 추가",
+        "tags": [
+          "계정 연결"
+        ],
+        "description": "인증 결과를 확인하고 기존 회원에 로그인 수단 추가",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "처리 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "boolean"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED / ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_LINK_CONFLICT / LINK_EXPIRED / SOCIAL_LINK_REQUIRED / SOCIAL_SIGNUP_EXPIRED / NICKNAME_TAKEN / SOCIAL_ACCOUNT_EXISTS / POLICY_VERSION_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialLinkConfirmation"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/links/start": {
+      "post": {
+        "operationId": "startSocialLink",
+        "summary": "비밀번호 또는 최근 소셜 로그인 확인 후 5분간 연결 시작. 같은 세션에서 해당 제공자 인증 필요",
+        "tags": [
+          "계정 연결"
+        ],
+        "description": "비밀번호 또는 최근 소셜 로그인 확인 후 5분간 연결 시작. 같은 세션에서 해당 제공자 인증 필요",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "처리 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "boolean"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED / ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_LINK_CONFLICT / LINK_EXPIRED / SOCIAL_LINK_REQUIRED / SOCIAL_SIGNUP_EXPIRED / NICKNAME_TAKEN / SOCIAL_ACCOUNT_EXISTS / POLICY_VERSION_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialLinkStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/links/pending": {
+      "delete": {
+        "operationId": "cancelSocialLink",
+        "summary": "연결 대기 중인 인증만 취소",
+        "tags": [
+          "계정 연결"
+        ],
+        "description": "연결 대기 중인 인증만 취소",
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "처리 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "boolean"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REAUTH_REQUIRED / ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SOCIAL_LINK_CONFLICT / LINK_EXPIRED / SOCIAL_LINK_REQUIRED / SOCIAL_SIGNUP_EXPIRED / NICKNAME_TAKEN / SOCIAL_ACCOUNT_EXISTS / POLICY_VERSION_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DATABASE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/social/authorization/{provider}": {
+      "get": {
+        "operationId": "social_authorization",
+        "summary": "소셜 인증 시작",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kakao",
+                "naver"
+              ]
+            },
+            "in": "path"
+          },
+          {
+            "name": "intent",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "login",
+                "link",
+                "signup"
+              ]
+            },
+            "in": "query"
+          }
+        ],
+        "tags": [
+          "계정 연결"
+        ],
+        "security": [],
+        "responses": {
+          "302": {
+            "description": "브라우저 리다이렉트. 연결은 서버에 보관된 인증 요청과 일치할 때만 진행"
+          }
+        },
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-implementation-status": "IMPLEMENTED"
+      }
+    },
+    "/api/v1/social/callback/{provider}": {
+      "get": {
+        "operationId": "social_callback",
+        "summary": "공급자 인증 응답 처리",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kakao",
+                "naver"
+              ]
+            },
+            "in": "path"
+          },
+          {
+            "name": "state",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "error",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "tags": [
+          "계정 연결"
+        ],
+        "security": [],
+        "responses": {
+          "302": {
+            "description": "브라우저 리다이렉트. 연결은 서버에 보관된 인증 요청과 일치할 때만 진행"
+          }
+        },
+        "x-requirements": [
+          "FR-01"
+        ],
+        "x-implementation-status": "IMPLEMENTED"
+      }
     }
   },
   "components": {
@@ -24248,6 +27346,17 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-CSRF-TOKEN"
+      },
+      "JwtBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT_ENABLED=true 및 키·수명 명시 시 지원. 쿠키 세션과 병행."
+      },
+      "RefreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "DL_REFRESH"
       }
     },
     "schemas": {
@@ -34291,6 +37400,319 @@
         ],
         "additionalProperties": false
       },
+      "PolicyNicknameInput": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20
+          },
+          "expectedNickname": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "nickname",
+          "expectedNickname"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyConfirmation": {
+        "type": "object",
+        "properties": {
+          "confirmWithdrawal": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "confirmWithdrawal"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyDeletePostingInput": {
+        "type": "object",
+        "properties": {
+          "expectedPostingVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "basePostingRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "confirmDeletion": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "expectedPostingVersion",
+          "basePostingRevisionId",
+          "confirmDeletion"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyDeletePostingView": {
+        "type": "object",
+        "properties": {
+          "postingId": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "DELETED",
+              "CANCELED"
+            ]
+          }
+        },
+        "required": [
+          "postingId",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyNotificationView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventKey": {
+            "type": "string"
+          },
+          "targetKind": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "eventKey",
+          "targetKind",
+          "targetId",
+          "createdAt",
+          "readAt"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyNotificationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyNotificationView"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyReadView": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyWithdrawalView": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "WITHDRAWN"
+            ]
+          },
+          "authenticationRevoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "authenticationRevoked"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyWithdrawalPreview": {
+        "type": "object",
+        "properties": {
+          "canWithdraw": {
+            "type": "boolean"
+          },
+          "activeWorkspaces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workspaceId": {
+                  "type": "string"
+                },
+                "phase": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "workspaceId",
+                "phase"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "request": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "requestedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "requestedAt",
+              "completedAt"
+            ],
+            "additionalProperties": false
+          },
+          "nextAction": {
+            "type": "string",
+            "enum": [
+              "CONFIRM_WITHDRAWAL",
+              "FINISH_OR_STOP_EXISTING_CONTRACT"
+            ]
+          }
+        },
+        "required": [
+          "canWithdraw",
+          "activeWorkspaces",
+          "request",
+          "nextAction"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyTokenView": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expiresInSeconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresInSeconds"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyLogoutInput": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "CURRENT",
+              "ALL"
+            ]
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyLogoutView": {
+        "type": "object",
+        "properties": {
+          "loggedOut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "loggedOut"
+        ],
+        "additionalProperties": false
+      },
+      "AuthCapabilitiesView": {
+        "type": "object",
+        "properties": {
+          "jwtAvailable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jwtAvailable"
+        ],
+        "additionalProperties": false
+      },
+      "MemberSecurityView": {
+        "type": "object",
+        "properties": {
+          "passwordChangeAvailable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passwordChangeAvailable"
+        ],
+        "additionalProperties": false
+      },
       "AgreementNonAcceptance": {
         "type": "object",
         "properties": {
@@ -34310,6 +37732,155 @@
         "required": [
           "snapshotHash",
           "expectedEpoch"
+        ],
+        "additionalProperties": false
+      },
+      "SocialStatus": {
+        "type": "object",
+        "properties": {
+          "kakaoEnabled": {
+            "type": "boolean"
+          },
+          "naverEnabled": {
+            "type": "boolean"
+          },
+          "pendingProvider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "kakao",
+              "naver",
+              null
+            ]
+          },
+          "testSignupEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kakaoEnabled",
+          "naverEnabled",
+          "pendingProvider",
+          "testSignupEnabled"
+        ],
+        "additionalProperties": false
+      },
+      "SocialLinks": {
+        "type": "object",
+        "properties": {
+          "linked": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "kakao",
+                "naver"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 2
+          },
+          "pendingProvider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "kakao",
+              "naver",
+              null
+            ]
+          },
+          "confirmationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "linked",
+          "pendingProvider",
+          "confirmationId"
+        ],
+        "additionalProperties": false
+      },
+      "SocialLinkStart": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "kakao",
+              "naver"
+            ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 72,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": false
+      },
+      "SocialLinkConfirmation": {
+        "type": "object",
+        "properties": {
+          "confirmationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agreed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "confirmationId",
+          "agreed"
+        ],
+        "additionalProperties": false
+      },
+      "SocialTestSignup": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20
+          },
+          "termsAgreed": {
+            "type": "boolean"
+          },
+          "privacyAgreed": {
+            "type": "boolean"
+          },
+          "termsVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "privacyVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "nickname",
+          "termsAgreed",
+          "privacyAgreed",
+          "termsVersion",
+          "privacyVersion"
         ],
         "additionalProperties": false
       }

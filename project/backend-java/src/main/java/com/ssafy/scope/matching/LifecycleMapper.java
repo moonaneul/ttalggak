@@ -3,6 +3,8 @@ import java.time.*;import java.util.List;
 import org.apache.ibatis.annotations.*;import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
 public interface LifecycleMapper {
+ @Select("SELECT COUNT(*) FROM applications WHERE posting_id=#{posting}") int applicationCount(long posting);
+ @Update("UPDATE postings SET deleted_at=UTC_TIMESTAMP(6),status='CANCELED',row_version=row_version+1 WHERE id=#{posting} AND row_version=#{version} AND deleted_at IS NULL") int softDelete(@Param("posting")long posting,@Param("version")long version);
  record PostingRevision(long id,int revisionNo,String snapshotHash,String publicScopeJson) {}
  @Select("SELECT id,revision_no,snapshot_hash,public_scope_json FROM posting_revisions WHERE posting_id=#{posting} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<PostingRevision> postingHistory(@Param("posting")long posting,@Param("cursor")Long cursor,@Param("limit")int limit);
  @Select("SELECT id,revision_no,snapshot_hash,public_scope_json FROM posting_revisions WHERE id=#{id} AND posting_id=#{posting}") PostingRevision postingRevision(@Param("posting")long posting,@Param("id")long id);

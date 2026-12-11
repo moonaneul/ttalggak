@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from './auth-store'
 import {
   ApiError, cancelSocialSignup, localSignup, registrationPolicy, socialSignup, socialStatus,
 } from './change-api'
 
 const props = defineProps<{ local: boolean }>()
 const router = useRouter()
+const auth = useAuthStore()
 const loginId = ref('')
 const password = ref('')
 const loading = ref(true)
@@ -31,7 +33,7 @@ async function loadSignup() {
   try {
     if (!props.local) {
       status.value = await socialStatus()
-      if (!status.value.pendingProvider) {
+      if (!status.value.testSignupEnabled || !status.value.pendingProvider) {
         await router.replace({ name: 'login', query: { social: 'expired' } })
         return
       }
@@ -69,6 +71,7 @@ async function submit() {
     }
     await socialSignup(nickname.value.trim(), docs.terms.version,
       docs.privacy.version, termsAgreed.value, privacyAgreed.value)
+    await auth.resumeSocialLogin()
     await router.replace({ name: 'mypage' })
   } catch (cause) {
     const code = cause instanceof ApiError ? cause.code : ''

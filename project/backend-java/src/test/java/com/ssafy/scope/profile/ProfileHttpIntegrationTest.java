@@ -42,7 +42,7 @@ class ProfileHttpIntegrationTest {
     }
     Browser member()throws Exception {
         Browser b=new Browser();b.csrf();String name="p_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
-        var signup=b.send("POST","/members",Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v2"),null,null,true);
+        var signup=b.send("POST","/members",Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v3"),null,null,true);
         ok(signup);b.loginId=name;b.member=data(signup).path("memberId").asLong();
         ok(b.send("POST","/sessions",Map.of("loginId",name,"password",PASSWORD),null,null,true));b.csrf();return b;
     }
@@ -65,7 +65,7 @@ class ProfileHttpIntegrationTest {
     @Test void searchIsBoundedLiteralAndSessionCsrfAreRequired()throws Exception {
         error(new Browser().send("GET","/skills",null,null,null,false),401,"AUTHENTICATION_REQUIRED");
         Browser b=member();ok(b.send("GET","/developer-profile-policy",null,null,null,false));
-        assertEquals(1,data(b.send("GET","/skills?q=Java&limit=5",null,null,null,false)).path("items").size());
+        var matches=data(b.send("GET","/skills?q=Java&limit=5",null,null,null,false)).path("items");assertTrue(matches.size()<=5);assertTrue(matches.valueStream().anyMatch(x->x.path("skillId").asText().equals(Long.toString(skill))));
         assertEquals(0,data(b.send("GET","/skills?q=%25",null,null,null,false)).path("items").size());
         error(b.send("GET","/skills?limit=51",null,null,null,false),400,"VALIDATION_FAILED");
         error(b.send("GET","/skills?limit=abc",null,null,null,false),400,"VALIDATION_FAILED");
