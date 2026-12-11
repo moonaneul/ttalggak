@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { api, ApiError, post } from './change-api'
 import { allPages, basis, getApplication, latestOffer, threads } from './recruitment'
 import type { Answer, Application, Offer, Posting, Thread } from './recruitment'
@@ -11,7 +12,8 @@ const mine = ref<Listing[]>([])
 const sent = ref<Summary[]>([])
 const received = ref<Summary[]>([])
 const postingTitles = ref<Record<string,string>>({})
-const tab = ref('모집 공고')
+const initialTab = useRoute().query.tab
+const tab = ref(initialTab === 'mine' ? '내 공고' : initialTab === 'applied' ? '내 지원' : '모집 공고')
 const current = ref<Posting>()
 const application = ref<Application>()
 const offer = ref<Offer | null>()

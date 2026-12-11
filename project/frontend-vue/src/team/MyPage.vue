@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { negotiationLink, phaseName } from './policy-api'
 import { useRouter } from 'vue-router'
 import { ApiError, currentMember, projectList, taskList } from './change-api'
 import type { Project, TaskGroup } from './change-api'
@@ -87,7 +88,11 @@ onMounted(loadPage)
         <ul v-else class="dashboard-list">
           <li v-for="project in projects" :key="project.workspaceId">
             <div class="section-heading"><strong>{{ project.title }}</strong><span>{{ sideLabel(project.mySide) }}</span></div>
-            <p v-if="project.nextAction">{{ project.nextAction.label }}</p>
+            <p>{{ phaseName(project.phase) }}</p>
+            <p v-if="project.nextAction && project.phase !== 'NEGOTIATION_CLOSED'">{{ project.nextAction.label }}</p>
+            <RouterLink v-if="project.phase === 'NEGOTIATING'" :to="negotiationLink(project).to">
+              {{ negotiationLink(project).text }}
+            </RouterLink>
             <RouterLink v-if="project.currentRevisionId"
                         :to="{ name: 'projects', query: { workspace: project.workspaceId } }">계약 변경·검수 열기</RouterLink>
           </li>

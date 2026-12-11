@@ -28,10 +28,21 @@ export type DashboardProject = {
   phase: string
   archived: boolean
   counterpartNickname: string
+  currentRevisionId: string | null
+  contractVersion: number | null
+  agreedAmountWon: number | null
+  durationDays: number | null
   nextAction: { label: string; canAct: boolean } | null
 }
-export function myProjects(archived: boolean, cursor?: string | null) {
-  const query = new URLSearchParams({ limit: '20', archive: archived ? 'ONLY' : 'EXCLUDE' })
+export function negotiationLink(project: Pick<DashboardProject, 'entryRoute' | 'mySide'>) {
+  const client = project.mySide === 'CLIENT'
+  if (project.entryRoute === 'DIRECT_INVITATION') {
+    return client ? { to: '/intake?box=sent', text: '보낸 초대 보기' } : { to: '/intake?box=received', text: '받은 초대 보기' }
+  }
+  return client ? { to: '/recruitment?tab=mine', text: '내 공고 보기' } : { to: '/recruitment?tab=applied', text: '내 지원 보기' }
+}
+export function myProjects(archived: boolean, cursor?: string | null, side = 'ALL', phase = 'ALL') {
+  const query = new URLSearchParams({ limit: '20', side, phase, archive: archived ? 'ONLY' : 'EXCLUDE' })
   if (cursor) query.set('cursor', cursor)
   return request<Page<DashboardProject>>('/members/me/workspaces?' + query)
 }

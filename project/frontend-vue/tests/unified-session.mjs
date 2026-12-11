@@ -16,6 +16,12 @@ const client = await import(clientUrl)
 const policySource = await readFile(new URL('../src/team/policy-api.ts', import.meta.url), 'utf8')
 const policyJs = ts.transpileModule(policySource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const policy = await import('data:text/javascript;base64,' + Buffer.from(policyJs.replace('./session-api-client', clientUrl)).toString('base64'))
+for (const [entryRoute, mySide, to] of [
+  ['DIRECT_INVITATION', 'CLIENT', '/intake?box=sent'],
+  ['DIRECT_INVITATION', 'DEVELOPER', '/intake?box=received'],
+  ['POSTING', 'CLIENT', '/recruitment?tab=mine'],
+  ['POSTING', 'DEVELOPER', '/recruitment?tab=applied'],
+]) assert.equal(policy.negotiationLink({ entryRoute, mySide }).to, to)
 let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
@@ -35,6 +41,8 @@ globalThis.fetch = async (url, init) => {
     const query = new URL(url, 'http://localhost').searchParams
     assert.equal(query.get('archive'), archived ? 'ONLY' : 'EXCLUDE')
     assert.equal(query.get('cursor'), archived ? '32' : null)
+    assert.equal(query.get('side'), archived ? 'DEVELOPER' : 'ALL')
+    assert.equal(query.get('phase'), archived ? 'NEGOTIATING' : 'ALL')
     return ok({ items: [{ workspaceId: '14', archived }], nextCursor: null })
   }
   if (path === '/workspaces/14/negotiation-close') {
@@ -72,7 +80,7 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal((await policy.closeNegotiation('14', 3, '조건 재검토', 'close-14')).phase, 'NEGOTIATION_CLOSED')
   assert.equal((await policy.myProjects(false)).items[0].archived, false)
   assert.deepEqual(await policy.setProjectArchive('14', true), { workspaceId: '14', archived: true })
-  assert.equal((await policy.myProjects(true, '32')).items[0].archived, true)
+  assert.equal((await policy.myProjects(true, '32', 'DEVELOPER', 'NEGOTIATING')).items[0].archived, true)
   assert.deepEqual(await policy.setProjectArchive('14', false), { workspaceId: '14', archived: false })
   if (cookie) {
     await client.signOut('CURRENT')
@@ -85,4 +93,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore and negotiation close')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters and role links')

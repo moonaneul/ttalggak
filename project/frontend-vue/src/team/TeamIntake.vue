@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ApiError, currentMember } from './change-api'
 import { watch } from 'vue'
 import { publish } from './recruitment'
@@ -20,7 +21,7 @@ const drafts = ref<Awaited<ReturnType<typeof listDrafts>>['items']>([])
 const draftCursor = ref<string | null>(null)
 const invitations = ref<Invitation[]>([])
 const invitationCursor = ref<string | null>(null)
-const box = ref<'RECEIVED' | 'SENT'>('RECEIVED')
+const box = ref<'RECEIVED' | 'SENT'>(useRoute().query.box === 'sent' ? 'SENT' : 'RECEIVED')
 const draft = ref<IntakeDraft | null>(null)
 const editing = ref(false)
 const form = ref(blankDraft())

@@ -1,7 +1,9 @@
 import { request, mutate, publicGet, publicPost } from './session-api-client'
 export { ApiError } from './session-api-client'
 export type Project = {
-  workspaceId: string; title: string; mySide: string; currentRevisionId: string | null; archived: boolean
+  entryRoute: 'DIRECT_INVITATION' | 'POSTING'
+  phase: string
+  workspaceId: string; title: string; mySide: 'CLIENT' | 'DEVELOPER'; currentRevisionId: string | null; archived: boolean
   nextAction: Action | null
 }
 type Action = { code: string; label: string }
