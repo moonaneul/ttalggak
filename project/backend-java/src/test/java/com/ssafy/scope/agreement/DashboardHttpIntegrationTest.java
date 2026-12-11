@@ -395,4 +395,22 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     assertFalse(page.toString().contains("재검토"));
  }
 
+
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_FEEDBACK_INTEGRATION", matches="true")
+ void directInvitationFeedbackRequiresProjectCompletion() throws Exception {
+    var r=ready(false);
+    var f=r.a().flow();
+    String path=space(f.offer())+"/feedback";
+    var payment=pay(r,open(r),3210000,null);
+    var settlement=settled(r,received(r,payment,"CONFIRM",null));
+    var input=Map.of("confirmProfileSharing",true,"body","수정 내역을 잘 설명해 주셨어요.","tags",List.of());
+    error(f.c().owner().call("POST",path,input,key(),true),404,"RESOURCE_NOT_FOUND");
+    closed(r,settlement);
+    ok(f.c().owner().call("POST",path,input,key(),true));
+    var reply=f.c().developer().call("POST",path,Map.of("confirmProfileSharing",true,"body","요청이 명확했어요.","tags",List.of("CLEAR")),key(),true);
+    ok(reply);
+    assertEquals(input.get("body"),data(reply).path("received").path("body").asText());
+    assertEquals(0,data(reply).path("received").path("tags").size());
+ }
 }

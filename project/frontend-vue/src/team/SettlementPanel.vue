@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FeedbackPanel from './FeedbackPanel.vue'
 import { computed, onMounted, ref } from 'vue'
 import {
   ApiError, completeProject, completeSettlement, currentProject, getCompletion, getSettlement, listInspections,
@@ -211,6 +212,7 @@ function closeProject() {
       </div>
       <div v-if="completed" class="fields">
         <h3>프로젝트 완료 이력</h3>
+        <FeedbackPanel v-if="!archived" :key="workspaceId" :workspace="workspaceId" />
         <p>{{ new Date(completed.completedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
         <p>계약 리비전 {{ row.revisionId }} · 납품 #{{ row.deliveryId }} · 검수 #{{ row.inspectionId }}</p>
         <p>완료 이력 해시 <code>{{ completed.snapshotHash }}</code></p>

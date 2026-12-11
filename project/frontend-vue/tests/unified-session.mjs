@@ -63,6 +63,27 @@ globalThis.fetch = async (url, init) => {
       : { expectedVersion: 1, expectedInspectionVersion: 5, expectedEpoch: 11, instructions: '메뉴 열기', evidenceText: '승인 내역' })
     return ok({ helpRequestId: '18', rowVersion: 1, inspectionVersion: 5, stateEpoch: 11, status: asking ? 'OPEN' : 'ANSWERED' })
   }
+  if (path === '/developer-profiles/28/feedback?limit=10&cursor=21') {
+    return ok({ headline: '웹 개발', bio: '', items: [{ feedbackId: '19', tags: ['CLEAR'], body: '좋아요' }], nextCursor: null })
+  }
+  if (path === '/developer-profiles/28/feedback/19/report') {
+    assert.equal(init.method, 'POST')
+    assert.equal(headers.get('Idempotency-Key'), 'profile-report-19')
+    assert.deepEqual(JSON.parse(init.body), { reason: 'SPAM' })
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    return ok(true)
+  }
+  if (path === '/workspaces/14/feedback' || path === '/workspaces/14/feedback/report') {
+    if (!cookie) assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    if ((init.method ?? 'GET') === 'GET') return ok({ mine: null, received: null, reported: false })
+    assert.equal(init.method, 'POST')
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    const reporting = path.endsWith('/report')
+    assert.equal(headers.get('Idempotency-Key'), reporting ? 'report-1' : 'submit-1')
+    assert.deepEqual(JSON.parse(init.body), reporting ? { reason: 'PRIVACY' } : { body: '명확했어요', tags: ['CLEAR'], confirmProfileSharing: true })
+    return ok({ mine: { body: '명확했어요' }, received: null, reported: reporting })
+  }
   if (path.startsWith('/workspaces/14/history?')) {
     assert.equal(init.method ?? 'GET', 'GET')
     if (!cookie) assert.equal(headers.get('Authorization'), 'Bearer synthetic')
@@ -110,6 +131,11 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal(help.status, 'OPEN')
   assert.equal((await change.replyInspectionHelp(help, '메뉴 열기', '승인 내역', 'answer-18')).status, 'ANSWERED')
   assert.equal((await change.readInspectionHelp('18', '29')).responses[0].responseId, '30')
+  assert.equal((await policy.profileFeedback('28', '21')).items[0].feedbackId, '19')
+  assert.equal(await policy.reportProfileFeedback('28', '19', 'SPAM', 'profile-report-19'), true)
+  assert.equal((await policy.readFeedback('14')).mine, null)
+  assert.equal((await policy.submitFeedback('14', { body: '명확했어요', tags: ['CLEAR'], confirmProfileSharing: true }, 'submit-1')).mine.body, '명확했어요')
+  assert.equal((await policy.reportFeedback('14', 'PRIVACY', 'report-1')).reported, true)
   const events = await policy.projectHistory('14')
   assert.equal(events.items[0].kind, 'CHANGE_CONFIRMED')
   assert.equal((await policy.projectHistory('14', events.nextCursor)).items[0].kind, 'WORKSPACE_OPENED')
@@ -129,4 +155,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help and project history')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history and feedback')

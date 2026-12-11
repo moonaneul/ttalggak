@@ -76,6 +76,7 @@ def main():
         execute('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
         for name in ['01_schema_mysql84.sql','03_immutability.sql','04_matching_delta.sql','05_review_delta.sql','06_change_delta.sql','07_delivery_delta.sql','08_direct_invitation_delta.sql','09_social_signup_delta.sql','10_policy_lifecycle_delta.sql']:
             execute((project / 'docs/service-design-v3/DB' / name).read_text(), True)
+        execute((project / 'docs/implementation/16_feedback/demo.sql').read_text(), True)
         execute((project / 'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(), True)
         execute((project / 'docs/implementation/02_profile/기술_기준데이터.sql').read_text(), True)
         password = secrets.token_urlsafe(30)

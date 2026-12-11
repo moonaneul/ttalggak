@@ -118,7 +118,12 @@ public class SettlementService {
     }
 
     public Completion completion(long space) {
-        var l=access.lock(space,null,false);var snapshot=rows.snapshot(space);if(snapshot==null)throw ApiException.hidden();
+        return verifiedCompletion(access.lock(space,null,false));
+    }
+
+    Completion verifiedCompletion(ContractDraftService.Locked l) {
+        long space=l.space().id();
+        var snapshot=rows.snapshot(space);if(snapshot==null)throw ApiException.hidden();
         if(!l.space().phase().equals("CLOSED_NORMAL"))throw stale();var value=json.readTree(snapshot.summaryJson());
         if(!hashes.canonical(value).equals(snapshot.snapshotHash())||!value.path("workspaceId").asText().equals(str(space)))throw conflict("완료 이력의 저장 내용을 확인할 수 없습니다.");
         return new Completion(str(space),snapshot.snapshotHash(),time(snapshot.createdAt()),value);

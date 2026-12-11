@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
+import PublicFeedback from './PublicFeedback.vue'
+import { useAuthStore } from './auth-store'
 import { useRouter } from 'vue-router'
 import {
   ApiError, deleteExperience, myProfile, profilePolicy, saveExperience, saveProfile, searchSkills,
@@ -7,6 +9,8 @@ import {
 import type { DeveloperProfile, Experience, Skill } from './change-api'
 
 const router = useRouter()
+const auth = useAuthStore()
+const demo = inject('testEnvironment', ref(false))
 const profile = ref<DeveloperProfile | null>(null)
 const policy = ref<Awaited<ReturnType<typeof profilePolicy>> | null>(null)
 const blankProfile = () => ({
@@ -216,6 +220,8 @@ function removeExperience(item: Experience) {
     </button>
 
     <template v-if="!loading && policy">
+      <PublicFeedback v-if="profile?.isPublic && profile.matchingOptIn && auth.member"
+        :key="auth.member.memberId + ':' + profile.rowVersion" :member="auth.member.memberId" label="내 공개 프로필과 후기" />
       <form class="account-panel" @submit.prevent="submitProfile">
         <h2>기본 정보</h2>
         <fieldset :disabled="busy || stale" class="profile-fields">
@@ -248,6 +254,7 @@ function removeExperience(item: Experience) {
             <p>{{ policy.recommendationNotice }}</p>
           </details>
           <p class="profile-note">다른 회원의 프로필 조회에는 공개와 AI 추천 참여 설정이 모두 켜져 있어야 해요.</p>
+          <p class="muted" v-if="demo">공개와 추천 참여를 모두 선택하면 양측이 제출한 받은 후기와 태그도 다른 로그인 회원에게 보여요.</p>
           <label class="account-check"><input v-model="draft.isPublic" type="checkbox"> 프로필 공개</label>
           <label class="account-check"><input v-model="draft.matchingOptIn" type="checkbox"> AI 추천 참여</label>
           <label class="account-check"><input v-model="draft.availableForNewWork" type="checkbox"> 새 작업 가능</label>

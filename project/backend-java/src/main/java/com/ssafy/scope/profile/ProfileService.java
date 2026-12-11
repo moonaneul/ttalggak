@@ -39,10 +39,17 @@ public class ProfileService {
     public ProfileView mine() { return view(profiles.find(user(false).id())); }
     @Transactional(readOnly=true)
     public ProfileView visible(long memberId) {
+        return visible(memberId, true);
+    }
+    @Transactional(readOnly=true)
+    public ProfileView publicView(long memberId) {
+        return visible(memberId, false);
+    }
+    private ProfileView visible(long memberId, boolean allowOwnerPreview) {
         Member caller=user(false);
         if (memberId<=0) throw invalid("회원 번호를 확인해 주세요.");
         var profile=profiles.find(memberId);
-        if (memberId==caller.id()) return view(profile);
+        if (allowOwnerPreview && memberId==caller.id()) return view(profile);
         Member target=members.findPublic(memberId);
         if (profile==null || target==null || !target.accountType().equals("USER") || !target.status().equals("ACTIVE") ||
             !profile.isPublic() || !profile.matchingOptIn() || profile.isRestricted()) throw ApiException.hidden();

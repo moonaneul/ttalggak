@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import PublicFeedback from './PublicFeedback.vue'
 import { useRoute } from 'vue-router'
 import { api, ApiError, post } from './change-api'
 import { allPages, basis, getApplication, latestOffer, threads } from './recruitment'
@@ -225,6 +226,7 @@ onMounted(() => run(reload))
         </form>
         <section v-if="application" class="account-panel">
           <h2>{{ summary(application) }}</h2>
+          <PublicFeedback v-if="owner" :key="application.applicantId" :member="application.applicantId" label="지원자 프로필과 후기" />
           <p>착수 가능일 {{ application.availableStartDate ?? '협의' }}</p>
           <p>작업 계획 — {{ application.workPlan }}</p><p>추가 비용 — {{ application.additionalCosts }}</p>
           <p v-for="a in application.answers" :key="a.itemId">{{ title(a.itemId) }} / {{ labels[a.state] }} {{ a.text }}</p>

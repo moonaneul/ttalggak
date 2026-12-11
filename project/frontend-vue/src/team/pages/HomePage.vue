@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import PublicFeedback from '../PublicFeedback.vue'
+import FeedbackPanel from '../FeedbackPanel.vue'
 import WorkspaceHistory from '../WorkspaceHistory.vue'
 import NegotiationClose from '../NegotiationClose.vue'
 import { useAuthStore } from '../auth-store'
@@ -145,6 +147,8 @@ onMounted(() => load())
           {{ project.archived ? '복구' : '보관' }}
         </button>
       </div>
+      <PublicFeedback v-if="project.counterpartId" :key="project.counterpartId" :member="project.counterpartId" label="상대방 프로필과 후기" />
+      <FeedbackPanel v-if="project.phase === 'CLOSED_NORMAL' && !project.archived" :workspace="project.workspaceId" />
       <WorkspaceHistory :key="project.workspaceId + ':' + project.stateEpoch" :workspace="project.workspaceId" />
     </article>
   </div>

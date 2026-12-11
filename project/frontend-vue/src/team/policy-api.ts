@@ -33,6 +33,7 @@ export type DashboardProject = {
   mySide: 'CLIENT' | 'DEVELOPER'
   phase: string
   archived: boolean
+  counterpartId: string
   counterpartNickname: string
   currentRevisionId: string | null
   contractVersion: number | null
@@ -68,3 +69,26 @@ export const profilePolicy = () => request<{ version: string; publicNotice: stri
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : '요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 export const phaseName = (phase: string) => ({ NEGOTIATING: '계약 협의 중', DEVELOPING: '개발 진행 중', REVIEWING: '검수 중', REVIEW_ACCEPTED: '정산 진행 중', CLOSED_NORMAL: '완료', CLOSED_EARLY: '종료', NEGOTIATION_CLOSED: '협의 종료' } as Record<string, string>)[phase] ?? '진행 상태 확인 필요'
 export const postingState = (state: string) => ({ OPEN: '모집 중', CANCELED: '모집 취소', EXPIRED: '모집 마감', MATCHED: '계약 연결', PAUSED: '모집 일시중지', DRAFT: '작성 중' } as Record<string, string>)[state] ?? '상태 확인 필요'
+
+export const tagNames: Record<string, string> = {
+  CLEAR: '설명이 명확해요', RESPONSIVE: '답변이 빨라요', PUNCTUAL: '일정을 잘 지켜요',
+  THOROUGH: '꼼꼼해요', RESPECTFUL: '서로 존중해요',
+}
+type FeedbackText = { body: string; tags: string[] }
+export type FeedbackInput = FeedbackText & { confirmProfileSharing: true }
+type FeedbackEntry = FeedbackText & { submittedAt: string }
+export type FeedbackView = { mine: FeedbackEntry | null; received: FeedbackEntry | null; reported: boolean }
+const feedbackPath = (workspace: string) => '/workspaces/' + encodeURIComponent(workspace) + '/feedback'
+export const readFeedback = (workspace: string) => request<FeedbackView>(feedbackPath(workspace))
+export const submitFeedback = (workspace: string, input: FeedbackInput, key: string) =>
+  mutate<FeedbackView>(feedbackPath(workspace), 'POST', input, key)
+export const reportFeedback = (workspace: string, reason: string, key: string) =>
+  mutate<FeedbackView>(feedbackPath(workspace) + '/report', 'POST', { reason }, key)
+
+export type PublishedFeedback = FeedbackText & { feedbackId: string }
+export type FeedbackProfile = Page<PublishedFeedback> & { headline: string; bio: string }
+const profileFeedbackPath = (member: string) => '/developer-profiles/' + encodeURIComponent(member) + '/feedback'
+export const profileFeedback = (member: string, cursor?: string | null) =>
+  request<FeedbackProfile>(profileFeedbackPath(member) + '?limit=10' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''))
+export const reportProfileFeedback = (member: string, id: string, reason: string, key: string) =>
+  mutate<boolean>(profileFeedbackPath(member) + '/' + encodeURIComponent(id) + '/report', 'POST', { reason }, key)
