@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import ContractPreview from './ContractPreview.vue'
+import { labels, termInputs, won, environmentNote } from './contract-format'
 import { useRoute } from 'vue-router'
 import { ApiError, currentMember, currentProject } from './change-api'
 import {
@@ -37,11 +39,6 @@ const amount = ref<number | null>(null)
 const duration = ref<number | null>(null)
 const scope = ref<{ draftItemId: string; title: string; text: string; excluded: boolean; scopeType: Scope }[]>([])
 const criteria = ref<{ requirementId: string; inspectorType: string; method: string; expectedResult: string; environmentNote: string }[]>([])
-const termInputs = [
-  { key: 'paymentClause', label: '지급 조건' }, { key: 'additionalCosts', label: '추가 비용 기준' },
-  { key: 'sourceCodeClause', label: '소스코드와 자료 인도 조건' }, { key: 'defectSupportClause', label: '오류 대응 조건' },
-  { key: 'cancellationClause', label: '중도 종료 조건' },
-] as const
 const terms = ref({
   taxType: '', startMode: '', startDate: '', reviewDays: null as number | null, recheckDays: null as number | null,
   reviewStartRule: '', explicitReviewDate: '', paymentDueDate: '', paymentClause: '', additionalCosts: '',
@@ -55,32 +52,11 @@ const mayEdit = computed(() => sender.value && phase.value === 'NEGOTIATING' && 
   && (!draft.value || (draft.value.status === 'DRAFT' && draft.value.basisCurrent)) && !proposal.value)
 const mayCopy = computed(() => sender.value && !stale.value && phase.value === 'NEGOTIATING' &&
   draft.value?.status === 'FROZEN' && !!proposal.value && ['REJECTED', 'WITHDRAWN', 'STALE'].includes(proposal.value.status))
-const labels: Record<string, string> = {
-  DRAFT: '제출 전', PENDING: '상대 확인 대기', APPROVED: '양측 확인 완료', REJECTED: '거절됨',
-  WITHDRAWN: '철회됨', STALE: '다시 작성 필요', INCLUDED: '포함', EXCLUDED: '제외', DEFERRED: '미정',
-  INCLUDED_TAX: '부가세 포함', EXCLUDED_TAX: '부가세 별도', EXEMPT: '면세',
-  AGREED_START: '협의한 날부터', FIXED_DATE: '지정 착수일', SUBMISSION: '납품 제출일',
-  ACCESS_CONFIRMED: '접근 확인일', EXPLICIT_DATE: '지정 검수 시작일', CLIENT: '의뢰인', DEVELOPER: '개발자', EXTERNAL_REPORT: '외부 보고서',
-  SUBMIT: '제출 확인', ACCEPT: '수락', REJECT: '거절', WITHDRAW: '철회',
-}
-const scheduleLabels: Record<string,string> = {
-  taxType: '세금 기준', startMode: '착수 방식', startDate: '착수일', deliveryDueDate: '납품 예정일',
-  reviewDays: '검수 기간(일)', recheckDays: '재검수 기간(일)', reviewStartRule: '검수 기산점', explicitReviewDate: '검수 시작일',
-}
 const keyValue = ref<{ value: string; key: string } | null>(null)
 function key(action: string, input: unknown) {
   const value = JSON.stringify([action, input])
   if (keyValue.value?.value !== value) keyValue.value = { value, key: crypto.randomUUID() }
   return keyValue.value.key
-}
-const won = (value: number) => new Intl.NumberFormat('ko-KR').format(value) + '원'
-function scheduleValue(name: string, value: string | number) {
-  if (name === 'taxType') return labels[String(value) + '_TAX'] ?? labels[value] ?? value
-  return labels[value] ?? value
-}
-function environmentNote(source: string) {
-  try { return String(JSON.parse(source).note ?? '') }
-  catch { return source }
 }
 function restoreScope() {
   const current = draft.value
@@ -340,38 +316,7 @@ function copy() {
     </form>
     <p v-else-if="mayEdit && draft">미정 항목을 포함 또는 제외로 저장한 뒤 검수 기준을 작성해 주세요.</p>
     <section v-if="proposal" class="account-panel">
-      <h2>전체 계약안</h2>
-      <p>의뢰인 회원 #{{ proposal.contract.parties.clientId }} · 개발자 회원 #{{ proposal.contract.parties.developerId }}</p>
-      <p>{{ labels[proposal.status] ?? proposal.status }} · {{ won(proposal.contract.amountWon) }} · 작업 기간 {{ proposal.contract.durationDays }}일</p>
-      <p v-if="proposal.expiresAt">응답 기한 {{ new Date(proposal.expiresAt).toLocaleString('ko-KR', { timeZone:'Asia/Seoul' }) }} (한국 시간)</p>
-      <ul><li v-for="item in proposal.contract.items" :key="item.requirementId">
-        {{ labels[item.scopeType] }} · <strong>{{ item.title ?? item.name }}</strong> · {{ item.description }}
-      </li></ul>
-      <dl>
-        <template v-for="(label,name) in scheduleLabels" :key="name">
-          <template v-if="proposal.contract.scheduleAndReview[name] !== null && proposal.contract.scheduleAndReview[name] !== undefined">
-            <dt>{{ label }}</dt><dd>{{ scheduleValue(name, proposal.contract.scheduleAndReview[name]!) }}</dd>
-          </template>
-        </template>
-        <template v-for="{key,label} in termInputs" :key="key">
-          <template v-if="proposal.contract.terms.supplement?.[key]"><dt>{{ label }}</dt><dd>{{ proposal.contract.terms.supplement?.[key] }}</dd></template>
-        </template>
-      </dl>
-      <ul><li v-for="item in proposal.contract.payments" :key="item.sequenceNo">
-        {{ won(item.amount) }} · {{ item.conditionText }}<template v-if="item.dueDate"> · 약정 지급일 {{ item.dueDate }}</template>
-      </li></ul>
-      <h3>검수 기준</h3>
-      <ul><li v-for="item in proposal.contract.criteria" :key="item.id">
-        <strong>{{ proposal.contract.items.find(row => row.requirementId === item.requirementId)?.name }}</strong> · {{ labels[item.inspectorType] }}
-        <div>{{ item.method }} · {{ item.expectedResult }}<template v-if="environmentNote(item.environmentJson)"> · {{ environmentNote(item.environmentJson) }}</template> <small v-if="item.isRequired">필수</small></div>
-      </li></ul>
-      <details><summary>계약안 저장 원문</summary><pre>{{ JSON.stringify(proposal.contract, null, 2) }}</pre></details>
-      <details><summary>계약안 식별 정보와 응답 기록</summary>
-        <p>계약안 해시 <code>{{ proposal.snapshotHash }}</code></p>
-        <p v-for="(item,index) in proposal.decisions" :key="index">
-          {{ labels[item.action] ?? item.action }} · {{ item.actorId }} · {{ new Date(item.createdAt).toLocaleString('ko-KR', { timeZone:'Asia/Seoul' }) }}
-        </p>
-      </details>
+      <ContractPreview :proposal="proposal" />
       <form v-if="sender && proposal.basisCurrent && proposal.status === 'DRAFT' && !stale" class="fields" @submit.prevent="send">
         <button class="button" type="button" :disabled="busy" @click="editPrepared">계약안 다시 편집</button>
         <label>상대 응답 기한 (이 기기의 시간대)<input v-model="expiry" type="datetime-local" required></label>
@@ -401,7 +346,4 @@ h2, h3, p, ul, dl { margin: 0; }
 fieldset { min-width: 0; border: 1px solid var(--border); border-radius: .45rem; }
 select, textarea { width: 100%; padding: .55rem; font: inherit; border: 1px solid var(--border); border-radius: .4rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-dl { display: grid; grid-template-columns: minmax(6.25rem, max-content) 1fr; gap: .3rem .6rem; }
-dd { margin: 0; white-space: pre-wrap; }
-pre { overflow: auto; max-height: 18rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

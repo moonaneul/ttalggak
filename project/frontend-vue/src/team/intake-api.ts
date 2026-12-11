@@ -11,7 +11,10 @@ export type DraftInput = {
   deadlineMode: 'NEGOTIABLE' | 'DATE'; desiredCompletionDate: string | null
 }
 type DraftSummary = { draftId: string; title: string; rowVersion: number; editable: boolean }
-export type IntakeDraft = DraftInput & DraftSummary & { scopeHash: string }
+export type IntakeDraft = DraftInput & DraftSummary & {
+  scopeHash: string
+  consultationAnswers: { questionId: string; questionText: string; answerText: string }[]
+}
 export type Invitation = {
   invitationId: string; senderId: string; recipientId: string; status: string; expiresAt: string
   snapshotHash: string; basisCurrent: boolean; workspaceId: string | null; draftSnapshot: IntakeDraft
@@ -27,7 +30,10 @@ export type InitialDraft = {
 export type ContractSnapshot = {
   amountWon: number; durationDays: number
   parties: { clientId: string; developerId: string }
-  terms: { supplement?: Record<string, string>; invitationId?: string; applicationRevisionId?: string; change?: object }
+  terms: { supplement?: Record<string, string>; invitationId?: string; applicationRevisionId?: string; change?: {
+    workRequestId: string; baseRevisionId: string; baseSnapshotHash: string; classificationReason: string
+    amountDeltaWon: number; durationDeltaDays: number; baseAmountWon: number; baseDurationDays: number; requestKind: string
+  } }
   scheduleAndReview: Record<string, string | number | null>
   items: { title?: string; name?: string; description: string; scopeType: Scope; requirementId: string }[]
   criteria: { id: string; method: string; expectedResult: string; environmentJson: string; requirementId: string; inspectorType: string; isRequired: boolean }[]

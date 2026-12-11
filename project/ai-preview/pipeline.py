@@ -1,6 +1,7 @@
 """Local evidence retrieval, JSON-constrained model analysis, and answer validation."""
 from pathlib import Path
 import json
+import os
 import re
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import URLError
@@ -68,6 +69,11 @@ def ask_local_json(payload, schema, instructions, port, *, max_tokens, timeout=6
              "response_format":{"type":"json_object","schema":schema},
              "messages":[{"role":"system","content":instructions},
                          {"role":"user","content":json.dumps(payload,ensure_ascii=False)}]}
+    # The optional local Ollama server accepts named JSON schemas.
+    if os.getenv("AI_LOCAL_OLLAMA_MODEL"):
+        request["model"] = os.environ["AI_LOCAL_OLLAMA_MODEL"]
+        request["response_format"] = {"type": "json_schema", "json_schema": {"name": "analysis", "schema": schema}}
+        request.pop("reasoning_effort")
     body=json.dumps(request,ensure_ascii=False).encode("utf-8")
     req=Request(f"http://127.0.0.1:{int(port)}/v1/chat/completions",data=body,
                 headers={"Content-Type":"application/json",

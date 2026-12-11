@@ -6,11 +6,13 @@ import { publish } from './recruitment'
 import { decideInvitation, getDraft, invite, listDrafts, listInvitations, saveDraft } from './intake-api'
 import type { DraftInput, IntakeDraft, Invitation, RequestItem } from './intake-api'
 
+import ConsultPanel from './ConsultPanel.vue'
+const consulting = ref(false)
 const blankItem = (): RequestItem => ({
   itemId: null, itemKey: null, title: '', text: '', kind: 'FEATURE', audience: 'COMMON', state: 'KNOWN',
 })
 const blankDraft = (): DraftInput => ({
-  title: '', brief: '', items: [blankItem()], budgetMode: 'NEGOTIABLE', budgetAmountWon: null,
+  title: '', brief: '', items: [], budgetMode: 'NEGOTIABLE', budgetAmountWon: null,
   deadlineMode: 'NEGOTIABLE', desiredCompletionDate: null,
 })
 const member = ref<Awaited<ReturnType<typeof currentMember>> | null>(null)
@@ -152,15 +154,16 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
     <p v-if="message" role="status">{{ message }}</p>
     <section class="account-panel">
       <h2>의뢰 초안</h2>
-      <button class="button" type="button" :disabled="busy" @click="newDraft">새 의뢰 작성</button>
+      <button class="button" type="button" :disabled="busy || consulting" @click="newDraft">새 의뢰 작성</button>
       <ul v-if="drafts.length">
         <li v-for="item in drafts" :key="item.draftId">
-          <button class="button" type="button" :disabled="busy" @click="editDraft(item.draftId)">{{ item.title || '제목 없는 초안' }} 열기</button>
+          <button class="button" type="button" :disabled="busy || consulting" @click="editDraft(item.draftId)">{{ item.title || '제목 없는 초안' }} 열기</button>
         </li>
       </ul>
       <button v-if="draftCursor" class="button" type="button" :disabled="busy" @click="run(() => loadDrafts(true))">초안 더 보기</button>
+      <p v-if="editing && !form.items.length">제목과 의뢰 내용을 저장하면 AI 상담을 시작할 수 있어요. 직접 의뢰 항목을 추가해도 돼요.</p>
       <form v-if="editing" @submit.prevent="save">
-        <fieldset :disabled="busy || stale || draft?.editable === false">
+        <fieldset :disabled="busy || consulting || stale || draft?.editable === false">
           <label>의뢰 제목<input v-model="form.title" required maxlength="160"></label>
           <label>의뢰 내용<textarea v-model="form.brief" required maxlength="4000" rows="3"></textarea></label>
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
@@ -174,14 +177,17 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
             <label>이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
             <label>범위 상태<select v-model="item.state"><option value="KNOWN">정해짐</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
             <label>항목 내용<textarea v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
-            <button v-if="form.items.length > 1" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
+            <button v-if="form.items.length > 0" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
           </fieldset>
           <button class="button" type="button" :disabled="form.items.length >= 50" @click="form.items.push(blankItem())">의뢰 항목 추가</button>
           <button class="button primary" type="submit">의뢰 초안 저장</button>
         </fieldset>
       </form>
-      <form v-if="editing && draft?.editable" @submit.prevent="publishDraft">
-        <fieldset :disabled="busy || !!dirty || stale">
+      <ConsultPanel v-if="editing && draft?.editable && !dirty && !stale" :key="draft.draftId + ':' + draft.rowVersion"
+        :draft="draft" @working="consulting = $event" @updated="editDraft" />
+      <p v-if="dirty && draft?.consultationAnswers?.length">의뢰 내용을 직접 수정해 저장하면 기존 상담 답변이 초기화돼요.</p>
+      <form v-if="editing && draft?.editable && draft.items.length" @submit.prevent="publishDraft">
+        <fieldset :disabled="busy || consulting || !!dirty || stale">
           <legend>공개 모집</legend>
           <label>모집 마감 (현지 시각)<input v-model="deadline" type="datetime-local" required></label>
           <label><input v-model="confirmed" type="checkbox" required> 닉네임과 저장한 의뢰 내용, 예산, 희망 완료일을 공개합니다. 연락처 등 개인 정보가 없는지 확인했어요.</label>
@@ -190,8 +196,8 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       </form>
       <RouterLink :to="{ name: 'recruitment' }">공개 모집과 내 공고 보기</RouterLink>
       <p v-if="draft && !draft.editable">초대가 수락됐거나 공고에 연결된 의뢰 초안이에요.</p>
-      <form v-if="editing && draft?.editable" @submit.prevent="sendInvite">
-        <fieldset :disabled="busy || !!dirty || stale">
+      <form v-if="editing && draft?.editable && draft.items.length" @submit.prevent="sendInvite">
+        <fieldset :disabled="busy || consulting || !!dirty || stale">
           <legend>개발자 직접 초대</legend>
           <label>개발자 로그인 아이디<input v-model="invitee" required maxlength="100" autocomplete="off"></label>
           <button class="button primary" type="submit">저장한 초안으로 초대</button>

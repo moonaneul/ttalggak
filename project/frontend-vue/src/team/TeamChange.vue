@@ -2,10 +2,11 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  ApiError, currentAgreement, currentProject, getPolicy, projectList,
+  api, ApiError, currentAgreement, currentProject, getPolicy, projectList,
   readAnalysis, registerRequest, startAnalysis,
 } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
+import RevisionPanel from './RevisionPanel.vue'
 import ReviewPanel from './ReviewPanel.vue'
 import DeliveryPanel from './DeliveryPanel.vue'
 import SettlementPanel from './SettlementPanel.vue'
@@ -127,14 +128,29 @@ function register() {
   })
 }
 
+function showAnalysis(row: ChangeRequest) {
+  if (busy.value) return
+  return act(async () => {
+    request.value = row
+    description.value = row.description
+    consent.value = false
+    analysisKey = null
+    job.value = null
+    const result = await api<{ job: Job | null; basisCurrent: boolean }>('/work-requests/' + row.workRequestId + '/analyses')
+    if (!result.basisCurrent) throw new ApiError(409, 'STALE_REVISION')
+    job.value = result.job
+  })
+}
 function analyze() {
   return act(async () => {
     if (!consent.value || !request.value || !policy.value) return
-    if (job.value?.status === 'FAILED') analysisKey = null
-    analysisKey ??= crypto.randomUUID()
-    job.value = await startAnalysis(request.value, policy.value.version, analysisKey)
+    if (job.value?.status === 'FAILED' || job.value?.status === 'STALE') analysisKey = null
+    if (job.value?.status !== 'PENDING' && job.value?.status !== 'RUNNING') {
+      analysisKey ??= crypto.randomUUID()
+      job.value = await startAnalysis(request.value, policy.value.version, analysisKey)
+    }
     const runId = job.value.aiRunId
-    for (let attempt = 0; attempt < 44 && !pending.signal.aborted; attempt++) {
+    for (let attempt = 0; attempt < 112 && !pending.signal.aborted; attempt++) {
       const latest = await readAnalysis(runId, pending.signal)
       if (latest.status === 'SUCCEEDED') {
         const current = await currentAgreement(selectedId.value)
@@ -182,7 +198,7 @@ function analyze() {
             <details v-if="policy"><summary>AI 이용 안내</summary><p>{{ policy.content }}</p></details>
             <p v-if="!policy">AI 이용 안내를 불러오지 못했어요. 프로젝트를 다시 선택해 주세요.</p>
             <label class="inline" v-if="policy"><input v-model="consent" type="checkbox" :disabled="busy"> 이 요청의 AI 검토에 동의합니다.</label>
-            <button v-if="policy && job?.status !== 'SUCCEEDED' && job?.status !== 'STALE'" type="button"
+            <button v-if="policy && job?.status !== 'SUCCEEDED'" type="button"
                     :disabled="busy || !consent" @click="analyze">{{ job?.status === 'FAILED' ? '분석 재시도' : 'AI 분석 요청' }}</button>
           </template>
           <div v-if="job" aria-live="polite">
@@ -202,6 +218,9 @@ function analyze() {
           </div>
         </section>
       </div>
+      <RevisionPanel v-if="agreement && selected" :key="selectedId + ':' + agreement.revisionId + ':' + request?.workRequestId"
+        :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived"
+        @refresh="openProject" @analyze="showAnalysis" />
       <DeliveryPanel v-if="agreement && selected" :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
                      :side="selected.mySide" :archived="selected.archived" @review-changed="refreshReview" />
       <ReviewPanel v-if="agreement && selected" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"

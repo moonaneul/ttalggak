@@ -19,6 +19,7 @@ export type Agreement = {
   }
 }
 export type ChangeRequest = {
+  description: string; basisCurrent: boolean; status: string; kind: string
   workRequestId: string; baseRevisionId: string; rowVersion: number; stateEpoch: number
 }
 export type Policy = { version: string; content: string }
