@@ -11,6 +11,10 @@ public class ContractDraftController {
  @PostMapping("/selection-offers/{offerId}/decline") public ApiResponse<Offer> decline(@PathVariable long offerId,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ApiResponse.of(service.decide(offerId,"DECLINED",key),r);}
  @PostMapping("/selection-offers/{offerId}/cancel") public ApiResponse<Offer> cancel(@PathVariable long offerId,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ApiResponse.of(service.decide(offerId,"CANCELED",key),r);}
  @PostMapping("/workspaces/{workspaceId}/revisions") public ResponseEntity<ApiResponse<Draft>> create(@PathVariable long workspaceId,@Valid @RequestBody Create input,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){var x=service.create(workspaceId,input,key);return ResponseEntity.status(201).header(HttpHeaders.LOCATION,"/api/v1/workspaces/"+workspaceId+"/revisions/"+x.revisionId()).body(ApiResponse.of(x,r));}
+ @GetMapping("/workspaces/{workspaceId}/revisions/latest-initial")
+ public ApiResponse<Draft> latestInitial(@PathVariable long workspaceId,HttpServletRequest r){
+  return ApiResponse.of(service.latestInitial(workspaceId),r);
+ }
  @GetMapping("/workspaces/{workspaceId}/revisions/{revisionId}") public ApiResponse<Draft> get(@PathVariable long workspaceId,@PathVariable long revisionId,HttpServletRequest r){return ApiResponse.of(service.get(workspaceId,revisionId),r);}
  @PostMapping("/workspaces/{workspaceId}/clarification-applications") public ApiResponse<Draft> apply(@PathVariable long workspaceId,@Valid @RequestBody Apply input,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ApiResponse.of(service.apply(workspaceId,input,key),r);}
 }
