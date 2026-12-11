@@ -13,7 +13,6 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
-from xml.etree import ElementTree
 
 parser = ArgumentParser()
 parser.add_argument('--workspace', type=Path, default=Path('C:/ssafy_workspace/ttalggak'))
@@ -25,12 +24,12 @@ parser.add_argument('--runtime', type=Path)
 parser.add_argument('--maven', type=Path, required=True)
 parser.add_argument('--maven-cache', type=Path, required=True)
 parser.add_argument('--device', default='Vulkan1')
-parser.add_argument('--suite', choices=('change', 'races', 'review', 'delivery-stub', 'social'), default='change')
+parser.add_argument('--suite', choices=('change', 'races', 'review', 'delivery-stub', 'social', 'core'), default='change')
 args = parser.parse_args()
 if args.suite in ('races', 'review') and not args.runtime:
     parser.error('--runtime is required for real-model suites')
-if args.suite in ('delivery-stub','social') and args.runtime:
-    parser.error('Synthetic delivery and social suites do not accept a model runtime')
+if args.suite in ('delivery-stub','social','core') and args.runtime:
+    parser.error('Synthetic suites do not accept a model runtime')
 root = args.report_dir.resolve() if args.report_dir else args.workspace.resolve() / 'reports'
 root.mkdir(parents=True, exist_ok=True)
 project = (args.repository.resolve(strict=True) if args.repository else args.workspace.resolve() / 'repository') / 'project'
@@ -159,17 +158,40 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                'RUN_DELIVERY_INTEGRATION': 'true', 'AI_WORKER_ENABLED': 'false', 'DB_HOST': '127.0.0.1',
                'DB_PORT': str(port), 'DB_NAME': 'ddalkkak_auth_test', 'V3_DB_NAME': 'ddalkkak_auth_test',
                'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password}
+        core_suites = {
+            'AUTH': 'AuthHttpIntegrationTest',
+            'PROFILE': 'ProfileHttpIntegrationTest',
+            'DRAFT': 'DraftHttpIntegrationTest',
+            'CONSULTATION': 'ConsultationHttpIntegrationTest',
+            'POSTING': 'PostingHttpIntegrationTest',
+            'MATCHING': 'MatchingHttpIntegrationTest',
+            'LIFECYCLE': 'LifecycleHttpIntegrationTest',
+            'REVIEW': 'ReviewHttpIntegrationTest',
+            'CONTRACT_DRAFT': 'ContractDraftHttpIntegrationTest',
+            'AGREEMENT': 'AgreementHttpIntegrationTest',
+            'DIRECT': 'DirectInvitationHttpIntegrationTest',
+            'DASHBOARD': 'DashboardHttpIntegrationTest',
+            'SETTLEMENT': 'SettlementHttpIntegrationTest',
+        }
+        if args.suite == 'core':
+            env.update({f'RUN_{name}_INTEGRATION': 'true' for name in core_suites})
         if args.suite == 'social':
             env['RUN_SOCIAL_DB_INTEGRATION'] = 'true'
         with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite=='social' else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
             test_class = 'SocialSignupDatabaseTest' if args.suite=='social' else 'DeliveryHttpIntegrationTest' if args.suite in ('review', 'delivery-stub') else 'ChangeHttpIntegrationTest'
-            package = 'auth' if args.suite=='social' else 'agreement'
             method = {'change': 'realModelStoresAndReturnsChangeAnalysis', 'races': 'realModelRace*',
                       'review': 'realReviewGuideKeepsCriteriaAndDeliveryHistory'}.get(args.suite)
             test = f'{test_class}#{method}' if args.runtime else test_class
+            if args.suite == 'core':
+                test = ','.join(core_suites.values())
+            command = [str(args.maven), '-B', '-q', f'-Dmaven.repo.local={args.maven_cache}', f'-Dtest={test}']
+            if args.suite == 'core':
+                # Reclaim old Spring containers so unrelated scheduler instances cannot touch this fixture.
+                command.append('-Dspring.test.context.cache.maxSize=1')
+            started = time.time()
             run = subprocess.run(
-                [str(args.maven), '-B', '-q', f'-Dmaven.repo.local={args.maven_cache}', f'-Dtest={test}', 'test'],
-                cwd=backend, env={**env, **ai_env}, capture_output=True, timeout=210,
+                [*command, 'test'],
+                cwd=backend, env={**env, **ai_env}, capture_output=True, timeout=900 if args.suite=='core' else 210,
             )
             log_text = (run.stdout + run.stderr).decode('utf-8', errors='replace').replace(password, '[redacted]')
             if ai_env:
@@ -177,9 +199,13 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                 if 'TEST_MODEL_RELAY_TOKEN' in ai_env:
                     log_text = log_text.replace(ai_env['TEST_MODEL_RELAY_TOKEN'], '[redacted]')
             (root / (run_name + '.log')).write_text(log_text, encoding='utf-8')
-            report = ElementTree.parse(backend / 'target/surefire-reports' /
-                                       f'TEST-com.ssafy.scope.{package}.{test_class}.xml').getroot()
-            stats = {key: int(report.attrib[key]) for key in ('tests', 'failures', 'errors', 'skipped')}
+            sys.path.insert(0, str(project.parent/'harness'))
+            from java_evidence import surefire_cases
+            classes = set(core_suites.values()) if args.suite=='core' else {test_class}
+            cases = surefire_cases(backend, started, classes)
+            (root/(run_name+'-cases.json')).write_text(json.dumps(cases, indent=2)+'\n', encoding='utf-8')
+            stats = {key: cases[key] for key in ('tests', 'failures', 'errors', 'skipped')}
+            stats['missing_classes'] = sorted(classes - {name.rsplit('.',1)[-1] for name in cases['classes']})
             stats.update(exit_code=run.returncode, ai=model, database='new isolated local MySQL')
             if ai_log:
                 calls = ai_log.read_text(encoding='utf-8')
@@ -197,7 +223,9 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                 stats['vue_chrome_verified'] = proof.get(args.suite, 'TEAM_CHANGE_CHROME_PASS') in log_text
         result.write_text(json.dumps(stats, indent=2) + '\n', encoding='utf-8')
         print(json.dumps(stats))
-        if run.returncode or stats['tests'] <= stats['skipped'] or (args.runtime and not stats['model_http_confirmed']):
+        if (run.returncode or stats['missing_classes'] or stats['tests'] <= stats['skipped']
+                or (args.runtime and not stats['model_http_confirmed'])
+                or (chrome and not stats['vue_chrome_verified'])):
             raise SystemExit(1)
     finally:
         if proc.poll() is None:

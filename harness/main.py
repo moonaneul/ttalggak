@@ -6,6 +6,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from common import ROOT, configuration, git, now, read_json, state_dir, write_json
@@ -13,6 +14,7 @@ from backend import observe, since_start
 from context import DriveApi, offline, seed, synchronize
 from guard import safe_push
 from trace import validate
+from java_evidence import surefire_cases, summarize
 
 
 def configured(cfg, name):
@@ -20,6 +22,11 @@ def configured(cfg, name):
     if value:
         return str(Path(value).expanduser()) if name not in {'pnpm','node'} else str(value)
     return None
+
+
+def runtime_executable(cfg, name):
+    path = configured(cfg, name)
+    return path if path and Path(path).is_file() else shutil.which(name)
 
 
 def version(command, env=None):
@@ -33,8 +40,9 @@ def version(command, env=None):
 
 def environment(repo, cfg):
     paths = {name: configured(cfg,name) for name in ('python','java','maven','maven_cache','mysql','runtime','node','pnpm','chrome','playwright')}
-    for name in ('python','node','pnpm'):
-        paths[name] = paths[name] or shutil.which(name)
+    paths['python'] = paths['python'] or shutil.which('python')
+    for name in ('node', 'pnpm'):
+        paths[name] = runtime_executable(cfg, name)
     java = Path(paths['java'] or '.')/'bin/java.exe'
     mysql = Path(paths['mysql'] or '.')/'bin/mysqld.exe'
     runtime = Path(paths['runtime'] or '.')
@@ -77,6 +85,7 @@ def context_status(repo, *, remote=False):
 def test_runner(repo, cfg, profile, *, browser=False):
     state = state_dir(repo)
     tested_head=git(repo,'rev-parse','HEAD')
+    initial_clean=not git(repo,'status','--porcelain')
     run_dir = state/'test-runs'/now().replace(':','').replace('+','_')
     run_dir.mkdir(parents=True, exist_ok=False)
     p = repo/'project'
@@ -141,22 +150,30 @@ def test_runner(repo, cfg, profile, *, browser=False):
         run('preview',[python,'-B','verify_followup.py'],p/'ai-preview')
         run('guard',[python,'-B','run_ai.py','guard'],p/'ai-preview')
     if profile in {'vue','full'}:
-        pnpm=configured(cfg,'pnpm') or shutil.which('pnpm')
+        pnpm=runtime_executable(cfg, 'pnpm')
         run('vue-types',[pnpm,'exec','vue-tsc','--noEmit'],p/'frontend-vue')
         run('vue-build',[pnpm,'build'],p/'frontend-vue')
         if browser:
-            run('vue-browser',[configured(cfg,'node') or 'node','tests/restaurant-demo.mjs'],p/'frontend-vue')
+            run('vue-browser',[runtime_executable(cfg, 'node'),'tests/restaurant-demo.mjs'],p/'frontend-vue')
     if profile in {'java','full'}:
+        started = time.time()
         run('java-default',[maven,'-o','-B',f'-Dmaven.repo.local={cache}','test'],p/'backend-java')
-    if profile in {'java','real','social','full'}:
-        for suite, actual in ([('social',False)] if profile=='social' else [('change',False),('delivery-stub',False),('social',False)] if profile=='java' else [('change',True),('review',True),('races',True)] if profile=='real' else [('change',False),('delivery-stub',False),('social',False),('change',True),('review',True),('races',True)]):
+        write_json(run_dir/'java-default-cases.json', surefire_cases(p/'backend-java', started))
+    synthetic = [('core',False),('change',False),('delivery-stub',False),('social',False)]
+    real = [('change',True),('review',True),('races',True)]
+    suites = {'java': synthetic, 'real': real, 'social': [('social',False)], 'full': synthetic + real}
+    if profile in suites:
+        for suite, actual in suites[profile]:
             command=[python,'-B',p/'scripts/verify_java_change.py','--repository',repo,'--report-dir',run_dir,'--mysql',mysql,'--java',java,'--suite',suite,'--maven',maven,'--maven-cache',cache]
             if actual: command+=['--runtime',runtime]
-            run('runner-java-'+suite+('-real' if actual else '-stub'),command,p,timeout=480)
+            run('runner-java-'+suite+('-real' if actual else '-stub'),command,p,timeout=1050 if suite=='core' else 480)
     if profile in {'harness','full'}:
         run('harness',[python,'-B','-m','unittest','discover','-s','harness','-p','test_*.py','-v'],repo)
     end_head=git(repo,'rev-parse','HEAD')
-    report={'head':tested_head,'end_head':end_head,'profile':profile,'at_kst':now(),'results':results,
+    tree_clean=initial_clean and not git(repo,'status','--porcelain')
+    if profile in {'java','full'}:
+        write_json(run_dir/'acceptance-evidence.json',summarize(repo,run_dir,tested_head))
+    report={'head':tested_head,'end_head':end_head,'tree_clean':tree_clean,'profile':profile,'at_kst':now(),'results':results,
             'all_pass':tested_head==end_head and bool(results) and all(r['status']=='PASS' for r in results)}
     write_json(run_dir/'summary.json',report)
     # Keep each profile independently; do not overwrite earlier evidence.
@@ -202,10 +219,10 @@ def finish(repo,cfg,args):
         if path.exists(): test_reports.append(read_json(path))
     head=remote['head']
     status={'head':head,'at_kst':now(),'remote_changes':changes,'worktree':remote['worktree'],'tested_profiles':args.require,
-            'remote_basis':{k:remote.get(k) for k in ('default_sha','peer_sha','subin_sha','peer_contract_blob')},
+            'remote_basis':{k:remote.get(k) for k in ('default_sha','peer_sha','team_vue_sha','subin_sha','peer_contract_blob')},
             'context':context,'context_changed_during_task':context_changed,
-            'tests_current_and_passing':len(test_reports)==len(args.require) and all(t['head']==head and t['all_pass'] for t in test_reports),
-            'missing_or_failed':[p for p in args.require if not any(t['profile']==p and t['head']==head and t['all_pass'] for t in test_reports)]}
+            'tests_current_and_passing':len(test_reports)==len(args.require) and all(t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports),
+            'missing_or_failed':[p for p in args.require if not any(t['profile']==p and t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports)]}
     status['ready_for_reviewed_push']=bool(args.require) and status['tests_current_and_passing'] and not remote['worktree'] and not changes['review_required'] and not remote['requires_review'] and not context_changed
     status['changed_files']=git(repo,'diff','--name-only',session['head'],head).splitlines()
     session.update(status='FINISHED',completed=args.completed,failed=args.failed,unresolved=args.unresolved,

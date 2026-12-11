@@ -70,6 +70,7 @@ def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=No
     report.update(default_branch=default, refs=refs, default_sha=refs.get(default),
                   subin_sha=refs.get('feature/subin-ai-vue'),
                   new_branches=sorted(set(refs) - set(previous.get('refs', {}))))
+    report['team_vue_sha'] = refs.get('integration/review-20261210')
     sha = report['default_sha']
     report['markdown'] = {}
     if sha:
@@ -124,6 +125,12 @@ def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=No
 
 
 def since_start(before, after):
-    keys = ('default_sha', 'peer_sha', 'subin_sha', 'peer_contract_blob')
-    changed = {key: (before.get(key), after.get(key)) for key in keys if before.get(key) != after.get(key)}
+    keys = ('default_sha', 'peer_sha', 'team_vue_sha', 'subin_sha', 'peer_contract_blob')
+    def reviewed_value(report, key):
+        if key == 'team_vue_sha' and key not in report:
+            return report.get('refs', {}).get('integration/review-20261210')
+        return report.get(key)
+
+    changed = {key: (reviewed_value(before, key), reviewed_value(after, key))
+               for key in keys if reviewed_value(before, key) != reviewed_value(after, key)}
     return {'changed': changed, 'review_required': bool(changed) or not after.get('fresh')}

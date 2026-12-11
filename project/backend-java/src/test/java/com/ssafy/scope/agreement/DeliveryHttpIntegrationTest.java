@@ -154,6 +154,10 @@ class DeliveryHttpIntegrationTest {
   var a=changed();var draft=delivery(a,null,List.of());var parties=a.flow().c();String history=space(a.flow().offer())+"/deliveries";
   ok(parties.developer().call("GET",dp(draft),null,null,false));
   error(parties.owner().call("GET",dp(draft),null,null,false),404,"RESOURCE_NOT_FOUND");
+  var outsider=member();
+  profile(outsider,false);
+  error(outsider.call("GET",dp(draft),null,null,false),404,"RESOURCE_NOT_FOUND");
+  error(outsider.call("GET",history,null,null,false),404,"RESOURCE_NOT_FOUND");
   var before=parties.owner().call("GET",history+"?limit=1",null,null,false);ok(before);
   assertTrue(data(before).path("items").isEmpty());
   var submitted=submitDelivery(a,draft);

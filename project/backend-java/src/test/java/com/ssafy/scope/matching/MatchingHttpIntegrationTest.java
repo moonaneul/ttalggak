@@ -101,7 +101,15 @@ class MatchingHttpIntegrationTest {
     }
     @Test void expiredInvitationDoesNotAutoAcceptButPublicDirectApplyIsStillPossible()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var inv=invite(owner,dev,p,null);jdbc.update("UPDATE invitations SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",inv.path("invitationId").asLong());String retryKey=key();var expired=apply(dev,p,proposal(p,inv),retryKey); // The expiry scheduler can cause a transient lock conflict; retry the same idempotent action.
-        for(int retry=0;expired.statusCode()==503&&retry<3;retry++){Thread.sleep(50);expired=apply(dev,p,proposal(p,inv),retryKey);}error(expired,409,"INVITATION_NOT_PENDING");assertEquals(0,apps(p));var direct=apply(dev,p,proposal(p,null),key());assertEquals(201,direct.statusCode(),direct.body());assertEquals("DIRECT_APPLICATION",data(direct).path("route").asText());
+        for(int retry=0;expired.statusCode()==503&&retry<3;retry++){Thread.sleep(50);expired=apply(dev,p,proposal(p,inv),retryKey);}error(expired,409,"INVITATION_NOT_PENDING");assertEquals(0,apps(p));
+        // Wait for the existing scheduler transition before exercising the independent public path.
+        long invitationId=inv.path("invitationId").asLong();
+        for(int attempt=0;attempt<100;attempt++){
+            if("EXPIRED".equals(jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,invitationId)))break;
+            Thread.sleep(20);
+        }
+        assertEquals("EXPIRED",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,invitationId));
+        var direct=apply(dev,p,proposal(p,null),key());assertEquals(201,direct.statusCode(),direct.body());assertEquals("DIRECT_APPLICATION",data(direct).path("route").asText());
     }
     @Test void wrongPostingVersionAndExpiredPostingBlockInvitationAndApplication()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var invBody=inviteBody(p,dev,null);invBody.put("postingRevisionId","99999999");error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/support-invitations",invBody,key(),true),409,"STALE_REVISION");var app=proposal(p,null);app.put("postingRevisionId","99999999");error(apply(dev,p,app,key()),409,"STALE_REVISION");jdbc.update("UPDATE postings SET recruit_deadline=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",p.path("postingId").asLong());error(apply(dev,p,proposal(p,null),key()),409,"POSTING_NOT_OPEN");assertEquals(0,apps(p));

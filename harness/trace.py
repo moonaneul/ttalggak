@@ -45,6 +45,7 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'WorkspaceController':'auth/AuthHttpIntegrationTest.java'}
 RUNTIME_CANDIDATES = {
     'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel')],
+    'FR-09':[('GET','/api/v1/workspaces/{workspaceId}/revisions/latest-initial')],
     'FR-12':[('POST','/api/v1/workspaces/{workspaceId}/work-requests'),('GET','/api/v1/workspaces/{workspaceId}/work-requests'),('GET','/api/v1/work-requests/{requestId}'),('PATCH','/api/v1/work-requests/{requestId}')],
     'FR-22':[('POST','/api/v1/work-requests/{requestId}/analyses'),('GET','/api/v1/work-requests/{requestId}/analyses')],
     'FR-24':[('POST','/api/v1/applications/{applicationId}/clarifications'),('GET','/api/v1/applications/{applicationId}/clarifications')],
@@ -83,6 +84,8 @@ def validate(repo=ROOT):
     repo = Path(repo)
     raw = read_json(repo/REQ)
     links = read_json(repo/LINKS)
+    review_path = 'specs/sdd3-review-index.json'
+    review = read_json(repo/review_path)
     reference = read_json(repo/'specs/reference-index.json')
     requirements = raw['requirements']
     req_ids = [r['id'] for r in requirements]
@@ -162,7 +165,19 @@ def validate(repo=ROOT):
         if ident=='FR-01':
             scope = 'PARTIAL_SYNTHETIC_SOCIAL_VERIFIED'
             evidence = {'report':proof,'entry':'java-social.json','tested_code_revision':tested,'scope':'synthetic social signup transaction tests only; live provider OAuth and full FR-01 AC not verified'}
-        ac_links=[{'id':name,'test_candidates':sorted(tests),'scope':'candidate links; item-level coverage not yet certified'} for name in ac_ids]
+        ac_links=[]
+        for item in ac:
+            name=item['id']
+            review_row=review['acceptance'].get(name)
+            if not review_row:
+                errors.append(name+': acceptance review missing')
+                continue
+            for test in review_row['tests']:
+                file=repo/test['file']
+                if not file.is_file() or not re.search(r'\b'+re.escape(test['method'])+r'\s*\(', file.read_text(encoding='utf-8')):
+                    errors.append(name+': unknown reviewed method '+test['method'])
+            ac_links.append({'id':name,'expected':item['expected'],'status_before_execution':review_row['if_unexecuted'],
+                             'review':review_row,'test_candidates':sorted(tests)})
         if ident in {'FR-22','FR-30'}:
             for item in ac_links:
                 if ident=='FR-22' and item['id'].endswith('02'):
@@ -172,6 +187,17 @@ def validate(repo=ROOT):
         rows.append({'id':ident,'title':req['title'],'priority':req['team_priority'],'approval':req.get('status','UNKNOWN'),
                      'acceptance_ids':ac_ids,'use_cases':use_cases,'screens':screens,'apis':operations,'runtime_api_candidates':runtime_candidates,'tables':linked_tables,
                      'implementation_candidates':sorted(impl),'test_candidates':sorted(tests),'acceptance_trace':ac_links,'verification_scope':scope,'evidence':evidence})
+    if set(review['acceptance']) != seen_ac:
+        errors.append('acceptance review ID coverage differs from v19')
+    recorded = {(a['requirement'], a['planned']): a for a in review['legacy_api']}
+    current_gaps = {(a['requirement'], a['ref']) for a in findings if a['type']=='NO_STATIC_JAVA_ROUTE'}
+    if current_gaps != set(recorded):
+        errors.append('reviewed Java route gaps differ; compare and revise the review index')
+    for key,item in recorded.items():
+        if item['runtime']:
+            method,path=item['runtime'].split(' ',1)
+            if (method,norm(path)) not in route_map:
+                errors.append(key[0]+': reviewed replacement route absent: '+item['runtime'])
     # The contract lock is checked separately from planned API matching.
     current = read_json(repo/'project/contracts/v3/CURRENT.json')
     lock = read_json(repo/'project/contracts/v3/contract-lock.json')
@@ -206,7 +232,7 @@ def validate(repo=ROOT):
         for anchor in anchors:
             if anchor not in content: errors.append('missing integration anchor '+path+' '+anchor)
     return {'schema_version':current['schema_version'],'peer_acknowledged':current.get('peer_acknowledged'),
-            'source_files':{REQ:digest((repo/REQ).read_bytes()),LINKS:digest((repo/LINKS).read_bytes()),OPENAPI:digest((repo/OPENAPI).read_bytes())},
+            'source_files':{REQ:digest((repo/REQ).read_bytes()),LINKS:digest((repo/LINKS).read_bytes()),OPENAPI:digest((repo/OPENAPI).read_bytes()),review_path:digest((repo/review_path).read_bytes())},
             'requirements':rows,'summary':{'requirements':len(rows),'acceptance_ids':len(seen_ac),'use_cases':len(reference['use_cases']),
                 'screens':len(reference['screens']),'api_operations':len(api),'static_java_routes':len(route_map),'tables':len(tables),
                 'with_code_candidates':sum(bool(row['implementation_candidates']) for row in rows),'with_test_candidates':sum(bool(row['test_candidates']) for row in rows)},

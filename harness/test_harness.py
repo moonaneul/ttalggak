@@ -21,7 +21,10 @@ def commit(repo, path, data):
 
 
 def call(repo,*args):
-    return subprocess.check_output(['git','-C',str(repo),*args],stderr=subprocess.PIPE,text=True,encoding='utf-8').strip()
+    result = subprocess.run(['git','-C',str(repo),*args],capture_output=True,text=True,encoding='utf-8')
+    if result.returncode:
+        raise AssertionError(f'Fixture Git failed ({result.returncode}): {result.stderr.strip()}')
+    return result.stdout.strip()
 
 
 def metadata(docs):
@@ -94,6 +97,17 @@ class GitTests(unittest.TestCase):
         self.assertTrue(since_start(second,third)['review_required'])
         self.assertFalse(observe(self.repo,offline=True,config=self.cfg)['fresh'])
 
+    def test_team_vue_ref_move_requires_review(self):
+        branch = 'integration/review-20261210'
+        call(self.repo,'push','origin','HEAD:refs/heads/'+branch)
+        initial = observe(self.repo,config=self.cfg,persist=True)
+        self.assertEqual(initial['team_vue_sha'], self.base)
+        change = commit(self.repo,'project/frontend-vue/index.html','fixture')
+        call(self.repo,'push','origin','HEAD:refs/heads/'+branch)
+        later = observe(self.repo,config=self.cfg)
+        self.assertEqual(later['team_vue_sha'], change)
+        self.assertEqual(since_start(initial,later)['changed'], {'team_vue_sha':(self.base,change)})
+
     def test_H07_guard_destinations_ancestry_and_history(self):
         new=commit(self.repo,'safe.txt','safe')
         allowed=f'HEAD {new} {SUBIN} {self.base}'
@@ -119,6 +133,14 @@ class GitTests(unittest.TestCase):
         self.assertNotEqual(result.returncode,0)
         self.assertIn(b'unapproved destination remote',result.stderr)
         self.assertEqual(call(self.bare,'rev-parse',SUBIN),self.base)
+
+
+class EnvironmentTests(unittest.TestCase):
+    def test_stale_runtime_path_falls_back_to_current_path(self):
+        from unittest.mock import patch
+        from main import runtime_executable
+        with patch.dict(os.environ, {}, clear=True), patch('main.shutil.which', return_value='current-node'):
+            self.assertEqual(runtime_executable({'node':'no-such-runtime-20261211'},'node'),'current-node')
 
 
 class TraceTests(unittest.TestCase):

@@ -1,9 +1,9 @@
 {
-  "checked_at_kst": "2026-12-11T08:20:10+09:00",
+  "checked_at_kst": "2026-12-11T09:36:22+09:00",
   "default_branch": "master",
-  "default_sha": "8400a97051c336b5c13be6a7b0f06599890ac244",
+  "default_sha": "5484e3218671d8ee5a405a7d575b9dfb9b267ecd",
   "refs": {
-    "feature/haneul-java": "6ac567e5d1cae76b863afb0f96484d2302e36323",
+    "feature/haneul-java": "60e7a01d75f849bc53f7f3fe34d41b5ebe77287c",
     "feature/java-04b-ai-matching-applications": "a85fabd7bf7989185c58d91dec83cbbd32294894",
     "feature/java-05a-proposal-review-clarifications": "7866a437727bd8635750fce66da09f00cdaebe80",
     "feature/java-05b-selected-conditions-contract-draft": "647a5a1cb3f7eddec6d2c84e883fc2fcd373d030",
@@ -16,9 +16,9 @@
     "feature/java-12-direct-draft-invitation": "3e1f523627b0d10d30c051a08b176e8271afec6d",
     "feature/java-13-direct-project-integration": "1c72cbd462febfbf4385250ca40f0ad85c65350c",
     "feature/java-14-project-dashboard": "a61712ed1c733dc22ee54b24e9513b05c7b27041",
-    "feature/subin-ai-vue": "b00555f0e326cb51eca4308cd646a6b6ab103a50",
-    "integration/review-20261210": "96ae77fee703b2350bca29d1a65eb94f58e25a21",
-    "master": "8400a97051c336b5c13be6a7b0f06599890ac244"
+    "feature/subin-ai-vue": "ab4611b8464bbfd97c544c02afa74ed2ec5a0d4a",
+    "integration/review-20261210": "3c292a259a0e80eff3f4dc3e5bfe50537b894e72",
+    "master": "5484e3218671d8ee5a405a7d575b9dfb9b267ecd"
   },
   "markdown": {
     "AGENTS.md": {
@@ -37,9 +37,9 @@
       "updated": "2026-12-10T15:08:01+09:00"
     },
     "DESIGN.md": {
-      "blob": "ced11375c22ccce43c4c9356e3ed51300bb910e3",
-      "commit": "780f4b839dc9cc4157c9287da790b8e9ef5bf134",
-      "updated": "2026-12-10T22:22:30+09:00"
+      "blob": "5a48e9ac1e13e2fd753aa95be9d75901a3871cb1",
+      "commit": "5484e3218671d8ee5a405a7d575b9dfb9b267ecd",
+      "updated": "2026-12-11T09:13:14+09:00"
     },
     "PLAN.md": {
       "blob": "5203285b302975c754b72ebdf4a9b406c3c4fe05",
@@ -47,9 +47,9 @@
       "updated": "2026-12-10T15:31:47+09:00"
     },
     "PROGRESS.md": {
-      "blob": "9b11605edf9af182c603e4068aa889142fc9656e",
-      "commit": "8400a97051c336b5c13be6a7b0f06599890ac244",
-      "updated": "2026-12-10T22:41:23+09:00"
+      "blob": "9febeed51c9e32820145c5c2e3f179552eb03e7d",
+      "commit": "5484e3218671d8ee5a405a7d575b9dfb9b267ecd",
+      "updated": "2026-12-11T09:13:14+09:00"
     },
     "README.md": {
       "blob": "8e01be792f09b9af9fa0262adcecdba4bd877b93",
@@ -67,7 +67,7 @@
       "updated": "2026-12-10T15:08:01+09:00"
     }
   },
-  "peer_sha": "6ac567e5d1cae76b863afb0f96484d2302e36323",
-  "last_integrated_peer_sha": "6ac567e5d1cae76b863afb0f96484d2302e36323",
-  "integration_method": "Reviewed project/backend-java and 09 SQL delta from 5d71b7c..6ac567e; applied at 58cc74b, isolated social test fix fb75f75. Preserved existing worker/real-test changes; fixed stale draft-access assertion. Team integration branch UI is not merged; no peer ancestry claim."
+  "peer_sha": "60e7a01d75f849bc53f7f3fe34d41b5ebe77287c",
+  "last_integrated_peer_sha": "60e7a01d75f849bc53f7f3fe34d41b5ebe77287c",
+  "integration_method": "Reviewed exact Java and service OpenAPI delta 6ac567e..60e7a01 against master 5484e32 design and team Vue 3c292a2. Existing Java-AI v3 schemas remain identical; team Vue analyzed on its own ref."
 }
