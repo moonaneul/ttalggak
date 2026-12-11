@@ -340,22 +340,50 @@
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-12-AC01": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "requestIsVersionedPrivateAndOnlyClientCanCreateOrEdit",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "correctionsHaveNoAdditionalChargeAndCannotAddNewScope",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-12-AC02": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "aiCannotInventPriceRequirementContextOrSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-13-AC01": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "anotherConfirmedChangeInvalidatesOtherRequestsAndAi",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "concurrentAcceptanceConfirmsOneNewVersion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-13-AC02": {
       "target": "PARTIAL",
@@ -364,6 +392,11 @@
         {
           "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
           "method": "rejectAndWithdrawKeepCurrentContractAndResponseHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "successiveChangesUseLatestConfirmedTotalAndDuration",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
         }
       ],
@@ -581,15 +614,46 @@
           "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
           "method": "realModelStoresAndReturnsChangeAnalysis",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "currentConfirmedAgreementIsComparedWithRealStoredRequestWire",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
         }
       ],
       "scope": "실모델·근거·DB 저장 관측과 전체 사용자 판단 조건을 구분한다."
     },
     "FR-22-AC02": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "aiCannotInventPriceRequirementContextOrSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceWhenContractVersionChanges",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceWhenConsentIsRevoked",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceWhenServerStopsAndRestarts",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceTimeoutAfterFirstToken",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델·근거·DB 저장 관측과 전체 사용자 판단 조건을 구분한다."
     },
     "FR-23-AC01": {
       "target": "PASS",
@@ -621,15 +685,31 @@
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-24-AC01": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "manualQuestionWorksWithoutAnyAiJobAndIsRoleScoped",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "onlyDeveloperRepliesAndOnlyOwnerCancels",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "FR-24-AC02": {
       "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
       "tests": [
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "historyPagesArePrivateAndNewAnalysisDoesNotAutomaticallyCreateQuestions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
         {
           "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
           "method": "proposalAndInvitationArePrivateToTheirParties",
@@ -758,19 +838,35 @@
       "scope": "요청 기한/포트폴리오의 실제 두 화면과 v3 실모델 연결이 남았다."
     },
     "FR-29-AC01": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "currentProposalAnalysisStoresExactRequestAndAllFindings",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "developerReplyIsAppendOnlyAndDoesNotChangeSubmittedProposalOrAmount",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실제 COMPARE 모델과 Vue 시나리오가 남았다."
     },
     "FR-29-AC02": {
       "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
       "tests": [
         {
-          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
-          "method": "proposalAndInvitationArePrivateToTheirParties",
-          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "missingDuplicatedUnverifiedSourcesAndFalseInclusionAreRejected",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "historyPagesArePrivateAndNewAnalysisDoesNotAutomaticallyCreateQuestions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
         }
       ],
       "scope": "실제 COMPARE 모델과 Vue 시나리오가 남았다."
@@ -970,10 +1066,21 @@
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
     },
     "NFR-05-AC01": {
-      "target": "NOT_RUN",
+      "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
-      "tests": [],
-      "scope": "관련 기능 코드는 후보로 확인했으나 해당 AC를 입증하는 단언을 아직 연결하지 않았다."
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceTimeoutAfterFirstToken",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "aiCannotInventPriceRequirementContextOrSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델 장애도 별도 실행하되 문자 위치 등 복합 조건 전체를 확정하지 않는다."
     },
     "NFR-05-AC02": {
       "target": "PARTIAL",

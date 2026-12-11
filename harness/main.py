@@ -82,6 +82,13 @@ def context_status(repo, *, remote=False):
     return offline(cache)
 
 
+def fixture_git_environment(env):
+    # Work can inject a Git config value that is empty. Windows Python may omit it in subprocesses.
+    # Temporary fixture repositories have their own Git config and must not consume that index.
+    return {key:value for key,value in env.items()
+            if key.upper() != 'GIT_CONFIG_COUNT' and not key.upper().startswith(('GIT_CONFIG_KEY_', 'GIT_CONFIG_VALUE_'))}
+
+
 def test_runner(repo, cfg, profile, *, browser=False):
     state = state_dir(repo)
     tested_head=git(repo,'rev-parse','HEAD')
@@ -168,7 +175,7 @@ def test_runner(repo, cfg, profile, *, browser=False):
             if actual: command+=['--runtime',runtime]
             run('runner-java-'+suite+('-real' if actual else '-stub'),command,p,timeout=1050 if suite=='core' else 480)
     if profile in {'harness','full'}:
-        run('harness',[python,'-B','-m','unittest','discover','-s','harness','-p','test_*.py','-v'],repo)
+        run('harness',[python,'-B','-m','unittest','discover','-s','harness','-p','test_*.py','-v'],repo,custom_env=fixture_git_environment(env))
     end_head=git(repo,'rev-parse','HEAD')
     tree_clean=initial_clean and not git(repo,'status','--porcelain')
     if profile in {'java','full'}:

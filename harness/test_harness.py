@@ -136,6 +136,12 @@ class GitTests(unittest.TestCase):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_fixture_git_does_not_inherit_incomplete_numbered_config(self):
+        from main import fixture_git_environment
+        original = {'PATH': 'runtime', 'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'core.hooksPath'}
+        self.assertEqual(fixture_git_environment(original), {'PATH': 'runtime'})
+        self.assertEqual(original['GIT_CONFIG_COUNT'], '1')
+
     def test_stale_runtime_path_falls_back_to_current_path(self):
         from unittest.mock import patch
         from main import runtime_executable
