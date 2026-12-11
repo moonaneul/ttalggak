@@ -89,6 +89,18 @@ class SocialSignupDatabaseTest {
         byte[] input = json.writeValueAsBytes(Map.of("nickname", nickname, "termsAgreed", true,
                 "privacyAgreed", true, "termsVersion", documents.terms().version(),
                 "privacyVersion", documents.privacy().version()));
+        String taken = "중복" + random;
+        members.insert("qa_" + random, taken, null);
+        byte[] duplicate = json.writeValueAsBytes(Map.of("nickname", taken, "termsAgreed", true,
+                "privacyAgreed", true, "termsVersion", documents.terms().version(),
+                "privacyVersion", documents.privacy().version()));
+        mvc.perform(post("/api/v1/social/signup").session(session)
+                        .header(csrf.path("headerName").asString(), csrf.path("token").asString())
+                        .contentType("application/json").content(duplicate))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("NICKNAME_TAKEN"));
+        assertNull(members.findSocial(provider, identity.subject()));
+        assertNotNull(session.getAttribute(SocialSignupController.PENDING_SESSION_KEY));
         var signup = mvc.perform(post("/api/v1/social/signup").session(session)
                         .header(csrf.path("headerName").asString(), csrf.path("token").asString())
                         .contentType("application/json").content(input))

@@ -6,6 +6,8 @@ public interface MemberMapper {
  @Select("SELECT id,login_id,nickname,password_hash,account_type,status,auth_version FROM members WHERE login_id=#{loginId}") Member findLogin(String loginId);
  @Select("SELECT id,login_id,nickname,NULL AS password_hash,account_type,status,auth_version FROM members WHERE id=#{id}") Member findPublic(long id);
  @Select("SELECT id,login_id,nickname,password_hash,account_type,status,auth_version FROM members WHERE id=#{id} FOR UPDATE") Member lock(long id);
+ @Select("SELECT EXISTS(SELECT 1 FROM members WHERE nickname=#{nickname})")
+ boolean nicknameTaken(@Param("nickname") String nickname);
  @Insert("INSERT INTO members(created_at,login_id,nickname,password_hash,account_type,status,auth_version) VALUES(UTC_TIMESTAMP(6),#{loginId},#{nickname},#{passwordHash},'USER','ACTIVE',0)") void insert(@Param("loginId")String loginId,@Param("nickname")String nickname,@Param("passwordHash")String passwordHash);
  @Select("""
      SELECT m.id,m.login_id,m.nickname,NULL AS password_hash,m.account_type,m.status,m.auth_version

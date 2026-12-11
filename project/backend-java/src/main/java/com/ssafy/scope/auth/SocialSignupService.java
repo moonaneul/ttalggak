@@ -54,14 +54,21 @@ public class SocialSignupService {
         String loginId = "s_" + UUID.randomUUID().toString().replace("-", "").substring(0, 18);
         try {
             members.insert(loginId, input.nickname(), null);
-            Member member = members.findLogin(loginId);
-            members.insertSocial(identity.provider(), identity.subject(), member.id());
-            var documents = policy.view();
-            members.consent(member.id(), "TERMS", documents.terms().version(), documents.terms().sha256());
-            members.consent(member.id(), "PRIVACY", documents.privacy().version(), documents.privacy().sha256());
-            return member;
-        } catch (DuplicateKeyException exception) {
-            throw new ApiException(409, "SOCIAL_SIGNUP_CONFLICT", "이미 사용 중인 닉네임이거나 가입된 소셜 계정입니다.");
+        } catch (DuplicateKeyException duplicate) {
+            if (members.nicknameTaken(input.nickname())) {
+                throw new ApiException(409, "NICKNAME_TAKEN", "이미 사용 중인 닉네임입니다.");
+            }
+            throw duplicate;
         }
+        Member member = members.findLogin(loginId);
+        try {
+            members.insertSocial(identity.provider(), identity.subject(), member.id());
+        } catch (DuplicateKeyException duplicate) {
+            throw new ApiException(409, "SOCIAL_ACCOUNT_EXISTS", "이미 가입된 소셜 계정입니다.");
+        }
+        var documents = policy.view();
+        members.consent(member.id(), "TERMS", documents.terms().version(), documents.terms().sha256());
+        members.consent(member.id(), "PRIVACY", documents.privacy().version(), documents.privacy().sha256());
+        return member;
     }
 }
