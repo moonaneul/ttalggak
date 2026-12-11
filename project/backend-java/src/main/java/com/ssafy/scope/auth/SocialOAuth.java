@@ -236,13 +236,10 @@ public class SocialOAuth {
                 response.sendRedirect(TEAM);
                 return;
             }
-            if (!registering) {
-                response.sendRedirect(TEAM + "?social=not_registered");
-                return;
-            }
+            // Reuse the verified identity only if the visitor chooses to finish signup.
             request.getSession().setAttribute(SocialSignupController.PENDING_SESSION_KEY,
                     new SocialSignupController.Pending(identity, Instant.now().plusSeconds(600)));
-            response.sendRedirect(TEAM + "?social=signup");
+            response.sendRedirect(TEAM + (registering ? "?social=signup" : "?social=not_registered"));
         } catch (ApiException exception) {
             log.warn("Social login stopped: stage=account");
             response.sendRedirect(TEAM + "?social=account");
