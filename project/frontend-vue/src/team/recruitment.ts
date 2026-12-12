@@ -1,4 +1,5 @@
 import { api, post } from './change-api'
+import type { DeveloperProfile } from './change-api'
 import type { InitialDraft, IntakeDraft, RequestItem, Scope } from './intake-api'
 
 export type Posting = {
@@ -8,10 +9,18 @@ export type Posting = {
   items: (RequestItem & { itemId: string })[]
 }
 export type Answer = { itemId: string; state: 'INCLUDED' | 'EXCLUDED' | 'DISCUSS' | 'UNANSWERED'; text: string }
+export type ApplicationDraft = {
+  quoteAmountWon: number | null
+  durationDays: number | null
+  availableStartDate: string
+  workPlan: string
+  additionalCosts: string
+}
 export type Application = {
   applicationId: string; applicationRevisionId: string; postingId: string; postingRevisionId: string
   applicantId: string; status: string; rowVersion: number; quoteAmountWon: number; durationDays: number
   answers: Answer[]; workPlan: string; additionalCosts: string; availableStartDate: string | null
+  profileSnapshot?: DeveloperProfile | null
 }
 export type Offer = {
   offerId: string; applicationId: string; status: string; workspaceId: string | null; expiresAt: string

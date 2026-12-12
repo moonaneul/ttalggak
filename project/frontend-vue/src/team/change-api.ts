@@ -106,6 +106,7 @@ type ProfileInput = Pick<DeveloperProfile, 'headline' | 'bio' | 'field' | 'isPub
 type ExperienceSaved = { experience: Experience; profileRowVersion: number }
 
 export const myProfile = () => api<DeveloperProfile | null>('/members/me/profile')
+export const developerProfile = (memberId: string) => api<DeveloperProfile | null>('/developer-profiles/' + memberId)
 export const profilePolicy = () => api<{
   version: string; publicNotice: string; recommendationNotice: string
 }>('/developer-profile-policy')

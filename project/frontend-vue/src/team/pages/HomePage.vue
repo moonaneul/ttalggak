@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import PublicFeedback from '../PublicFeedback.vue'
-import FeedbackPanel from '../FeedbackPanel.vue'
-import WorkspaceHistory from '../WorkspaceHistory.vue'
-import NegotiationClose from '../NegotiationClose.vue'
+import ProjectOverviewCard from '../ProjectOverviewCard.vue'
 import { useAuthStore } from '../auth-store'
-import { errorMessage, myProjects, negotiationLink, phaseName, setProjectArchive, type DashboardProject, type NegotiationResult } from '../policy-api'
+import { errorMessage, myProjects, phaseName, setProjectArchive, type DashboardProject, type NegotiationResult } from '../policy-api'
 
 const auth = useAuthStore()
 const rows = ref<DashboardProject[]>([])
@@ -120,48 +117,20 @@ onMounted(() => load())
     <p class="muted">{{ archived ? '내 프로젝트에서 보관한 항목이 여기에 표시돼요.' : '보관함이나 등록한 공고를 확인해 보세요.' }}</p>
     <RouterLink v-if="!archived" to="/postings" class="text-link">내 공고 보기</RouterLink>
   </section>
-  <div class="card-grid">
-    <article v-for="project in rows" :key="project.workspaceId" class="panel">
-      <span class="badge">{{ phaseName(project.phase) }}</span>
-      <h2>{{ project.title }}</h2>
-      <p class="muted">{{ project.mySide === 'CLIENT' ? '의뢰인으로 참여' : '개발자로 참여' }} · {{ project.counterpartNickname }}</p>
-      <p class="muted">{{ project.entryRoute === 'DIRECT_INVITATION' ? '직접 초대' : '공개 모집' }}</p>
-      <p v-if="project.currentRevisionId" class="contract-summary">
-        계약 {{ project.contractVersion }}차
-        <span v-if="project.agreedAmountWon != null">{{ project.agreedAmountWon.toLocaleString('ko-KR') }}원</span>
-        <span v-if="project.durationDays != null">{{ project.durationDays }}일</span>
-      </p>
-      <p v-if="project.phase === 'NEGOTIATION_CLOSED'">계약 확정 전에 협의가 종료됐어요.</p>
-      <p v-else-if="project.nextAction">{{ project.nextAction.label }}</p>
-      <p v-if="project.archived" class="muted">복구하면 내 프로젝트에서 다시 작업할 수 있어요.</p>
-      <p v-else-if="project.phase === 'NEGOTIATING'" class="muted">초대나 지원 내역에서 계약 협의를 열 수 있어요.</p>
-      <div class="project-actions">
-        <RouterLink v-if="!project.archived && project.phase === 'NEGOTIATING'" :to="negotiationLink(project).to" class="text-link">
-          {{ negotiationLink(project).text }}
-        </RouterLink>
-        <NegotiationClose v-if="!project.archived && project.phase === 'NEGOTIATING'"
-          :workspace="project.workspaceId" :epoch="project.stateEpoch" :direct="project.entryRoute === 'DIRECT_INVITATION'"
-          :disabled="busy" @closed="closed" />
-        <RouterLink v-else-if="!project.archived && project.currentRevisionId" :to="'/change?workspace=' + project.workspaceId" class="text-link">계약·검수 확인</RouterLink>
-        <button :disabled="busy" :aria-label="project.title + (project.archived ? ' 복구' : ' 보관')" @click="move(project)">
-          {{ project.archived ? '복구' : '보관' }}
-        </button>
-      </div>
-      <PublicFeedback v-if="project.counterpartId" :key="project.counterpartId" :member="project.counterpartId" label="상대방 프로필과 후기" />
-      <FeedbackPanel v-if="project.phase === 'CLOSED_NORMAL' && !project.archived" :workspace="project.workspaceId" />
-      <WorkspaceHistory :key="project.workspaceId + ':' + project.stateEpoch" :workspace="project.workspaceId" />
-    </article>
+  <div class="gallery-grid">
+    <ProjectOverviewCard v-for="project in rows" :key="project.workspaceId" :project="project"
+      :busy="busy" @move="move" @closed="closed" />
   </div>
   <button v-if="cursor" :disabled="busy" @click="load(archived, true)">프로젝트 더 보기</button>
 </template>
 
 <style scoped>
-.shortcuts, .contract-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.shortcuts { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .shortcuts { margin-bottom: 24px; }
 .shortcuts a { color: #214fa8; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .project-filter label { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
 .project-filter select { width: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: white; font: inherit; }
-.project-filter, .project-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.project-actions { justify-content: space-between; margin-top: 18px; }
+.project-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.gallery-grid { margin-block: 16px; }
 .project-filter button[aria-pressed="true"] { background: #214fa8; color: white; border-color: #214fa8; }
 </style>

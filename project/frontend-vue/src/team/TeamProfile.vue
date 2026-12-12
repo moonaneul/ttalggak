@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from 'vue'
 import PublicFeedback from './PublicFeedback.vue'
+import ExperienceCard from './ExperienceCard.vue'
 import { useAuthStore } from './auth-store'
 import { useRouter } from 'vue-router'
 import {
@@ -113,10 +114,6 @@ async function findSkills() {
   }
 }
 
-function portfolioLink(value: string | null) {
-  return value && /^https?:\/\//i.test(value) ? value : undefined
-}
-
 function selected(id: string) {
   return draft.value.skills.some(skill => skill.skillId === id)
 }
@@ -209,9 +206,12 @@ function removeExperience(item: Experience) {
 </script>
 
 <template>
-  <main class="account-page profile-page">
-    <RouterLink :to="{ name: 'mypage' }">마이페이지</RouterLink>
-    <h1>개발자 프로필</h1>
+  <div class="profile-page">
+    <header class="page-head">
+      <h1>개발자 프로필</h1>
+      <RouterLink v-if="profile && auth.member" class="button-link"
+        :to="{ name: 'developer-portfolio', params: { memberId: auth.member.memberId } }">프로필 미리보기</RouterLink>
+    </header>
     <p v-if="loading" role="status">프로필을 불러오고 있어요.</p>
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
@@ -221,7 +221,7 @@ function removeExperience(item: Experience) {
 
     <template v-if="!loading && policy">
       <PublicFeedback v-if="profile?.isPublic && profile.matchingOptIn && auth.member"
-        :key="auth.member.memberId + ':' + profile.rowVersion" :member="auth.member.memberId" label="내 공개 프로필과 후기" />
+        :key="auth.member.memberId + ':' + profile.rowVersion" :member="auth.member.memberId" label="공개 후기" />
       <form class="account-panel" @submit.prevent="submitProfile">
         <h2>기본 정보</h2>
         <fieldset :disabled="busy || stale" class="profile-fields">
@@ -265,36 +265,31 @@ function removeExperience(item: Experience) {
       </form>
 
       <section class="account-panel" aria-labelledby="experience-title">
-        <h2 id="experience-title">작업 경험</h2>
+        <header class="experience-heading">
+          <h2 id="experience-title">작업 프로젝트</h2>
+          <button v-if="profile && !editorOpen" type="button" :disabled="busy || stale"
+            @click="editExperience(null)">프로젝트 추가</button>
+        </header>
         <p v-if="!profile" class="profile-note">프로필 기본 정보를 저장하면 작업 경험을 추가할 수 있어요.</p>
         <template v-else>
-          <p v-if="!profile.experiences.length && !editorOpen" class="profile-note">등록한 작업 경험이 없어요.</p>
-          <ul v-if="profile.experiences.length" class="experience-list">
-            <li v-for="item in profile.experiences" :key="item.experienceId">
-              <h3>{{ item.title }}</h3>
-              <p>{{ item.roleName }}</p>
-              <p v-if="item.startMonth || item.endMonth || item.ongoing">
-                {{ [item.startMonth, item.ongoing ? '진행 중' : item.endMonth].filter(Boolean).join(' ~ ') }}
-              </p>
-              <p class="experience-summary">{{ item.summary }}</p>
-              <a v-if="portfolioLink(item.portfolioUrl)" :href="portfolioLink(item.portfolioUrl)" target="_blank" rel="noopener noreferrer">포트폴리오 열기</a>
-              <div class="profile-actions">
+          <p v-if="!profile.experiences.length && !editorOpen" class="profile-note">등록한 프로젝트가 없어요.</p>
+          <div v-if="profile.experiences.length" class="gallery-grid">
+            <ExperienceCard v-for="item in profile.experiences" :key="item.experienceId" :experience="item">
+              <template #actions>
                 <button class="button" type="button" :disabled="busy || stale || editorOpen"
                         @click="editExperience(item)">수정</button>
                 <button class="button" type="button" :disabled="busy || stale || editorOpen || deleteId === item.experienceId"
                         @click="deleteId = item.experienceId">삭제</button>
-              </div>
-              <div v-if="deleteId === item.experienceId" class="profile-actions">
-                <span>{{ item.title }} 작업 경험을 삭제할까요?</span>
-                <button class="button" type="button" :disabled="busy || stale" @click="removeExperience(item)">삭제 확인</button>
-                <button class="button" type="button" :disabled="busy" @click="deleteId = null">취소</button>
-              </div>
-            </li>
-          </ul>
-          <button v-if="!editorOpen" class="button" type="button" :disabled="busy || stale"
-                  @click="editExperience(null)">작업 경험 추가</button>
+                <div v-if="deleteId === item.experienceId" class="profile-actions">
+                  <span>{{ item.title }}을(를) 삭제할까요?</span>
+                  <button class="button" type="button" :disabled="busy || stale" @click="removeExperience(item)">삭제 확인</button>
+                  <button class="button" type="button" :disabled="busy" @click="deleteId = null">취소</button>
+                </div>
+              </template>
+            </ExperienceCard>
+          </div>
           <form v-if="editorOpen" class="experience-editor" @submit.prevent="submitExperience">
-            <h3>{{ editing ? '작업 경험 수정' : '작업 경험 추가' }}</h3>
+            <h3>{{ editing ? '프로젝트 수정' : '프로젝트 추가' }}</h3>
             <fieldset :disabled="busy || stale" class="profile-fields">
               <label>프로젝트명 <input v-model="experience.title" required maxlength="160"></label>
               <label>담당 역할 <input v-model="experience.roleName" required maxlength="120"></label>
@@ -304,7 +299,7 @@ function removeExperience(item: Experience) {
               <label class="account-check"><input v-model="experience.ongoing" type="checkbox"> 진행 중</label>
               <label>포트폴리오 링크 <input v-model="experience.portfolioUrl" type="url" maxlength="1000"></label>
               <div class="profile-actions">
-                <button class="button primary" type="submit">작업 경험 저장</button>
+                <button class="button primary" type="submit">프로젝트 저장</button>
                 <button class="button" type="button" @click="editorOpen = false">취소</button>
               </div>
             </fieldset>
@@ -313,21 +308,21 @@ function removeExperience(item: Experience) {
         </template>
       </section>
     </template>
-  </main>
+  </div>
 </template>
 
 <style scoped>
-.profile-page { width: min(720px, calc(100% - 2rem)); overflow-wrap: anywhere; }
-.profile-page h1 { margin-top: .5rem; }
+.profile-page { overflow-wrap: anywhere; }
+.profile-page > form { width: min(100%, 760px); }
 .profile-page h2, .profile-page h3, .profile-page p { margin: 0; }
 .profile-page > p, .profile-page > button { margin-bottom: 1rem; }
 .profile-fields { display: grid; gap: .8rem; border: 0; padding: 0; margin: 0; min-width: 0; }
 .profile-fields textarea { resize: vertical; min-height: 6rem; padding: .65rem; font: inherit;
   border: 1px solid var(--border); border-radius: .5rem; }
 .profile-actions, .skill-list { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
-.skill-list, .experience-list { padding: 0; margin: 0; list-style: none; }
-.experience-list li, .experience-editor { display: grid; gap: .55rem; padding: .85rem 0; border-top: 1px solid var(--border); }
-.experience-summary { white-space: pre-wrap; }
+.skill-list { padding: 0; margin: 0; list-style: none; }
+.experience-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
+.experience-editor { display: grid; gap: .55rem; width: min(100%, 720px); padding: .85rem 0; border-top: 1px solid var(--border); }
 .profile-note { color: var(--muted); }
 details p { padding-top: .55rem; }
 </style>

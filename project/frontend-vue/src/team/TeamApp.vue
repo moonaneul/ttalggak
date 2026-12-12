@@ -6,7 +6,7 @@ import { publicGet, type LogoutScope } from './session-api-client'
 import { errorMessage } from './policy-api'
 const auth = useAuthStore(), router = useRouter(), route = useRoute(), logoutDialog = ref<HTMLDialogElement>(), scope = ref<LogoutScope | ''>(''), busy = ref(false), testEnvironment = ref(false)
 provide('testEnvironment', testEnvironment)
-const links = [{ to: '/', text: '내 작업' }, { to: '/mypage', text: '마이페이지' }, { to: '/intake', text: '의뢰와 초대' }, { to: '/recruitment', text: '공개 모집' }, { to: '/postings', text: '내 공고' }, { to: '/notifications', text: '알림' }, { to: '/account', text: '회원정보' }, { to: '/change', text: '계약·검수' }]
+const links = [{ to: '/', text: '내 작업' }, { to: '/mypage', text: '마이페이지' }, { to: '/intake', text: '의뢰와 초대' }, { to: '/recruitment', text: '공고 탐색' }, { to: '/applications', text: '내 지원' }, { to: '/requests', text: '받은 지원 요청' }, { to: '/profile', text: '개발자 프로필' }, { to: '/postings', text: '내 공고' }, { to: '/notifications', text: '알림' }, { to: '/account', text: '회원정보' }, { to: '/change', text: '계약·검수' }]
 function openLogout() { scope.value = ''; logoutDialog.value?.showModal() }
 async function logout() { if (!scope.value || busy.value) return; busy.value = true; try { await auth.logout(scope.value); logoutDialog.value?.close() } catch (e) { auth.notice = '서버의 로그아웃을 확인하지 못했습니다. ' + errorMessage(e) } finally { busy.value = false; await router.replace('/login') } }
 watch(() => auth.member, member => { if (!member && !route.meta.public) void router.replace('/login') })
