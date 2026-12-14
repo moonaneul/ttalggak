@@ -142,6 +142,41 @@ class GitTests(unittest.TestCase):
         with self.assertRaises(ValueError):validate(self.repo,'origin',REMOTE,[f'HEAD {call(self.repo,"rev-parse","HEAD")} {SUBIN} {self.base}'])
         self.assertEqual(call(self.bare,'rev-parse',SUBIN),self.base)
 
+    def test_reviewed_snapshot_preserves_team_tree_without_transferring_pdf_history(self):
+        excluded = 'docs/team-review.pdf'
+        project = 'project/backend-java/A.java'
+        peer_branch = 'feature/haneul-java'
+        call(self.repo, 'checkout', '-b', 'develop')
+        develop = commit(self.repo, excluded, 'restricted fixture')
+        call(self.repo, 'push', 'origin', 'develop')
+        call(self.repo, 'checkout', peer_branch)
+        call(self.repo, 'merge', '--ff-only', develop)
+        peer = commit(self.repo, project, 'team code')
+        call(self.repo, 'push', 'origin', peer_branch)
+        call(self.repo, 'checkout', 'feature/subin-ai-vue')
+        candidate = commit(self.repo, project, 'team code')
+        snapshot = {'source': peer, 'excluded_document': excluded}
+
+        self.assertTrue(observe(self.repo, config=self.cfg)['requires_review'])
+        report = observe(self.repo, config=self.cfg, reviewed_snapshot=snapshot)
+        self.assertFalse(report['requires_review'])
+        self.assertFalse(report['develop_integrated'])
+        self.assertEqual(report['reviewed_snapshot'], snapshot)
+        self.assertEqual(validate(self.repo, 'origin', REMOTE, [f'HEAD {candidate} {SUBIN} {self.base}'])['after'], candidate)
+        with self.assertRaisesRegex(ValueError, 'restricted artifact'):
+            validate(self.repo, 'origin', REMOTE, [f'HEAD {peer} {SUBIN} {self.base}'])
+        with self.assertRaisesRegex(ValueError, 'tree must differ'):
+            observe(self.repo, config=self.cfg, reviewed_snapshot={**snapshot, 'excluded_document': 'docs/other.pdf'})
+        with self.assertRaisesRegex(ValueError, 'requires live'):
+            observe(self.repo, config=self.cfg, offline=True, reviewed_snapshot=snapshot)
+
+        call(self.repo, 'checkout', peer_branch)
+        commit(self.repo, project, 'new team code')
+        call(self.repo, 'push', 'origin', peer_branch)
+        call(self.repo, 'checkout', 'feature/subin-ai-vue')
+        with self.assertRaisesRegex(ValueError, 'current develop and peer history'):
+            observe(self.repo, config=self.cfg, reviewed_snapshot=snapshot)
+
     def test_real_pre_push_hook_against_local_bare(self):
         for file in ('guard.py','common.py','context.py','backend.py'):
             shutil.copy2(ROOT/'harness'/file,self.repo/'harness'/file)

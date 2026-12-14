@@ -19,6 +19,8 @@ Python 3.13 표준 라이브러리 기반 진입점이다. Windows PowerShell에
 - python -B harness/main.py safe-push --expected <검토한 HEAD> (미리보기)
 - 승인된 명시적 쓰기: 위 명령에 --apply. 해당 HEAD에서 검증한 finish 기록과 원격 최신 일치가 필수다.
 
+공동 이력에 전송 제한 PDF가 있어 SUBIN으로 가져올 수 있는 트리를 별도로 만들었으면 `finish-task --require full --reviewed-source <통합본 SHA> --excluded-document <PDF 경로>`로 대조한다. 통합본은 최신 develop과 페어 커밋을 조상으로 가져야 하고, 전송 후보와의 Git 트리 차이는 지정한 PDF 한 건의 삭제만 허용된다. 실제 푸시 직전에 최신 원격 기준과 같은 대조를 다시 실행한다. SUBIN fast-forward, 전송 이력 검사, 현재 HEAD 시험 및 개발 검사는 동일하게 적용한다.
+
 변경 감지는 Git fetch 및 ref 읽기만 수행하며 checkout, merge, rebase, reset을 하지 않는다. default branch 및 peer branch를 독립 확인하고 문서 blob/내용 변화, code diff, 신규 브랜치 후보, 계약 파일 위험을 .harness/backend-report.json에 기록한다. D 분류는 자동 확정 판단 대신 팀 리뷰 후보이다. baseline.json의 last_integrated_peer_sha는 담당자가 실제 통합 검증 후 변경한다. 작업 중 발견한 신규 ref 변경은 다시 검토한다. --offline에서는 캐시를 읽고 원격 미검증으로 처리하며 Push가 차단된다.
 
 ## 실행 및 검증

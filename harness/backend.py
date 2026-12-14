@@ -2,8 +2,8 @@
 import json
 import re
 import subprocess
-from pathlib import Path
-from common import ROOT, allowed_remote, configuration, git, now, read_json, state_dir, write_json
+from pathlib import Path, PurePosixPath
+from common import ROOT, allowed_remote, configuration, git, is_ancestor, now, read_json, state_dir, write_json
 
 
 def read_ref(repo, ref):
@@ -39,7 +39,28 @@ def refs_on_disk(repo):
                 if name != 'refs/remotes/origin/HEAD')
 
 
-def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=None, config=None):
+def verify_reviewed_snapshot(repo, report, selection):
+    source = selection['source']
+    excluded = selection['excluded_document']
+    develop = report['refs'].get('develop')
+    peer = report.get('peer_sha')
+    if not report['fresh'] or not develop or not peer:
+        raise ValueError('reviewed snapshot requires live develop and peer refs')
+    if not re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', source) or read_ref(repo, source + '^{commit}') != source:
+        raise ValueError('reviewed source must be a complete local commit SHA')
+    if not is_ancestor(repo, develop, source) or not is_ancestor(repo, peer, source):
+        raise ValueError('reviewed source must include current develop and peer history')
+    if PurePosixPath(excluded).suffix.lower() != '.pdf':
+        raise ValueError('reviewed snapshot only permits omission of the specified PDF')
+
+    diff = git(repo, 'diff', '--name-status', '--no-ext-diff', '--no-renames', '-z', source, report['head'], binary=True)
+    entry = git(repo, '--literal-pathspecs', 'ls-tree', source, '--', excluded)
+    if diff != b'D\0' + excluded.encode('utf-8') + b'\0' or not entry.startswith('100644 blob '):
+        raise ValueError('candidate tree must differ from the reviewed source only by deleting the specified PDF')
+    return {'source': source, 'excluded_document': excluded}
+
+
+def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=None, config=None, reviewed_snapshot=None):
     repo = Path(repo).resolve()
     cfg = config or configuration(repo)
     state = state_dir(repo)
@@ -126,9 +147,11 @@ def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=No
         report['contract_blob'] = current
         report['contract'] = json.loads(git(repo, 'show', 'HEAD:project/contracts/v3/CURRENT.json'))
         report['peer_contract_blob'] = read_ref(repo, f'{report["peer_sha"]}:project/contracts/v3/CURRENT.json') if report['peer_sha'] else None
-    report['requires_review'] = (not report['fresh'] or report['code_changes'] is None or bool(report['code_changes'])
-                                 or bool(report['new_peer_candidates']) or report.get('document_state') != 'FOUND'
-                                 or report.get('develop_integrated') is False)
+    snapshot = verify_reviewed_snapshot(repo, report, reviewed_snapshot) if reviewed_snapshot is not None else None
+    report['reviewed_snapshot'] = snapshot
+    ancestry_review = report['code_changes'] is None or bool(report['code_changes']) or report.get('develop_integrated') is False
+    report['requires_review'] = (not report['fresh'] or bool(report['new_peer_candidates'])
+                                 or report.get('document_state') != 'FOUND' or (ancestry_review and snapshot is None))
     if persist and report['fresh']:
         # Observing is never an integration approval; the integrated SHA remains pinned separately.
         write_json(state / 'observed.json', {key: report[key] for key in ('checked_at_kst', 'default_branch', 'default_sha', 'refs', 'markdown', 'peer_sha')})

@@ -79,10 +79,12 @@ def safe_push(repo, expected, *, apply=False):
         if (quality.get('head')!=head or not quality.get('architecture') or not quality.get('development_compliance')
                 or not architecture_check(repo)['passed'] or not compliance_check(repo)['passed']):
             raise ValueError('current architecture and development compliance must pass finish-task')
-        current_state=observe(repo,config=cfg)
-        if since_start(status['remote_basis'],current_state)['review_required'] or current_state['requires_review']:
+        snapshot = status.get('reviewed_snapshot')
+        current_state=observe(repo,config=cfg,reviewed_snapshot=snapshot)
+        if (current_state['head'] != head or current_state['worktree'] or current_state['reviewed_snapshot'] != snapshot
+                or since_start(status['remote_basis'],current_state)['review_required'] or current_state['requires_review']):
             raise ValueError('remote basis changed or cannot be verified since finish-task')
-        git(repo, 'push', 'origin', f'HEAD:{SUBIN}', network=True, config=cfg)
+        git(repo, 'push', 'origin', f'{head}:{SUBIN}', network=True, config=cfg)
         current = git(repo, 'ls-remote', '--heads', 'origin', SUBIN, network=True, config=cfg).split()
         if len(current) != 2 or current[0] != head:
             raise ValueError('remote post-push SHA mismatch')

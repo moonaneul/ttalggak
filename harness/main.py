@@ -234,11 +234,14 @@ def start(repo, cfg, args):
 def finish(repo,cfg,args):
     state=state_dir(repo)
     session=read_json(state/'session.json')
+    if bool(args.reviewed_source) != bool(args.excluded_document):
+        raise ValueError('use --reviewed-source and --excluded-document together')
+    snapshot = {'source': args.reviewed_source, 'excluded_document': args.excluded_document} if args.reviewed_source else None
     context=context_status(repo,remote=not args.offline)
     old_marker=session['context'].get('marker') or session['context'].get('remote_marker')
     new_marker=context.get('marker') or context.get('remote_marker')
     context_changed=old_marker!=new_marker
-    remote=observe(repo,offline=args.offline,persist=True,output=state/'finish-remote.json',config=cfg)
+    remote=observe(repo,offline=args.offline,persist=True,output=state/'finish-remote.json',config=cfg,reviewed_snapshot=snapshot)
     changes=since_start(session['remote'],remote)
     test_reports=[]
     for profile in args.require:
@@ -247,7 +250,7 @@ def finish(repo,cfg,args):
     head=remote['head']
     status={'head':head,'at_kst':now(),'remote_changes':changes,'worktree':remote['worktree'],'tested_profiles':args.require,
             'remote_basis':{k:remote.get(k) for k in ('default_sha','peer_sha','team_vue_sha','subin_sha','peer_contract_blob')},
-            'context':context,'context_changed_during_task':context_changed,
+            'context':context,'context_changed_during_task':context_changed,'reviewed_snapshot':remote['reviewed_snapshot'],
             'tests_current_and_passing':len(test_reports)==len(args.require) and all(t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports),
             'missing_or_failed':[p for p in args.require if not any(t['profile']==p and t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports)]}
     architecture=architecture_check(repo)
@@ -275,6 +278,8 @@ def main():
     tests=sub.add_parser('run-tests');tests.add_argument('--profile',choices=['smoke','java','ai','vue','contract','real','social','security','harness','architecture','compliance','full'],default='smoke');tests.add_argument('--browser',action='store_true');tests.add_argument('--mode',choices=['development','submission'],default='development')
     all_services=sub.add_parser('start-all',help='isolated service smoke tests; owns and stops its processes');all_services.add_argument('--browser',action='store_true')
     end=sub.add_parser('finish-task');end.add_argument('--require',action='append',default=[]);end.add_argument('--completed',action='append',default=[]);end.add_argument('--failed',action='append',default=[]);end.add_argument('--unresolved',action='append',default=[]);end.add_argument('--next-command',default='');end.add_argument('--offline',action='store_true')
+    end.add_argument('--reviewed-source', help='Full SHA of the locally reviewed integration containing develop and peer')
+    end.add_argument('--excluded-document', help='The single restricted PDF omitted from that integration tree')
     push=sub.add_parser('safe-push');push.add_argument('--expected',required=True);push.add_argument('--apply',action='store_true')
     checkpoint=sub.add_parser('checkpoint');checkpoint.add_argument('--completed',action='append',default=[]);checkpoint.add_argument('--in-progress',action='append',default=[]);checkpoint.add_argument('--failed',action='append',default=[]);checkpoint.add_argument('--unresolved',action='append',default=[]);checkpoint.add_argument('--next-command',required=True)
     sub.add_parser('restore');sub.add_parser('install-hook')
