@@ -72,6 +72,11 @@ class RecommendationChromeIntegrationTest {
                     SELECT COUNT(*) FROM applications a JOIN invitations i ON i.id=a.source_invitation_id
                     WHERE a.posting_id=? AND a.applicant_id=? AND i.ai_run_id=? AND i.status='APPLIED'
                     """, Integer.class, posting, developer, run));
+                assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM ai_runs WHERE id=? AND kind='RECOMMEND' AND status='STALE'
+                    AND error_code='AI_ACCESS_REVOKED' AND result_json IS NULL
+                    """, Integer.class, ids.path("revoked").asLong()));
+                System.out.println("TEAM_RECOMMEND_CONSENT_PASS separate recommendation revoked and hidden");
                 assertEquals("MODEL_TIMEOUT", error(ids.path("timeout").asLong()));
                 assertEquals("MODEL_UNAVAILABLE", error(ids.path("failure").asLong()));
                 assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM postings WHERE id=? AND status='OPEN'",

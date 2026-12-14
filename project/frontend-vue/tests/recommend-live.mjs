@@ -140,10 +140,14 @@ try {
   await owner.page.getByText('예약 접수와 점주 관리 화면을 개발합니다.', { exact: false }).waitFor()
   assert.ok(await owner.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
-  const consentPanel = await openOwnPosting(owner.page, posting.postingId, posting.title)
+  const consentPosting = await publish(owner.page, '추천 동의 철회 검증')
+  const consentPanel = await openOwnPosting(owner.page, consentPosting.postingId, consentPosting.title)
+  const revocable = await start(owner.page, consentPanel, consentPosting.postingId, 'AI 추천 실행')
+  assert.equal(revocable.job.status, 'SUCCEEDED')
+  assert.ok(revocable.developers.some(candidate => candidate.memberId === dev.id))
   await consentPanel.getByRole('button', { name: '이 추천 동의 철회', exact: true }).click()
   await consentPanel.getByText('이번 추천의 동의를 철회했어요.', { exact: true }).waitFor()
-  assert.deepEqual((await api(owner.page, '/postings/' + posting.postingId + '/recommendations')).developers, [])
+  assert.deepEqual((await api(owner.page, '/postings/' + consentPosting.postingId + '/recommendations')).developers, [])
 
   const second = await publish(owner.page, '추천 실패 후 직접 탐색 테스트')
   const failurePanel = await openOwnPosting(owner.page, second.postingId, second.title)
@@ -163,7 +167,7 @@ try {
   await owner.page.getByText('지원 요청을 보냈어요.', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   console.log('TEAM_RECOMMEND_CHROME_PASS', JSON.stringify({
-    run: first.job.aiRunId, timeout: timedOut.job.aiRunId, failure: failed.job.aiRunId,
+    run: first.job.aiRunId, revoked: revocable.job.aiRunId, timeout: timedOut.job.aiRunId, failure: failed.job.aiRunId,
     posting: posting.postingId, secondPosting: second.postingId,
     developer: dev.id, owner: owner.id, hidden: hidden.id, optout: optout.id,
   }))
