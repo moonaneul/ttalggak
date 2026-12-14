@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import GalleryCard from '../GalleryCard.vue'
 import { ownPostings, postingDetail, cancelPosting, deletePosting, revisePosting, errorMessage, postingState, type Posting, type Summary } from '../policy-api'
 import { useAuthStore } from '../auth-store'
@@ -11,10 +11,33 @@ const rows = ref<Summary[]>([]), cursor = ref<string | null>(null), busy = ref(f
 const dialog = ref<HTMLDialogElement>(), selected = ref<Posting | null>(null), action = ref<'edit' | 'delete' | 'cancel'>('edit'), confirmed = ref(false)
 const title = ref(''), brief = ref(''), budget = ref('NEGOTIABLE'), amount = ref<number | null>(null), deadline = ref('NEGOTIABLE'), date = ref('')
 let attempt: { body: string; key: string } | null = null
+let returnFocus: HTMLElement | null = null
 const editable = (state: string) => ['OPEN', 'PAUSED', 'EXPIRED'].includes(state)
 async function load(more = false) { if (busy.value) return; busy.value = true; error.value = ''; try { const page = await ownPostings(more ? cursor.value ?? undefined : undefined); rows.value = more ? [...rows.value, ...page.items] : page.items; cursor.value = page.nextCursor } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }
 function fields(p: Posting) { title.value = p.title; brief.value = p.brief; budget.value = p.budgetMode; amount.value = p.budgetAmountWon; deadline.value = p.deadlineMode; date.value = p.desiredCompletionDate ?? '' }
-async function open(row: Summary, mode: 'edit' | 'delete' | 'cancel') { if (busy.value) return; busy.value = true; error.value = ''; notice.value = ''; try { selected.value = await postingDetail(row.postingId); action.value = mode; confirmed.value = false; attempt = null; fields(selected.value); dialog.value?.showModal() } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }
+async function open(row: Summary, mode: 'edit' | 'delete' | 'cancel', trigger: EventTarget | null) {
+  if (busy.value) return
+  busy.value = true; error.value = ''; notice.value = ''
+  try {
+    selected.value = await postingDetail(row.postingId)
+    action.value = mode; confirmed.value = false; attempt = null
+    fields(selected.value)
+  } catch (e) {
+    error.value = errorMessage(e)
+    return
+  } finally { busy.value = false }
+  await nextTick()
+  returnFocus = trigger instanceof HTMLElement ? trigger : null
+  dialog.value?.showModal()
+}
+async function closed() {
+  if (dialog.value?.open) return
+  selected.value = null
+  const trigger = returnFocus
+  returnFocus = null
+  await nextTick()
+  if (trigger?.isConnected) trigger.focus()
+}
 async function reloadSelected() { if (!selected.value || busy.value) return; busy.value = true; try { selected.value = await postingDetail(selected.value.postingId); fields(selected.value); attempt = null; error.value = ''; notice.value = '최신 내용을 불러왔습니다. 다시 확인해 주세요.' } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }
 async function submit() {
   if (!canWrite.value || !selected.value || busy.value || action.value !== 'edit' && !confirmed.value) return
@@ -52,16 +75,16 @@ onMounted(() => load())
         <RouterLink :to="{ name: 'posting-applicants', params: { id: row.postingId } }" class="button-link">지원자 확인</RouterLink>
         <RouterLink v-if="row.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: row.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
         <template v-if="canWrite && editable(row.status)">
-          <button :disabled="busy" @click="open(row, 'edit')">수정</button>
-          <button v-if="row.status === 'OPEN'" :disabled="busy" @click="open(row, 'cancel')">모집 취소</button>
-          <button class="danger-outline" :disabled="busy" @click="open(row, 'delete')">삭제 또는 취소</button>
+          <button :disabled="busy" @click="open(row, 'edit', $event.currentTarget)">수정</button>
+          <button v-if="row.status === 'OPEN'" :disabled="busy" @click="open(row, 'cancel', $event.currentTarget)">모집 취소</button>
+          <button class="danger-outline" :disabled="busy" @click="open(row, 'delete', $event.currentTarget)">삭제 또는 취소</button>
         </template>
       </template>
     </GalleryCard>
   </div>
   <button v-if="cursor" class="postings-more" :disabled="busy" @click="load(true)">공고 더 보기</button>
-  <dialog ref="dialog" class="modal" aria-labelledby="posting-modal-title" @cancel="busy && $event.preventDefault()">
-    <template v-if="selected"><div class="page-head"><h2 id="posting-modal-title">{{ { edit: '공고 수정', delete: '공고 삭제 또는 모집 취소', cancel: '모집 취소' }[action] }}</h2><button type="button" :disabled="busy" aria-label="닫기" @click="dialog?.close(); selected = null">닫기</button></div><p v-if="error" role="alert" class="error">{{ error }}</p><button v-if="error" type="button" :disabled="busy" @click="reloadSelected">최신 내용 다시 불러오기</button>
+  <dialog ref="dialog" class="modal" aria-labelledby="posting-modal-title" @cancel="busy && $event.preventDefault()" @close="closed">
+    <template v-if="selected"><div class="page-head"><h2 id="posting-modal-title">{{ { edit: '공고 수정', delete: '공고 삭제 또는 모집 취소', cancel: '모집 취소' }[action] }}</h2><button type="button" autofocus :disabled="busy" aria-label="닫기" @click="dialog?.close()">닫기</button></div><p v-if="error" role="alert" class="error">{{ error }}</p><button v-if="error" type="button" :disabled="busy" @click="reloadSelected">최신 내용 다시 불러오기</button>
       <form class="fields" @submit.prevent="submit"><template v-if="action === 'edit'"><label>공고 제목<input v-model="title" maxlength="160" required></label><label>설명<textarea v-model="brief" rows="4" maxlength="4000" required></textarea></label><div class="form-grid"><label>예산<select v-model="budget" aria-label="예산"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label><label v-if="budget === 'AMOUNT'">예산 금액(원)<input v-model.number="amount" type="number" min="1" max="999999999999999" step="1" required></label><label>희망 완료일<select v-model="deadline" aria-label="희망 완료일"><option value="NEGOTIABLE">협의</option><option value="DATE">날짜 입력</option></select></label><label v-if="deadline === 'DATE'">완료 희망 날짜<input v-model="date" type="date" required></label></div><p class="muted">핵심 조건이 바뀌면 기존 지원자에게 변경 알림이 전달됩니다.</p></template>
         <template v-else><p><strong>{{ selected.title }}</strong></p><p v-if="action === 'cancel'">새 지원을 닫고 공고 이력은 내 공고에 보관합니다.</p><p v-else>지원 이력이 없으면 목록에서 삭제됩니다. 지원 이력이 있으면 모집이 취소되고 기존 이력은 유지됩니다.</p><label class="check"><input v-model="confirmed" type="checkbox" required>처리 내용을 확인했습니다.</label></template><button :class="action !== 'edit' ? 'danger' : 'primary'" :disabled="busy || action !== 'edit' && !confirmed">{{ busy ? '처리 중…' : action !== 'edit' ? '확인하고 처리하기' : '변경 사항 저장' }}</button></form>
     </template>

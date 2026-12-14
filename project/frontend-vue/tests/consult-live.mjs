@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { captureRelease } from './release-capture.mjs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -110,6 +111,7 @@ try {
   assert.notEqual(first.aiRunId, second.aiRunId)
   assert.equal(second.result.questions.some(q => /취소.*(몇 시간|시간 전|언제까지)/.test(q.question)), false)
   await panel.getByRole('heading', { name: '초안에 넣을 항목' }).waitFor()
+  await captureRelease(page, '01-consult-apply-mobile', panel.getByRole('heading', { name: '초안에 넣을 항목' }))
   const cancellation = second.result.suggested_items.find(item =>
     item.state === 'KNOWN' && /취소/.test(item.title + ' ' + item.text) && /2\s*시간/.test(item.text))
   assert.ok(cancellation?.source_ids?.length, 'Answered cancellation was not grounded in the new result')

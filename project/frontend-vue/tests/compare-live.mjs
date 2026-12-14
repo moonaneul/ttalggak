@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { captureRelease } from './release-capture.mjs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -170,6 +171,7 @@ try {
   await section.getByText('명시 제외', { exact: true }).waitFor()
   await section.getByText(records[1][1], { exact: false }).first().waitFor()
   await section.getByText('3,300,000원 · 24일', { exact: true }).waitFor()
+  await captureRelease(page, '04-compare-proposals-mobile', section.getByRole('heading', { name: '제출 제안 비교' }))
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
   const secondCell = section.getByRole('columnheader').filter({ hasText: '개발자 #' + devB.id })
@@ -228,6 +230,7 @@ try {
   await devA.page.getByLabel('위 계약안 전체를 확인했으며 이 버전에 동의해요.').check()
   await devA.page.getByRole('button', { name: '이 계약안에 동의' }).click()
   await devA.page.getByRole('link', { name: '확정 계약과 납품 화면 열기' }).waitFor()
+  await captureRelease(devA.page, '05-confirmed-contract-mobile', devA.page.getByRole('link', { name: '확정 계약과 납품 화면 열기' }))
   const selected = await api(page, '/applications/' + a.row.applicationId + '/latest-selection-offer')
   const confirmed = await api(page, `/workspaces/${selected.workspaceId}/agreement`)
   const currentPosting = await api(page, `/postings/${posting.postingId}`)
@@ -255,6 +258,7 @@ try {
   const route = '/initial-contract/' + invitation.invitationId
   await devB.page.goto(new URL('/team/#' + route, home).href)
   await devB.page.getByText('계절 메뉴 소개', { exact: true }).waitFor()
+  await captureRelease(devB.page, '08-direct-invitation-mobile', devB.page.getByText('계절 메뉴 소개', { exact: true }).first())
   const directDocument = await verifyDocuments({ api, request, home, owner: page, participant: devB.page,
     outsider: outsider.page, draftId: directDraft.draftId, workspace: accepted.workspaceId, route })
   assert.deepEqual(errors, [])

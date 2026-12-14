@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { captureRelease } from './release-capture.mjs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -98,10 +99,19 @@ try {
   assert.equal(await viewer.getByRole('button', { name: '공고 수정', exact: true }).count(), 0)
   await viewer.getByText('메뉴와 예약 관리 범위를 함께 확인합니다.', { exact: true }).waitFor()
   await viewer.getByText(owner.nickname, { exact: false }).first().waitFor()
-  await card(page, revisedTitle).getByRole('button', { name: '모집 취소', exact: true }).click()
+  const cancelTrigger = card(page, revisedTitle).getByRole('button', { name: '모집 취소', exact: true })
+  await cancelTrigger.focus()
+  await page.keyboard.press('Enter')
   let modal = page.getByRole('dialog', { name: '모집 취소' })
+  await modal.waitFor()
+  await page.waitForFunction(() =>
+    document.querySelector('dialog[open] button[aria-label="닫기"]') === document.activeElement)
   assert.equal(await modal.getByRole('button', { name: '확인하고 처리하기' }).isEnabled(), false)
-  await modal.getByRole('button', { name: '닫기' }).click()
+  await captureRelease(page, '09-postings-keyboard-mobile')
+  await page.keyboard.press('Escape')
+  await modal.waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim() === '모집 취소')
+  assert.ok(await cancelTrigger.evaluate(element => element === document.activeElement))
   await card(page, revisedTitle).getByRole('button', { name: '모집 취소', exact: true }).click()
   modal = page.getByRole('dialog', { name: '모집 취소' })
   await modal.getByRole('checkbox', { name: '처리 내용을 확인했습니다.' }).check()
@@ -163,6 +173,7 @@ try {
   await page.reload()
   await page.getByLabel('한 줄 소개').waitFor()
   assert.equal(await page.getByLabel('한 줄 소개').inputValue(), '예약·검수 웹 개발')
+  await captureRelease(page, '10-developer-profile-mobile', page.getByLabel('한 줄 소개'))
   console.log('TEAM_PROFILE_CHROME_PASS own profile persisted and reloaded')
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await page.getByLabel('이 로그인에서만').check()
@@ -173,6 +184,7 @@ try {
   await viewer.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '회원정보', exact: true }).click()
   await viewer.getByRole('button', { name: '탈퇴 절차 확인' }).click()
   const withdrawal = viewer.getByRole('dialog', { name: '회원탈퇴 확인' })
+  await withdrawal.getByText(/공개 프로필에서 내 정보를 숨깁니다/).waitFor()
   await withdrawal.getByLabel('계속하려면 ‘탈퇴’를 입력해 주세요.').fill('탈퇴')
   await withdrawal.getByLabel('처리 내용을 확인했습니다.').check()
   await withdrawal.getByRole('button', { name: '탈퇴 완료하기' }).click()

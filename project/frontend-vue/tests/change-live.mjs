@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { captureRelease } from './release-capture.mjs'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
 
@@ -58,6 +59,13 @@ try {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (fixture.inspectionId) {
+      await captureRelease(page, '07-review-guide-' + width, page.getByRole('heading', { name: 'AI 검수 절차 초안' }))
+    } else if (fixture.expectFailure) {
+      await captureRelease(page, '11-change-manual-' + width, page.getByText(/요청은 등록되어 있으며 수동으로 협의할 수 있습니다/))
+    } else {
+      await captureRelease(page, '06-change-evidence-' + width, page.getByRole('heading', { name: '기존 범위 보완 후보' }))
+    }
   }
   assert.deepEqual(errors, [])
   if (fixture.inspectionId) console.log('TEAM_REVIEW_CHROME_PASS session revision delivery criteria 1440 390')

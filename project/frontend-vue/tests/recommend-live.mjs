@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { captureRelease } from './release-capture.mjs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -111,6 +112,7 @@ try {
   assert.deepEqual(first.developers.map(row => row.memberId), [dev.id])
   assert.ok(first.job.result.candidates[0].source_ids.some(id => id.startsWith('experience-')))
   await panel.getByRole('heading', { name: '합성 예약 개발자' }).waitFor()
+  await captureRelease(owner.page, '02-recommend-evidence-mobile', panel.getByRole('heading', { name: '합성 예약 개발자' }))
   await panel.getByRole('button', { name: '지원 요청', exact: true }).click()
   await owner.page.getByRole('textbox', { name: '지원 요청 메시지' }).fill('예약 접수 화면 개발에 지원해 주세요.')
   await owner.page.getByRole('button', { name: '지원 요청 보내기' }).click()
@@ -131,6 +133,7 @@ try {
   await dev.page.getByRole('button', { name: '지원서 제출', exact: true }).click()
   await dev.page.getByText('지원서를 제출했어요.', { exact: true }).waitFor()
   await dev.page.getByRole('heading', { name: '내 지원서', exact: true }).waitFor()
+  await captureRelease(dev.page, '03-developer-submission-mobile')
   list = await api(owner.page, '/postings/' + posting.postingId + '/applications')
   assert.equal(list.items.length, 1)
   assert.equal(list.items[0].route, 'AI_RECOMMENDATION_INVITE')
