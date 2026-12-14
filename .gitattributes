@@ -6,3 +6,4 @@ project/docs/planning-v2/requirements/** text eol=lf
 project/docs/service-design-v3/*.json text eol=lf
 project/docs/service-design-v3/API/openapi.json text eol=lf
 harness/pre-push text eol=lf
+specs/sdd3-review-index.json text eol=lf

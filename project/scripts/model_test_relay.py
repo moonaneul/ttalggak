@@ -23,7 +23,7 @@ class Relay:
 
 
 @contextmanager
-def model_relay(model_manager):
+def model_relay(model_manager, *, timeout_hold_seconds=18):
     relay = Relay(model_manager)
 
     class Handler(BaseHTTPRequestHandler):
@@ -102,7 +102,7 @@ def model_relay(model_manager):
                                     self.send_json({}, 503)
                                     return
                                 if mode == "timeout":
-                                    relay.release.wait(18)
+                                    relay.release.wait(timeout_hold_seconds)
                                     self.send_json({}, 503)
                                     return
                         finish_reason = choice["finish_reason"] or finish_reason

@@ -228,6 +228,17 @@ edge [color="#7293c5",fontname="Arial",fontsize=8];
 "request_quotas" -> "members" [label="member_id"];
 "ai_runs" -> "deliveries" [label="workspace_id,base_revision_id,delivery_id"];
 
-"direct_invitation_bases" [label="direct_invitation_bases\ninvitation_id PK/FK\ndraft_version\nsnapshot_json + snapshot_hash"];
-"invitations" -> "direct_invitation_bases" [label="immutable scope"];
+
+"direct_invitation_bases" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD COLSPAN="2" BGCOLOR="#eaf0ff"><B>direct_invitation_bases</B></TD></TR><TR><TD ALIGN="LEFT">invitation_id [PK, FK]</TD><TD>bigint</TD></TR><TR><TD ALIGN="LEFT">draft_version</TD><TD>bigint</TD></TR><TR><TD ALIGN="LEFT">snapshot_json</TD><TD>json</TD></TR><TR><TD ALIGN="LEFT">snapshot_hash</TD><TD>char</TD></TR></TABLE>>];
+"member_social_accounts" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD COLSPAN="2" BGCOLOR="#eaf0ff"><B>member_social_accounts</B></TD></TR><TR><TD ALIGN="LEFT">provider [PK]</TD><TD>varchar</TD></TR><TR><TD ALIGN="LEFT">provider_user_id [PK]</TD><TD>varbinary</TD></TR><TR><TD ALIGN="LEFT">member_id [FK]</TD><TD>bigint</TD></TR><TR><TD ALIGN="LEFT">created_at</TD><TD>datetime</TD></TR></TABLE>>];
+"auth_token_sessions" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD COLSPAN="2" BGCOLOR="#eaf0ff"><B>auth_token_sessions</B></TD></TR><TR><TD ALIGN="LEFT">id [PK]</TD><TD>char</TD></TR><TR><TD ALIGN="LEFT">member_id [FK]</TD><TD>bigint</TD></TR><TR><TD ALIGN="LEFT">auth_version</TD><TD>bigint</TD></TR><TR><TD ALIGN="LEFT">account_type</TD><TD>varchar</TD></TR><TR><TD ALIGN="LEFT">created_at</TD><TD>datetime</TD></TR><TR><TD ALIGN="LEFT">expires_at</TD><TD>datetime</TD></TR><TR><TD ALIGN="LEFT">revoked_at</TD><TD>datetime</TD></TR></TABLE>>];
+"auth_refresh_credentials" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD COLSPAN="2" BGCOLOR="#eaf0ff"><B>auth_refresh_credentials</B></TD></TR><TR><TD ALIGN="LEFT">token_hash [PK]</TD><TD>char</TD></TR><TR><TD ALIGN="LEFT">session_id [FK]</TD><TD>char</TD></TR><TR><TD ALIGN="LEFT">created_at</TD><TD>datetime</TD></TR><TR><TD ALIGN="LEFT">consumed_at</TD><TD>datetime</TD></TR></TABLE>>];
+"member_withdrawal_requests" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD COLSPAN="2" BGCOLOR="#eaf0ff"><B>member_withdrawal_requests</B></TD></TR><TR><TD ALIGN="LEFT">member_id [PK, FK]</TD><TD>bigint</TD></TR><TR><TD ALIGN="LEFT">requested_at</TD><TD>datetime</TD></TR><TR><TD ALIGN="LEFT">completed_at</TD><TD>datetime</TD></TR></TABLE>>];
+"privacy_retention_reviews" [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5"><TR><TD COLSPAN="2" BGCOLOR="#eaf0ff"><B>privacy_retention_reviews</B></TD></TR><TR><TD ALIGN="LEFT">member_id [PK, FK]</TD><TD>bigint</TD></TR><TR><TD ALIGN="LEFT">created_at</TD><TD>datetime</TD></TR><TR><TD ALIGN="LEFT">reason</TD><TD>varchar</TD></TR><TR><TD ALIGN="LEFT">reviewed_at</TD><TD>datetime</TD></TR></TABLE>>];
+"direct_invitation_bases" -> "invitations" [label="invitation_id"];
+"member_social_accounts" -> "members" [label="member_id"];
+"auth_token_sessions" -> "members" [label="member_id"];
+"auth_refresh_credentials" -> "auth_token_sessions" [label="session_id ON DELETE CASCADE"];
+"member_withdrawal_requests" -> "members" [label="member_id"];
+"privacy_retention_reviews" -> "members" [label="member_id"];
 }

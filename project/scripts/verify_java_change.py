@@ -1,6 +1,7 @@
-"""Run the team's CHANGE tests with a fresh loopback MySQL and optional real model."""
+"""Run team service tests with a fresh loopback MySQL and optional real model."""
 from argparse import ArgumentParser
 from contextlib import ExitStack, contextmanager, nullcontext
+from contextvars import copy_context
 from pathlib import Path
 import json
 import os
@@ -10,9 +11,12 @@ import socket
 import subprocess
 import sys
 import tempfile
+from threading import Lock
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
+
+from model_lease import ModelLeaseBusy, take_model_lease
 
 parser = ArgumentParser()
 parser.add_argument('--workspace', type=Path, default=Path('C:/ssafy_workspace/ttalggak'))
@@ -24,11 +28,12 @@ parser.add_argument('--runtime', type=Path)
 parser.add_argument('--maven', type=Path, required=True)
 parser.add_argument('--maven-cache', type=Path, required=True)
 parser.add_argument('--device', default='Vulkan1')
-parser.add_argument('--suite', choices=('change', 'races', 'review', 'delivery-stub', 'social', 'core'), default='change')
+parser.add_argument('--lease-wait', type=int, default=0, choices=range(0, 241), metavar='SECONDS')
+parser.add_argument('--suite', choices=('change', 'races', 'review', 'consult', 'recommend', 'compare', 'delivery-stub', 'social', 'core', 'team'), default='change')
 args = parser.parse_args()
-if args.suite in ('races', 'review') and not args.runtime:
+if args.suite in ('races', 'review', 'consult', 'recommend', 'compare') and not args.runtime:
     parser.error('--runtime is required for real-model suites')
-if args.suite in ('delivery-stub','social','core') and args.runtime:
+if args.suite in ('delivery-stub','social','core','team') and args.runtime:
     parser.error('Synthetic suites do not accept a model runtime')
 root = args.report_dir.resolve() if args.report_dir else args.workspace.resolve() / 'reports'
 root.mkdir(parents=True, exist_ok=True)
@@ -52,13 +57,24 @@ def free_port():
 def start_ai():
     os.environ['SSAFY_AI_RUNTIME_DIR'] = str(args.runtime.resolve(strict=True))
     sys.path.insert(0, str(project / 'ai-preview'))
-    from pipeline import MODEL_TOKENS
+    from pipeline import MODEL_TOKENS, ask_local_json
     import run_ai
     from model_test_relay import model_relay
 
     run_ai.ROOT = root
     class ModelManager:
+        def __init__(self, stack):
+            self.stack = stack
+            self.lease_context = copy_context()
+            self.restart_lock = Lock()
+
         def restart(self):
+            # The test relay can request a restart from an HTTP thread.
+            # Carry the original lease context without opening a second lock.
+            with self.restart_lock:
+                self.lease_context.run(self._restart)
+
+        def _restart(self):
             self.stack.close()
             self.port, self.metadata = self.stack.enter_context(
                 run_ai.model_server('vulkan', 'balanced', args.device, context_size=8192, slots=1,
@@ -72,13 +88,34 @@ def start_ai():
             self.process.terminate()
             self.process.wait(timeout=6)
 
-    manager = ModelManager()
-    with ExitStack() as models:
-        manager.stack = models
+    deadline = time.monotonic() + args.lease_wait
+    with ExitStack() as lease, ExitStack() as models:
+        while True:
+            try:
+                lease.enter_context(take_model_lease(checkout=project.parent))
+                break
+            except ModelLeaseBusy:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise
+                time.sleep(min(3, remaining))
+        manager = ModelManager(models)
         manager.restart()
-        with model_relay(manager) if args.suite == 'races' else nullcontext((manager.token, manager.port)) as (key, model_port):
-            with start_service(key, model_port, manager.metadata) as service:
-                yield service
+        if args.suite in {'consult', 'compare'}:
+            from prepare_consult_model import prepare_consult_model
+            prepare_consult_model(manager.port, manager.token)
+        elif args.suite == 'recommend':
+            schema = {'type': 'object', 'properties': {'ready': {'type': 'boolean'}}, 'required': ['ready']}
+            warmup = ask_local_json({'ready': True}, schema, 'Return the received JSON object.',
+                                    manager.port, max_tokens=24, timeout=30)
+            if warmup != {'ready': True}:
+                raise RuntimeError('CONSULT model warm-up did not return expected JSON')
+        if args.suite in {'races', 'consult', 'recommend', 'compare'}:
+            relay = model_relay(manager, timeout_hold_seconds=18 if args.suite == 'races' else 28)
+        else:
+            relay = nullcontext((manager.token, manager.port))
+        with relay as (key, model_port), start_service(key, model_port, manager.metadata) as service:
+            yield service
 
 
 @contextmanager
@@ -94,6 +131,13 @@ def start_service(key, model_port, model):
             env['AI_LOCAL_MODEL_TIMEOUT_SECONDS'] = '9'
         elif args.suite == 'review':
             test_env['RUN_REVIEW_REAL_MODEL'] = 'true'
+        elif args.suite in {'consult', 'recommend', 'compare'}:
+            test_env.update({
+                f'RUN_{args.suite.upper()}_REAL_MODEL': 'true',
+                'TEST_MODEL_RELAY_URL': f'http://127.0.0.1:{model_port}',
+                'TEST_MODEL_RELAY_TOKEN': key,
+                'CONSULT_TEST_SNAPSHOTS': str(test_dir / 'ai-snapshots'),
+            })
         else:
             test_env['RUN_CHANGE_REAL_MODEL'] = 'true'
         path = root / (run_name + '-ai.log')
@@ -150,16 +194,20 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
         sql('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
         for filename in ('01_schema_mysql84.sql', '03_immutability.sql', '04_matching_delta.sql',
                          '05_review_delta.sql', '06_change_delta.sql', '07_delivery_delta.sql',
-                         '08_direct_invitation_delta.sql', '09_social_signup_delta.sql'):
+                         '08_direct_invitation_delta.sql', '09_social_signup_delta.sql', '10_policy_lifecycle_delta.sql'):
             sql((sql_dir / filename).read_text(encoding='utf-8'), db=True)
         sql((project/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(encoding='utf-8'), db=True)
+        if args.suite in {'core', 'compare'}:
+            sql((project/'docs/implementation/16_feedback/demo.sql').read_text(encoding='utf-8'), db=True)
         sql(f"CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '{password}'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
         env = {**{name:value for name,value in os.environ.items() if not name.startswith(('APP_SOCIAL_', 'SPRING_DATASOURCE_', 'V3_DB_', 'DB_')) and name!='SPRING_PROFILES_ACTIVE'}, 'JAVA_HOME': str(java), 'RUN_CHANGE_INTEGRATION': 'true',
                'RUN_DELIVERY_INTEGRATION': 'true', 'AI_WORKER_ENABLED': 'false', 'DB_HOST': '127.0.0.1',
                'DB_PORT': str(port), 'DB_NAME': 'ddalkkak_auth_test', 'V3_DB_NAME': 'ddalkkak_auth_test',
-               'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password}
+               'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password,
+               'DOCUMENT_STORAGE_DIRECTORY': str(test_dir / 'private-documents')}
         core_suites = {
             'AUTH': 'AuthHttpIntegrationTest',
+            'POLICY': 'PolicyAccountHttpIntegrationTest',
             'PROFILE': 'ProfileHttpIntegrationTest',
             'DRAFT': 'DraftHttpIntegrationTest',
             'CONSULTATION': 'ConsultationHttpIntegrationTest',
@@ -172,16 +220,28 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             'DIRECT': 'DirectInvitationHttpIntegrationTest',
             'DASHBOARD': 'DashboardHttpIntegrationTest',
             'SETTLEMENT': 'SettlementHttpIntegrationTest',
+            'DOCUMENT': 'DocumentHttpIntegrationTest',
+            'FEEDBACK': 'FeedbackHttpIntegrationTest',
         }
         if args.suite == 'core':
             env.update({f'RUN_{name}_INTEGRATION': 'true' for name in core_suites})
         if args.suite == 'social':
             env['RUN_SOCIAL_DB_INTEGRATION'] = 'true'
+        if args.suite == 'team':
+            env.update(RUN_AUTH_INTEGRATION='true', RUN_TEAM_BROWSER='true')
         with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite=='social' else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
             test_class = 'SocialSignupDatabaseTest' if args.suite=='social' else 'DeliveryHttpIntegrationTest' if args.suite in ('review', 'delivery-stub') else 'ChangeHttpIntegrationTest'
             method = {'change': 'realModelStoresAndReturnsChangeAnalysis', 'races': 'realModelRace*',
                       'review': 'realReviewGuideKeepsCriteriaAndDeliveryHistory'}.get(args.suite)
-            test = f'{test_class}#{method}' if args.runtime else test_class
+            test = f'{test_class}#{method}' if method and args.runtime else test_class
+            browser_classes = {'consult': 'ConsultationChromeIntegrationTest',
+                               'recommend': 'RecommendationChromeIntegrationTest',
+                               'compare': 'ComparisonChromeIntegrationTest'}
+            if args.suite in browser_classes:
+                test_class = test = browser_classes[args.suite]
+            if args.suite == 'team':
+                test_class = 'AuthHttpIntegrationTest'
+                test = test_class+'#teamBasicChromeAgainstServer'
             if args.suite == 'core':
                 test = ','.join(core_suites.values())
             command = [str(args.maven), '-B', '-q', f'-Dmaven.repo.local={args.maven_cache}', f'-Dtest={test}']
@@ -191,7 +251,7 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             started = time.time()
             run = subprocess.run(
                 [*command, 'test'],
-                cwd=backend, env={**env, **ai_env}, capture_output=True, timeout=900 if args.suite=='core' else 210,
+                cwd=backend, env={**env, **ai_env}, capture_output=True, timeout={'core':900,'compare':275}.get(args.suite,210),
             )
             log_text = (run.stdout + run.stderr).decode('utf-8', errors='replace').replace(password, '[redacted]')
             if ai_env:
@@ -207,6 +267,11 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             stats = {key: cases[key] for key in ('tests', 'failures', 'errors', 'skipped')}
             stats['missing_classes'] = sorted(classes - {name.rsplit('.',1)[-1] for name in cases['classes']})
             stats.update(exit_code=run.returncode, ai=model, database='new isolated local MySQL')
+            if args.suite in {'team','core'}:
+                stats['team_basic_chrome_verified'] = 'TEAM_BASIC_CHROME_PASS' in log_text
+                stats['team_profile_chrome_verified'] = 'TEAM_PROFILE_CHROME_PASS' in log_text
+                stats['team_delete_chrome_verified'] = 'TEAM_DELETE_CHROME_PASS' in log_text
+                stats['team_withdrawal_chrome_verified'] = 'TEAM_WITHDRAWAL_CHROME_PASS' in log_text
             if ai_log:
                 calls = ai_log.read_text(encoding='utf-8')
                 if args.suite == 'races':
@@ -214,18 +279,36 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                         'REAL_RACE_VERSION', 'REAL_RACE_CONSENT', 'REAL_RACE_KILL_RETRY', 'REAL_RACE_TIMEOUT'))
                     stats['model_failures'] = calls.count('outcome=MODEL_UNAVAILABLE model_called=True')
                     stats['model_timeouts'] = calls.count('outcome=MODEL_TIMEOUT model_called=True')
+                elif args.suite in browser_classes:
+                    task = args.suite.upper()
+                    requests = set(re.findall(rf'{task}_REAL_MODEL request_id=([a-f0-9-]+) persisted=true', log_text))
+                    stats[args.suite + '_persisted_successes'] = len(requests)
+                    stats['model_failures'] = calls.count('outcome=MODEL_UNAVAILABLE model_called=True')
+                    stats['model_timeouts'] = calls.count('outcome=MODEL_TIMEOUT model_called=True')
+                    stats['model_http_confirmed'] = (len(requests) == (2 if task in {'CONSULT', 'COMPARE'} else 1)
+                        and all(f'task={task} request_id={item} outcome=OK model_called=True' in calls for item in requests)
+                        and stats['model_failures'] == stats['model_timeouts'] == 1)
                 else:
                     kind = 'REVIEW' if args.suite == 'review' else 'CHANGE'
                     marker = re.search(rf'{kind}_REAL_MODEL request_id=([a-f0-9-]+) persisted=true', log_text)
                     stats['model_http_confirmed'] = bool(marker and f'request_id={marker[1]} outcome=OK model_called=True' in calls)
+                if args.suite == 'compare':
+                    chain = dict(re.findall(r'CHAIN_REAL_MODEL task=([A-Z_]+) request_id=([a-f0-9-]+)', log_text))
+                    stats['five_ai_same_project_verified'] = ('TEAM_AI_CHAIN_PASS' in log_text
+                        and set(chain) == {'CONSULT','RECOMMEND','CHANGE','REVIEW_GUIDE'}
+                        and all(f'task={task} request_id={item} outcome=OK model_called=True' in calls for task,item in chain.items()))
+                    stats['model_http_confirmed'] = stats['model_http_confirmed'] and stats['five_ai_same_project_verified']
                 stats['model_http_calls_ok'] = calls.count('outcome=OK model_called=True')
-                proof = {'review': 'TEAM_REVIEW_CHROME_PASS', 'races': 'TEAM_CHANGE_FAILURE_CHROME_PASS'}
+                proof = {'review': 'TEAM_REVIEW_CHROME_PASS', 'races': 'TEAM_CHANGE_FAILURE_CHROME_PASS',
+                         'consult': 'TEAM_CONSULT_CHROME_PASS', 'recommend': 'TEAM_RECOMMEND_CHROME_PASS',
+                         'compare': 'TEAM_COMPARE_CHROME_PASS'}
                 stats['vue_chrome_verified'] = proof.get(args.suite, 'TEAM_CHANGE_CHROME_PASS') in log_text
         result.write_text(json.dumps(stats, indent=2) + '\n', encoding='utf-8')
         print(json.dumps(stats))
         if (run.returncode or stats['missing_classes'] or stats['tests'] <= stats['skipped']
                 or (args.runtime and not stats['model_http_confirmed'])
-                or (chrome and not stats['vue_chrome_verified'])):
+                or (args.suite in {'team','core'} and env.get('RUN_TEAM_BROWSER')=='true' and not stats['team_basic_chrome_verified'])
+                or ((chrome or args.suite in browser_classes) and not stats['vue_chrome_verified'])):
             raise SystemExit(1)
     finally:
         if proc.poll() is None:

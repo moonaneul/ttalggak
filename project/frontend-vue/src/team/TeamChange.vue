@@ -1,15 +1,22 @@
 <script setup lang="ts">
+import DocumentPanel from './DocumentPanel.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAuthStore } from './auth-store'
 import {
-  ApiError, currentAgreement, currentMember, currentProject, getPolicy, login, projectList,
+  api, ApiError, currentAgreement, currentProject, getPolicy, projectList,
   readAnalysis, registerRequest, startAnalysis,
 } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
+import WorkspaceHistory from './WorkspaceHistory.vue'
+import AgreementVersions from './AgreementVersions.vue'
+import RevisionPanel from './RevisionPanel.vue'
 import ReviewPanel from './ReviewPanel.vue'
+import DeliveryPanel from './DeliveryPanel.vue'
+import SettlementPanel from './SettlementPanel.vue'
 
-const member = ref('')
-const loginId = ref('')
-const password = ref('')
+const route = useRoute()
+const session = useAuthStore()
 const projects = ref<Project[]>([])
 const cursor = ref<string | null>(null)
 const selectedId = ref('')
@@ -22,11 +29,23 @@ const job = ref<Job | null>(null)
 const busy = ref(false)
 const error = ref('')
 const pending = new AbortController()
+const reviewRefresh = ref(0)
+const deliveryRefresh = ref(0)
+const settlementRefresh = ref(0)
+function reviewRefreshAfterDecision() {
+  deliveryRefresh.value++
+  settlementRefresh.value++
+}
+const openedInspection = ref<string | null>(null)
+function refreshReview(id: string | null) {
+  openedInspection.value = id
+  reviewRefresh.value++
+}
 let registerAttempt: { body: string; key: string } | null = null
 let analysisKey: string | null = null
 
 const selected = computed(() => projects.value.find(project => project.workspaceId === selectedId.value))
-const canRequest = computed(() => selected.value?.mySide === 'CLIENT' && !selected.value.archived && !!agreement.value)
+const canRequest = computed(() => session.projectRole === 'CLIENT' && selected.value && !selected.value.archived && !!agreement.value)
 const labels = {
   IN_SCOPE_CORRECTION_CANDIDATE: '기존 범위 보완 후보',
   CONTRACT_CHANGE_CANDIDATE: '계약 변경 후보',
@@ -69,27 +88,24 @@ async function loadProjects(append = false) {
 }
 
 onMounted(async () => {
-  try {
-    member.value = (await currentMember()).nickname
-  } catch (cause) {
-    if (!(cause instanceof ApiError && [401, 403].includes(cause.status))) {
-      error.value = 'Java 서버에 연결할 수 없습니다.'
+  const workspace = typeof route.query.workspace === 'string' ? route.query.workspace : session.activeWorkspace
+  await act(async () => {
+    await loadProjects()
+    if (typeof workspace !== 'string') return
+    while (cursor.value && !projects.value.some(project => project.workspaceId === workspace)) {
+      await loadProjects(true)
     }
-    return
-  }
-  await act(loadProjects)
+    if (projects.value.some(project => project.workspaceId === workspace && project.currentRevisionId)) {
+      selectedId.value = workspace
+    }
+  })
+  if (selectedId.value) await openProject()
 })
 onUnmounted(() => pending.abort())
 
-function signIn() {
-  return act(async () => {
-    try { member.value = (await login(loginId.value, password.value)).nickname }
-    finally { password.value = '' }
-    await loadProjects()
-  })
-}
-
 function openProject() {
+  session.selectProject(selected.value)
+  openedInspection.value = null
   agreement.value = null
   policy.value = null
   job.value = null
@@ -100,7 +116,7 @@ function openProject() {
   analysisKey = null
   if (!selectedId.value) return
   return act(async () => {
-    const [basis, terms] = await Promise.all([currentAgreement(selectedId.value), getPolicy()])
+    const [basis, terms] = await Promise.all([currentAgreement(selectedId.value), getPolicy().catch(() => null)])
     agreement.value = basis
     policy.value = terms
   })
@@ -118,14 +134,29 @@ function register() {
   })
 }
 
+function showAnalysis(row: ChangeRequest) {
+  if (busy.value) return
+  return act(async () => {
+    request.value = row
+    description.value = row.description
+    consent.value = false
+    analysisKey = null
+    job.value = null
+    const result = await api<{ job: Job | null; basisCurrent: boolean }>('/work-requests/' + row.workRequestId + '/analyses')
+    if (!result.basisCurrent) throw new ApiError(409, 'STALE_REVISION')
+    job.value = result.job
+  })
+}
 function analyze() {
   return act(async () => {
     if (!consent.value || !request.value || !policy.value) return
-    if (job.value?.status === 'FAILED') analysisKey = null
-    analysisKey ??= crypto.randomUUID()
-    job.value = await startAnalysis(request.value, policy.value.version, analysisKey)
+    if (job.value?.status === 'FAILED' || job.value?.status === 'STALE') analysisKey = null
+    if (job.value?.status !== 'PENDING' && job.value?.status !== 'RUNNING') {
+      analysisKey ??= crypto.randomUUID()
+      job.value = await startAnalysis(request.value, policy.value.version, analysisKey)
+    }
     const runId = job.value.aiRunId
-    for (let attempt = 0; attempt < 44 && !pending.signal.aborted; attempt++) {
+    for (let attempt = 0; attempt < 112 && !pending.signal.aborted; attempt++) {
       const latest = await readAnalysis(runId, pending.signal)
       if (latest.status === 'SUCCEEDED') {
         const current = await currentAgreement(selectedId.value)
@@ -142,16 +173,8 @@ function analyze() {
 
 <template>
   <main class="team-change">
-    <header><a href="/demo/">딸깍</a><span v-if="member">{{ member }}</span></header>
     <h1>계약 변경 비교</h1>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-
-    <form v-if="!member" class="panel fields" @submit.prevent="signIn">
-      <label>아이디<input v-model="loginId" required autocomplete="username"></label>
-      <label>비밀번호<input v-model="password" type="password" required autocomplete="current-password"></label>
-      <button :disabled="busy" type="submit">로그인</button>
-    </form>
-    <template v-else>
       <div class="panel fields">
         <label>내 프로젝트
           <select v-model="selectedId" :disabled="busy" @change="openProject">
@@ -165,7 +188,9 @@ function analyze() {
       <div v-if="agreement" class="columns">
         <section class="panel fields">
           <h2>현행 계약 v{{ agreement.versionNo }}</h2>
-          <p>계약 리비전 {{ agreement.revisionId }}</p>
+          <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId" />
+          <AgreementVersions :key="selectedId + ':' + agreement.revisionId" :workspace="selectedId"
+            :current-id="agreement.revisionId" :busy="busy" @refresh="openProject" />
           <ul><li v-for="item in agreement.contract.items" :key="item.requirementId"><strong>{{ item.name }}</strong> {{ item.description }}</li></ul>
         </section>
         <section class="panel fields">
@@ -174,13 +199,14 @@ function analyze() {
             <label>요청 내용<textarea v-model="description" required maxlength="4000" rows="4"></textarea></label>
             <button type="submit" :disabled="busy || !description.trim()">변경 요청 등록</button>
           </form>
-          <p v-else-if="!canRequest">읽기 전용 프로젝트입니다.</p>
+          <p v-else-if="!canRequest">현재 프로젝트에서는 변경 요청을 등록할 수 없어요.</p>
           <template v-else-if="request">
             <p>{{ description }}</p>
             <p>요청 #{{ request.workRequestId }}</p>
             <details v-if="policy"><summary>AI 이용 안내</summary><p>{{ policy.content }}</p></details>
-            <label class="inline"><input v-model="consent" type="checkbox" :disabled="busy"> 이 요청의 AI 검토에 동의합니다.</label>
-            <button v-if="job?.status !== 'SUCCEEDED' && job?.status !== 'STALE'" type="button"
+            <p v-if="!policy">AI 이용 안내를 불러오지 못했어요. 프로젝트를 다시 선택해 주세요.</p>
+            <label class="inline" v-if="policy"><input v-model="consent" type="checkbox" :disabled="busy"> 이 요청의 AI 검토에 동의합니다.</label>
+            <button v-if="policy && job?.status !== 'SUCCEEDED'" type="button"
                     :disabled="busy || !consent" @click="analyze">{{ job?.status === 'FAILED' ? '분석 재시도' : 'AI 분석 요청' }}</button>
           </template>
           <div v-if="job" aria-live="polite">
@@ -200,16 +226,23 @@ function analyze() {
           </div>
         </section>
       </div>
-      <ReviewPanel v-if="agreement && selected" :key="selectedId" :workspace-id="selectedId"
-                   :client="selected.mySide === 'CLIENT'" />
-    </template>
+      <DocumentPanel v-if="agreement && selected" :key="selectedId" scope="workspace" :target-id="selectedId"
+        :upload-disabled="['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(selected.phase)" />
+      <RevisionPanel v-if="agreement && selected" :key="selectedId + ':' + agreement.revisionId + ':' + request?.workRequestId"
+        :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived"
+        @refresh="openProject" @analyze="showAnalysis" />
+      <DeliveryPanel v-if="agreement && selected" :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
+                     :side="selected.mySide" :archived="selected.archived" @review-changed="refreshReview" />
+      <ReviewPanel v-if="agreement && selected" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
+                   :client="selected.mySide === 'CLIENT'" :archived="selected.archived" :initial-inspection="openedInspection"
+                   @inspection-updated="reviewRefreshAfterDecision" />
+      <SettlementPanel v-if="agreement && selected" :key="selectedId + ':' + settlementRefresh"
+                       :workspace-id="selectedId" :agreement="agreement" :side="selected.mySide" :archived="selected.archived" />
   </main>
 </template>
 
 <style scoped>
 .team-change { width: min(1100px, calc(100% - 2rem)); margin: 0 auto 4rem; overflow-wrap: anywhere; }
-header { display: flex; justify-content: space-between; padding: 1.25rem 0; }
-header a { font-weight: 800; }
 h1 { margin: 1rem 0 1.5rem; }
 .panel { padding: clamp(1rem, 3vw, 1.6rem); background: var(--paper); border: 1px solid var(--border); border-radius: 16px; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }

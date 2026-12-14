@@ -11,6 +11,9 @@ import java.net.*;
 import java.net.http.*;
 import java.util.*;
 import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.profiles.active=db"})
 @EnabledIfEnvironmentVariable(named="RUN_AUTH_INTEGRATION",matches="true")
@@ -18,6 +21,23 @@ class AuthHttpIntegrationTest {
  @Value("${local.server.port}")int port;@Autowired JdbcTemplate jdbc;@Autowired PasswordEncoder encoder;@Autowired JsonMapper json;
  static final String PASSWORD="Synthetic-test-password-2026!";String hash;
  @BeforeEach void fixture(){assertEquals("ddalkkak_auth_test",jdbc.queryForObject("SELECT DATABASE()",String.class),"Auth tests must use the isolated disposable DB");if(hash==null)hash=encoder.encode(PASSWORD);jdbc.update("UPDATE members SET password_hash=?,status='ACTIVE',auth_version=0 WHERE id IN (10,20)",hash);}
+
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_TEAM_BROWSER", matches="true")
+ void teamBasicChromeAgainstServer() throws Exception {
+  var chrome = new ProcessBuilder("node", "tests/team-basic.mjs", "http://127.0.0.1:" + port)
+      .directory(Path.of("..", "frontend-vue").toFile()).redirectErrorStream(true).start();
+  try {
+   assertTrue(chrome.waitFor(125, TimeUnit.SECONDS), "Team browser test timed out");
+   var output = new String(chrome.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+   assertEquals(0, chrome.exitValue(), output);
+   assertTrue(output.contains("TEAM_BASIC_CHROME_PASS"), output);
+   System.out.println(output.strip());
+  } finally {
+   if (chrome.isAlive()) chrome.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
+  }
+ }
+
  class Browser {
   CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ALL);
   HttpClient http=HttpClient.newBuilder().cookieHandler(cookies).connectTimeout(Duration.ofSeconds(5)).build();String csrf;
@@ -33,7 +53,7 @@ class AuthHttpIntegrationTest {
  }
  JsonNode node(HttpResponse<String> r)throws Exception{return json.readTree(r.body());}
  String name(){return "u_"+UUID.randomUUID().toString().replace("-","").substring(0,10);}
- Map<String,Object> signup(String name){return Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v2");}
+ Map<String,Object> signup(String name){return Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v3");}
  Browser registered(String login)throws Exception{Browser b=new Browser();b.csrf();assertEquals(200,b.send("POST","/members",signup(login),true).statusCode());return b;}
  @Test void signupLoginRotationCsrfLogoutAndConsentHashes()throws Exception{
   String login=name();Browser b=registered(login);String oldSession=b.session();String beforeLoginToken=b.csrf;

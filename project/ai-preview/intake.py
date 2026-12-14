@@ -4,7 +4,7 @@ import unicodedata
 from urllib.error import URLError
 
 from pipeline import ask_local_json
-from validate_retrieval import features
+from ai_shared.recommend_text import relevant_terms
 
 
 QUESTIONS = {
@@ -100,17 +100,12 @@ def consult(payload, *, port=None):
 
 SKILL_ALIASES = {"js": "javascript", "ts": "typescript", "vue.js": "vue", "vuejs": "vue",
                  "spring boot": "spring boot", "springboot": "spring boot", "postgres": "postgresql"}
-PORTFOLIO_NOISE = {"개발", "신규", "기능", "개선", "앱", "구축", "경험", "작업", "상태", "서비스", "화면"}
 FLAGS = ("active", "opt_in", "available", "profile_valid", "domain_related")
 
 
 def skill_key(value):
     key = " ".join(unicodedata.normalize("NFKC", value).casefold().split())
     return SKILL_ALIASES.get(key, key)
-
-
-def relevant_terms(text):
-    return {token for kind, token in features(text) if kind == 1 and token not in PORTFOLIO_NOISE and len(token) > 1}
 
 
 def recommend(payload):

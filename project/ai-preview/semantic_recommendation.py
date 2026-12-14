@@ -1,8 +1,8 @@
 """Optional local semantic review of eligible, shared recommendation evidence."""
-import re
 from urllib.error import URLError
 
 from intake import FLAGS, relevant_terms
+from ai_shared.recommend_text import artifact_only
 from pipeline import ask_local_json
 
 
@@ -17,17 +17,6 @@ donations of used devices, and designing a music banner is not scheduling repeat
 When the evidence is uncertain, return no reference. An explicit statement of no prior experience
 does not support a recommendation."""
 GENERIC_TERMS = {"표준", "일반", "운영", "개발과", "공통", "관리", "프로그램"}
-ARTIFACT = re.compile(r"포스터|배너|인쇄\s*서식|전단|삽화|홍보물")
-ARTIFACT_WORK = re.compile(r"디자인|편집|인쇄|제작")
-SOFTWARE_ACTION = re.compile(r"신청|결제|주문|예약|등록|조회|검색|인계|승인|취소|권한|발송")
-SOFTWARE_PROOF = re.compile(r"개발|구현|시스템|프로그램|웹\s*앱")
-
-
-def artifact_only(text):
-    return bool(
-        ARTIFACT.search(text) and ARTIFACT_WORK.search(text)
-        and not (SOFTWARE_ACTION.search(text) and SOFTWARE_PROOF.search(text))
-    )
 
 
 def fallback(posting, candidates, port):

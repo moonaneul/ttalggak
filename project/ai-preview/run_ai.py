@@ -29,6 +29,10 @@ from acceptance import acceptance_draft
 from document_assistant import document_draft
 from semantic_recommendation import semantic_review
 
+CHECKOUT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(CHECKOUT / "project/scripts"))
+from model_lease import take_model_lease
+
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 ROOT = Path(__file__).resolve().parent
@@ -61,6 +65,14 @@ def free_port():
 @contextmanager
 def model_server(backend,model_profile,device,*,context_size=4096,slots=2,model_path=None,gpu_layers=None,
                  on_ready=None):
+    with take_model_lease(checkout=CHECKOUT, reuse=True), _start_model_server(
+        backend, model_profile, device, context_size, slots, model_path, gpu_layers, on_ready,
+    ) as server:
+        yield server
+
+
+@contextmanager
+def _start_model_server(backend, model_profile, device, context_size, slots, model_path, gpu_layers, on_ready):
     params=json.loads((RUNTIME/("INSTALL-balanced.json" if model_profile=="balanced" else "INSTALL.json")).read_text(encoding="utf-8"))
     server=RUNTIME/Path(params["backends"][backend]).relative_to("runtime")
     port=free_port()

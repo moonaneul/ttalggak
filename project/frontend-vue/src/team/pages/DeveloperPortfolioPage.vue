@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { ArrowLeft } from 'lucide-vue-next'
+import { useRoute, type RouteLocationRaw } from 'vue-router'
+import ExperienceCard from '../ExperienceCard.vue'
+import { useAuthStore } from '../auth-store'
+import { ApiError, developerProfile, type DeveloperProfile } from '../change-api'
+import { getApplication } from '../recruitment'
+
+const route = useRoute()
+const auth = useAuthStore()
+const memberId = String(route.params.memberId)
+const numericId = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) ? value : undefined
+const applicationId = numericId(route.query.application)
+const recommendationPostingId = numericId(route.query.posting)
+const profile = ref<DeveloperProfile | null>(null)
+const applicationPostingId = ref<string>()
+const loading = ref(true)
+const error = ref('')
+
+const back = computed<{ to: RouteLocationRaw; label: string }>(() => {
+  if (applicationPostingId.value) {
+    const query = { application: applicationId }
+    if (auth.member?.memberId === memberId) return { to: { name: 'applications', query }, label: '내 지원' }
+    return {
+      to: { name: 'posting-applicants', params: { id: applicationPostingId.value }, query },
+      label: '지원서',
+    }
+  }
+  if (applicationId) return { to: { name: 'postings' }, label: '내 공고' }
+  if (recommendationPostingId) {
+    return { to: { name: 'posting-recommendations', params: { id: recommendationPostingId } }, label: '추천 후보' }
+  }
+  return auth.member?.memberId === memberId
+    ? { to: { name: 'profile' }, label: '내 프로필 편집' }
+    : { to: { name: 'home' }, label: '내 작업' }
+})
+
+async function load() {
+  try {
+    if (applicationId) {
+      const application = await getApplication(applicationId)
+      if (application.applicantId === memberId) {
+        applicationPostingId.value = application.postingId
+        profile.value = application.profileSnapshot ?? null
+      }
+    } else {
+      profile.value = await developerProfile(memberId)
+    }
+  } catch (cause) {
+    if (!(cause instanceof ApiError && cause.status === 404)) error.value = '프로필을 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
+</script>
+
+<template>
+  <div class="portfolio-page">
+    <RouterLink :to="back.to" class="text-link portfolio-back"><ArrowLeft :size="16" aria-hidden="true" />{{ back.label }}</RouterLink>
+    <p v-if="loading" role="status">프로필을 불러오는 중…</p>
+    <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+    <template v-else-if="profile">
+      <section class="panel portfolio-profile">
+        <p v-if="profile.field" class="muted">{{ profile.field }}</p>
+        <h1>{{ profile.headline || '개발자 프로필' }}</h1>
+        <p v-if="applicationId" class="muted">지원 당시 프로필</p>
+        <p v-if="profile.bio" class="gallery-description">{{ profile.bio }}</p>
+        <ul v-if="profile.skills?.length" class="gallery-tags" aria-label="보유 기술">
+          <li v-for="skill in profile.skills" :key="skill.skillId" class="badge">{{ skill.name }}</li>
+        </ul>
+      </section>
+      <section class="portfolio-projects" aria-labelledby="portfolio-projects-title">
+        <h2 id="portfolio-projects-title">작업 프로젝트</h2>
+        <div v-if="profile.experiences?.length" class="gallery-grid">
+          <ExperienceCard v-for="experience in profile.experiences" :key="experience.experienceId" :experience="experience" />
+        </div>
+        <p v-else class="panel">등록한 프로젝트가 없어요.</p>
+      </section>
+    </template>
+    <p v-else class="panel" role="status">볼 수 있는 프로필이 없어요.</p>
+  </div>
+</template>
+
+<style scoped>
+.portfolio-page, .portfolio-profile, .portfolio-projects { display: grid; gap: 14px; }
+.portfolio-profile { margin-bottom: 4px; overflow-wrap: anywhere; }
+.portfolio-back { display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
+</style>

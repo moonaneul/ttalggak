@@ -1,0 +1,23 @@
+package com.ssafy.scope.notification.persistence;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import org.apache.ibatis.annotations.*;
+import org.springframework.context.annotation.Profile;
+
+@Mapper @Profile("db")
+public interface NotificationMapper {
+    record Row(long id, String eventKey, String targetKind, Long targetId, LocalDateTime createdAt, LocalDateTime readAt) {}
+    @Insert("""
+        INSERT INTO notifications(created_at,recipient_id,event_key,target_kind,target_id)
+        SELECT UTC_TIMESTAMP(6),a.applicant_id,#{event},'POSTING',#{posting}
+        FROM applications a WHERE a.posting_id=#{posting}
+        GROUP BY a.applicant_id
+        ON DUPLICATE KEY UPDATE id=notifications.id
+        """)
+    void applicants(@Param("posting") long posting,@Param("event") String event);
+    @Select("SELECT id,event_key,target_kind,target_id,created_at,read_at FROM notifications WHERE recipient_id=#{member} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}")
+    List<Row> list(@Param("member")long member,@Param("cursor")Long cursor,@Param("limit")int limit);
+    @Update("UPDATE notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP(6)) WHERE id=#{id} AND recipient_id=#{member}")
+    int read(@Param("member")long member,@Param("id")long id);
+}

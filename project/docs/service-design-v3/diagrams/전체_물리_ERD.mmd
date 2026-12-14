@@ -907,5 +907,49 @@ erDiagram
  members ||--o{ request_quotas : "member_id"
  deliveries |o--o{ ai_runs : "workspace_id,base_revision_id,delivery_id"
 
-  invitations ||--o| direct_invitation_bases : immutable_scope
   invitations ||--o| workspaces : direct_acceptance
+
+ direct_invitation_bases {
+  bigint invitation_id PK, FK
+  bigint draft_version
+  json snapshot_json
+  char snapshot_hash
+ }
+ member_social_accounts {
+  varchar provider PK
+  varbinary provider_user_id PK
+  bigint member_id FK
+  datetime created_at
+ }
+ auth_token_sessions {
+  char id PK
+  bigint member_id FK
+  bigint auth_version
+  varchar account_type
+  datetime created_at
+  datetime expires_at
+  datetime revoked_at
+ }
+ auth_refresh_credentials {
+  char token_hash PK
+  char session_id FK
+  datetime created_at
+  datetime consumed_at
+ }
+ member_withdrawal_requests {
+  bigint member_id PK, FK
+  datetime requested_at
+  datetime completed_at
+ }
+ privacy_retention_reviews {
+  bigint member_id PK, FK
+  datetime created_at
+  varchar reason
+  datetime reviewed_at
+ }
+ invitations ||--o| direct_invitation_bases : "invitation_id"
+ members ||--o{ member_social_accounts : "member_id"
+ members ||--o{ auth_token_sessions : "member_id"
+ auth_token_sessions ||--o{ auth_refresh_credentials : "session_id ON DELETE CASCADE"
+ members ||--o| member_withdrawal_requests : "member_id"
+ members ||--o| privacy_retention_reviews : "member_id"

@@ -23,7 +23,7 @@ class PostingHttpIntegrationTest {
     }
     Browser member()throws Exception{
         var b=new Browser();b.csrf();String name="d_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
-        var r=b.send("POST","/members",Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v2"),null,null,true);ok(r);b.member=data(r).path("memberId").asLong();
+        var r=b.send("POST","/members",Map.of("loginId",name,"nickname",name,"password",PASSWORD,"termsVersion","dev-v1","privacyVersion","dev-v3"),null,null,true);ok(r);b.member=data(r).path("memberId").asLong();
         ok(b.send("POST","/sessions",Map.of("loginId",name,"password",PASSWORD),null,null,true));b.csrf();return b;
     }
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}

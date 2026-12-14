@@ -28,7 +28,62 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void selectionResponseIsShownBeforeWorkspaceExists()throws Exception{publicRoute=true;var c=scenario();var o=offer(c);var g=tasks(c.developer(),"").path("items").get(0);assertTrue(codes(g,"myTasks").contains("RESPOND_SELECTION_OFFER"));assertTrue(codes(tasks(c.owner(),"").path("items").get(0),"waitingForOther").contains("RESPOND_SELECTION_OFFER"));assertEquals(0,projects(c.owner(),"").path("items").size());ok(c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),key(),true));assertEquals(1,projects(c.owner(),"").path("items").size());assertTrue(tasks(c.developer(),"").path("items").valueStream().noneMatch(x->x.path("scopeKind").asText().equals("SELECTION_OFFER")));}
  @Test void supportRequestIsSeparateFromDirectContractInvitation()throws Exception{var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var x=owner.call("POST","/postings/"+p.path("postingId").asText()+"/support-invitations",Map.of("postingRevisionId",p.path("postingRevisionId").asText(),"recipientId",Long.toString(dev.id),"message","지원해 주세요."),key(),true);assertEquals(201,x.statusCode(),x.body());var g=tasks(dev,"").path("items").get(0);assertEquals("SUPPORT_INVITATION",g.path("scopeKind").asText());assertTrue(codes(g,"myTasks").contains("SUBMIT_APPLICATION"));}
  @Test void mixedFeedCursorRemainsStableWhenCreationTimesTie()throws Exception{var owner=member();direct(owner,member());directInvite(owner,member());var dev=member();profile(dev,false);var p=posting(owner);var app=apply(dev,p,proposal(p,null),key());assertEquals(201,app.statusCode());offer(new Case(owner,dev,p,data(app)));jdbc.update("UPDATE workspaces w JOIN workspace_members m ON m.workspace_id=w.id SET w.created_at='2026-12-09 00:00:00' WHERE m.member_id=?",owner.id);jdbc.update("UPDATE invitations SET created_at='2026-12-09 00:00:00' WHERE sender_id=?",owner.id);jdbc.update("UPDATE selection_offers o JOIN postings p ON p.id=o.posting_id SET o.created_at='2026-12-09 00:00:00' WHERE p.owner_id=?",owner.id);var ids=new HashSet<String>();String cursor=null;do{var page=tasks(owner,"?limit=1"+(cursor==null?"":"&cursor="+cursor));assertEquals(1,page.path("items").size(),page.toString());var g=page.path("items").get(0);assertTrue(ids.add(g.path("scopeKind").asText()+g.path("scopeId").asText()));cursor=page.path("nextCursor").isNull()?null:page.path("nextCursor").asText();}while(cursor!=null);assertEquals(3,ids.size());}
- @Test void personalArchiveDoesNotCompleteOrHideSharedTasks()throws Exception{var f=flow();jdbc.update("UPDATE workspace_members SET archived_at=UTC_TIMESTAMP(6) WHERE workspace_id=? AND member_id=?",f.offer().path("workspaceId").asLong(),f.c().owner().id);assertEquals(0,projects(f.c().owner(),"").path("items").size());assertEquals(1,projects(f.c().owner(),"?archive=ONLY").path("items").size());assertEquals(1,projects(f.c().developer(),"").path("items").size());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");}
+ @Test void personalArchiveDoesNotCompleteOrHideSharedTasks() throws Exception {
+    var f = flow();
+    var owner = f.c().owner();
+    var dev = f.c().developer();
+    String id = f.offer().path("workspaceId").asText();
+    String path = "/workspaces/" + id + "/my-archive";
+    var before = data(owner.call("GET", "/workspaces/" + id, null, null, false));
+    var ownerTasks = group(owner, f);
+    var otherTasks = group(dev, f);
+    var otherProjects = projects(dev, "").path("items");
+    var archived = owner.call("PUT", path, Map.of("archived", true), null, true);
+    ok(archived);
+    assertEquals(id, data(archived).path("workspaceId").asText());
+    assertTrue(data(archived).path("archived").asBoolean());
+    String stamp = "SELECT archived_at FROM workspace_members WHERE workspace_id=? AND member_id=?";
+    var archivedAt = jdbc.queryForObject(stamp, java.sql.Timestamp.class, id, owner.id);
+    assertNotNull(archivedAt);
+    ok(owner.call("PUT", path, Map.of("archived", true), null, true));
+    assertEquals(archivedAt, jdbc.queryForObject(stamp, java.sql.Timestamp.class, id, owner.id));
+    assertEquals(0, projects(owner, "").path("items").size());
+    assertEquals(1, projects(owner, "?archive=ONLY").path("items").size());
+    assertTrue(projects(owner, "?archive=ALL").path("items").get(0).path("archived").asBoolean());
+    assertEquals(otherProjects, projects(dev, "").path("items"));
+    assertEquals(ownerTasks, group(owner, f));
+    assertEquals(otherTasks, group(dev, f));
+    has(owner, f, "myTasks", "PREPARE_CONTRACT");
+    ok(dev.call("PUT", path, Map.of("archived", true), null, true));
+    for (int i = 0; i < 2; i++) {
+        var restore = owner.call("PUT", path, Map.of("archived", false), null, true);
+        ok(restore);
+        assertFalse(data(restore).path("archived").asBoolean());
+    }
+    assertEquals(1, projects(owner, "").path("items").size());
+    assertEquals(0, projects(owner, "?archive=ONLY").path("items").size());
+    assertEquals(1, projects(dev, "?archive=ONLY").path("items").size());
+    assertEquals(before, data(owner.call("GET", "/workspaces/" + id, null, null, false)));
+ }
+
+ @Test void archiveRejectsOutsidersAndForgedInputs() throws Exception {
+    publicRoute = true;
+    var f = flow();
+    var owner = f.c().owner();
+    String path = "/workspaces/" + f.offer().path("workspaceId").asText() + "/my-archive";
+    var archive = Map.of("archived", true);
+    error(member().call("PUT", path, archive, null, true), 404, "RESOURCE_NOT_FOUND");
+    error(owner.call("PUT", "/workspaces/0/my-archive", archive, null, true), 404, "RESOURCE_NOT_FOUND");
+    error(owner.call("PUT", path, archive, null, false), 403, "CSRF_INVALID");
+    for (var invalid : List.of(Map.of(), Map.of("archived", "true"), Map.of("archived", 1),
+            Map.of("archived", true, "memberId", f.c().developer().id))) {
+        error(owner.call("PUT", path, invalid, null, true), 400, "VALIDATION_FAILED");
+    }
+    assertEquals(0, projects(owner, "?archive=ONLY").path("items").size());
+    ok(owner.call("PUT", path, archive, null, true));
+    assertEquals(1, projects(owner, "?archive=ONLY").path("items").size());
+    assertEquals(1, projects(f.c().developer(), "").path("items").size());
+ }
  @Test void pendingContractReversesWhoseActionItIs()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));has(f.c().developer(),f,"myTasks","REVIEW_CONTRACT");has(f.c().owner(),f,"waitingForOther","REVIEW_CONTRACT");ok(f.c().developer().call("POST",pp(p)+"/accept",decision(p),key(),true));has(f.c().developer(),f,"myTasks","DEVELOP_AND_DELIVER");has(f.c().owner(),f,"waitingForOther","DEVELOP_AND_DELIVER");}
  @Test void expiredAndEpochStaleContractsNeverInviteAnApproval()throws Exception{var f=complete(flow());var p=proposal(f);var body=submitBody(p);body.put("expiresAt",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(2).toString());var sent=f.c().owner().call("POST",pp(p)+"/submit",body,key(),true);ok(sent);Thread.sleep(2200);has(f.c().owner(),f,"myTasks","REVISE_EXPIRED_OR_STALE_PROPOSAL");assertFalse(codes(group(f.c().developer(),f),"myTasks").contains("REVIEW_CONTRACT"));assertTrue(group(f.c().owner(),f).path("myTasks").get(0).path("overdue").asBoolean());var other=complete(flow());var pending=submit(other,proposal(other));jdbc.update("UPDATE workspaces SET state_epoch=state_epoch+1 WHERE id=?",other.offer().path("workspaceId").asLong());has(other.c().owner(),other,"myTasks","REVISE_EXPIRED_OR_STALE_PROPOSAL");}
 
@@ -50,4 +105,312 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void resolvedObservationRemovesOldHelpResponseTask()throws Exception{var a=active();var i=observe(a,reviewing(a),"BLOCKED");help(a,i);var current=data(a.flow().c().owner().call("GET",ip(i),null,null,false));observe(a,current,"PASS");assertFalse(codes(group(a.flow().c().developer(),a.flow()),"myTasks").contains("PROVIDE_REVIEW_HELP"));has(a.flow().c().owner(),a.flow(),"myTasks","ACCEPT_INSPECTION");}
  @Test void reviewDeadlineWarningDoesNotAutomaticallyAcceptInspection()throws Exception{var a=active();reviewing(a);jdbc.update("UPDATE workspaces SET review_deadline_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?",a.flow().offer().path("workspaceId").asLong());var g=group(a.flow().c().owner(),a.flow());assertTrue(g.path("myTasks").get(0).path("overdue").asBoolean());assertEquals("REVIEWING",g.path("phase").asText());}
  @Test void removingMembershipRemovesListAndTaskAccess()throws Exception{var f=flow();jdbc.update("DELETE FROM workspace_members WHERE workspace_id=? AND member_id=?",f.offer().path("workspaceId").asLong(),f.c().owner().id);assertEquals(0,projects(f.c().owner(),"").path("items").size());assertEquals(0,tasks(f.c().owner(),"").path("items").size());error(f.c().owner().call("GET","/members/me/tasks?workspaceId="+f.offer().path("workspaceId").asText(),null,null,false),404,"RESOURCE_NOT_FOUND");}
+
+ @Test void closeDirectNegotiationIsPrivateAndReplayable() throws Exception {
+    var f=complete(flow());
+    var pending=submit(f,proposal(f));
+    var owner=f.c().owner();
+    var dev=f.c().developer();
+    String id=f.offer().path("workspaceId").asText();
+    String path=space(f.offer())+"/negotiation-close";
+    String k=key();
+    var reason=Map.of("reason","  예산 재검토  ");
+    error(member().call("POST",path,reason,key(),true),404,"RESOURCE_NOT_FOUND");
+    error(dev.call("POST",path,reason,key(),false),403,"CSRF_INVALID");
+    error(dev.call("POST",path,reason,null,true),400,"VALIDATION_FAILED");
+    error(owner.call("POST",path,Map.of("reason",123),key(),true),400,"VALIDATION_FAILED");
+    error(owner.call("POST",path,Map.of("reason","사유","actorId",dev.id),key(),true),400,"VALIDATION_FAILED");
+    error(owner.call("POST",path,Map.of("reason","  "),key(),true),400,"VALIDATION_FAILED");
+    error(owner.call("POST",path,Map.of("reason","가".repeat(501)),key(),true),400,"VALIDATION_FAILED");
+    error(dev.call("POST",path,Map.of("reason","재검토","expectedEpoch",0),key(),true),409,"STALE_REVISION");
+    var res=dev.call("POST",path,reason,k,true);
+    ok(res);
+    assertEquals("NEGOTIATION_CLOSED",data(res).path("phase").asText());
+    assertFalse(res.body().contains("예산 재검토"));
+    assertEquals(data(res),data(dev.call("POST",path,reason,k,true)));
+    error(dev.call("POST",path,Map.of("reason","다른 이유"),k,true),409,"IDEMPOTENCY_CONFLICT");
+    error(owner.call("POST",path,reason,key(),true),409,"STATE_CONFLICT");
+    assertEquals("STALE",jdbc.queryForObject("SELECT status FROM proposals WHERE workspace_id=?",String.class,id));
+    assertEquals(409,dev.call("POST",pp(pending)+"/accept",decision(pending),key(),true).statusCode());
+    assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE event_key=? AND recipient_id=?",Integer.class,"NEGOTIATION_CLOSED:"+id,owner.id));
+    assertEquals("예산 재검토",jdbc.queryForObject("SELECT details_json->>'$.reason' FROM audit_events WHERE event_key=?",String.class,"NEGOTIATION_CLOSED:"+id));
+    for(var b:List.of(owner,dev)){
+        assertTrue(tasks(b,"?workspaceId="+id).path("items").isEmpty());
+        assertEquals("NEGOTIATION_CLOSED",projects(b,"").path("items").get(0).path("phase").asText());
+    }
+    var draftId=jdbc.queryForObject("SELECT i.draft_id FROM invitations i JOIN workspaces w ON w.source_invitation_id=i.id WHERE w.id=?",Long.class,id);
+    var draft=data(owner.call("GET","/drafts/"+draftId,null,null,false));
+    assertTrue(draft.path("editable").asBoolean(),draft.toString());
+    var retry=owner.call("POST","/drafts/"+draftId+"/direct-invitations",Map.of(
+        "developerLoginId",jdbc.queryForObject("SELECT login_id FROM members WHERE id=?",String.class,dev.id),
+        "expectedDraftVersion",draft.path("rowVersion").asLong(),"scopeHash",draft.path("scopeHash").asText()),key(),true);
+    assertEquals(201,retry.statusCode(),retry.body());
+ }
+
+ @Test void closeSelectionRestoresOnlyItsSlot() throws Exception {
+    var c=scenario();
+    var other=member();
+    profile(other,false);
+    var submitted=apply(other,c.posting(),proposal(c.posting(),null),key());
+    assertEquals(201,submitted.statusCode(),submitted.body());
+    var second=new Case(c.owner(),other,c.posting(),data(submitted));
+    var first=accepted(refresh(c));
+    String path=space(first)+"/negotiation-close";
+    var reason=Map.of("reason","조건 불일치");
+    var k=key();
+    var res=c.owner().call("POST",path,reason,k,true);
+    ok(res);
+    assertEquals("OPEN",data(res).path("postingStatus").asText());
+    assertEquals("CLOSED",jdbc.queryForObject("SELECT status FROM applications WHERE id=?",String.class,c.application().path("applicationId").asText()));
+    assertEquals("SUBMITTED",refresh(second).application().path("status").asText());
+    var next=accepted(refresh(second));
+    assertNotEquals(first.path("workspaceId"),next.path("workspaceId"));
+    assertEquals(data(res),data(c.owner().call("POST",path,reason,k,true)));
+    var posting=c.posting().path("postingId").asText();
+    assertEquals("MATCHED",jdbc.queryForObject("SELECT status FROM postings WHERE id=?",String.class,posting));
+    jdbc.update("UPDATE postings SET recruit_deadline=UTC_TIMESTAMP(6)-INTERVAL 1 DAY WHERE id=?",posting);
+    var expired=other.call("POST",space(next)+"/negotiation-close",reason,key(),true);
+    ok(expired);
+    assertEquals("EXPIRED",data(expired).path("postingStatus").asText());
+ }
+
+ @Test void closeNegotiationRejectsConfirmedContract() throws Exception {
+    var f=active().flow();
+    error(f.c().owner().call("POST",space(f.offer())+"/negotiation-close",Map.of("reason","종료"),key(),true),409,"STATE_CONFLICT");
+    assertEquals("DEVELOPING",projects(f.c().developer(),"").path("items").get(0).path("phase").asText());
+ }
+
+ @Test void closeRollsBackIfPostingChangedAndNeverPublishesRestrictedPosting() throws Exception {
+    var c=scenario();
+    var offer=accepted(c);
+    String id=offer.path("workspaceId").asText();
+    String posting=c.posting().path("postingId").asText();
+    String path=space(offer)+"/negotiation-close";
+    var command=Map.of("reason","예산 문제","expectedEpoch",1);
+    var k=key();
+    jdbc.update("UPDATE postings SET status='PAUSED',is_restricted=1 WHERE id=?",posting);
+    error(c.owner().call("POST",path,command,k,true),409,"STATE_CONFLICT");
+    assertEquals(1,jdbc.queryForObject("""
+        SELECT COUNT(*) FROM workspaces w JOIN selection_offers o ON o.id=w.source_offer_id
+        JOIN applications a ON a.id=o.application_id WHERE w.id=? AND w.phase='NEGOTIATING'
+        AND w.closed_at IS NULL AND w.state_epoch=1 AND o.released_at IS NULL AND a.status='ACCEPTED'
+        """,Integer.class,id));
+    assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE event_key=?",Integer.class,"NEGOTIATION_CLOSED:"+id));
+    jdbc.update("UPDATE postings SET status='MATCHED' WHERE id=?",posting);
+    var result=c.owner().call("POST",path,command,k,true);
+    ok(result);
+    assertEquals("PAUSED",data(result).path("postingStatus").asText());
+ }
+
+ @Test void confirmedVersionsKeepOriginalTermsAndBothDecisions() throws Exception {
+    var a=active();
+    var first=a.agreement();
+    var owner=a.flow().c().owner();
+    var developer=a.flow().c().developer();
+    var base=space(a.flow().offer());
+    var pending=sendChange(a,changeDraft(a,request(a),200000,3));
+    var before=data(owner.call("GET",base+"/versions",null,null,false));
+    assertEquals(1,before.path("items").size(),before.toString());
+    assertEquals(first.path("revisionId"),before.path("currentRevisionId"));
+    error(owner.call("GET",base+"/agreement?versionNo=2",null,null,false),404,"RESOURCE_NOT_FOUND");
+    approve(a,pending);
+    var latest=current(a).agreement();
+    assertEquals(2,latest.path("versionNo").asInt());
+    var page=data(owner.call("GET",base+"/versions?limit=1",null,null,false));
+    assertEquals(latest.path("revisionId"),page.path("currentRevisionId"));
+    assertEquals(1,page.path("items").size());
+    assertEquals(latest.path("snapshotHash"),page.at("/items/0/snapshotHash"));
+    assertEquals(latest.at("/contract/amountWon").asLong(),page.at("/items/0/amountWon").asLong());
+    assertEquals(latest.at("/contract/durationDays"),page.at("/items/0/durationDays"));
+    assertEquals("2",page.path("nextCursor").asText());
+    var second=data(developer.call("GET",base+"/versions?cursor=2&limit=1",null,null,false));
+    assertEquals(before.path("items"),second.path("items"));
+    assertTrue(second.path("nextCursor").isNull());
+    assertEquals(latest.path("revisionId"),second.path("currentRevisionId"));
+    for(var b:List.of(owner,developer)){
+        assertEquals(first,data(b.call("GET",base+"/agreement?versionNo=1",null,null,false)));
+        assertEquals(latest,data(b.call("GET",base+"/agreement?versionNo=2",null,null,false)));
+        assertEquals(latest,data(b.call("GET",base+"/agreement",null,null,false)));
+    }
+    assertEquals(2,first.path("decisions").size());
+    assertNotEquals(first.path("snapshotHash"),latest.path("snapshotHash"));
+ }
+
+ @Test void confirmedVersionsHideCandidatesAndForeignWorkspaces() throws Exception {
+    publicRoute=true;
+    var f=complete(flow());
+    var owner=f.c().owner();
+    var base=space(f.offer());
+    var pending=submit(f,proposal(f));
+    var page=data(owner.call("GET",base+"/versions",null,null,false));
+    assertTrue(page.path("items").isArray() && page.path("items").isEmpty());
+    assertTrue(page.path("currentRevisionId").isNull());
+    error(owner.call("GET",base+"/agreement?versionNo=1",null,null,false),404,"RESOURCE_NOT_FOUND");
+    ok(f.c().developer().call("POST",pp(pending)+"/accept",decision(pending),key(),true));
+    var stranger=member();
+    for(var path:List.of("/versions","/agreement?versionNo=1"))
+        error(stranger.call("GET",base+path,null,null,false),404,"RESOURCE_NOT_FOUND");
+    for(var path:List.of("/versions?limit=51","/versions?cursor=0","/agreement?versionNo=0"))
+        error(owner.call("GET",base+path,null,null,false),400,"VALIDATION_FAILED");
+    assertEquals(1,data(owner.call("GET",base+"/versions",null,null,false)).at("/items/0/versionNo").asInt());
+ }
+
+ @Test void partialRecheckReleasesOnlyObsoleteHelpGroups() throws Exception {
+    var a=active();
+    var owner=a.flow().c().owner();
+    var dev=a.flow().c().developer();
+    var i=reviewing(a);
+    String path=ip(i);
+    String first=i.at("/criteria/0/criterionId").asText();
+    String second=i.at("/criteria/1/criterionId").asText();
+    assertFalse(second.isBlank());
+    var save=owner.call("POST",path+"/observations",Map.of(
+        "expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),
+        "observations",List.of(
+            Map.of("criterionId",first,"result","BLOCKED","actualResult","메뉴를 찾을 수 없어요.","evidenceArtifactIds",List.of()),
+            Map.of("criterionId",second,"result","EVIDENCE_PENDING","actualResult","운영 화면 설명 필요","evidenceArtifactIds",List.of()))),key(),true);
+    ok(save);
+    var blocked=data(save);
+    var body=Map.of("expectedVersion",blocked.path("rowVersion").asLong(),"expectedEpoch",blocked.path("stateEpoch").asLong(),
+            "criterionIds",List.of(first,second));
+    String command=key();
+    var submitted=owner.call("POST",path+"/help-requests",body,command,true);
+    assertEquals(201,submitted.statusCode(),submitted.body());
+    var help=data(submitted);
+    assertEquals(help,data(owner.call("POST",path+"/help-requests",body,command,true)));
+    String old="/inspection-help/"+help.path("helpRequestId").asText();
+    error(member().call("GET",old,null,null,false),404,"RESOURCE_NOT_FOUND");
+    error(owner.call("POST",path+"/help-requests",Map.of("expectedVersion",help.path("inspectionVersion").asLong(),
+          "expectedEpoch",help.path("stateEpoch").asLong(),"criterionIds",List.of(second)),key(),true),409,"STATE_CONFLICT");
+    var recheck=owner.call("POST",path+"/observations",Map.of(
+        "expectedVersion",help.path("inspectionVersion").asLong(),"expectedEpoch",help.path("stateEpoch").asLong(),
+        "observations",List.of(Map.of("criterionId",first,"result","PASS","actualResult","메뉴 확인 완료",
+        "evidenceArtifactIds",List.of(i.at("/delivery/artifacts/0/artifactId").asText())))),key(),true);
+    ok(recheck);
+    var after=data(recheck);
+    assertFalse(data(dev.call("GET",old,null,null,false)).path("basisCurrent").asBoolean());
+    var retry=owner.call("POST",path+"/help-requests",Map.of("expectedVersion",after.path("rowVersion").asLong(),
+          "expectedEpoch",after.path("stateEpoch").asLong(),"criterionIds",List.of(second)),key(),true);
+    assertEquals(201,retry.statusCode(),retry.body());
+    var current=data(retry);
+    assertTrue(current.path("basisCurrent").asBoolean());
+    var response=Map.of("expectedVersion",current.path("rowVersion").asLong(),
+          "expectedInspectionVersion",current.path("inspectionVersion").asLong(),"expectedEpoch",current.path("stateEpoch").asLong(),
+          "instructions","운영 메뉴를 여세요.","evidenceText","메뉴 화면에 승인 내역이 표시됩니다.");
+    error(dev.call("POST",old+"/responses",response,key(),true),409,"STALE_REVISION");
+    var answered=dev.call("POST","/inspection-help/"+current.path("helpRequestId").asText()+"/responses",response,key(),true);
+    ok(answered);
+    var result=data(owner.call("GET",path,null,null,false));
+    assertEquals(2,result.path("helpRequestIds").size());
+    assertEquals("PASS",result.at("/criteria/0/result").asText());
+    assertEquals("EVIDENCE_PENDING",result.at("/criteria/1/result").asText());
+    assertEquals("OPEN",result.path("status").asText());
+ }
+
+ private JsonNode history(Browser viewer, Flow flow, String query) throws Exception {
+    var response=viewer.call("GET",space(flow.offer())+"/history"+query,null,null,false);
+    ok(response);
+    return data(response);
+ }
+
+ @Test void historyPagesCoverConfirmedChangesThroughCompletion() throws Exception {
+    var r=ready(true);
+    var f=r.a().flow();
+    var s=pay(r,open(r),3210000,null);
+    s=received(r,s,"DISPUTE","합성 비공개 이의 사유");
+    s=pay(r,s,3210000,s.path("payments").get(0).path("paymentRecordId").asText());
+    closed(r,settled(r,received(r,s,"CONFIRM",null)));
+    var full=history(f.c().owner(),f,"?limit=50");
+    var expected=full.path("items").valueStream().toList();
+    assertTrue(full.path("nextCursor").isNull());
+    var kinds=expected.stream().map(e->e.path("kind").asText()).toList();
+    assertEquals("PROJECT_COMPLETED",kinds.getFirst());
+    assertEquals("WORKSPACE_OPENED",kinds.getLast());
+    assertEquals(List.of("PROJECT_COMPLETED","SETTLEMENT_COMPLETED","RECEIPT_CONFIRMED","PAYMENT_CORRECTED",
+        "RECEIPT_DISPUTED","PAYMENT_RECORDED","SETTLEMENT_STARTED","INSPECTION_ACCEPTED","INSPECTION_STARTED",
+        "REDELIVERED","CORRECTION_REQUESTED","INSPECTION_STARTED","DELIVERED","CHANGE_CONFIRMED",
+        "CHANGE_PROPOSED","REQUEST_CREATED","CONTRACT_CONFIRMED","CONTRACT_PROPOSED","WORKSPACE_OPENED"),
+        kinds.stream().filter(k->!k.equals("ACCESS_CONFIRMED")).toList());
+    assertEquals(2,expected.get(kinds.indexOf("CHANGE_CONFIRMED")).path("sequenceNo").asInt());
+    assertFalse(full.toString().contains("비공개"));
+    assertFalse(full.toString().contains("실제 송금"));
+    var paged=new ArrayList<JsonNode>();
+    String query="?limit=3";
+    while(true) {
+        var page=history(f.c().developer(),f,query);
+        paged.addAll(page.path("items").valueStream().toList());
+        if(page.path("nextCursor").isNull()) break;
+        assertTrue(paged.size()<expected.size());
+        query="?limit=3&cursor="+page.path("nextCursor").asText();
+    }
+    assertEquals(expected,paged);
+    assertEquals(expected.size(),paged.stream().map(e->e.path("eventId").asText()).distinct().count());
+    for(int i=1;i<paged.size();i++) {
+        var previous=java.time.Instant.parse(paged.get(i-1).path("occurredAt").asText());
+        assertFalse(java.time.Instant.parse(paged.get(i).path("occurredAt").asText()).isAfter(previous));
+    }
+ }
+
+ @Test void historyHidesDraftsAndRejectsForeignAccessAndCursors() throws Exception {
+    publicRoute=true;
+    var a=active();
+    var f=a.flow();
+    var owner=f.c().owner();
+    var path=space(f.offer())+"/history";
+    var before=history(owner,f,"");
+    var draft=delivery(a,null,List.of());
+    assertEquals(before,history(owner,f,""));
+    assertEquals(before,history(f.c().developer(),f,""));
+    error(member().call("GET",path,null,null,false),404,"RESOURCE_NOT_FOUND");
+    for(String suffix:List.of("?limit=0","?limit=51","?cursor=bogus"))
+        error(owner.call("GET",path+suffix,null,null,false),400,"VALIDATION_FAILED");
+    var other=active().flow();
+    var foreign=history(other.c().owner(),other,"?limit=1").path("nextCursor").asText();
+    error(owner.call("GET",path+"?cursor="+foreign,null,null,false),400,"VALIDATION_FAILED");
+    var i=observe(a,review(a,submitDelivery(a,draft)),"BLOCKED");
+    help(a,i);
+    assertEquals("HELP_REQUESTED",history(owner,f,"").path("items").get(0).path("kind").asText());
+ }
+
+ @Test void historyRequiresMembershipEvenAfterAnEarlierRead() throws Exception {
+    var f=flow();
+    var owner=f.c().owner();
+    var id=f.offer().path("workspaceId").asLong();
+    var page=history(owner,f,"");
+    jdbc.update("UPDATE workspace_members SET archived_at=UTC_TIMESTAMP(6) WHERE workspace_id=? AND member_id=?",id,owner.id);
+    assertEquals(page,history(owner,f,""));
+    jdbc.update("DELETE FROM workspace_members WHERE workspace_id=? AND member_id=?",id,owner.id);
+    error(owner.call("GET",space(f.offer())+"/history",null,null,false),404,"RESOURCE_NOT_FOUND");
+ }
+
+ @Test void historyShowsClosedNegotiationWithoutReasonOrUnsentCandidate() throws Exception {
+    var f=complete(flow());
+    proposal(f);
+    var owner=f.c().owner();
+    assertEquals(1,history(owner,f,"").path("items").size());
+    ok(owner.call("POST",space(f.offer())+"/negotiation-close",Map.of("reason","합성 예산 재검토"),key(),true));
+    var page=history(f.c().developer(),f,"");
+    assertEquals(List.of("NEGOTIATION_CLOSED","WORKSPACE_OPENED"),
+        page.path("items").valueStream().map(e->e.path("kind").asText()).toList());
+    assertFalse(page.toString().contains("재검토"));
+ }
+
+
+ @Test
+ @EnabledIfEnvironmentVariable(named="RUN_FEEDBACK_INTEGRATION", matches="true")
+ void directInvitationFeedbackRequiresProjectCompletion() throws Exception {
+    var r=ready(false);
+    var f=r.a().flow();
+    String path=space(f.offer())+"/feedback";
+    var payment=pay(r,open(r),3210000,null);
+    var settlement=settled(r,received(r,payment,"CONFIRM",null));
+    var input=Map.of("confirmProfileSharing",true,"body","수정 내역을 잘 설명해 주셨어요.","tags",List.of());
+    error(f.c().owner().call("POST",path,input,key(),true),404,"RESOURCE_NOT_FOUND");
+    closed(r,settlement);
+    ok(f.c().owner().call("POST",path,input,key(),true));
+    var reply=f.c().developer().call("POST",path,Map.of("confirmProfileSharing",true,"body","요청이 명확했어요.","tags",List.of("CLEAR")),key(),true);
+    ok(reply);
+    assertEquals(input.get("body"),data(reply).path("received").path("body").asText());
+    assertEquals(0,data(reply).path("received").path("tags").size());
+ }
 }

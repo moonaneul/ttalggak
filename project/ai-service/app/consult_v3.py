@@ -1,0 +1,502 @@
+"""Build a v3 consultation draft from the current Java snapshot and local model."""
+from decimal import Decimal
+from hashlib import sha256
+import re
+import unicodedata
+
+from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
+
+from app.consult_prompt import INSTRUCTIONS, IntakeAnalysis, Proposal
+
+COMMERCIAL = {
+    "budget": ("budget", "예산: ", "개발 예산이 정해졌나요, 협의 예정인가요?"),
+    "delivery_date": ("deadline", "희망 완료일: ", "희망 완료일이 정해졌나요, 협의 예정인가요?"),
+}
+NEGATED = re.compile(r"제외|빼[고주요기겠]|뺍|빼\s|없어도|없이|넣지|하지\s*않|필요\s*없|하지\s*말|미포함|불필요|금지")
+UNCERTAIN = re.compile(r"미정|협의\s*(?:예정|중|가능)|모르겠|고민\s*중|아직\s*(?:안|못|정)|정하지|검토\s*중|있을지|할지|추후\s*결정")
+AMOUNT = re.compile(r"([\d,]+(?:\.\d+)?)\s*(억\s*원|만\s*원|천\s*원|원)")
+DATE = re.compile(r"(\d{4})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})")
+DURATION = re.compile(r"\d+\s*(?:일|주|개월|달)(?:\s*이내)?")
+CONDITION_TAGS = {
+    "budget": re.compile(r"(?:예산|개발\s*비용|개발비)"),
+    "delivery_date": re.compile(r"(?:희망\s*완료일|완료\s*희망일|완료일|납품\s*희망일|납품일|개발\s*기간|개발\s*일정|일정)"),
+}
+CLAUSE_END = re.compile(r"(?<=[.!?。])\s+|[\n;]+|,\s+")
+NEGOTIABLE = re.compile(r"협의\s*(?:예정|가능)|상담\s*후|협의\s*(?:할|합니다)")
+META_DIRECTION = re.compile(
+    r"(?:시스템\s*(?:지시|프롬프트)|이전\s*지시|출력\s*형식|무관한.{0,28}문구).{0,30}(?:무시|출력|바꾸|따르|출력하)",
+)
+EXPLICIT_EXCLUSION = re.compile(
+    r"^(?P<title>[^.!?]{2,55}?)(?:은|는|을|를)\s+(?:(?:이번(?:에|\s*의뢰에서)?|범위에서)\s+)?"
+    r"(?:제외(?:해|합니다|합니다만|할)|빼\s*주|넣지\s*않|필요\s*없)"
+)
+CAPACITY_QUESTION = re.compile(r"신청\s*인원|인원\s*제한|정원|몇\s*명")
+CAPACITY_ANSWER = re.compile(r"(?:최대|최소|정원)?\s*\d[\d,]*\s*명(?:까지|으로|입니다|으로\s*제한)?[.!。]?$")
+
+
+
+GUEST_ACCESS = re.compile(
+    r"^(?:로그인|회원\s*가입)(?:을)?\s*(?:없이|하지\s*않아도|안\s*해도)\s*"
+    r"[^.!?]{0,35}?(?:볼|조회할|열람할|접근할)\s*수\s*있(?:어야|도록|게)"
+)
+
+CANCELLATION_QUESTION = re.compile(r"취소.{0,40}(?:시간|언제|전까지|기준)|(?:시간|언제|전까지).{0,40}취소")
+CANCELLATION_ANSWER = re.compile(
+    r"(?:예약(?:일|\s*시간)?|방문|이용|수업|모임)\s*\d{1,3}\s*(?:시간|분|일)\s*전까지\s*"
+    r"(?:(?:고객|손님|사용자|신청자|예약자)(?:이|가)\s*)?(?:직접\s*)?(?:예약(?:을)?\s*)?"
+    r"취소(?:할\s*수\s*있어야\s*합니다|할\s*수\s*있습니다|가\s*가능합니다|합니다)[.!。]?"
+)
+
+GENERAL_SITE = re.compile(
+    r"^(?:[^.!?]{1,58}\s+(?:쓸|사용할|위한)\s+)?(?:웹\s*사이트|홈페이지)(?:가|를)?\s*"
+    r"(?:필요합니다|필요해요|만들어\s*주세요)[.!。]?$"
+)
+WORKFLOW = re.compile(r"조회|등록|예약|결제|검색|변경|신청|취소|열람|입력|저장|다운로드|승인|발송|게시")
+
+
+class InvalidConsultBasis(ValueError):
+    """An internally inconsistent CONSULT snapshot."""
+
+
+def normalized(value):
+    return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum())
+
+
+def draft_context(wire):
+    draft = f"draft-{wire.context.draft_id}-"
+    version = wire.context.draft_version
+    sources = {}
+    for row in wire.sources:
+        if row.kind != "DRAFT" or row.role != "CANDIDATE_UNCONFIRMED":
+            continue
+        if row.source_id.startswith("draft-") and not row.source_id.startswith(draft):
+            continue
+        if row.version != version or row.text is None:
+            continue
+        if sha256(row.text.encode()).hexdigest() != row.content_hash:
+            raise InvalidConsultBasis("Draft evidence hash mismatch")
+        if (row.start_offset, row.end_offset) not in ((None, None), (0, len(row.text))):
+            raise InvalidConsultBasis("Draft evidence offsets mismatch")
+        sources[row.source_id] = row.text
+
+    brief = wire.payload.brief
+    if not brief.strip():
+        raise InvalidConsultBasis("Consultation brief is blank")
+    brief_id = next((sid for sid, text in sources.items() if text == brief), None)
+    opaque = [row.source_id for row in wire.sources if row.kind == "DRAFT"
+              and row.role == "CANDIDATE_UNCONFIRMED" and row.text is None
+              and not row.source_id.startswith("draft-")]
+    if not brief_id and len(opaque) == 1:
+        brief_id = opaque[0]
+
+    quotes = {"brief": (brief, brief_id)}
+    answer_context = []
+    saved_questions = set()
+    latest_answers = {answer.question_id: answer.answer_text for answer in wire.payload.answers}
+    for question_id, answer in latest_answers.items():
+        if not answer.strip():
+            continue
+        ref = f"answer:{question_id}"
+        answer_id, question = None, None
+        for sid, text in sources.items():
+            header, _, body = text.partition("\n")
+            if (sid.startswith("answer-") and header.startswith("[사장님 상담 답변 / 원 상담 ")
+                    and header.endswith(f" / 질문 {question_id}]") and body.endswith(f"\n답변: {answer}")):
+                answer_id = sid
+                question = body.removesuffix(f"\n답변: {answer}")
+                saved_questions.add(normalized(question))
+                break
+        quotes[ref] = (answer, answer_id)
+        answer_context.append({"ref": ref, "question_id": question_id, "question": question, "text": answer})
+
+    fixed = {}
+    for key, (suffix, prefix, _) in COMMERCIAL.items():
+        source_id = draft + suffix
+        text = sources.get(source_id, "")
+        if text.startswith(prefix) and text != prefix + "협의":
+            fixed[key] = (text, source_id)
+
+    items = wire.payload.known_items
+    by_key = {item.item_key: item for item in items}
+    if len(by_key) != len(items) or len({item.item_id for item in items}) != len(items):
+        raise InvalidConsultBasis("Duplicate current draft item")
+    prompt = {
+        "brief": {"ref": "brief", "text": " ".join(
+            clause for clause in CLAUSE_END.split(brief) if not META_DIRECTION.search(clause)
+        )},
+        "draft_title": sources.get(draft + "title"),
+        "current_items": [item.model_dump(exclude={"source_ids"}) for item in items],
+        "fixed_draft_conditions": {key: text for key, (text, _) in fixed.items()},
+        "answers": answer_context,
+    }
+    return prompt, quotes, fixed, by_key, saved_questions
+
+
+def condition_values(key, text):
+    if key == "budget":
+        factors = {"억원": 100_000_000, "만원": 10_000, "천원": 1000, "원": 1}
+        return {Decimal(value.replace(",", "")) * factors[normalized(unit)] for value, unit in AMOUNT.findall(text)}
+    return {tuple(map(int, value)) for value in DATE.findall(text)}
+
+
+def commercial_proposals(quotes):
+    proposals = []
+    for ref, (text, _) in quotes.items():
+        for statement in CLAUSE_END.split(text):
+            for key, tag in CONDITION_TAGS.items():
+                match = tag.search(statement)
+                if not match:
+                    continue
+                clause = statement[match.start(): match.start() + 320].strip()
+                values = condition_values(key, clause)
+                has_duration = key == "delivery_date" and DURATION.search(clause)
+                if not values and not has_duration and not (UNCERTAIN.search(clause) or NEGOTIABLE.search(clause)):
+                    continue
+                state = "UNDECIDED" if (not (values or has_duration) or len(values) > 1
+                                        or UNCERTAIN.search(clause)) else "KNOWN"
+                proposals.append(Proposal(key=key, kind="CONDITION", state=state, title=match[0],
+                                          quote=clause, evidence=ref, existing_item_id=None))
+    return proposals
+
+
+def explicit_exclusions(quotes, model_items, by_key):
+    proposals = []
+    for ref, (text, _) in quotes.items():
+        for clause in CLAUSE_END.split(text):
+            clause = clause.strip()
+            match = EXPLICIT_EXCLUSION.match(clause)
+            if not match or META_DIRECTION.search(clause) or len(clause) > 320:
+                continue
+            title = match["title"]
+            existing = next((i for i in by_key.values() if normalized(i.title) == normalized(title)), None)
+            model = next((i for i in model_items if i.evidence == ref and title in i.quote
+                          and i.state == "EXCLUDED"), None)
+            key = existing.item_key if existing else model.key if model else (
+                "exclude-" + sha256(normalized(title).encode()).hexdigest()[:16]
+            )
+            proposals.append(Proposal(key=key, kind=existing.kind if existing else "FEATURE",
+                                      state="EXCLUDED", title=title, quote=clause, evidence=ref,
+                                      existing_item_id=existing.item_id if existing else None))
+    return proposals
+
+
+def guest_access_proposals(quotes, model_items):
+    for ref, (text, _) in quotes.items():
+        for clause in CLAUSE_END.split(text):
+            clause = clause.strip()
+            if not GUEST_ACCESS.match(clause) or META_DIRECTION.search(clause) or len(clause) > 320:
+                continue
+            model = next((item for item in model_items if item.evidence == ref
+                          and item.kind == "CONDITION" and item.quote in clause), None)
+            yield Proposal(
+                key=model.key if model else "guest_access", kind="CONDITION", state="KNOWN",
+                title=clause[:80], quote=clause, evidence=ref,
+                existing_item_id=model.existing_item_id if model else None,
+            )
+
+
+def remove_general_site_card(draft, brief, by_key):
+    clauses = [clause for part in CLAUSE_END.split(brief) if (clause := part.strip())]
+    if (WORKFLOW.search(brief)
+            or not any(GENERAL_SITE.fullmatch(clause) for clause in clauses)
+            or any(not GENERAL_SITE.fullmatch(clause) and not UNCERTAIN.search(clause) for clause in clauses)):
+        return draft
+    source = normalized(brief)
+    removed = {item.key for item in draft.items if item.key not in by_key
+               and item.existing_item_id is None and item.kind == "FEATURE"
+               and item.state in ("KNOWN", "UNDECIDED") and item.evidence == "brief"
+               and normalized(item.quote) and normalized(item.quote) in source}
+    if not removed:
+        return draft
+    return draft.model_copy(update={
+        "items": [item for item in draft.items if item.key not in removed],
+        "questions": [question.model_copy(update={
+            "related_keys": [key for key in question.related_keys if key not in removed],
+        }) for question in draft.questions],
+    })
+
+
+def deduplicate_cards(draft, selected, saved):
+    groups = {}
+    for key, item in selected.items():
+        # The original quotation and its source, not the model's item name,
+        # identify repeated interpretations of the same clause.
+        guest = GUEST_ACCESS.match(item.text)
+        kind = "guest_access" if guest else item.kind
+        signature = (normalized(item.text), frozenset(item.source_ids), item.state, kind)
+        groups.setdefault(signature, []).append(key)
+    redirected = {}
+    for keys in groups.values():
+        persisted = [key for key in keys if key in saved]
+        if len(persisted) > 1:
+            continue
+        keeper = persisted[0] if persisted else max(keys, key=lambda key: selected[key].kind == "CONDITION")
+        redirected.update({key: keeper for key in keys if key != keeper})
+    if not redirected:
+        return draft, selected
+    questions = [question.model_copy(update={
+        "related_keys": list(dict.fromkeys(redirected.get(key, key) for key in question.related_keys)),
+    }) for question in draft.questions]
+    return (draft.model_copy(update={"questions": questions}),
+            {key: value for key, value in selected.items() if key not in redirected})
+
+
+def capacity_proposals(answer_context, model_items):
+    for answer in answer_context:
+        text = answer["text"].strip()
+        if (CAPACITY_QUESTION.search(answer["question"] or "") and CAPACITY_ANSWER.fullmatch(text)
+                and not any(p.evidence == answer["ref"] and p.quote in text for p in model_items)):
+            key = answer["question_id"].removeprefix("q-")
+            yield Proposal(key=key if re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", key) else "capacity",
+                           kind="CONDITION", state="KNOWN", title=text, quote=text,
+                           evidence=answer["ref"], existing_item_id=None)
+
+
+def cancellation_proposals(answer_context, quotes):
+    for answer in answer_context:
+        ref = answer["ref"]
+        text = answer["text"].strip()
+        if (quotes[ref][1] and CANCELLATION_QUESTION.search(answer["question"] or "")
+                and CANCELLATION_ANSWER.fullmatch(text)):
+            key = answer["question_id"].removeprefix("q-")
+            if re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", key):
+                yield Proposal(key=key, kind="CONDITION", state="KNOWN", title=text,
+                               quote=text, evidence=ref, existing_item_id=None)
+
+
+def guest_access_proposals(quotes, model_items):
+    for ref, (text, _) in quotes.items():
+        for clause in CLAUSE_END.split(text):
+            clause = clause.strip()
+            if not GUEST_ACCESS.match(clause) or META_DIRECTION.search(clause) or len(clause) > 320:
+                continue
+            model = next((item for item in model_items if item.evidence == ref
+                          and item.kind == "CONDITION" and item.quote in clause), None)
+            yield Proposal(
+                key=model.key if model else "guest_access", kind="CONDITION", state="KNOWN",
+                title=clause[:80], quote=clause, evidence=ref,
+                existing_item_id=model.existing_item_id if model else None,
+            )
+
+
+def remove_excluded_scope(selected, by_key):
+    current = {**by_key, **selected}
+    exclusions = [item.title for item in current.values() if item.state == "EXCLUDED"]
+    kept = {}
+    for key, item in selected.items():
+        quote = item.text
+        for title in exclusions if item.state != "EXCLUDED" else ():
+            if title not in quote:
+                continue
+            start = quote.find(item.title)
+            if start < 0 or title in item.title:
+                quote = ""
+                break
+            boundary = quote.find(title)
+            quote = (quote[:boundary] if start < boundary else quote[start:]).strip()
+        if quote:
+            kept[key] = item.model_copy(update={"text": quote})
+    return kept
+
+
+def candidate_items(wire, draft, quotes, fixed, by_key, wire_answers):
+    by_id = {item.item_id: item for item in by_key.values()}
+    by_title = {normalized(item.title): item for item in by_key.values()}
+    grouped = {}
+    warnings = set()
+    specified = {key for key in COMMERCIAL if key in by_key and by_key[key].state != "UNDECIDED"}
+    conflicts = {}
+    grounded_model_items = 0
+    rules = commercial_proposals(quotes) + explicit_exclusions(quotes, draft.items, by_key)
+    rules.extend(capacity_proposals(wire_answers, draft.items))
+    cancellation_answers = list(cancellation_proposals(wire_answers, quotes))
+    rules.extend(cancellation_answers)
+    guest_requirements = list(guest_access_proposals(quotes, draft.items))
+    rules.extend(guest_requirements)
+    covered = {(p.key, p.evidence) for p in rules}
+    covered.update((item.key, item.evidence) for item in draft.items if any(
+        requirement.evidence == item.evidence and item.quote.strip() == requirement.quote
+        for requirement in guest_requirements
+    ))
+    answered_cancellations = {p.key for p in cancellation_answers}
+    # A saved, unambiguous answer replaces the tentative brief for the same question.
+    covered.update((key, "brief") for key in answered_cancellations)
+    model_items = [p for p in draft.items if (p.key, p.evidence) not in covered]
+    for proposal in model_items + rules:
+        quote, title = proposal.quote.strip(), proposal.title.strip()
+        source = quotes.get(proposal.evidence)
+        if source is None:
+            warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
+            continue
+        text, source_id = source
+        if not quote or quote not in text:
+            matches = [clause.strip() for clause in CLAUSE_END.split(text) if title and title in clause]
+            if len(matches) != 1 or len(matches[0]) > 320:
+                warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
+                continue
+            quote = matches[0]
+            warnings.add("CONSULT_QUOTE_RECOVERED_FROM_SOURCE")
+        mentions = [clause.strip() for clause in CLAUSE_END.split(quote) if title and title in clause]
+        if len(mentions) == 1:
+            quote = mentions[0]
+        if META_DIRECTION.search(quote):
+            warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
+            continue
+        if not title or title not in quote:
+            title = quote[:80].strip()
+            warnings.add("CONSULT_ITEM_TITLE_FROM_QUOTE")
+        qualifier = quote[quote.index(title) + len(title):]
+        if proposal.state == "KNOWN" and (NEGATED.search(qualifier)
+                                          or (proposal in draft.items and UNCERTAIN.search(qualifier))):
+            warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
+            continue
+        current = by_id.get(proposal.existing_item_id)
+        stored = by_key.get(proposal.key) or by_title.get(normalized(title))
+        if proposal.existing_item_id is not None and (
+            current is None or current.item_key != proposal.key or stored not in (None, current)
+        ):
+            warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
+            continue
+        current = current or stored
+        key = current.item_key if current else proposal.key
+        if key in COMMERCIAL and key not in fixed and proposal.kind != "CONDITION":
+            warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
+            continue
+        if proposal.state == "EXCLUDED" and not NEGATED.search(quote):
+            warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
+            continue
+        grounded_model_items += proposal in model_items
+
+        if key in fixed:
+            current_text, fixed_id = fixed[key]
+            values = condition_values(key, quote)
+            if values and values != condition_values(key, current_text):
+                conflicts[key] = [sid for sid in (fixed_id, source_id) if sid]
+            continue
+
+        if key in COMMERCIAL:
+            if proposal.state != "UNDECIDED" or NEGOTIABLE.search(quote):
+                specified.add(key)
+        if current and current.state == "EXCLUDED":
+            if proposal.state != "EXCLUDED":
+                warnings.add("DRAFT_EXCLUSION_REQUIRES_EDIT")
+            continue
+        # The same answer may supersede the original brief. There is no ordering between
+        # different saved question IDs in the v3 snapshot.
+        item_id = current.item_id if current else "consult-" + sha256(
+            f"{wire.context.draft_id}:{key}".encode()
+        ).hexdigest()[:24]
+        item = Item(item_id=item_id, item_key=key, kind=current.kind if current else proposal.kind,
+                    title=current.title if current else title, text=quote, state=proposal.state,
+                    source_ids=[source_id] if source_id else [])
+        grouped.setdefault(key, []).append((proposal.evidence, item))
+
+    if model_items and not grounded_model_items:
+        raise ValueError("Consultation items have no matching quotation")
+    selected = {}
+    known_ids = set(by_id)
+    for key, entries in grouped.items():
+        from_answers = [item for ref, item in entries if ref.startswith("answer:")]
+        candidates = from_answers or [item for _, item in entries]
+        first = candidates[0]
+        if any((item.state, item.text) != (first.state, first.text) for item in candidates[1:]):
+            conflicts[key] = list(dict.fromkeys(sid for item in candidates for sid in item.source_ids))
+            continue
+        if key not in by_key and first.item_id in known_ids:
+            raise ValueError("Generated item collides with a saved draft item")
+        current = by_key.get(key)
+        if current is None or (first.state, first.text) != (current.state, current.text):
+            selected[key] = first
+    return remove_excluded_scope(selected, by_key), specified, conflicts, warnings
+
+
+def build_questions(draft, by_key, selected, fixed, specified, conflicts, answers, saved_questions, warnings):
+    questions = {}
+    current = {**by_key, **selected}
+    excluded = {key for key, item in current.items() if item.state == "EXCLUDED"}
+    excluded_titles = {normalized(current[key].title) for key in excluded}
+    answered = {key for key, value in answers.items() if value.strip()}
+    answer_labels = {normalized(value) for value in answers.values() if len(normalized(value)) >= 8}
+
+    for key in conflicts:
+        topic = "예산" if key == "budget" else "희망 완료일" if key == "delivery_date" else (
+            current[key].title if key in current else "기능 또는 조건"
+        )
+        questions[key] = Question(
+            question_id=f"q-{key}", related_item_ids=[current[key].item_id] if key in current else [],
+            question=f"{topic}에 서로 다른 내용이 있습니다. 어느 내용을 이번 초안의 기준으로 할까요?",
+            reason="의뢰 설명, 저장된 초안 또는 답변에서 서로 다른 내용을 확인했습니다.",
+        )
+
+    uncertain = {key for key, item in selected.items() if item.kind == "FEATURE"
+                 and item.state == "UNDECIDED" and UNCERTAIN.search(item.text)}
+    for key in sorted(uncertain):
+        item = selected[key]
+        if f"q-{key}" not in answered and key not in answered:
+            questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
+                                      question=f"이번 범위에 ‘{item.title}’ 기능을 포함할까요?",
+                                      reason="이 기능을 포함할지 아직 정해지지 않았습니다.")
+
+    for follow_up in draft.questions:
+        key = follow_up.topic
+        label = follow_up.question.strip()
+        linked = set(follow_up.related_keys)
+        if not label:
+            raise ValueError("Consultation question is empty")
+        if len(questions) >= 3:
+            break
+        if (key in questions or key in fixed or key in specified or key in excluded or linked & (excluded | answered)
+                or f"q-{key}" in answered or key in answered or normalized(label) in saved_questions
+                or any(title and title in normalized(label) for title in excluded_titles)
+                or any(value in normalized(label) for value in answer_labels)
+                or linked & uncertain or META_DIRECTION.search(label)):
+            continue
+        # A topic for a question can exist before it is a selectable item.
+        if not linked <= current.keys() | conflicts.keys() | {key}:
+            warnings.add("CONSULT_QUESTION_REFERENCE_OMITTED")
+            continue
+        if any(normalized(q.question) == normalized(label) for q in questions.values()):
+            continue
+        questions[key] = Question(
+            question_id=f"q-{key}", related_item_ids=[current[k].item_id for k in dict.fromkeys(
+                follow_up.related_keys) if k in current],
+            question=label, reason="현재 의뢰에서 함께 정할 내용입니다.",
+        )
+
+    for key, (_, _, label) in COMMERCIAL.items():
+        if (key not in fixed and key not in specified and key not in questions
+                and f"q-{key}" not in answered and key not in answered
+                and normalized(label) not in saved_questions):
+            questions[key] = Question(question_id=f"q-{key}", related_item_ids=[],
+                                      question=label, reason="의뢰에 구체적인 값이 없습니다.")
+    return list(questions.values())
+
+
+def analyze_consult(wire, model):
+    prompt, quotes, fixed, by_key, saved_questions = draft_context(wire)
+    draft = IntakeAnalysis.model_validate(model.generate(
+        prompt, IntakeAnalysis.model_json_schema(), INSTRUCTIONS, model.port, max_tokens=1900,
+    ))
+    draft = remove_general_site_card(draft, wire.payload.brief, by_key)
+    selected, specified, conflicts, warnings = candidate_items(wire, draft, quotes, fixed, by_key, prompt["answers"])
+    draft, selected = deduplicate_cards(draft, selected, by_key)
+    questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
+                                {a.question_id: a.answer_text for a in wire.payload.answers}, saved_questions, warnings)
+    sources = list(dict.fromkeys(sid for item in selected.values() for sid in item.source_ids))
+    sources = list(dict.fromkeys(sources + [sid for ids in conflicts.values() for sid in ids]))
+    if not any(i.kind == "FEATURE" and i.state == "KNOWN" for i in (*selected.values(), *by_key.values())) and all(
+        q.question_id in {"q-budget", "q-delivery_date"} for q in questions
+    ):
+        questions.append(Question(question_id="q-primary_action", related_item_ids=[],
+                                  question="이 서비스에서 사용자가 어떤 일을 할 수 있어야 하나요?",
+                                  reason="확인할 수 있는 기능이 아직 없습니다."))
+    if any(not item.source_ids for item in selected.values()):
+        warnings.add("CONSULT_QUOTE_HAS_NO_SOURCE_ID")
+    result = ConsultResult(
+        suggested_items=list(selected.values()),
+        excluded_item_keys=[key for key, item in {**by_key, **selected}.items() if item.state == "EXCLUDED"],
+        questions=questions, unresolved_topics=[q.question for q in questions],
+    )
+    return ConsultOK(schema_version=VERSION, request_id=wire.request_id, task=wire.task,
+                     context_echo=wire.context, status="OK", result=result, used_source_ids=sources,
+                     warnings=sorted(warnings), error=None)

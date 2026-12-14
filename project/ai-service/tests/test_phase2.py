@@ -140,3 +140,19 @@ def test_ranking_never_expands_scope_and_contract_ocr_keeps_offsets():
     item, = data["fields"]["settlement"]
     assert item["review_flag"] == "ocr_review_required"
     assert text[item["start"]:item["end"]] == "추후 협의"
+
+
+@pytest.mark.parametrize("request_text, clause, expected_rule", [
+    ("검사소를 수정할 수 없어요.", "담당자 승인 후 검사소를 바꿀 수 있다.", "approval_unknown"),
+    ("승인 없이 검사소를 변경해 주세요.", "담당자 승인 후 검사소를 바꿀 수 있다.", "approval_change"),
+    ("방문 30분 전에도 직접 취소할 수 있도록 바꿔 주세요.", "방문 2시간 전까지 예약자가 예약을 취소한다.", "window_extension"),
+    ("고객도 공지를 편집하도록 바꿔 주세요.", "관리자만 공지를 편집한다.", "role_change"),
+    ("수업 시작 30분 전에도 취소할 수 있도록 바꿔 주세요.", "방문 2시간 전까지 예약을 취소한다.", None),
+    ("담당자 승인을 받았는데 검사소를 수정할 수 없어요.", "담당자 승인 후 검사소를 바꿀 수 있다.", None),
+])
+def test_change_scope_requires_applicable_role_action_and_time(request_text, clause, expected_rule):
+    from time_conditions import explicit_scope_condition
+
+    row = {"text": clause, "scope": "condition"}
+    result = explicit_scope_condition(request_text, [row])
+    assert result == ((row, expected_rule) if expected_rule is not None else None)

@@ -10,10 +10,72 @@ public class InspectionService {
   for(var o:in.observations()){long criterion=MatchingAccess.id(o.criterionId());var previous=old.get(criterion);rows.observation(i.workspaceId(),i.revisionId(),id,criterion,l.basis().actor().id(),o.result().name(),o.actualResult()==null?"":o.actualResult(),json.writeValueAsString(o.evidenceArtifactIds()),previous==null?1:previous.sequenceNo()+1,UUID.randomUUID().toString());}if(rows.touchInspection(id,in.expectedVersion())!=1)throw DeliveryAccess.stale();rows.invalidate(i.workspaceId());deliveries.audit(l,i.deliveryId(),"INSPECTION_OBSERVATIONS_SAVED",Map.of("inspectionId",id,"criterionIds",in.observations().stream().map(Observation::criterionId).toList()));return deliveries.inspection(id);});}
  public Inspection correction(long id,CorrectionsRequested in,String key){var peek=access.inspection(id);var l=access.lock(peek.workspaceId(),"CLIENT",true);return commands.run(l.basis().actor().id(),"INSPECTION_CORRECTIONS",key,List.of(id,in),Inspection.class,()->{var i=rows.lockInspection(id);access.open(l,i,in.expectedVersion(),in.expectedEpoch());deliveries.integrity(access.delivery(i.deliveryId()));var failed=new HashMap<Long,DeliveryMapper.Observation>();rows.observations(id).stream().filter(o->Set.of("FAIL","RECHECK").contains(o.result())).forEach(o->failed.put(o.criterionId(),o));var chosen=new HashSet<Long>();in.criterionIds().forEach(x->chosen.add(MatchingAccess.id(x)));if(chosen.size()!=in.criterionIds().size()||failed.isEmpty()||!chosen.equals(failed.keySet()))throw invalid("실패·재확인으로 기록한 모든 항목을 수정 요청으로 연결해 주세요.");var criteria=new HashMap<Long,AgreementMapper.Criterion>();agreements.criteria(i.revisionId()).forEach(c->criteria.put(c.id(),c));for(long criterion:chosen){var o=failed.get(criterion);rows.fix(i.workspaceId(),i.revisionId(),l.basis().actor().id(),in.message(),id,i.deliveryId(),criterion,o.sequenceNo());changes.target(i.workspaceId(),rows.lastId(),criteria.get(criterion).requirementId());}if(rows.decide(id,in.expectedVersion(),"CHANGES_REQUESTED")!=1||rows.phase(i.workspaceId(),i.revisionId(),i.deliveryId(),l.space().stateEpoch(),"DEVELOPING",null)!=1)throw DeliveryAccess.stale();rows.closeHelps(id);deliveries.invalidate(i.workspaceId());deliveries.audit(l,i.deliveryId(),"INSPECTION_CHANGES_REQUESTED",Map.of("inspectionId",id,"criterionIds",in.criterionIds(),"automaticAmountDeltaWon",0));return deliveries.inspection(id);});}
  public Inspection accept(long id,Decide in,String key){var peek=access.inspection(id);var l=access.lock(peek.workspaceId(),"CLIENT",true);return commands.run(l.basis().actor().id(),"INSPECTION_ACCEPT",key,List.of(id,in),Inspection.class,()->{var i=rows.lockInspection(id);access.open(l,i,in.expectedVersion(),in.expectedEpoch());deliveries.integrity(access.delivery(i.deliveryId()));var observed=new HashMap<Long,DeliveryMapper.Observation>();rows.observations(id).forEach(o->observed.put(o.criterionId(),o));if(observed.values().stream().anyMatch(o->Set.of("FAIL","RECHECK").contains(o.result()))||agreements.criteria(i.revisionId()).stream().anyMatch(c->c.isRequired()&&(!observed.containsKey(c.id())||!observed.get(c.id()).result().equals("PASS"))))throw state("필수 항목을 직접 확인하고 문제 항목을 해결한 뒤 완료해 주세요.");if(rows.decide(id,in.expectedVersion(),"ACCEPTED")!=1||rows.phase(i.workspaceId(),i.revisionId(),i.deliveryId(),l.space().stateEpoch(),"REVIEW_ACCEPTED",rows.deadline(i.workspaceId()))!=1)throw DeliveryAccess.stale();rows.closeHelps(id);var delivery=access.delivery(i.deliveryId());var visited=new HashSet<Long>();while(delivery.previousDeliveryId()!=null){if(!visited.add(delivery.id()))throw DeliveryAccess.stale();delivery=access.delivery(delivery.previousDeliveryId());var old=rows.forDelivery(delivery.id());if(old!=null)rows.doneFixes(old.id());}deliveries.invalidate(i.workspaceId());deliveries.audit(l,i.deliveryId(),"INSPECTION_ACCEPTED",Map.of("inspectionId",id,"automaticAmountDeltaWon",0));return deliveries.inspection(id);});}
- public Help help(long inspection,HelpInput in,String key){var peek=access.inspection(inspection);var l=access.lock(peek.workspaceId(),"CLIENT",true);return commands.run(l.basis().actor().id(),"INSPECTION_HELP",key,List.of(inspection,in),Help.class,()->{var i=rows.lockInspection(inspection);access.open(l,i,in.expectedVersion(),in.expectedEpoch());var observations=new HashMap<Long,DeliveryMapper.Observation>();rows.observations(inspection).forEach(o->observations.put(o.criterionId(),o));var chosen=new HashSet<Long>();for(String id:in.criterionIds()){long criterion=MatchingAccess.id(id);var o=observations.get(criterion);if(!chosen.add(criterion)||o==null||!Set.of("BLOCKED","EVIDENCE_PENDING").contains(o.result()))throw invalid("확인 어려움 또는 증빙 대기로 기록한 항목을 선택해 주세요.");for(var h:rows.helps(inspection))if(!h.status().equals("CLOSED")&&rows.helpItems(h.id()).stream().anyMatch(item->item.criterionId()==criterion&&item.observedSequence()==o.sequenceNo()))throw state("같은 확인 결과의 도움 요청이 이미 있습니다.");}rows.helpCreate(i.workspaceId(),i.revisionId(),i.deliveryId(),inspection,l.basis().actor().id());long help=rows.lastId();for(long c:chosen)rows.helpItem(i.workspaceId(),i.revisionId(),help,c,observations.get(c).sequenceNo());if(rows.touchInspection(inspection,in.expectedVersion())!=1)throw DeliveryAccess.stale();rows.invalidate(i.workspaceId());return getHelp(help,null,20);});}
- public Help reply(long help,HelpReply in,String key){var h=requiredHelp(help);var l=access.lock(h.workspaceId(),"DEVELOPER",true);return commands.run(l.basis().actor().id(),"INSPECTION_HELP_REPLY",key,List.of(help,in),Help.class,()->{var i=rows.lockInspection(h.inspectionId());access.open(l,i,in.expectedInspectionVersion(),in.expectedEpoch());var current=rows.lockHelp(help);VersionGuard.matches(current.rowVersion(),in.expectedVersion());if(!helpCurrent(l,current,i))throw DeliveryAccess.stale();rows.response(h.workspaceId(),help,l.basis().actor().id(),in.instructions(),in.evidenceText());if(rows.answered(help,in.expectedVersion())!=1||rows.touchInspection(i.id(),in.expectedInspectionVersion())!=1||rows.evidence(i.deliveryId())!=1||rows.phase(i.workspaceId(),i.revisionId(),i.deliveryId(),l.space().stateEpoch(),"REVIEWING",rows.deadline(i.workspaceId()))!=1)throw DeliveryAccess.stale();rows.invalidate(i.workspaceId());return getHelp(help,null,20);});}
- public Help getHelp(long id,Long cursor,int limit){var h=requiredHelp(id);var l=access.lock(h.workspaceId(),null,false);MatchingAccess.page(cursor,limit);var i=rows.inspection(h.inspectionId());var responses=rows.responses(id,cursor,limit+1);var items=responses.stream().limit(limit).map(r->new HelpResponse(str(r.id()),str(r.respondedBy()),r.instructions(),r.evidenceText(),DeliveryService.time(r.createdAt()))).toList();return new Help(str(id),str(h.inspectionId()),str(h.deliveryId()),h.status(),h.rowVersion(),i.rowVersion(),l.space().stateEpoch(),helpCurrent(l,h,i),rows.helpItems(id).stream().map(c->str(c.criterionId())).toList(),items,responses.size()>limit?items.getLast().responseId():null);}
- private boolean helpCurrent(ContractDraftService.Locked l,DeliveryMapper.Help h,DeliveryMapper.Inspection i){if(h.status().equals("CLOSED")||!i.status().equals("OPEN")||!access.inspectionCurrent(l,i))return false;var observed=new HashMap<Long,DeliveryMapper.Observation>();rows.observations(i.id()).forEach(o->observed.put(o.criterionId(),o));return rows.helpItems(h.id()).stream().allMatch(item->{var o=observed.get(item.criterionId());return o!=null&&o.sequenceNo()==item.observedSequence()&&Set.of("BLOCKED","EVIDENCE_PENDING").contains(o.result());});}
+ public Help help(long inspection,HelpInput in,String key) {
+     var peek=access.inspection(inspection);
+     var l=access.lock(peek.workspaceId(),"CLIENT",true);
+     return commands.run(l.basis().actor().id(),"INSPECTION_HELP",key,List.of(inspection,in),Help.class,()->{
+         var i=rows.lockInspection(inspection);
+         access.open(l,i,in.expectedVersion(),in.expectedEpoch());
+         var observed=latestObservations(inspection);
+         var chosen=new LinkedHashSet<Long>();
+         for(String id:in.criterionIds()) {
+             long criterion=MatchingAccess.id(id);
+             if(!chosen.add(criterion) || !needsHelp(observed.get(criterion)))
+                 throw invalid("확인 어려움 또는 증빙 대기로 기록한 항목을 선택해 주세요.");
+         }
+         // A reply targets the whole request. Once any item changes the old group cannot receive a reply.
+         for(var prior:rows.helps(inspection)) {
+             if("CLOSED".equals(prior.status())) continue;
+             var items=rows.helpItems(prior.id());
+             if(matchesObservations(items,observed) && items.stream().anyMatch(item -> chosen.contains(item.criterionId())))
+                 throw state("같은 확인 결과의 도움 요청이 이미 있습니다.");
+         }
+         rows.helpCreate(i.workspaceId(),i.revisionId(),i.deliveryId(),inspection,l.basis().actor().id());
+         long help=rows.lastId();
+         for(long c:chosen) rows.helpItem(i.workspaceId(),i.revisionId(),help,c,observed.get(c).sequenceNo());
+         if(rows.touchInspection(inspection,in.expectedVersion())!=1) throw DeliveryAccess.stale();
+         rows.invalidate(i.workspaceId());
+         return getHelp(help,null,20);
+     });
+ }
+ public Help reply(long help,HelpReply in,String key){var h=requiredHelp(help);var l=access.lock(h.workspaceId(),"DEVELOPER",true);return commands.run(l.basis().actor().id(),"INSPECTION_HELP_REPLY",key,List.of(help,in),Help.class,()->{var i=rows.lockInspection(h.inspectionId());access.open(l,i,in.expectedInspectionVersion(),in.expectedEpoch());var current=rows.lockHelp(help);VersionGuard.matches(current.rowVersion(),in.expectedVersion());if(!helpCurrent(l,current,i,rows.helpItems(help)))throw DeliveryAccess.stale();rows.response(h.workspaceId(),help,l.basis().actor().id(),in.instructions(),in.evidenceText());if(rows.answered(help,in.expectedVersion())!=1||rows.touchInspection(i.id(),in.expectedInspectionVersion())!=1||rows.evidence(i.deliveryId())!=1||rows.phase(i.workspaceId(),i.revisionId(),i.deliveryId(),l.space().stateEpoch(),"REVIEWING",rows.deadline(i.workspaceId()))!=1)throw DeliveryAccess.stale();rows.invalidate(i.workspaceId());return getHelp(help,null,20);});}
+ public Help getHelp(long id,Long cursor,int limit) {
+     var l=access.lock(requiredHelp(id).workspaceId(),null,false);
+     MatchingAccess.page(cursor,limit);
+     var help=requiredHelp(id);
+     var inspection=rows.inspection(help.inspectionId());
+     var responses=rows.responses(id,cursor,limit+1);
+     var items=responses.stream().limit(limit).map(r -> new HelpResponse(str(r.id()),str(r.respondedBy()),
+             r.instructions(),r.evidenceText(),DeliveryService.time(r.createdAt()))).toList();
+     var criteria=rows.helpItems(id);
+     return new Help(str(id),str(help.inspectionId()),str(help.deliveryId()),help.status(),help.rowVersion(),
+             inspection.rowVersion(),l.space().stateEpoch(),helpCurrent(l,help,inspection,criteria),
+             criteria.stream().map(c -> str(c.criterionId())).toList(),items,
+             responses.size()>limit ? items.getLast().responseId() : null);
+ }
+
+ private boolean helpCurrent(ContractDraftService.Locked l,DeliveryMapper.Help h,DeliveryMapper.Inspection i,
+                             List<DeliveryMapper.HelpItem> items) {
+     return !"CLOSED".equals(h.status()) && "OPEN".equals(i.status()) && access.inspectionCurrent(l,i)
+             && matchesObservations(items,latestObservations(i.id()));
+ }
+
+ private Map<Long,DeliveryMapper.Observation> latestObservations(long inspection) {
+     var observed=new HashMap<Long,DeliveryMapper.Observation>();
+     rows.observations(inspection).forEach(o -> observed.put(o.criterionId(),o));
+     return observed;
+ }
+
+ private boolean needsHelp(DeliveryMapper.Observation o) {
+     return o!=null && ("BLOCKED".equals(o.result()) || "EVIDENCE_PENDING".equals(o.result()));
+ }
+
+ private boolean matchesObservations(List<DeliveryMapper.HelpItem> items,Map<Long,DeliveryMapper.Observation> observed) {
+     return !items.isEmpty() && items.stream().allMatch(item -> {
+         var result=observed.get(item.criterionId());
+         return needsHelp(result) && result.sequenceNo()==item.observedSequence();
+     });
+ }
  private DeliveryMapper.Help requiredHelp(long id){var h=rows.help(id);if(h==null)throw ApiException.hidden();return h;}
  private static String str(long id){return Long.toString(id);}private static ApiException invalid(String m){return MatchingAccess.invalid(m);}private static ApiException state(String m){return new ApiException(409,"STATE_CONFLICT",m);}
 }

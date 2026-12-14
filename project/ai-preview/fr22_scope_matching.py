@@ -196,6 +196,12 @@ OUTPUT_MEDIA = {
     "pdf": re.compile(r"(?<![a-z])pdf(?![a-z])", re.IGNORECASE),
     "screen": re.compile(r"화면|콘솔|대시보드"),
     "paper": re.compile(r"인쇄|인쇄물|종이"),
+    "spreadsheet": re.compile(r"(?<![a-z])(?:xls[x]?|excel)(?![a-z])|엑셀", re.IGNORECASE),
+    "csv": re.compile(r"(?<![a-z])csv(?![a-z])", re.IGNORECASE),
+    "email": re.compile(r"이메일|전자\s*우편|(?<![a-z])e-?mail(?![a-z])", re.IGNORECASE),
+    "sms": re.compile(r"문자\s*(?:메시지|로|를|발송|전송|안내)|(?<![a-z])sms(?![a-z])", re.IGNORECASE),
+    "push": re.compile(r"앱\s*푸시|푸시\s*알림|푸시로"),
+    "messenger": re.compile(r"카카오\s*톡|알림\s*톡"),
 }
 
 
@@ -210,8 +216,12 @@ def check_output_medium(prompt, result):
         return result
     clause = prompt["evidence"][refs[0] - 1]
     requested = output_media(prompt["request"])
-    cited = output_media(clause["text"])
-    if clause["scope"] == "included" and len(requested) == len(cited) == 1 and requested != cited:
+    # V3 supplies a display title before the exact clause. The title can name
+    # the broader feature and cannot establish the medium of its body.
+    full = clause["text"]
+    _, separator, body = full.partition(": ")
+    cited = (output_media(body) if separator else set()) or output_media(full)
+    if clause["scope"] in {"included", "condition"} and len(requested) == len(cited) == 1 and requested != cited:
         return {"label": "UNCLEAR", "refs": [], "answer": "인용 조항과 요청의 결과물 형식이 다릅니다."}
     return result
 

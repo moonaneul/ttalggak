@@ -89,3 +89,15 @@ CHANGE/REVIEW_GUIDE 작업 실행은 다음 단계이며, 확정 계약 어댑�
 실행: python3 scripts/dev.py java-v3
 맥 격리 DB 회귀 검사: python3 scripts/check_java_agreement.py
 확정 계약 규격 검사: ai-service/.venv/bin/python scripts/check_confirmed_agreement_ai.py
+
+확정 계약 이력 (FR-11)
+GET /api/v1/workspaces/{workspaceId}/versions?limit=10
+GET /api/v1/workspaces/{workspaceId}/versions?limit=10&cursor=2
+GET /api/v1/workspaces/{workspaceId}/agreement?versionNo=1
+
+참여자만 조회할 수 있습니다. 목록은 양측이 확정한 버전만 최신순으로 표시합니다.
+limit 기본값은 20이며 1~50까지 허용합니다. 다음 페이지는 응답의 nextCursor를 cursor에 넣어 조회합니다.
+currentRevisionId와 항목의 revisionId가 같은 버전이 현행입니다. 첫 확정 전에는 items가 비어 있고 currentRevisionId는 null입니다.
+상세에서 versionNo를 생략하면 기존처럼 현행 계약이 반환됩니다. 과거 버전을 열어도 변경 요청과 검수의 기준은 바뀌지 않습니다.
+버전 번호가 0 이하이면 400, 비참여자 또는 미확정 버전 조회는 404입니다.
+시연은 계약 및 검수에서 프로젝트를 선택하고 확정 계약 이력 보기, 원하는 버전의 원문과 동의 기록 보기를 차례로 누릅니다.

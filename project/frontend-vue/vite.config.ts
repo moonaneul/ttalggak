@@ -17,6 +17,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        home: fileURLToPath(new URL('./index.html', import.meta.url)),
         demo: fileURLToPath(new URL('./demo/index.html', import.meta.url)),
         sample: fileURLToPath(new URL('./sample/index.html', import.meta.url)),
         team: fileURLToPath(new URL('./team/index.html', import.meta.url)),

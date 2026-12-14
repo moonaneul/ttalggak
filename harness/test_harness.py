@@ -83,6 +83,25 @@ class GitTests(unittest.TestCase):
         self.baseline={'default_branch':'master','default_sha':self.base,'refs':{'master':self.base,'feature/haneul-java':self.base,'feature/subin-ai-vue':self.base},'markdown':{'PROGRESS.md':{'blob':call(self.repo,'rev-parse','HEAD:PROGRESS.md')}},'peer_sha':self.base,'last_integrated_peer_sha':self.base}
         write_json(self.repo/'harness/baseline.json',self.baseline)
 
+    def test_develop_and_peer_updates_are_checked_from_both_work_branches(self):
+        cfg = dict(self.cfg, peer_branch='auto')
+        call(self.repo, 'branch', 'develop')
+        call(self.repo, 'checkout', '-b', 'feature/haneul-backend')
+        backend = commit(self.repo, 'project/backend-java/A.java', 'backend')
+        call(self.repo, 'push', 'origin', 'develop', 'feature/haneul-backend')
+        call(self.repo, 'checkout', 'feature/subin-ai-vue')
+        frontend = commit(self.repo, 'project/frontend-vue/B.ts', 'frontend')
+        call(self.repo, 'push', 'origin', 'feature/subin-ai-vue')
+        for branch, other, path in [('feature/subin-ai-vue', backend, 'project/backend-java/A.java'),
+                                    ('feature/haneul-backend', frontend, 'project/frontend-vue/B.ts')]:
+            call(self.repo, 'checkout', branch)
+            report = observe(self.repo, config=cfg)
+            self.assertTrue(report['fresh'])
+            self.assertEqual(report['team_vue_sha'], self.base)
+            self.assertEqual(report['peer_sha'], other)
+            self.assertEqual(report['code_changes'], [['A', path]])
+            self.assertTrue(report['requires_review'])
+
     def test_H01_H02_H03_H10_real_git_fixture(self):
         initial=observe(self.repo,config=self.cfg,persist=True)
         self.assertTrue(initial['fresh']);self.assertFalse(initial['markdown']['PROGRESS.md']['changed'])

@@ -18,7 +18,7 @@ PROJECT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(PROJECT), str(PROJECT / "ai-preview")]
 
 from contracts.v3.adapters.models import (
-    ChangeOK, ChangeRequest, ChangeResult, Failure, Request as V3Request, ReviewRequest,
+    ChangeOK, ChangeRequest, ChangeResult, CompareRequest, ConsultRequest, Failure, RecommendRequest, Request as V3Request, ReviewRequest,
     VERSION, validate_pair,
 )
 from followup import GROUNDING, compare_request
@@ -26,7 +26,10 @@ from contract_target import guard_contract_target
 from fr22_scope_matching import SCOPE_MATCHING, check_output_medium
 from pipeline import ask_local_json, ask_model
 from app.model_gateway import V3_LOCAL, model_route
+from app.compare_v3 import InvalidCompareBasis, analyze_compare, prepare_compare
+from app.consult_v3 import InvalidConsultBasis, analyze_consult
 from app.review_v3 import analyze_review
+from app.recommend_v3 import InvalidRecommendBasis, analyze_recommend, recommendation_basis, shortlist
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
@@ -202,22 +205,36 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
         wire = adapter.validate_json(raw)
     except ValidationError:
         return reject("INVALID_REQUEST", 422)
-    if not isinstance(wire, (ChangeRequest, ReviewRequest)):
+    if not isinstance(wire, (ChangeRequest, ConsultRequest, RecommendRequest, CompareRequest, ReviewRequest)):
         return failure(wire, "MODEL_NOT_CONFIGURED", 503)
 
     started = monotonic()
     model = None
     outcome = "OK"
     try:
-        model = LocalModel.from_env()
-        if isinstance(wire, ChangeRequest):
+        if isinstance(wire, RecommendRequest):
+            pairs, limited = await run_in_threadpool(lambda: shortlist(wire, recommendation_basis(wire)))
+            if pairs:
+                model = LocalModel.from_env()
+            result = await run_in_threadpool(analyze_recommend, wire, pairs, limited, model)
+        elif isinstance(wire, CompareRequest):
+            comparisons, pending, limited = await run_in_threadpool(prepare_compare, wire)
+            if pending:
+                model = LocalModel.from_env()
+            result = await run_in_threadpool(analyze_compare, wire, comparisons, pending, limited, model)
+        elif isinstance(wire, ChangeRequest):
+            model = LocalModel.from_env()
             rows, citations = evidence_for(wire)
             result = await run_in_threadpool(analyze_change, wire, model, rows, citations)
+        elif isinstance(wire, ConsultRequest):
+            model = LocalModel.from_env()
+            result = await run_in_threadpool(analyze_consult, wire, model)
         else:
+            model = LocalModel.from_env()
             result = await run_in_threadpool(analyze_review, wire, model)
         validate_pair(wire, result)
         return JSONResponse(content=result.model_dump(mode="json"))
-    except InvalidBasis:
+    except (InvalidBasis, InvalidConsultBasis, InvalidRecommendBasis, InvalidCompareBasis):
         outcome = "INVALID_REQUEST"
         return failure(wire, outcome, 422)
     except LocalModelError as error:

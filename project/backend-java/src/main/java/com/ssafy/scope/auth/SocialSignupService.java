@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("db")
 public class SocialSignupService {
     record Identity(String provider, String subject) {
+        @Override public String toString() { return "Identity[redacted]"; }
         Identity {
             if (!("kakao".equals(provider) || "naver".equals(provider))
                     || subject == null || subject.isBlank()
@@ -29,12 +30,41 @@ public class SocialSignupService {
         this.policy = policy;
     }
 
+    java.util.List<String> linkedProviders() {
+        return members.linkedProviders(SessionActor.current().memberId());
+    }
+
+    Member requireLinkableMember(SessionActor actor) {
+        var member = members.findPublic(actor.memberId());
+        if (member == null || !member.status().equals("ACTIVE") || member.authVersion() != actor.authVersion()
+                || !"USER".equals(member.accountType())) throw ApiException.unauthorized();
+        return member;
+    }
+
     Member findAccount(Identity identity) {
         Member member = members.findSocial(identity.provider(), identity.subject());
         if (member != null && !("ACTIVE".equals(member.status()) || "RESTRICTED".equals(member.status()))) {
             throw new ApiException(401, "SOCIAL_ACCOUNT_UNAVAILABLE", "로그인할 수 없는 계정입니다.");
         }
         return member;
+    }
+
+    static ApiException conflict() {
+        return new ApiException(409, "SOCIAL_LINK_CONFLICT", "이미 연결된 로그인 수단입니다. 기존 연결은 바뀌지 않았어요.");
+    }
+
+    @Transactional
+    public void link(SessionActor actor, Identity identity) {
+        var member = members.lock(actor.memberId());
+        if (member == null || member.authVersion() != actor.authVersion()
+                || !member.accountType().equals(actor.accountType()) || !"USER".equals(member.accountType())
+                || !"ACTIVE".equals(member.status())) throw ApiException.unauthorized();
+        try {
+            // Both (provider, subject) and (member, provider) are unique in migration 09.
+            members.insertSocial(identity.provider(), identity.subject(), member.id());
+        } catch (DuplicateKeyException e) {
+            throw conflict();
+        }
     }
 
     @Transactional
@@ -54,14 +84,21 @@ public class SocialSignupService {
         String loginId = "s_" + UUID.randomUUID().toString().replace("-", "").substring(0, 18);
         try {
             members.insert(loginId, input.nickname(), null);
-            Member member = members.findLogin(loginId);
-            members.insertSocial(identity.provider(), identity.subject(), member.id());
-            var documents = policy.view();
-            members.consent(member.id(), "TERMS", documents.terms().version(), documents.terms().sha256());
-            members.consent(member.id(), "PRIVACY", documents.privacy().version(), documents.privacy().sha256());
-            return member;
-        } catch (DuplicateKeyException exception) {
-            throw new ApiException(409, "SOCIAL_SIGNUP_CONFLICT", "이미 사용 중인 닉네임이거나 가입된 소셜 계정입니다.");
+        } catch (DuplicateKeyException duplicate) {
+            if (members.nicknameTaken(input.nickname())) {
+                throw new ApiException(409, "NICKNAME_TAKEN", "이미 사용 중인 닉네임입니다.");
+            }
+            throw duplicate;
         }
+        Member member = members.findLogin(loginId);
+        try {
+            members.insertSocial(identity.provider(), identity.subject(), member.id());
+        } catch (DuplicateKeyException duplicate) {
+            throw new ApiException(409, "SOCIAL_ACCOUNT_EXISTS", "이미 가입된 소셜 계정입니다.");
+        }
+        var documents = policy.view();
+        members.consent(member.id(), "TERMS", documents.terms().version(), documents.terms().sha256());
+        members.consent(member.id(), "PRIVACY", documents.privacy().version(), documents.privacy().sha256());
+        return member;
     }
 }

@@ -53,6 +53,11 @@ class ConsultationHttpIntegrationTest {
                     if(mode.equals("BAD_CONTEXT")){var c=new HashMap<>(JSON.convertValue(q.path("context"),Map.class));c.put("scope_hash","0".repeat(64));response.put("context_echo",c);}
                     if(mode.equals("BAD_SOURCE"))response.put("used_source_ids",List.of("not-in-request"));
                     if(mode.equals("ERROR")){status=503;response.put("status","ERROR");response.put("result",null);response.put("error",Map.of("code","MODEL_NOT_CONFIGURED","message","private-provider-detail","retryable",false));}
+                    if(mode.equals("GATEWAY_TIMEOUT")||mode.equals("INVALID_OUTPUT")){
+                        status=mode.equals("GATEWAY_TIMEOUT")?504:502;
+                        response.put("status","ERROR");response.put("result",null);response.put("error",Map.of(
+                            "code",status==504?"MODEL_TIMEOUT":"OUTPUT_INVALID","message","synthetic gateway error","retryable",status==504));
+                    }
                     if(mode.equals("LARGE"))response.put("warnings",List.of("x".repeat(300000)));
                     byte[] body=JSON.writeValueAsBytes(response);exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(status,body.length);exchange.getResponseBody().write(body);
                 }catch(Exception|AssertionError ignored){}finally{exchange.close();}
@@ -76,7 +81,7 @@ class ConsultationHttpIntegrationTest {
     void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}
     void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}
     String key(){return UUID.randomUUID().toString();}
-    Browser member()throws Exception{var b=new Browser();b.token();b.login="c_"+UUID.randomUUID().toString().replace("-","").substring(0,12);var r=b.call("POST","/members",Map.of("loginId",b.login,"nickname",b.login,"password","Synthetic-consult-password!","termsVersion","dev-v1","privacyVersion","dev-v2"),null,true);ok(r);b.id=data(r).path("memberId").asLong();login(b);return b;}
+    Browser member()throws Exception{var b=new Browser();b.token();b.login="c_"+UUID.randomUUID().toString().replace("-","").substring(0,12);var r=b.call("POST","/members",Map.of("loginId",b.login,"nickname",b.login,"password","Synthetic-consult-password!","termsVersion","dev-v1","privacyVersion","dev-v3"),null,true);ok(r);b.id=data(r).path("memberId").asLong();login(b);return b;}
     void login(Browser b)throws Exception{b.token();ok(b.call("POST","/sessions",Map.of("loginId",b.login,"password","Synthetic-consult-password!"),null,true));b.token();}
     long draft(Browser b,String mode)throws Exception{var input=new LinkedHashMap<String,Object>();input.put("title","합성 상담 테스트");input.put("brief",mode);input.put("items",List.of());input.put("budgetMode","NEGOTIABLE");input.put("budgetAmountWon",null);input.put("deadlineMode","NEGOTIABLE");input.put("desiredCompletionDate",null);var r=b.call("POST","/drafts",input,key(),true);ok(r);return data(r).path("draftId").asLong();}
     Map<String,Object> input(long version){return Map.of("expectedVersion",version,"allowAiUse",true,"consentVersion","consult-dev-v1");}
@@ -131,9 +136,9 @@ class ConsultationHttpIntegrationTest {
         var again=new Browser();again.login=b.login;again.id=b.id;login(again);assertTrue(await(again,next,"STALE").path("result").isNull());
     }
     @Test void providerFailureTimeoutAndInvalidOutputAreTerminalAndSanitized()throws Exception{
-        for(var mode:List.of("ERROR","TIMEOUT","BAD_CONTEXT","BAD_SOURCE","LARGE")){
+        for(var mode:List.of("ERROR","TIMEOUT","GATEWAY_TIMEOUT","INVALID_OUTPUT","BAD_CONTEXT","BAD_SOURCE","LARGE")){
             var b=member();long d=draft(b,mode),id=accepted(start(b,d,1,key()));var result=await(b,id,"FAILED");assertTrue(result.path("result").isNull());assertEquals(1,calls(id));
-            String code=result.path("error").path("code").asText();assertEquals(mode.equals("ERROR")?"MODEL_NOT_CONFIGURED":mode.equals("TIMEOUT")?"MODEL_TIMEOUT":"AI_OUTPUT_INVALID",code);
+            String code=result.path("error").path("code").asText();assertEquals(mode.equals("ERROR")?"MODEL_NOT_CONFIGURED":(mode.equals("TIMEOUT")||mode.equals("GATEWAY_TIMEOUT"))?"MODEL_TIMEOUT":"AI_OUTPUT_INVALID",code);
             assertFalse(result.toString().contains("private-provider-detail"));assertFalse(result.toString().contains("synthetic-internal-token"));
         }
     }

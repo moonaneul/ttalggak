@@ -18,10 +18,26 @@ public class DashboardService {
     private final DashboardMapper rows;
     public DashboardService(MemberMapper members,DashboardMapper rows){this.members=members;this.rows=rows;}
     private Member actor(){
-        var session=SessionActor.current();var m=members.findPublic(session.memberId());
+        var session = SessionActor.current();
+        return checkedActor(session, members.findPublic(session.memberId()));
+    }
+    private Member checkedActor(SessionActor session, Member m) {
         if(m==null||m.authVersion()!=session.authVersion()||!m.accountType().equals(session.accountType())||!Set.of("ACTIVE","RESTRICTED").contains(m.status()))throw ApiException.unauthorized();
         if(!m.accountType().equals("USER"))throw ApiException.hidden();return m;
     }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public ArchiveState setArchive(long workspaceId, boolean archived) {
+        var session = SessionActor.current();
+        var member = checkedActor(session, members.lock(session.memberId()));
+        Boolean previous = rows.lockArchive(workspaceId, member.id());
+        if (previous == null) throw ApiException.hidden();
+        // Repeating a PUT must preserve the original archive timestamp.
+        if (previous != archived && rows.setArchive(workspaceId, member.id(), archived) != 1) {
+            throw ApiException.hidden();
+        }
+        return new ArchiveState(Long.toString(workspaceId), archived);
+    }
+
     public Projects projects(String side,String phase,String archive,Long cursor,int limit){
         var actor=actor();side(side);page(limit);if(!PHASES.contains(phase)||!Set.of("ALL","EXCLUDE","ONLY").contains(archive)||cursor!=null&&cursor<=0)throw invalid();
         var now=rows.now();var found=rows.projects(actor.id(),side,phase,archive,cursor,limit+1);var result=new ArrayList<Project>();

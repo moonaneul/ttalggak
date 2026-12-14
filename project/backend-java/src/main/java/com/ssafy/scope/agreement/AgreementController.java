@@ -14,5 +14,17 @@ public class AgreementController {
  @PostMapping("/proposals/{proposalId}/accept") public ApiResponse<View> accept(@PathVariable long proposalId,@Valid @RequestBody Decision input,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ApiResponse.of(flows.decide(proposalId,input,"ACCEPT",key),r);}
  @PostMapping("/proposals/{proposalId}/reject") public ApiResponse<View> reject(@PathVariable long proposalId,@Valid @RequestBody NonAcceptance input,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ApiResponse.of(flows.decide(proposalId,input.asDecision(),"REJECT",key),r);}
  @PostMapping("/proposals/{proposalId}/withdraw") public ApiResponse<View> withdraw(@PathVariable long proposalId,@Valid @RequestBody NonAcceptance input,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ApiResponse.of(flows.decide(proposalId,input.asDecision(),"WITHDRAW",key),r);}
- @GetMapping("/workspaces/{workspaceId}/agreement") public ApiResponse<Confirmed> confirmed(@PathVariable long workspaceId,HttpServletRequest r){return ApiResponse.of(service.confirmed(workspaceId),r);}
+ @GetMapping("/workspaces/{workspaceId}/versions")
+ public ApiResponse<Versions> versions(@PathVariable long workspaceId,
+         @RequestParam(required=false) Long cursor, @RequestParam(defaultValue="20") int limit,
+         HttpServletRequest request) {
+     return ApiResponse.of(service.versions(workspaceId,cursor,limit),request);
+ }
+
+ @GetMapping("/workspaces/{workspaceId}/agreement")
+ public ApiResponse<Confirmed> confirmed(@PathVariable long workspaceId,
+         @RequestParam(required=false) Integer versionNo, HttpServletRequest request) {
+     return ApiResponse.of(versionNo==null ? service.confirmed(workspaceId)
+             : service.version(workspaceId,versionNo),request);
+ }
 }

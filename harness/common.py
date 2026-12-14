@@ -53,11 +53,12 @@ def state_dir(repo=ROOT):
 def git(repo, *arguments, network=False, check=True, binary=False, config=None):
     env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never', GIT_OPTIONAL_LOCKS='0')
     options = ['-c', 'core.quotepath=false']
-    if network:
+    if network and os.name == "nt":
         options += ['-c', 'credential.https://lab.ssafy.com.provider=gitlab',
                     '-c', 'credential.https://lab.ssafy.com.gitLabAuthModes=pat',
                     '-c', 'credential.https://lab.ssafy.com.useHttpPath=true',
                     '-c', 'credential.credentialStore=wincredman']
+    if network:
         username = (config or {}).get('git_username') or os.getenv('DDALKKAK_GIT_USERNAME')
         if username:
             options += ['-c', f'credential.https://lab.ssafy.com.username={username}']

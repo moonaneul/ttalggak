@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { createServer } from 'vite'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require(process.env.DL_PLAYWRIGHT || 'playwright')
+const target = new URL(process.argv[2])
+assert.equal(target.hostname, '127.0.0.1')
+assert.equal(target.protocol, 'http:')
+const relay = new URL(process.env.TEST_MODEL_RELAY_URL)
+assert.equal(relay.hostname, '127.0.0.1')
+assert.equal(relay.protocol, 'http:')
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 0, proxy: { '/api': { target: target.origin } } },
+})
+await server.listen()
+
+const loginId = 'consult_' + randomUUID().replaceAll('-', '').slice(0, 12)
+const password = 'Synthetic-consult-chrome-test!'
+const manualTitle = '영업시간 표시'
+const excludedTitle = '자동 알림'
+const answer = '방문 2시간 전까지 고객이 직접 취소할 수 있어야 합니다.'
+const dueDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+let browser
+
+async function readResponse(page, method, path, action) {
+  const waiting = page.waitForResponse(r => r.request().method() === method && path.test(new URL(r.url()).pathname))
+  const [response] = await Promise.all([waiting, action()])
+  assert.ok(response.ok(), method + ' ' + path + ' HTTP ' + response.status())
+  return (await response.json()).data
+}
+
+async function arm(mode) {
+  const result = await fetch(new URL('/arm/' + mode, relay), {
+    method: 'POST', headers: { Authorization: 'Bearer ' + process.env.TEST_MODEL_RELAY_TOKEN },
+  })
+  assert.ok(result.ok, 'Test relay did not accept the requested model condition')
+}
+
+try {
+  browser = await chromium.launch({ executablePath: process.env.DL_CHROME, headless: true })
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(18000)
+  const errors = []
+  let postingRequests = 0
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', req => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/v1/postings') postingRequests++
+  })
+  await page.goto(new URL('/team/#/signup/local', server.resolvedUrls.local[0]).href)
+  await page.getByLabel('아이디', { exact: true }).fill(loginId)
+  await page.getByLabel('비밀번호', { exact: true }).fill(password)
+  await page.getByLabel('닉네임', { exact: true }).fill('합성 상담 의뢰인')
+  await page.getByLabel('이용약관에 동의합니다.', { exact: true }).check()
+  await page.getByLabel('개인정보 안내에 동의합니다.', { exact: true }).check()
+  const member = await readResponse(page, 'POST', /\/api\/v1\/members$/, () =>
+    page.getByRole('button', { name: '가입하기' }).click())
+  await page.getByText('가입했습니다. 로그인해 주세요.', { exact: false }).waitFor()
+  await page.getByLabel('아이디', { exact: true }).fill(loginId)
+  await page.getByLabel('비밀번호', { exact: true }).fill(password)
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await page.getByRole('link', { name: '의뢰와 초대', exact: true }).click()
+  await page.getByRole('button', { name: '새 의뢰 작성' }).click()
+  await page.getByLabel('의뢰 제목', { exact: true }).fill('합성 식당 예약 웹')
+  await page.getByLabel('의뢰 내용', { exact: true }).fill('동네 식당 웹에 메뉴 소개와 고객 온라인 예약 접수를 넣어 주세요. 고객이 방문 몇 시간 전까지 취소할 수 있는지는 아직 미정입니다. 자동 알림은 이번 계약에서 제외합니다.')
+  await page.getByLabel('예산 방식').selectOption('AMOUNT')
+  await page.getByLabel('예산 (원)', { exact: true }).fill('3000000')
+  await page.getByLabel('희망 납기').selectOption('DATE')
+  await page.getByLabel('희망 완료일', { exact: true }).fill(dueDate)
+  for (const [index, title, description, state] of [
+    [1, manualTitle, '매장의 영업시간을 공개합니다.', 'KNOWN'],
+    [2, excludedTitle, '이번 계약에 포함하지 않습니다.', 'EXCLUDED'],
+  ]) {
+    await page.getByRole('button', { name: '의뢰 항목 추가' }).click()
+    const item = page.getByRole('group', { name: '의뢰 항목 ' + index })
+    await item.getByLabel('항목 이름', { exact: true }).fill(title)
+    await item.getByLabel('범위 상태').selectOption(state)
+    await item.getByLabel('항목 내용', { exact: true }).fill(description)
+  }
+  const saved = await readResponse(page, 'POST', /\/api\/v1\/drafts$/, () =>
+    page.getByRole('button', { name: '의뢰 초안 저장' }).click())
+  await page.getByText('의뢰 초안을 저장했어요.').waitFor()
+  const panel = page.getByRole('group', { name: '의뢰 상담' })
+
+  async function consult(button) {
+    const action = panel.getByRole('button', { name: button, exact: true })
+    await action.waitFor()
+    assert.equal(await action.isEnabled(), false, 'Every run requires explicit consent')
+    await panel.getByRole('checkbox', { name: /이번 AI 상담에 동의/ }).check()
+    const accepted = await readResponse(page, 'POST', /\/consultations$/, () => action.click())
+    const response = await page.waitForResponse(async r => {
+      if (r.request().method() !== 'GET' || !r.ok() ||
+          new URL(r.url()).pathname !== '/api/v1/ai-runs/' + accepted.aiRunId) return false
+      const body = (await r.json()).data
+      return ['SUCCEEDED', 'FAILED', 'STALE'].includes(body.status)
+    }, { timeout: 52000 })
+    return (await response.json()).data
+  }
+  const first = await consult('AI 상담 시작')
+  assert.equal(first.status, 'SUCCEEDED', JSON.stringify(first.error))
+  assert.ok(first.result.questions.some(q => q.question.includes('취소')), 'The unresolved cancellation condition needs a question')
+  await panel.getByRole('textbox', { name: /취소/ }).first().fill(answer)
+  await readResponse(page, 'POST', /\/consultation-answers$/, () =>
+    panel.getByRole('button', { name: '답변 저장' }).click())
+  await panel.getByText('저장한 답변 보기', { exact: true }).click()
+  await panel.getByText(new RegExp(answer.replace('.', '\\.'))).waitFor()
+  const second = await consult('다시 상담하기')
+  assert.equal(second.status, 'SUCCEEDED', JSON.stringify(second.error))
+  assert.notEqual(first.aiRunId, second.aiRunId)
+  assert.equal(second.result.questions.some(q => /취소.*(몇 시간|시간 전|언제까지)/.test(q.question)), false)
+  await panel.getByRole('heading', { name: '초안에 넣을 항목' }).waitFor()
+  const cancellation = second.result.suggested_items.find(item =>
+    item.state === 'KNOWN' && /취소/.test(item.title + ' ' + item.text) && /2\s*시간/.test(item.text))
+  assert.ok(cancellation?.source_ids?.length, 'Answered cancellation was not grounded in the new result')
+  const choices = second.result.suggested_items.filter(item => item.state !== 'EXCLUDED')
+  assert.ok(choices.length >= 2, 'Explicit selection should leave at least one other candidate unused')
+  const checkboxes = panel.locator('.consult-item input[type=checkbox]')
+  assert.deepEqual(await checkboxes.evaluateAll(inputs => inputs.map(input => input.disabled)),
+    second.result.suggested_items.map(item => item.state === 'EXCLUDED'))
+  const selected = checkboxes.nth(second.result.suggested_items.indexOf(cancellation))
+  await selected.check()
+  assert.equal(await panel.locator('.consult-item input:checked').count(), 1)
+  const applied = await readResponse(page, 'POST', /\/consultation-results\/apply$/, () =>
+    panel.getByRole('button', { name: '선택 항목만 초안에 반영' }).click())
+  assert.deepEqual(applied.appliedItems.map(item => item.sourceItemId), [cancellation.item_id])
+  assert.equal(applied.draft.items.length, saved.items.length + 1)
+  assert.equal(applied.draft.items.find(item => item.title === excludedTitle).state, 'EXCLUDED')
+  assert.equal(applied.draft.items.find(item => item.title === manualTitle).state, 'KNOWN')
+  assert.equal(applied.draft.budgetAmountWon, saved.budgetAmountWon)
+  assert.equal(applied.draft.desiredCompletionDate, dueDate)
+  assert.equal(postingRequests, 0)
+  await page.getByRole('group', { name: '의뢰 항목 3' }).waitFor()
+
+  await arm('timeout')
+  const timedOut = await consult('다시 상담하기')
+  assert.equal(timedOut.error?.code, 'MODEL_TIMEOUT')
+  await panel.getByRole('alert').filter({ hasText: '상담 응답 시간이 지났어요.' }).waitFor()
+  await arm('kill')
+  const unavailable = await consult('다시 상담하기')
+  assert.equal(unavailable.error?.code, 'MODEL_UNAVAILABLE')
+  await panel.getByRole('alert').filter({ hasText: '지금 AI 상담을 연결할 수 없어요.' }).waitFor()
+  assert.equal(await page.getByLabel('예산 (원)', { exact: true }).inputValue(), '3000000')
+  assert.equal(await page.getByLabel('희망 완료일', { exact: true }).inputValue(), dueDate)
+  assert.equal(await page.getByLabel('항목 이름', { exact: true }).count(), 3)
+  assert.equal(postingRequests, 0)
+
+  await page.getByLabel('의뢰 내용', { exact: true }).fill(saved.brief + ' 운영자가 예약 현황을 직접 검토합니다.')
+  const manualUpdate = await readResponse(page, 'PATCH', /\/api\/v1\/drafts\/\d+$/, () =>
+    page.getByRole('button', { name: '의뢰 초안 저장' }).click())
+  assert.equal(manualUpdate.items.length, 3)
+  assert.equal(manualUpdate.budgetAmountWon, saved.budgetAmountWon)
+  await page.getByText('의뢰 초안을 저장했어요.').waitFor()
+
+  const deadline = new Date(Date.now() + 3 * 86400000)
+  const local = new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60000)
+  await page.getByLabel('모집 마감 (현지 시각)', { exact: true }).fill(local.toISOString().slice(0, 16))
+  await page.getByRole('checkbox', { name: /닉네임과 저장한 의뢰 내용/ }).check()
+  await readResponse(page, 'POST', /\/api\/v1\/postings$/, () =>
+    page.getByRole('button', { name: '공고 등록', exact: true }).click())
+  await page.getByText('공고를 등록했어요.', { exact: false }).waitFor()
+  assert.equal(postingRequests, 1)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(errors, [])
+  console.log('TEAM_CONSULT_CHROME_PASS', JSON.stringify({
+    memberId: member.memberId, draftId: saved.draftId, runs: [first.aiRunId, second.aiRunId, timedOut.aiRunId, unavailable.aiRunId],
+  }))
+} finally {
+  await browser?.close()
+  await server.close()
+}

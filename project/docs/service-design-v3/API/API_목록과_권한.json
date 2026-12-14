@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 153,
+  "total": 154,
   "endpoints": [
     {
       "method": "POST",
@@ -885,12 +885,18 @@
       "path": "/api/v1/workspaces/{workspaceId}/negotiation-close",
       "summary": "V1 전 협의 종료",
       "actor": "참여자",
-      "preconditions": "NEGOTIATING; 사유/상대 안내; 선정 슬롯·공고 복귀 원자 처리",
+      "preconditions": "최초 계약 확정 전 협의 중인 양측 참여자 중 한 명이 종료할 수 있다. 상대방에게 종료를 알리고 사유는 감사 기록에만 남긴다. 공개 모집은 해당 지원만 종료하고 선정 자리를 해제한다. 기한이 지났으면 마감하고 제한 중이면 일시 중지한다. 그 외에는 모집을 재개한다. 직접 초대는 원래 초안을 다시 쓸 수 있다.",
       "request": {
-        "reason": ""
+        "reason": "일정 합의 불가",
+        "expectedEpoch": 3
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "workspaceId": "42",
+          "phase": "NEGOTIATION_CLOSED",
+          "stateEpoch": 4,
+          "postingStatus": "OPEN"
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -900,12 +906,12 @@
       "requirements": [
         "FR-08"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "LegacyInput35",
+      "response_schema": "NegotiationCloseResult",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_NEGOTIATION_CLOSE"
     },
     {
       "method": "POST",
@@ -960,12 +966,31 @@
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/versions",
-      "summary": "확정 V 이력",
+      "summary": "확정 계약 버전 목록",
       "actor": "참여자",
-      "preconditions": "version_no 있는 CONFIRMED만; 후보 revision과 분리",
-      "request": {},
+      "preconditions": "참여자에게 해당 작업 공간의 확정 계약만 최신 버전부터 반환한다. 현행 계약은 currentRevisionId로 구분한다. 확정 전에는 빈 목록과 null을 반환한다.",
+      "request": {
+        "query": [
+          "cursor",
+          "limit"
+        ]
+      },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "workspaceId": "42",
+          "currentRevisionId": "52",
+          "items": [
+            {
+              "revisionId": "52",
+              "versionNo": 2,
+              "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "confirmedAt": "2026-12-11T02:00:00Z",
+              "amountWon": 3200000,
+              "durationDays": 23
+            }
+          ],
+          "nextCursor": "2"
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -976,11 +1001,11 @@
         "FR-11"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "ConfirmedVersionPage",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_AGREEMENT_VERSIONS"
     },
     {
       "method": "POST",
@@ -1254,15 +1279,28 @@
     {
       "method": "POST",
       "path": "/api/v1/workspaces/{workspaceId}/documents",
-      "summary": "원문 업로드",
+      "summary": "프로젝트 첨부 파일 업로드",
       "actor": "참여자",
-      "preconditions": "PDF/TXT 내용·크기 검사; 기본 소유자 비공개",
+      "preconditions": "종료 전 프로젝트의 참여자가 PDF 또는 UTF-8 TXT를 10MiB까지 올립니다. 기본 비공개입니다.",
       "request": {
-        "multipart": "file",
-        "ownerAiAllowed": false
+        "multipart": {
+          "file": "PDF 또는 UTF-8 TXT",
+          "ownerAiAllowed": false
+        }
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "documentId": "42",
+          "originalName": "요구사항.txt",
+          "mimeType": "text/plain",
+          "sizeBytes": 24,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "uploadedAt": "2026-12-12T00:00:00Z",
+          "owned": true,
+          "shareEnabled": false,
+          "ownerAiAllowed": false,
+          "aiAllowed": false
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -1272,25 +1310,36 @@
       "requirements": [
         "FR-15"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "DocumentUpload",
+      "response_schema": "DocumentView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "PUT",
       "path": "/api/v1/documents/{documentId}/grants/{workspaceId}",
-      "summary": "공유/AI 허용 설정",
+      "summary": "프로젝트 문서 공유 및 AI 허용 설정",
       "actor": "문서 소유자",
-      "preconditions": "참여자·확정근거 보존 여부 검사",
+      "preconditions": "소유자가 같은 프로젝트에 연결된 파일의 공유와 AI 사용 허용을 설정합니다. 확정 근거로 보존되는 파일은 공유 해제가 제한됩니다.",
       "request": {
         "shareEnabled": true,
         "aiAllowed": false
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "documentId": "42",
+          "originalName": "요구사항.txt",
+          "mimeType": "text/plain",
+          "sizeBytes": 24,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "uploadedAt": "2026-12-12T00:00:00Z",
+          "owned": true,
+          "shareEnabled": true,
+          "ownerAiAllowed": false,
+          "aiAllowed": false
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -1300,25 +1349,26 @@
       "requirements": [
         "FR-15"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "DocumentGrantInput",
+      "response_schema": "DocumentView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "GET",
       "path": "/api/v1/documents/{documentId}/content",
-      "summary": "보호 다운로드",
+      "summary": "첨부 파일 다운로드",
       "actor": "소유자/명시 공유 참여자",
-      "preconditions": "다운로드마다 인가; 미권한 404, signed URL 쓰면 짧은 만료·발급 전 인가",
+      "preconditions": "파일 소유권과 현재 공유 권한을 검증한 뒤 원본 바이트를 첨부 응답으로 전송합니다.",
       "request": {},
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "contentTypes": [
+          "application/pdf",
+          "text/plain"
+        ],
+        "attachment": true
       },
       "transaction": false,
       "idempotency_required": false,
@@ -1326,11 +1376,11 @@
         "FR-15"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "BinaryDocument",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "POST",
@@ -1503,12 +1553,15 @@
       "path": "/api/v1/workspaces/{workspaceId}/my-archive",
       "summary": "개인 보관/복구",
       "actor": "본인 참여자",
-      "preconditions": "공동 상태/상대 목록 변경 없음",
+      "preconditions": "로그인한 참여자의 목록에서만 프로젝트를 보관하거나 복구한다. 같은 상태를 반복 요청해도 보관 시각은 유지된다. 상대 목록과 공동 진행 단계, 할 일은 바뀌지 않는다.",
       "request": {
         "archived": true
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "workspaceId": "42",
+          "archived": true
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -1518,12 +1571,12 @@
       "requirements": [
         "FR-31"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "LegacyInput62",
+      "response_schema": "WorkspaceArchiveState",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DASHBOARD_ARCHIVE"
     },
     {
       "method": "POST",
@@ -1642,12 +1695,27 @@
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/history",
-      "summary": "내 공동 업무 이력",
+      "summary": "프로젝트 진행 이력",
       "actor": "참여자",
-      "preconditions": "거래에 필요한 최소 이력만; 관리자 운영 로그 분리",
-      "request": {},
+      "preconditions": "현재 참여자에게 해당 프로젝트의 공동 업무 이력을 최신순으로 반환한다. 작성 중인 계약안과 납품본, 사유와 증빙 원문, 관리자 운영 기록은 제외한다. 보관하거나 종료해도 참여자는 조회할 수 있다.",
+      "request": {
+        "query": [
+          "cursor",
+          "limit"
+        ]
+      },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "items": [
+            {
+              "eventId": "10-42",
+              "kind": "WORKSPACE_OPENED",
+              "occurredAt": "2026-12-11T02:00:00Z",
+              "sequenceNo": null
+            }
+          ],
+          "nextCursor": null
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -1658,11 +1726,11 @@
         "FR-11"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "WorkspaceHistoryPage",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_WORKSPACE_HISTORY"
     },
     {
       "method": "GET",
@@ -2041,12 +2109,33 @@
     {
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/documents",
-      "summary": "공유 자료 목록",
+      "summary": "프로젝트 첨부 파일 목록",
       "actor": "공동 참여자",
-      "preconditions": "공유 허용 자료와 본인 비공개 자료만",
-      "request": {},
+      "preconditions": "참여자에게 명시적으로 공유된 파일과 자신의 파일을 조회합니다. 프로젝트의 원본 초안에 연결된 내 파일도 표시합니다.",
+      "request": {
+        "query": [
+          "cursor",
+          "limit"
+        ]
+      },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "items": [
+            {
+              "documentId": "42",
+              "originalName": "요구사항.txt",
+              "mimeType": "text/plain",
+              "sizeBytes": 24,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "uploadedAt": "2026-12-12T00:00:00Z",
+              "owned": true,
+              "shareEnabled": false,
+              "ownerAiAllowed": false,
+              "aiAllowed": false
+            }
+          ],
+          "nextCursor": null
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -2057,24 +2146,37 @@
         "FR-15"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "DocumentPage",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "POST",
       "path": "/api/v1/drafts/{draftId}/documents",
-      "summary": "개인 문서 업로드",
+      "summary": "초안 첨부 파일 업로드",
       "actor": "초안 작성자",
-      "preconditions": "비공개 PDF/TXT 및 소유자 AI 허용 분리",
+      "preconditions": "편집 가능한 초안의 소유자가 PDF 또는 UTF-8 TXT를 10MiB까지 올립니다. 기본 비공개입니다.",
       "request": {
-        "multipart": "file",
-        "ownerAiAllowed": false
+        "multipart": {
+          "file": "PDF 또는 UTF-8 TXT",
+          "ownerAiAllowed": false
+        }
       },
       "response": {
-        "data": "대상 DTO",
+        "data": {
+          "documentId": "42",
+          "originalName": "요구사항.txt",
+          "mimeType": "text/plain",
+          "sizeBytes": 24,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "uploadedAt": "2026-12-12T00:00:00Z",
+          "owned": true,
+          "shareEnabled": false,
+          "ownerAiAllowed": false,
+          "aiAllowed": false
+        },
         "meta": {
           "requestId": "서버 추적 ID"
         }
@@ -2084,12 +2186,58 @@
       "requirements": [
         "FR-15"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "DocumentUpload",
+      "response_schema": "DocumentView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/drafts/{draftId}/documents",
+      "summary": "초안 첨부 파일 목록",
+      "actor": "초안 작성자",
+      "preconditions": "초안 소유자에게만 원본 정보를 최신 업로드 순으로 반환합니다.",
+      "request": {
+        "query": [
+          "cursor",
+          "limit"
+        ]
+      },
+      "response": {
+        "data": {
+          "items": [
+            {
+              "documentId": "42",
+              "originalName": "요구사항.txt",
+              "mimeType": "text/plain",
+              "sizeBytes": 24,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "uploadedAt": "2026-12-12T00:00:00Z",
+              "owned": true,
+              "shareEnabled": false,
+              "ownerAiAllowed": false,
+              "aiAllowed": false
+            }
+          ],
+          "nextCursor": null
+        },
+        "meta": {
+          "requestId": "서버 추적 ID"
+        }
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-15"
+      ],
+      "body_schema": null,
+      "response_schema": "DocumentPage",
+      "source": "v3 문서 목록",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_DOCUMENT_SHARING"
     },
     {
       "method": "POST",
@@ -2961,9 +3109,11 @@
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/agreement",
       "summary": "확정 계약본과 양측 동의 기록",
-      "preconditions": "작업 공간 당사자만. 불변 전체 계약 SHA와 동일 해시의 서로 다른 두 당사자 동의 이력 확인. 이후 개발/변경/검수의 기준. 확정 후 협의 답변으로 자동 수정하지 않음.",
+      "preconditions": "참여자에게 원문과 같은 해시에 대한 양측의 동의 기록을 반환한다. versionNo 생략 시 현행 계약을 조회한다. 지정한 버전은 읽기 전용이며 변경과 검수 기준을 바꾸지 않는다.",
       "request": {
-        "schema": null
+        "query": [
+          "versionNo"
+        ]
       },
       "response": {
         "schema": "ConfirmedAgreementView"

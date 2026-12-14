@@ -12,10 +12,18 @@ public class ComparisonWorker {
             var claimed=service.claim(id);if(claimed==null)return;
             AiConsultHttpClient.Reply reply;
             try{reply=http.execute(claimed.bytes(),claimed.hash());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
-            if(reply.httpStatus()!=200&&reply.httpStatus()!=503){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
+            int status=reply.httpStatus();
+            if(status!=200&&status!=502&&status!=503&&status!=504){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
             ComparisonResponseValidator.Validated value;
             try{value=validator.validate(reply.body(),claimed.request());}catch(RuntimeException ex){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
-            if(reply.httpStatus()!=200&&value.failureCode()==null){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
+            String code=value.failureCode();
+            boolean consistent=switch(status){
+                case 200 -> code==null;
+                case 502 -> "OUTPUT_INVALID".equals(code);
+                case 504 -> "MODEL_TIMEOUT".equals(code);
+                default -> "MODEL_UNAVAILABLE".equals(code)||"MODEL_NOT_CONFIGURED".equals(code);
+            };
+            if(!consistent||status==502){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
             service.finish(id,value,null);
         }
         catch(RuntimeException ex){try{service.failStorage(id);}catch(RuntimeException ignored){}org.slf4j.LoggerFactory.getLogger(getClass()).warn("Comparison worker failed runId={} type={}",id,ex.getClass().getSimpleName());}

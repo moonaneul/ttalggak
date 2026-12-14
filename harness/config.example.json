@@ -1,5 +1,5 @@
 {
-  "peer_branch": "feature/haneul-java",
+  "peer_branch": "auto",
   "peer_documents": [
     "PROGRESS.md",
     "CHANGELOG.md",
@@ -16,6 +16,7 @@
   "maven_cache": null,
   "mysql": null,
   "runtime": null,
+  "handoff_dir": null,
   "node": null,
   "pnpm": null,
   "chrome": null,

@@ -49,6 +49,9 @@ POST /api/v1/inspection-help/{id}/responses → 개발자
   expectedVersion(도움 요청 rowVersion), expectedInspectionVersion,
   expectedEpoch, instructions(따라 할 방법), evidenceText(증빙 설명)
 답변 후 evidenceEpoch와 기준 버전이 올라갑니다. 사장님은 직접 다시 확인하고 결과를 기록합니다.
+동일 관찰 기록에 유효한 도움 요청이 있으면 중복 요청은 409로 거절됩니다.
+묶어서 요청한 항목 중 하나라도 검수 결과를 다시 기록하면 이전 묶음에는 답변할 수 없습니다.
+미해결 항목은 새로 요청할 수 있습니다. 과거 요청과 답변은 해당 납품본 이력에 보존됩니다.
 
 4. 수정 요청 → 재납품 → 재검수
 POST /api/v1/inspections/{id}/changes-request → 사장님

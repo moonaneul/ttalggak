@@ -1,0 +1,238 @@
+"""FR-28 transport, evidence ownership, ranking and failure regression."""
+from hashlib import sha256
+import json
+from pathlib import Path
+from urllib.error import URLError
+
+from fastapi.testclient import TestClient
+import pytest
+
+from app import change_v3
+from app.main import app
+from app.recommend_v3 import MAX_PAIRS, recommendation_basis, shortlist
+from contracts.v3.adapters.models import RecommendOK, RecommendRequest, validate_pair
+
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "contracts/v3/examples/RECOMMEND_request.json"
+TOKEN = "fixture-only"
+
+
+def source(sid, kind, text, version=1):
+    return {"source_id": sid, "kind": kind, "role": "CANDIDATE_UNCONFIRMED", "version": version,
+            "content_hash": sha256(text.encode()).hexdigest(), "text": text, "document_id": None,
+            "start_offset": 0, "end_offset": len(text)}
+
+
+def add_candidate(wire, member, text, skills=("Spring",)):
+    sid = f"experience-{member}-v1"
+    wire["sources"].append(source(sid, "PROFILE", text))
+    wire["payload"]["candidates"].append({
+        "member_id": member, "profile_revision": 1, "skills": list(skills),
+        "experiences": [{"experience_id": member, "title": "작업 경험", "implemented_features": [text],
+                         "source_id": sid}],
+    })
+
+
+@pytest.fixture
+def wire(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_TOKEN", TOKEN)
+    monkeypatch.setenv("AI_LOCAL_MODEL_PORT", "17865")
+    monkeypatch.setenv("AI_LOCAL_MODEL_TOKEN", TOKEN)
+    body = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    item = body["payload"]["posting"]["items"][0]
+    body["sources"] = [source("s-posting", "POSTING", f"[사용 대상: CUSTOMER]\n{item['title']}\n{item['text']}")]
+    body["payload"]["candidates"] = []
+    add_candidate(body, "7", "방문 3시간 전까지 예약 취소, 이후 매장 전화 안내를 구현")
+    add_candidate(body, "8", "예약 화면에서 사용자가 직접 일정을 철회하도록 구현", ("Django",))
+    add_candidate(body, "9", "Spring Boot로 창고 물건 재고 수량을 집계")
+    return body
+
+
+def post(wire, **headers):
+    data = json.dumps(wire, ensure_ascii=False).encode()
+    return TestClient(app).post("/internal/v3/analyses", content=data, headers={
+        "X-Internal-Token": TOKEN, "X-Request-SHA256": sha256(data).hexdigest(), **headers,
+    })
+
+
+@pytest.fixture
+def fake_model(monkeypatch):
+    calls = []
+    def generate(payload, *_args, **_kwargs):
+        calls.append(payload)
+        experiences = payload["requirements"][0]["experiences"]
+        return {
+            "direct": [e["ref"] for e in experiences if "3시간" in e["excerpt"]],
+            "similar": [e["ref"] for e in experiences if "철회" in e["excerpt"]],
+        }
+    monkeypatch.setattr(change_v3, "ask_local_json", generate)
+    return calls
+
+
+def test_java_shaped_wire_returns_direct_and_similar_experiences(wire, fake_model):
+    wire["sources"].append(source("profile-PRIVATE", "PROFILE", "비공개 강의 실무 자료"))
+    body = post(wire).json()
+    validate_pair(RecommendRequest.model_validate(wire), RecommendOK.model_validate(body))
+    direct, related = body["result"]["candidates"]
+    assert direct["member_id"] == "7" and direct["matched_item_ids"] == ["item-cancel"]
+    assert related["member_id"] == "8" and related["unverified_item_ids"] == ["item-cancel"]
+    assert direct["source_ids"] == ["experience-7-v1"]
+    assert related["source_ids"] == ["experience-8-v1"]
+    assert "유사 구현 기록" in related["reasons"][0] and "확인 필요" in related["reasons"][1]
+    assert "비공개 강의" not in str(fake_model) and "PRIVATE" not in str(body)
+    assert set(body["used_source_ids"]) == {"s-posting", "experience-7-v1", "experience-8-v1"}
+
+
+@pytest.mark.parametrize("change", [
+    "stale_id", "stale_hash", "duplicate_candidate", "duplicate_experience", "shared_source",
+    "foreign_source_id", "inconsistent_version", "unsupported_source_kind", "historical_source",
+    "tampered_summary", "invented_summary", "wrong_offset", "mispaired_posting",
+])
+def test_inconsistent_basis_never_calls_model(wire, fake_model, change):
+    posting = wire["payload"]["posting"]
+    candidates = wire["payload"]["candidates"]
+    experience = candidates[0]["experiences"][0]
+    proof = wire["sources"][1]
+    if change == "stale_id":
+        wire["context"]["posting_revision_id"] = "posting-1"
+    elif change == "stale_hash":
+        posting["snapshot_hash"] = "b" * 64
+    elif change == "duplicate_candidate":
+        candidates.append(candidates[0])
+    elif change == "duplicate_experience":
+        candidates[1]["experiences"][0]["experience_id"] = experience["experience_id"]
+    elif change == "shared_source":
+        candidates[1]["experiences"][0]["source_id"] = experience["source_id"]
+    elif change == "foreign_source_id":
+        proof["source_id"] = experience["source_id"] = "experience-other-v1"
+    elif change == "inconsistent_version":
+        proof["version"] = 2
+    elif change == "unsupported_source_kind":
+        proof["kind"] = "APPLICATION"
+    elif change == "historical_source":
+        proof["role"] = "HISTORICAL_REFERENCE"
+    elif change == "tampered_summary":
+        proof["content_hash"] = "c" * 64
+    elif change == "invented_summary":
+        experience["implemented_features"] = ["문자 API로 예약 변경을 발송"]
+    elif change == "wrong_offset":
+        proof["end_offset"] += 1
+    elif change == "mispaired_posting":
+        posting["items"][0]["text"] = "이전 공고의 조건"
+    response = post(wire)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_REQUEST"
+    assert not fake_model
+
+
+@pytest.mark.parametrize("output", [
+    [], {"direct": [4], "similar": []}, {"direct": [True], "similar": []},
+    {"direct": [1], "similar": [1]}, {"direct": [1, 1], "similar": []},
+    {"direct": [], "similar": [], "member_id": "other"},
+])
+def test_untrusted_model_output_fails_without_candidate(wire, monkeypatch, output):
+    monkeypatch.setattr(change_v3, "ask_local_json", lambda *_a, **_k: output)
+    reply = post(wire)
+    assert reply.status_code == 502
+    assert reply.json()["result"] is None and reply.json()["error"]["code"] == "OUTPUT_INVALID"
+
+
+def test_model_cannot_confirm_an_unverified_numeric_condition(wire, monkeypatch):
+    def generate(payload, *_args, **_kwargs):
+        rows = payload["requirements"][0]["experiences"]
+        return {"direct": [next(r["ref"] for r in rows if "철회" in r["excerpt"])], "similar": []}
+    monkeypatch.setattr(change_v3, "ask_local_json", generate)
+    candidate, = post(wire).json()["result"]["candidates"]
+    assert candidate["matched_item_ids"] == []
+    assert candidate["unverified_item_ids"] == ["item-cancel"]
+
+
+def test_excluded_undecided_and_skill_only_stay_out_of_model(wire, fake_model):
+    items = wire["payload"]["posting"]["items"]
+    items.extend([{**items[0], "item_id": id_, "title": id_, "source_ids": [], "state": state}
+                  for id_, state in (("only-excluded", "EXCLUDED"), ("pending", "UNDECIDED"))])
+    wire["payload"]["candidates"].append({
+        "member_id": "keyword-only", "profile_revision": 1, "skills": ["예약", "Spring"], "experiences": [],
+    })
+    body = post(wire).json()
+    assert "only-excluded" not in str(body) and "only-excluded" not in str(fake_model)
+    assert "pending" not in str(fake_model)
+    assert "keyword-only" not in str(body)
+    assert all("pending" in c["unverified_item_ids"] for c in body["result"]["candidates"])
+
+
+def test_empty_scope_is_not_an_error(wire, fake_model, monkeypatch):
+    monkeypatch.delenv("AI_LOCAL_MODEL_PORT")
+    wire["payload"]["posting"]["items"][0]["state"] = "UNDECIDED"
+    response = post(wire)
+    assert response.status_code == 200
+    assert response.json()["result"] == {"outcome": "NO_CANDIDATES", "candidates": []}
+    assert not fake_model
+
+
+@pytest.mark.parametrize(("error", "status", "code"), [
+    (TimeoutError(), 504, "MODEL_TIMEOUT"), (URLError("offline"), 503, "MODEL_UNAVAILABLE"),
+    (json.JSONDecodeError("invalid", "", 0), 502, "OUTPUT_INVALID"),
+])
+def test_transport_failure_keeps_result_empty(wire, monkeypatch, error, status, code):
+    def fail(*_args, **_kwargs):
+        raise error
+    monkeypatch.setattr(change_v3, "ask_local_json", fail)
+    response = post(wire)
+    assert response.status_code == status
+    assert response.json()["result"] is None
+    assert response.json()["error"]["code"] == code
+
+
+def test_authentication_and_wire_sha_are_checked_first(wire, fake_model):
+    assert post(wire, **{"X-Internal-Token": "different"}).status_code == 401
+    assert post(wire, **{"X-Request-SHA256": "0" * 64}).status_code == 400
+    assert not fake_model
+
+
+def test_shortlist_coverage_is_explicit_and_deterministic(wire):
+    for member in range(10, 45):
+        add_candidate(wire, str(member), "별도 사내 문서 등록 시스템 구현")
+    original = RecommendRequest.model_validate(wire)
+    pairs, limited = shortlist(original, recommendation_basis(original))
+    assert limited and len(pairs) == MAX_PAIRS
+    assert [p.evidence.member_id for p in pairs[:2]] == ["7", "8"]
+    wire["payload"]["candidates"].reverse()
+    reverse = RecommendRequest.model_validate(wire)
+    assert shortlist(reverse, recommendation_basis(reverse)) == (pairs, limited)
+
+
+def test_shared_v3_fixture_keeps_inline_optional_sources(wire, monkeypatch):
+    monkeypatch.setattr(change_v3, "ask_local_json", lambda *_a, **_k: {"direct": [1], "similar": []})
+    body = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    response = post(body)
+    assert response.status_code == 200
+    candidate, = response.json()["result"]["candidates"]
+    assert candidate["member_id"] == "member-7" and candidate["source_ids"] == ["s-profile"]
+
+
+
+def test_explicit_denials_do_not_enter_semantic_evidence(wire, fake_model):
+    add_candidate(wire, "10", "예약 취소 기능 구현 경험이 없습니다.")
+    add_candidate(wire, "11", "예약 취소 구현 경험 없음. 물류 재고 수량 조회 구현.")
+    result = post(wire).json()["result"]
+    assert {candidate["member_id"] for candidate in result["candidates"]} == {"7", "8"}
+    assert "경험 없음" not in str(fake_model) and "경험이 없습니다" not in str(fake_model)
+    assert "물류 재고 수량 조회" in str(fake_model)
+
+
+def test_relevant_search_omission_stays_unverified(wire, fake_model):
+    add_candidate(wire, "10", "매장 예약 취소 목록과 취소 내역 조회를 구현했다")
+    add_candidate(wire, "11", "예약 취소 기능은 구현 예정입니다")
+    candidates = post(wire).json()["result"]["candidates"]
+    assert [c["member_id"] for c in candidates] == ["7", "8", "10"]
+    alternative = candidates[-1]
+    assert alternative["matched_item_ids"] == []
+    assert alternative["unverified_item_ids"] == ["item-cancel"]
+    assert alternative["source_ids"] == ["experience-10-v1"]
+    assert "검색된 구현 기록" in alternative["reasons"][0]
+
+
+def test_search_does_not_pad_empty_semantic_result(wire, monkeypatch):
+    monkeypatch.setattr(change_v3, "ask_local_json", lambda *_a, **_k: {"direct": [], "similar": []})
+    assert post(wire).json()["result"] == {"outcome": "NO_CANDIDATES", "candidates": []}

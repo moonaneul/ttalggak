@@ -8,7 +8,7 @@ from pipeline import analyze, ask_model
 from fr22_scope_matching import SCOPE_MATCHING, compare_sentences
 from quantity_conditions import allowed_upload_failure, changed_quantity
 from result_conditions import direct_result_clause
-from time_conditions import decide_window
+from time_conditions import decide_window, explicit_scope_condition
 
 
 GROUNDING = """\nA concrete feature request may still need clarification. If the current evidence neither
@@ -68,9 +68,21 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
         raise ValueError("invalid scope review option")
     window = None
     finding = None
+    condition = None
     if task == "change" and project and version and payload["requested_version"] == version and 0 < len(user_text.strip()) <= text_limit:
-        window = decide_window(user_text, evidence)
-        if window is None:
+        condition = explicit_scope_condition(user_text, evidence)
+        window = decide_window(user_text, evidence) if condition is None else None
+        if condition:
+            clause, rule = condition
+            answers = {
+                "approval_change": "현행 조항의 사전 승인 조건을 변경하는 요청입니다.",
+                "approval_unknown": "현행 조항은 사전 승인 후에만 동작을 허용합니다. 신고에서 승인 여부를 확인해야 합니다.",
+                "role_change": "현행 조항의 허용 사용자 역할을 넓히는 요청입니다.",
+                "window_extension": "요청 시간은 현행 조항에 허용된 시간 범위를 벗어납니다.",
+            }
+            classification = "needs_clarification" if rule == "approval_unknown" else "contract_change_candidate"
+            finding = clause, classification, rule, answers[rule]
+        elif window is None:
             quantity = changed_quantity(user_text, evidence)
             if quantity is not None:
                 finding = (
@@ -133,6 +145,8 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
         "contract_change_candidate": ["바꿀 결과와 영향받는 납품 기준을 양쪽이 확인했나요?"],
     }.get(result["classification"], ["바꾸려는 동작과 관련 계약 조건을 알려 주세요."]
           if result["classification"] == "needs_clarification" else [])
+    if condition and condition[1] == "approval_unknown":
+        result["questions"] = ["해당 건에서 담당자의 승인이 완료된 뒤 같은 동작을 시도했나요?"]
     if window and window[0] == "missing_time":
         result["questions"] = ["문제가 발생했을 때 기준 시각까지 몇 분, 몇 시간 또는 며칠 남았나요?"]
     if window and window[0] == "outside_time":

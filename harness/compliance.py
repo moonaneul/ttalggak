@@ -18,26 +18,32 @@ MODEL_REPORTS = {
 }
 
 
-def current_runtime_proof(repo, head, run_dir=None, groups=None):
-    """Require exact-head full-run results and the model/browser assertions behind each group."""
+def evidence_directory(repo, head, run_dir, groups):
+    """Use only evidence from the current execution or a passing clean run for this SHA."""
     if not head:
-        return []
+        return None, set()
     if run_dir is None:
         previous = state_dir(repo)/'tests-full.json'
         if not previous.is_file():
-            return []
+            return None, set()
         report = read_json(previous)
         if not (report['head']==head==report.get('end_head') and report.get('tree_clean') and report.get('all_pass')):
-            return []
+            return None, set()
         directory = report.get('report_dir')
         if not directory:
-            return []
+            return None, set()
         run_dir = Path(directory)
         groups = report['results']
     run_dir=Path(run_dir).resolve()
     if (state_dir(repo)/'test-runs').resolve() not in run_dir.parents:
+        return None, set()
+    return run_dir, {row['name'] for row in groups or [] if row['status']=='PASS'}
+
+
+def current_runtime_proof(repo, head, run_dir=None, groups=None):
+    run_dir, passing = evidence_directory(repo, head, run_dir, groups)
+    if run_dir is None:
         return []
-    passing={x['name'] for x in groups or [] if x['status']=='PASS'}
     verified=[]
     for name,(filename,count) in MODEL_REPORTS.items():
         path=run_dir/filename
@@ -50,6 +56,32 @@ def current_runtime_proof(repo, head, run_dir=None, groups=None):
             verified.append({'group':name,'report':str(path),'head':head,'tested_cases':count,
                              'live_model_calls':record.get('model_http_calls_ok',0),'chrome':True})
     return verified
+
+
+def current_team_browser_proof(repo, head, run_dir, groups):
+    directory, passing = evidence_directory(repo, head, run_dir, groups)
+    group = 'runner-java-core-stub'
+    if directory is None or group not in passing:
+        return None
+    result, cases = directory/'java-core.json', directory/'java-core-cases.json'
+    if not result.is_file() or not cases.is_file():
+        return None
+    summary = read_json(result)
+    test = 'teamBasicChromeAgainstServer'
+    if (summary.get('exit_code') != 0 or not summary.get('team_basic_chrome_verified')
+            or not any(row['class']=='com.ssafy.scope.auth.AuthHttpIntegrationTest'
+                       and row['method']==test and row['status']=='PASS'
+                       for row in read_json(cases)['cases'])):
+        return None
+    policy = {row['method'] for row in read_json(cases)['cases']
+              if row['class']=='com.ssafy.scope.auth.PolicyAccountHttpIntegrationTest' and row['status']=='PASS'}
+    withdrawal = (summary.get('team_withdrawal_chrome_verified') is True
+                  and {'withdrawalErasesMutablePrivateDataAndRevokesAllAuthentication',
+                       'activeContractWithdrawalCanBeRequestedButNotSilentlyEndContract'} <= policy)
+    return {'group':group,'head':head,'report':str(result),'cases':str(cases),'test':test,'chrome':True,
+            'withdrawal_verified':withdrawal,
+            'profile_edit_reloaded':summary.get('team_profile_chrome_verified') is True,
+            'posting_delete_verified':summary.get('team_delete_chrome_verified') is True}
 
 
 def pinia_usage(repo, team):
@@ -108,6 +140,7 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
         row['acceptance_ids']=[ac['id'] for req in row['requirements'] if req in specs for ac in specs[req]['acceptance_criteria']]
     runtime=current_runtime_proof(repo,head,run_dir,groups) if run_head in {None,head} else []
     full_model_proof=len(runtime)==len(MODEL_REPORTS)
+    team_browser=current_team_browser_proof(repo,head,run_dir,groups) if run_head in {None,head} else None
     for row in content['features']:
         ident=row['id']
         if row['mandatory'] is not True or not row['checks'] or any(c['status'] not in STATES for c in row['checks']):
@@ -129,6 +162,37 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
             row['evidence']=runtime
             for check in row['checks']:
                 check['status']='PASS'
+        elif team_browser and ident in {'F1301','F1302','F1303','F1305','F1306','F1309'}:
+            row['status']='PASS'
+            row['evidence']=[team_browser]
+            for check in row['checks']:
+                check['status']='PASS'
+        elif team_browser and ident=='F1304' and team_browser['posting_delete_verified']:
+            row['evidence']=[team_browser]
+            row['checks'][1]['status']='PASS'
+            row['checks'][1]['label']='공고 삭제 확인과 목록 비노출, 지원 이력 보존은 현재 Java·Chrome에서 확인'
+            directory, passing = evidence_directory(repo, head, run_dir, groups)
+            proof = directory / 'java-compare.json' if directory else None
+            if (proof and proof.is_file() and 'runner-java-compare-real' in passing
+                    and read_json(proof).get('five_ai_same_project_verified') is True):
+                row['status']='PASS'
+                row['checks'][2].update(status='PASS', label='확정 계약이 있는 공고의 삭제 거절과 계약 원문 해시 보존 확인')
+                row['evidence'].append({'group':'runner-java-compare-real','head':head,'report':str(proof)})
+        elif team_browser and ident=='F1308' and team_browser['withdrawal_verified']:
+            row['status']='PARTIAL'
+            row['evidence']=[team_browser]
+            row['checks'][1]['status']='PASS'
+            row['checks'][1]['label']='Chrome 본인 탈퇴·재접근 차단, Java 세션·토큰 폐기 및 진행 계약 중 신청 확인'
+        elif team_browser and ident=='F1307':
+            row['evidence']=[team_browser]
+            if team_browser['profile_edit_reloaded']:
+                row['status']='PASS'
+                for check in row['checks']:
+                    check['status']='PASS'
+                row['checks'][-1]['label']='개발자 프로필 저장·수정 후 재조회 및 비밀번호 갱신 후 재로그인 확인'
+            else:
+                row['checks'][-1]['status']='PARTIAL'
+                row['checks'][-1]['label']='비밀번호 갱신 및 재로그인 확인. 최신 팀 개발자 프로필 화면의 수정·재조회는 미실측'
         elif row['status']=='PASS':
             # A hand-edited status alone cannot enable submission.
             errors.append(f'{ident}: PASS needs validated runtime evidence')
@@ -153,6 +217,11 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
         item['source_available']=evidence_path(item['source'])
     team=next(x['source']['ref'] for x in content['technology'] if x['id']=='TECH-PINIA')
     content['pinia']=pinia_usage(repo,team)
+    for item in content['technology']:
+        if item['id']=='TECH-PINIA' and team_browser and all(content['pinia']['subin'].values()):
+            item.update(status='PASS',source_available=True,evidence=team_browser)
+        if item['id']=='TECH-ROUTER' and team_browser and (repo/'project/frontend-vue/src/team/main.ts').is_file():
+            item.update(status='PASS',source_available=True,evidence=team_browser)
     if full_model_proof:
         content['tiers']['advanced'][0]['status']='PASS'
     blockers=[x['id'] for x in content['features'] if x['status']!='PASS']

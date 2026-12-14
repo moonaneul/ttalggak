@@ -19,6 +19,10 @@ flowchart LR
     Worker --> Business
 ```
 
+## 현재 Work A 통합
+
+팀 Vue `43c67d8`은 기존 발표용 Vue에서 발전한 실제 서비스 코드다. 공통 조상 `735759b`부터의 Vue 변경만 Work A에 반영했다. `/team/`의 Router와 Pinia는 서버 세션·현재 회원·선택 프로젝트의 표시 상태를 유지한다. 공고 수정·취소·비밀번호 변경은 기존 Java API를 사용한다. `/demo/`, `/review/`, `/sample/`은 별도 시연 경로다. 직접 예약·계약·검수 결정을 AI가 맡지 않는다. 아래 검토표의 이전 SHA 비교는 이력이다. 현재 세션과 Work B 경계는 `AI_WORK_HANDOFF.md`를 본다.
+
 ## 실제 연결과 유지할 책임
 
 | 구간 | 실제 위치와 적용 | 유지·검증 |

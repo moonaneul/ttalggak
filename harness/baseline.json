@@ -1,9 +1,9 @@
 {
-  "checked_at_kst": "2026-12-11T10:33:41+09:00",
+  "checked_at_kst": "2026-12-11T13:32:34+09:00",
   "default_branch": "master",
-  "default_sha": "94d1f6a905412192fbf83571b84f460062aa359c",
+  "default_sha": "8a71d3f937e30db7e998df1ce5f970608ba82831",
   "refs": {
-    "feature/haneul-java": "8b5bb8dbf92a0e8de5835cb6f7e6ba2063a9ed51",
+    "feature/haneul-java": "a58aea601d94df533be1c4a0179cbcb80613d018",
     "feature/java-04b-ai-matching-applications": "a85fabd7bf7989185c58d91dec83cbbd32294894",
     "feature/java-05a-proposal-review-clarifications": "7866a437727bd8635750fce66da09f00cdaebe80",
     "feature/java-05b-selected-conditions-contract-draft": "647a5a1cb3f7eddec6d2c84e883fc2fcd373d030",
@@ -16,58 +16,76 @@
     "feature/java-12-direct-draft-invitation": "3e1f523627b0d10d30c051a08b176e8271afec6d",
     "feature/java-13-direct-project-integration": "1c72cbd462febfbf4385250ca40f0ad85c65350c",
     "feature/java-14-project-dashboard": "a61712ed1c733dc22ee54b24e9513b05c7b27041",
-    "feature/subin-ai-vue": "319e0ed827bb2251ba58b731e543decdcd25cce2",
-    "integration/review-20261210": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b",
-    "master": "94d1f6a905412192fbf83571b84f460062aa359c"
+    "feature/subin-ai-vue": "95cd08d952c67c70c56af04a3bf35c33ef4263d9",
+    "integration/review-20261210": "939b2641f2e94b0274b40b525e6883cee8f8e4d5",
+    "master": "8a71d3f937e30db7e998df1ce5f970608ba82831"
   },
   "markdown": {
     "AGENTS.md": {
       "blob": "629222b473053c73e5d7b0febcf70b32c1ff5021",
       "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
-      "updated": "2026-12-10T15:08:01+09:00"
+      "updated": "2026-12-10T15:08:01+09:00",
+      "changed": false,
+      "previous_blob": "629222b473053c73e5d7b0febcf70b32c1ff5021"
     },
     "AI.md": {
       "blob": "30402ec04733b2761de3d65de3072b2e20b0804b",
       "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
-      "updated": "2026-12-10T15:31:47+09:00"
+      "updated": "2026-12-10T15:31:47+09:00",
+      "changed": false,
+      "previous_blob": "30402ec04733b2761de3d65de3072b2e20b0804b"
     },
     "CHANGELOG.md": {
       "blob": "312901b3544ce3a5f606d9b2783b24687c5ec4c9",
       "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
-      "updated": "2026-12-10T15:08:01+09:00"
+      "updated": "2026-12-10T15:08:01+09:00",
+      "changed": false,
+      "previous_blob": "312901b3544ce3a5f606d9b2783b24687c5ec4c9"
     },
     "DESIGN.md": {
-      "blob": "0e65f9e5bfc661ed4a46e924c3d951899e2bfb5c",
-      "commit": "94d1f6a905412192fbf83571b84f460062aa359c",
-      "updated": "2026-12-11T10:29:48+09:00"
+      "blob": "9e39ad1e86e49850729c92978c4d57f75ef60149",
+      "commit": "8a71d3f937e30db7e998df1ce5f970608ba82831",
+      "updated": "2026-12-11T11:55:49+09:00",
+      "changed": false,
+      "previous_blob": "9e39ad1e86e49850729c92978c4d57f75ef60149"
     },
     "PLAN.md": {
       "blob": "5203285b302975c754b72ebdf4a9b406c3c4fe05",
       "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
-      "updated": "2026-12-10T15:31:47+09:00"
+      "updated": "2026-12-10T15:31:47+09:00",
+      "changed": false,
+      "previous_blob": "5203285b302975c754b72ebdf4a9b406c3c4fe05"
     },
     "PROGRESS.md": {
-      "blob": "55b8a99415e2eaae125c1ee176f4657eeb7364d1",
-      "commit": "94d1f6a905412192fbf83571b84f460062aa359c",
-      "updated": "2026-12-11T10:29:48+09:00"
+      "blob": "080ef5f957d7893febf9f509ae827096320b4bef",
+      "commit": "8a71d3f937e30db7e998df1ce5f970608ba82831",
+      "updated": "2026-12-11T11:55:49+09:00",
+      "changed": false,
+      "previous_blob": "080ef5f957d7893febf9f509ae827096320b4bef"
     },
     "README.md": {
       "blob": "8e01be792f09b9af9fa0262adcecdba4bd877b93",
       "commit": "22267ba0c59a3f3f8f26c52a117f33b9ebbf05f2",
-      "updated": "2026-12-10T15:31:47+09:00"
+      "updated": "2026-12-10T15:31:47+09:00",
+      "changed": false,
+      "previous_blob": "8e01be792f09b9af9fa0262adcecdba4bd877b93"
     },
     "REQUIREMENTS.md": {
       "blob": "6775dc909a11b2dbde0cd0086c7ef14cc2a4cc20",
       "commit": "d52a0930c40eebf1ec0df5492c1fa0a46bc6df1d",
-      "updated": "2026-12-10T16:17:09+09:00"
+      "updated": "2026-12-10T16:17:09+09:00",
+      "changed": false,
+      "previous_blob": "6775dc909a11b2dbde0cd0086c7ef14cc2a4cc20"
     },
     "SECURITY.md": {
       "blob": "07225385ae2d99d778cfba5bd83170ca5fcb43a9",
       "commit": "de86d22792e7529190461a4d60f150ddc6400c19",
-      "updated": "2026-12-10T15:08:01+09:00"
+      "updated": "2026-12-10T15:08:01+09:00",
+      "changed": false,
+      "previous_blob": "07225385ae2d99d778cfba5bd83170ca5fcb43a9"
     }
   },
-  "peer_sha": "8b5bb8dbf92a0e8de5835cb6f7e6ba2063a9ed51",
-  "last_integrated_peer_sha": "8b5bb8dbf92a0e8de5835cb6f7e6ba2063a9ed51",
+  "peer_sha": "a58aea601d94df533be1c4a0179cbcb80613d018",
+  "last_integrated_peer_sha": "a58aea601d94df533be1c4a0179cbcb80613d018",
   "integration_method": "Peer 60e7a01..8b5bb8d additive latest-selection-offer controller/service/mapper/OpenAPI, matched master 94d1f6a and team Vue 43c67d8. Team Vue itself reviewed on its ref."
 }

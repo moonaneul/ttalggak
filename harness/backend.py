@@ -70,7 +70,7 @@ def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=No
     report.update(default_branch=default, refs=refs, default_sha=refs.get(default),
                   subin_sha=refs.get('feature/subin-ai-vue'),
                   new_branches=sorted(set(refs) - set(previous.get('refs', {}))))
-    report['team_vue_sha'] = refs.get('integration/review-20261210')
+    report['team_vue_sha'] = refs.get('develop') or refs.get('integration/review-20261210')
     sha = report['default_sha']
     report['markdown'] = {}
     if sha:
@@ -88,11 +88,23 @@ def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=No
         diff_paths = sorted(set(paths) | set(report['removed_markdown']))
         report['document_diff'] = git(repo, 'diff', '--no-ext-diff', '--unified=2', previous['default_sha'], sha, '--', *diff_paths) if diff_paths and previous.get('default_sha') and read_ref(repo, previous['default_sha'] + '^{commit}') else None
         report['document_state'] = 'FOUND' if report['peer_documents'] else 'DISCOVERY_REQUIRED'
-    peer = cfg.get('peer_branch', 'feature/haneul-java')
+    peer = cfg.get('peer_branch', 'auto')
+    if peer == 'auto':
+        branch = report['local_branch']
+        if branch.startswith(('feature/subin-', 'local/work-a-')):
+            peer = 'feature/haneul-backend' if 'feature/haneul-backend' in refs else 'feature/haneul-java'
+        else:
+            peer = 'feature/subin-ai-vue'
     report['peer_branch'] = peer
     report['peer_sha'] = refs.get(peer)
     report['last_observed_peer_sha'] = previous.get('peer_sha')
     integrated = read_json(repo / 'harness/baseline.json').get('last_integrated_peer_sha')
+    develop = refs.get('develop')
+    if develop:
+        report['develop_progress_blob'] = read_ref(repo, f'{develop}:PROGRESS.md')
+        report['develop_integrated'] = git(repo, 'merge-base', report['head'], develop, check=False) == develop
+        if report['peer_sha']:
+            integrated = git(repo, 'merge-base', report['head'], report['peer_sha'], check=False) or None
     report['last_integrated_peer_sha'] = integrated
     if report['peer_sha']:
         changes = changed_paths(repo, integrated, report['peer_sha'])
@@ -115,7 +127,8 @@ def observe(repo=ROOT, *, offline=False, baseline=None, persist=False, output=No
         report['contract'] = json.loads(git(repo, 'show', 'HEAD:project/contracts/v3/CURRENT.json'))
         report['peer_contract_blob'] = read_ref(repo, f'{report["peer_sha"]}:project/contracts/v3/CURRENT.json') if report['peer_sha'] else None
     report['requires_review'] = (not report['fresh'] or report['code_changes'] is None or bool(report['code_changes'])
-                                 or bool(report['new_peer_candidates']) or report.get('document_state') != 'FOUND')
+                                 or bool(report['new_peer_candidates']) or report.get('document_state') != 'FOUND'
+                                 or report.get('develop_integrated') is False)
     if persist and report['fresh']:
         # Observing is never an integration approval; the integrated SHA remains pinned separately.
         write_json(state / 'observed.json', {key: report[key] for key in ('checked_at_kst', 'default_branch', 'default_sha', 'refs', 'markdown', 'peer_sha')})
@@ -128,7 +141,7 @@ def since_start(before, after):
     keys = ('default_sha', 'peer_sha', 'team_vue_sha', 'subin_sha', 'peer_contract_blob')
     def reviewed_value(report, key):
         if key == 'team_vue_sha' and key not in report:
-            return report.get('refs', {}).get('integration/review-20261210')
+            return report.get('refs', {}).get('develop') or report.get('refs', {}).get('integration/review-20261210')
         return report.get(key)
 
     changed = {key: (reviewed_value(before, key), reviewed_value(after, key))

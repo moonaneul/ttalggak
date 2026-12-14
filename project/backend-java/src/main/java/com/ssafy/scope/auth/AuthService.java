@@ -31,11 +31,16 @@ public class AuthService {
   boolean usable=hash!=null&&hash.matches("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$")&&raw.getBytes(StandardCharsets.UTF_8).length<=72;
   boolean matched=passwords.matches(usable?raw:"invalid-credential-padding",usable?hash:dummyHash);return usable&&matched;
  }
+ @Transactional public void logoutAll(){var a=SessionActor.current();var m=members.lock(a.memberId());if(m==null||m.authVersion()!=a.authVersion()||!m.accountType().equals(a.accountType())||!("ACTIVE".equals(m.status())||"RESTRICTED".equals(m.status())))throw ApiException.unauthorized();if(members.bumpAuthVersion(m.id(),m.authVersion())!=1)throw ApiException.unauthorized();}
+ public boolean hasLocalPassword() {
+  return members.hasLocalPassword(SessionActor.current().memberId());
+ }
  public AuthDtos.MemberView me(){Member m=members.findPublic(SessionActor.current().memberId());if(m==null)throw ApiException.unauthorized();return AuthDtos.MemberView.of(m);}
  @Transactional public void changePassword(AuthDtos.PasswordChange input,String remoteIp){
   SessionActor actor=SessionActor.current();throttle.reserve("password-change:"+actor.memberId(),remoteIp);
   Member m=members.lock(actor.memberId());
   if(m==null||m.authVersion()!=actor.authVersion()||!("ACTIVE".equals(m.status())||"RESTRICTED".equals(m.status())))throw ApiException.unauthorized();
+  if(m.passwordHash()==null)throw new ApiException(409,"PASSWORD_NOT_AVAILABLE","소셜 로그인 전용 계정은 인증 제공자에서 비밀번호를 관리해 주세요.");
   if(!matches(input.currentPassword(),m.passwordHash()))throw new ApiException(401,"INVALID_CREDENTIALS","현재 비밀번호를 확인해 주세요.");
   checkNewPassword(input.newPassword());if(input.currentPassword().equals(input.newPassword()))throw new ApiException(400,"VALIDATION_FAILED","다른 새 비밀번호를 입력해 주세요.");
   if(members.changePassword(m.id(),m.authVersion(),passwords.encode(input.newPassword()))!=1)throw new ApiException(409,"STATE_CONFLICT","다시 로그인해 주세요.");

@@ -4,7 +4,7 @@ import org.apache.ibatis.annotations.*;import org.springframework.context.annota
 @Mapper @Profile("db")
 public interface MatchingMapper {
     record Posting(long id,long ownerId,long revisionId,long rowVersion,String status,boolean isRestricted,LocalDateTime recruitDeadline,LocalDateTime dbNow) {}
-    @Select("SELECT id,owner_id,current_revision_id AS revision_id,row_version,status,is_restricted,recruit_deadline,UTC_TIMESTAMP(6) AS db_now FROM postings WHERE id=#{id} FOR UPDATE") Posting lockPosting(long id);
+    @Select("SELECT id,owner_id,current_revision_id AS revision_id,row_version,status,is_restricted,recruit_deadline,UTC_TIMESTAMP(6) AS db_now FROM postings WHERE id=#{id} AND deleted_at IS NULL FOR UPDATE") Posting lockPosting(long id);
     @Select("SELECT posting_id FROM posting_revisions WHERE id=#{id}") Long postingForRevision(long id);
     @Select("SELECT kind FROM ai_runs WHERE id=#{id}") String runKind(long id);
     @Select("SELECT p.member_id FROM developer_profiles p JOIN members m ON m.id=p.member_id WHERE p.member_id!=#{owner} AND p.is_public=1 AND p.matching_opt_in=1 AND p.available_for_new_work=1 AND p.is_restricted=0 AND m.status='ACTIVE' AND m.account_type='USER' AND NOT EXISTS(SELECT 1 FROM applications a WHERE a.posting_id=#{posting} AND a.applicant_id=p.member_id) ORDER BY p.id DESC LIMIT #{limit}") List<Long> candidates(@Param("posting")long posting,@Param("owner")long owner,@Param("limit")int limit);

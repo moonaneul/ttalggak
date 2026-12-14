@@ -115,7 +115,7 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
     if browser:
         for key,name in [('DL_CHROME','chrome'),('DL_PLAYWRIGHT','playwright')]:
             if configured(cfg,name): env[key]=configured(cfg,name)
-        env.update(RUN_CHANGE_CHROME='true',RUN_REVIEW_CHROME='true',RUN_CHANGE_FAILURE_CHROME='true')
+        env.update(RUN_CHANGE_CHROME='true',RUN_REVIEW_CHROME='true',RUN_CHANGE_FAILURE_CHROME='true',RUN_TEAM_BROWSER='true')
     results=[]
 
     def run(name, command, cwd, *, custom_env=None, timeout=360):
@@ -170,17 +170,20 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
         run('vue-build',[pnpm,'build'],p/'frontend-vue')
         if browser:
             run('vue-browser',[runtime_executable(cfg, 'node'),'tests/restaurant-demo.mjs'],p/'frontend-vue')
+            run('vue-team-account',[runtime_executable(cfg, 'node'),'tests/team-account.mjs'],p/'frontend-vue')
     if profile in {'java','full'}:
         started = time.time()
         run('java-default',[maven,'-o','-B',f'-Dmaven.repo.local={cache}','test'],p/'backend-java')
         write_json(run_dir/'java-default-cases.json', surefire_cases(p/'backend-java', started))
     synthetic = [('core',False),('change',False),('delivery-stub',False),('social',False)]
     real = [('change',True),('review',True),('races',True)]
+    if browser:
+        real.extend([('consult', True), ('recommend', True), ('compare', True)])
     suites = {'java': synthetic, 'real': real, 'social': [('social',False)], 'full': synthetic + real}
     if profile in suites:
         for suite, actual in suites[profile]:
             command=[python,'-B',p/'scripts/verify_java_change.py','--repository',repo,'--report-dir',run_dir,'--mysql',mysql,'--java',java,'--suite',suite,'--maven',maven,'--maven-cache',cache]
-            if actual: command+=['--runtime',runtime]
+            if actual: command+=['--runtime',runtime,'--lease-wait','180']
             run('runner-java-'+suite+('-real' if actual else '-stub'),command,p,timeout=1050 if suite=='core' else 480)
     if profile in {'harness','full'}:
         run('harness',[python,'-B','-m','unittest','discover','-s','harness','-p','test_*.py','-v'],repo,custom_env=fixture_git_environment(env))

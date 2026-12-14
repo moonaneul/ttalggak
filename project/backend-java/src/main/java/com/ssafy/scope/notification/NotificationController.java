@@ -1,0 +1,28 @@
+package com.ssafy.scope.notification;
+
+import com.ssafy.scope.common.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.annotation.Profile;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@Profile("db")
+@RequestMapping("/api/v1/notifications")
+public class NotificationController {
+    private final NotificationService service;
+
+    public NotificationController(NotificationService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public ApiResponse<NotificationService.Page> list(@RequestParam(required=false) Long cursor,
+            @RequestParam(defaultValue="20") int limit, HttpServletRequest request) {
+        return ApiResponse.of(service.list(cursor, limit), request);
+    }
+
+    @PostMapping("/{id}/read")
+    public ApiResponse<NotificationService.Read> read(@PathVariable long id, HttpServletRequest request) {
+        return ApiResponse.of(service.read(id), request);
+    }
+}

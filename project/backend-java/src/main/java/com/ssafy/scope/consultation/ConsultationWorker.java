@@ -20,9 +20,21 @@ public class ConsultationWorker {
             var claimed=transactions.claim(id);if(claimed==null)return;
             try{
                 var reply=http.execute(claimed.body(),claimed.hash());
-                if(reply.httpStatus()!=200&&reply.httpStatus()!=503){transactions.finish(id,null,"MODEL_UNAVAILABLE");return;}
+                int status=reply.httpStatus();
+                if(status!=200&&status!=502&&status!=503&&status!=504){
+                    transactions.finish(id,null,"MODEL_UNAVAILABLE");return;
+                }
                 var validated=validator.validate(reply.body(),claimed.request());
-                if(reply.httpStatus()!=200&&validated.failureCode()==null){transactions.finish(id,null,"AI_OUTPUT_INVALID");return;}
+                String code=validated.failureCode();
+                boolean consistent=switch(status){
+                    case 200 -> code==null;
+                    case 502 -> "OUTPUT_INVALID".equals(code);
+                    case 504 -> "MODEL_TIMEOUT".equals(code);
+                    default -> "MODEL_UNAVAILABLE".equals(code)||"MODEL_NOT_CONFIGURED".equals(code);
+                };
+                if(!consistent||status==502){
+                    transactions.finish(id,null,"AI_OUTPUT_INVALID");return;
+                }
                 transactions.finish(id,validated,null);
             }catch(AiConsultHttpClient.CallFailure ex){transactions.finish(id,null,ex.code);}
             catch(RuntimeException ex){transactions.finish(id,null,"AI_OUTPUT_INVALID");}

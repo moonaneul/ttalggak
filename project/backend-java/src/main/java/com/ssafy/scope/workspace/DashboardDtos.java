@@ -11,6 +11,7 @@ public final class DashboardDtos {
                           long stateEpoch,boolean archived,String counterpartId,String counterpartNickname,
                           String currentRevisionId,Integer contractVersion,Long agreedAmountWon,Integer durationDays,
                           String currentDeliveryId,Action nextAction) {}
+    public record ArchiveState(String workspaceId, boolean archived) {}
     public record Projects(List<Project> items,String nextCursor,OffsetDateTime evaluatedAt) {}
     public record TaskGroup(String scopeKind,String scopeId,String workspaceId,String title,String mySide,String phase,
                             List<Action> myTasks,List<Action> waitingForOther,List<String> notices) {}

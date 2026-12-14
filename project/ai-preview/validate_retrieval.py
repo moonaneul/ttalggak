@@ -3,22 +3,19 @@ from pathlib import Path
 from collections import Counter
 import json
 import math
-import re
 import sys
-import unicodedata
+
+PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from ai_shared.recommend_text import features
 
 ROOT = Path(__file__).resolve().parent / "data"
 
 
 def records(file):
     return [json.loads(line) for line in (ROOT / file).read_text(encoding="utf-8").splitlines()]
-
-
-def features(text):
-    words = re.findall(r"[a-z0-9가-힣]+", unicodedata.normalize("NFKC", text).casefold())
-    return Counter((1, token) for token in words) + Counter(
-        (2, word[i:i+2]) for word in words for i in range(len(word)-1)
-    )
 
 
 def retrieve(corpus, project_id, version, query, selected_requirements=(), *, limit=3, method="lexical"):
