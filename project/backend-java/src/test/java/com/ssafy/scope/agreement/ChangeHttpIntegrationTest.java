@@ -109,7 +109,7 @@ class ChangeHttpIntegrationTest {
     assertEquals(active.agreement().path("revisionId"), envelope.path("context_echo").path("agreement_revision_id"));
     assertEquals(active.agreement().path("snapshotHash"), envelope.path("context_echo").path("scope_hash"));
     assertFalse(REQUESTS.containsKey(envelope.path("request_id").asText()), "Peer stub received the actual run");
-    System.out.println("CHANGE_REAL_MODEL request_id=" + envelope.path("request_id").asText() + " persisted=true");
+    System.out.println("CHANGE_DISPLAY_SCOPE_PASS existing agreed menu fields remain in scope with evidence");
     ok(active.flow().c().developer().call("GET", "/ai-runs/" + run, null, null, false));
     error(member().call("GET", "/ai-runs/" + run, null, null, false), 404, "RESOURCE_NOT_FOUND");
     ok(owner.call("DELETE", "/ai-runs/" + run + "/consent", null, key(), true));
@@ -124,10 +124,30 @@ class ChangeHttpIntegrationTest {
     assertEquals(201, pending.statusCode(), pending.body());
     long restrictedRun = analyze(restricted, data(pending));
     var restrictedJob = await(restricted, restrictedRun, "SUCCEEDED").path("result");
-    assertEquals("UNCLEAR", restrictedJob.path("classification_candidate").asText());
+    assertEquals("NEEDS_CLARIFICATION", restrictedJob.path("classification_candidate").asText());
     assertFalse(restrictedJob.path("source_ids").isEmpty());
     assertEquals(restricted.agreement(), current(restricted).agreement());
     System.out.println("CHANGE_PREREQUISITE_PASS confirmed login clause stays provisional with evidence");
+
+    var supplemental = current(active);
+    long modelRun = analyze(supplemental, request(supplemental));
+    JsonNode modelJob = null;
+    for (int i = 0; i < 150; i++) {
+        var response = owner.call("GET", "/ai-runs/" + modelRun, null, null, false);
+        ok(response);
+        modelJob = data(response);
+        if (!Set.of("PENDING", "RUNNING").contains(modelJob.path("status").asText())) break;
+        Thread.sleep(200);
+    }
+    assertNotNull(modelJob);
+    assertEquals("SUCCEEDED", modelJob.path("status").asText(), modelJob.path("error").path("code").asText());
+    assertTrue(Set.of("CONTRACT_CHANGE_CANDIDATE", "NEEDS_CLARIFICATION")
+        .contains(modelJob.path("result").path("classification_candidate").asText()));
+    var proposalAnalysis = json.readTree(jdbc.queryForObject("SELECT result_json FROM ai_runs WHERE id=?",
+        String.class, modelRun));
+    assertEquals(modelJob.path("result"), proposalAnalysis.path("result"));
+    assertEquals(active.agreement(), current(active).agreement());
+    System.out.println("CHANGE_REAL_MODEL request_id=" + proposalAnalysis.path("request_id").asText() + " persisted=true");
 
     if ("true".equals(System.getenv("RUN_CHANGE_CHROME"))) {
         var frontend = Path.of("..", "frontend-vue");
