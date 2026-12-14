@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from math import log
 import re
+import unicodedata
 
 from contracts.v3.adapters.models import Item, Match, RecommendOK, RecommendResult, VERSION
 from ai_shared.recommend_text import artifact_only, relevant_terms
@@ -15,6 +16,7 @@ MISSING_EXPERIENCE = re.compile(r"경험(?:이|은)?\s*(?:없|전무)|미구현|
 NUMERIC_CONDITION = re.compile(r"\d+\s*(?:시간|분|일|주|개월|회|명|건|개|원|%)")
 
 IMPLEMENTED = re.compile(r"구현|개발|구축|적용|연동|제공|차단|처리")
+COPY_ONLY = re.compile(r"문구|소개\s*글|홍보|안내\s*책자|예시|포스터|배너|디자인")
 PLANNED = re.compile(r"구현\s*예정|개발\s*예정|기획만|설계만|계획\s*중")
 FUNCTION = re.compile(r"예약|대여|검색|취소|차단|수령|신청|승인|등록|조회|발송|환불|결제|이력|참석|변경|정렬|대기|입력|내려받|집계")
 PARTICLE = re.compile(r"(?:에서|에게|으로|까지|이|가|을|를|의|에|만|은|는)$")
@@ -241,6 +243,12 @@ def anchor_terms(text):
             and stem not in GENERIC_ANCHORS}
 
 
+def experience_phrases(text):
+    words = re.findall(r"[a-z0-9가-힣]+", unicodedata.normalize("NFKC", text).casefold())
+    stems = [PARTICLE.sub("", word) if len(word) > 2 else word for word in words]
+    return set(zip(stems, stems[1:], stems[2:]))
+
+
 def search_alternative(pairs, ranked):
     # A separately grounded candidate can surface as an unverified alternative.
     # Require a direct semantic anchor elsewhere and never pad an empty result.
@@ -253,9 +261,14 @@ def search_alternative(pairs, ranked):
                 or PLANNED.search(pair.excerpt)):
             continue
         overlap = anchor_terms(f"{pair.item.title} {pair.item.text}") & anchor_terms(pair.excerpt)
-        if len(overlap) < 2 or not any(FUNCTION.fullmatch(term) for term in overlap):
+        if len(overlap) < 2:
             continue
-        key = (len(overlap), pair.score)
+        workflow = any(FUNCTION.fullmatch(term) for term in overlap)
+        same_object = (pair.score > 0 and not COPY_ONLY.search(pair.excerpt)
+                       and experience_phrases(pair.item.text) & experience_phrases(pair.excerpt))
+        if not workflow and not same_object:
+            continue
+        key = (workflow, len(overlap), pair.score)
         if best is None or key > best[0]:
             best = (key, pair)
     return best[1] if best is not None else None
