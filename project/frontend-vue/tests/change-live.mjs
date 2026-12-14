@@ -84,6 +84,19 @@ try {
       await captureRelease(page, '06-change-evidence-' + width, page.getByRole('heading', { name: resultName }))
     }
   }
+  if (fixture.expectPrerequisite) {
+    await page.getByRole('link', { name: '의뢰와 초대', exact: true }).click()
+    await page.getByRole('button', { name: / 열기$/ }).first().waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const layout = await page.evaluate(() => ({
+      viewport: innerWidth,
+      content: document.documentElement.scrollWidth,
+    }))
+    assert.equal(layout.viewport, 390)
+    assert.equal(layout.content, layout.viewport, 'Saved draft titles must fit the mobile viewport')
+    await captureRelease(page, '14-intake-drafts-390', page.getByRole('heading', { name: '의뢰 초안' }))
+    console.log('TEAM_INTAKE_DRAFT_WIDTH_PASS ' + JSON.stringify(layout))
+  }
   assert.deepEqual(errors, [])
   if (fixture.inspectionId) console.log('TEAM_REVIEW_CHROME_PASS session revision delivery criteria 1440 390')
   else if (fixture.expectFailure) console.log('TEAM_CHANGE_FAILURE_CHROME_PASS')

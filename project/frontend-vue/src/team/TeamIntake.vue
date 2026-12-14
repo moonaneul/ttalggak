@@ -240,6 +240,8 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
 
 <style scoped>
 .intake-page { width: min(740px, calc(100% - 2rem)); overflow-wrap: anywhere; }
+.account-panel { grid-template-columns: minmax(0, 1fr); }
+.account-panel .button { max-width: 100%; white-space: normal; }
 h2, h3, p, ul { margin: 0; }
 fieldset, article { display: grid; gap: .6rem; min-width: 0; }
 fieldset { border: 1px solid var(--border); border-radius: .45rem; }
