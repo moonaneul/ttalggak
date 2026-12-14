@@ -7,7 +7,7 @@ import re
 from pipeline import analyze, ask_model
 from fr22_scope_matching import SCOPE_MATCHING, compare_sentences
 from quantity_conditions import allowed_upload_failure, changed_quantity
-from result_conditions import compound_display_decision, direct_result_clause
+from result_conditions import compound_display_decision, direct_result_clause, display_prerequisite
 from time_conditions import decide_window, explicit_scope_condition
 
 
@@ -69,6 +69,7 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
     window = None
     finding = None
     condition = None
+    prerequisite = None
     if task == "change" and project and version and payload["requested_version"] == version and 0 < len(user_text.strip()) <= text_limit:
         condition = explicit_scope_condition(user_text, evidence)
         window = decide_window(user_text, evidence) if condition is None else None
@@ -94,6 +95,15 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
                     upload, "existing_work_candidate", "permitted_upload_rule",
                     "신고한 파일 크기는 합의 한도 안에 있습니다. 파일 형식과 다른 첨부의 합산 용량도 확인해 주세요.",
                 )
+            elif (prerequisite := display_prerequisite(user_text, evidence)) is not None:
+                clause, classification, gate, outside = prerequisite
+                message = {
+                    "existing_work_candidate": "신고에서 현행 표시 조건을 충족했는데 합의한 항목이 보이지 않았습니다.",
+                    "contract_change_candidate": "현행 표시 조건을 적용하지 않는 범위까지 표시를 요청했습니다.",
+                    "needs_clarification": ("신고한 상황은 현행 표시 조건을 충족하지 않습니다."
+                                            if outside else "합의한 항목의 표시 선행 조건이 충족됐는지 확인이 필요합니다."),
+                }[classification]
+                finding = clause, classification, "display_prerequisite_rule", message
             elif (display := compound_display_decision(user_text, evidence)) is not None:
                 clause, classification = display
                 message = ("신고한 표시 항목이 현행 계약 조항에 명시돼 있습니다."
@@ -151,6 +161,8 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
         "contract_change_candidate": ["바꿀 결과와 영향받는 납품 기준을 양쪽이 확인했나요?"],
     }.get(result["classification"], ["바꾸려는 동작과 관련 계약 조건을 알려 주세요."]
           if result["classification"] == "needs_clarification" else [])
+    if prerequisite and result["classification"] == "needs_clarification":
+        result["questions"] = [f"합의한 표시 조건(‘{prerequisite[2]}’)을 충족한 상태에서도 같은 문제가 발생했나요?"]
     if condition and condition[1] == "approval_unknown":
         result["questions"] = ["해당 건에서 담당자의 승인이 완료된 뒤 같은 동작을 시도했나요?"]
     if window and window[0] == "missing_time":

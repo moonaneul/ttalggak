@@ -39,6 +39,76 @@ _LIMIT = re.compile(r"\d|조건|전제|이상|이하|미만|이후|이전|경우
 _OTHER_SURFACE = re.compile(r"PDF|CSV|엑셀|이메일|문자|푸시|인쇄|종이|내려받|다운로드|모바일|관리자|운영자", re.I)
 _NEW_SCOPE = re.compile(r"추가|새로|다운로드|내려받|연동|발송|삭제|기준을\s*바꾸|변경(?:해|하)")
 
+
+_DISPLAY_GATE = re.compile(
+    r"^(?:"
+    r"(?P<login>로그인(?:한\s+(?:경우|회원만|사용자만)|\s*후(?:에만)?))|"
+    r"(?P<role>[가-힣]{0,8}(?:담당자|운영자|관리자|회원|직원|고객|검수자|승인자|신청자|소유자))(?:\s*(?:계정|역할))?(?:에게만|만)|"
+    r"(?P<approval>[^,.!?]{0,25}?승인)\s*(?:완료\s*)?후(?:에만)?|"
+    r"(?P<data>[^,.!?]{2,28}?)(?:이|가)\s*(?:있는|존재하는)\s*경우(?:에만)?|"
+    r"(?P<time>[^,.!?]{2,28}?)(?:\s+후(?:에만)?|\s+이후(?:에만)?))\s+"
+)
+_SIGNED_IN = re.compile(r"로그인(?:한\s*상태|한\s*(?:회원|사용자|계정)(?:으로|로)|을\s*마친|(?:을\s*)?했(?:는데|지만)|\s*(?:후|뒤|완료))")
+_SIGNED_OUT = re.compile(r"로그인\s*(?:없이|전)|로그인(?:을)?\s*(?:하지|안\s*한)|비회원|미로그인")
+_ENLARGE = re.compile(r"(?:도\s*표시|까지\s*표시|표시(?:할 수)?\s*있게|볼 수 있게|공개\s*해)")
+_SHOW_REQUEST = re.compile(r"(?:을|를)?\s*표시(?:할 수 있게|해|되게)")
+_DISPLAY_MEDIUM = re.compile(r"PDF|CSV|엑셀|이메일|문자|푸시|인쇄|종이|내려받|다운로드|모바일", re.I)
+
+
+def display_prerequisite(request, evidence):
+    """Compare a defect or express access change against the same gated fields."""
+    defect = _NO_DISPLAY.search(request)
+    widen = None if defect or not _ENLARGE.search(request) else _SHOW_REQUEST.search(request)
+    action = defect or widen
+    if not action or MIXED.search(request) or _DISPLAY_MEDIUM.search(request):
+        return None
+
+    reported = request[:action.start()].strip()
+    if widen:
+        reported = re.sub(r"(?:에게|까지|도|을|를)$", "", reported).rstrip()
+    matches = []
+    for row in evidence:
+        _, separator, text = row["text"].partition(": ")
+        body = text if separator else row["text"]
+        gate = _DISPLAY_GATE.match(body)
+        fields = _DISPLAY_FIELDS.fullmatch(body[gate.end():].strip() if gate else body.strip())
+        if not fields:
+            continue
+        names = fields["fields"].strip().removesuffix("을").removesuffix("를").rstrip()
+        if re.search(r"(?:^|\s)" + re.escape(names) + r"$", reported):
+            matches.append((row, gate))
+    if len(matches) != 1:
+        return None
+    row, gate = matches[0]
+    if not gate or row["scope"] != "included":
+        return None
+
+    kind, phrase = gate.lastgroup, gate[gate.lastgroup].strip()
+    quoted = re.escape(phrase)
+    if kind == "login":
+        confirmed = _SIGNED_IN.search(request)
+        outside = _SIGNED_OUT.search(request)
+    elif kind == "role":
+        confirmed = re.search(quoted + r"\s*(?:계정|역할)(?:에서|(?:으로|로)\s*(?:로그인|접속|들어|확인))", request)
+        outside = re.search(quoted + r"\s*(?:외|가 아닌)|다른\s*(?:역할|권한)", request)
+    elif kind == "approval":
+        confirmed = re.search(quoted + r"\s*(?:완료\s*)?(?:후|뒤|를 받은)", request)
+        outside = re.search(quoted + r"\s*(?:전|없이|되지 않)|미승인", request)
+    elif kind == "data":
+        confirmed = re.search(quoted + r"(?:이|가)\s*(?:있는|있는데|존재하는)", request)
+        outside = re.search(quoted + r"(?:이|가)\s*(?:없|없는|누락)", request)
+    else:
+        confirmed = re.search(quoted + r"\s*(?:후|뒤|이후)", request)
+        outside = re.search(quoted + r"\s*(?:전|이전)", request)
+
+    if widen and outside and not confirmed:
+        return row, "contract_change_candidate", gate[0].strip(), False
+    if defect:
+        classification = "existing_work_candidate" if confirmed and not outside else "needs_clarification"
+        return row, classification, gate[0].strip(), bool(outside and not confirmed)
+    return None
+
+
 def compound_display_decision(request, evidence):
     if not _NO_DISPLAY.search(request) or MIXED.search(request) or _NEW_SCOPE.search(request):
         return None
