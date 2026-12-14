@@ -140,6 +140,11 @@ try {
   await owner.page.getByText('예약 접수와 점주 관리 화면을 개발합니다.', { exact: false }).waitFor()
   assert.ok(await owner.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
+  const consentPanel = await openOwnPosting(owner.page, posting.postingId, posting.title)
+  await consentPanel.getByRole('button', { name: '이 추천 동의 철회', exact: true }).click()
+  await consentPanel.getByText('이번 추천의 동의를 철회했어요.', { exact: true }).waitFor()
+  assert.deepEqual((await api(owner.page, '/postings/' + posting.postingId + '/recommendations')).developers, [])
+
   const second = await publish(owner.page, '추천 실패 후 직접 탐색 테스트')
   const failurePanel = await openOwnPosting(owner.page, second.postingId, second.title)
   await arm('timeout')

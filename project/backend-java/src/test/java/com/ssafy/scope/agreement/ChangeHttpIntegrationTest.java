@@ -19,11 +19,11 @@ class ChangeHttpIntegrationTest {
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}String key(){return UUID.randomUUID().toString();}
     Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",List.of(),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
     void profile(Browser b,boolean publicFlag)throws Exception{ok(b.call("PUT","/members/me/profile",profile(0,publicFlag),key(),true));}
-    JsonNode posting(Browser owner)throws Exception{var body=new LinkedHashMap<String,Object>();body.put("title","합성 매칭 검증 "+key());body.put("brief","손님용 메뉴·예약 웹사이트 의뢰");body.put("items",List.of(Map.of("kind","FEATURE","audience","CUSTOMER","title","메뉴 소개","text","메뉴와 가격 표시","state","KNOWN"),Map.of("kind","CONDITION","audience","OWNER","title","예약 간격","text","","state","UNDECIDED")));body.put("budgetMode","NEGOTIABLE");body.put("budgetAmountWon",null);body.put("deadlineMode","NEGOTIABLE");body.put("desiredCompletionDate",null);var d=owner.call("POST","/drafts",body,key(),true);ok(d);var p=owner.call("POST","/postings",Map.of("draftId",data(d).path("draftId").asText(),"expectedDraftVersion",1,"recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(10).toString(),"confirmPublicContent",true),key(),true);assertEquals(201,p.statusCode(),p.body());return data(p);}
+    JsonNode posting(Browser owner,String menuClause)throws Exception{var body=new LinkedHashMap<String,Object>();body.put("title","합성 매칭 검증 "+key());body.put("brief","손님용 메뉴·예약 웹사이트 의뢰");body.put("items",List.of(Map.of("kind","FEATURE","audience","CUSTOMER","title","메뉴 소개","text",menuClause,"state","KNOWN"),Map.of("kind","CONDITION","audience","OWNER","title","예약 간격","text","","state","UNDECIDED")));body.put("budgetMode","NEGOTIABLE");body.put("budgetAmountWon",null);body.put("deadlineMode","NEGOTIABLE");body.put("desiredCompletionDate",null);var d=owner.call("POST","/drafts",body,key(),true);ok(d);var p=owner.call("POST","/postings",Map.of("draftId",data(d).path("draftId").asText(),"expectedDraftVersion",1,"recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(10).toString(),"confirmPublicContent",true),key(),true);assertEquals(201,p.statusCode(),p.body());return data(p);}
     Map<String,Object> proposal(JsonNode p,JsonNode invitation){var x=new LinkedHashMap<String,Object>();x.put("postingRevisionId",p.path("postingRevisionId").asText());x.put("invitationId",invitation==null?null:invitation.path("invitationId").asText());x.put("quoteAmountWon",3000000L);x.put("durationDays",21);x.put("availableStartDate",null);x.put("answers",List.of(Map.of("itemId",p.path("items").get(0).path("itemId").asText(),"state","INCLUDED","text","메뉴·가격을 보여주는 화면을 구현합니다.")));x.put("workPlan","메뉴 화면과 사장님 관리 화면을 순서대로 개발합니다.");x.put("additionalCosts","문자·도메인·서버 비용은 별도입니다.");return x;}
     HttpResponse<String> apply(Browser dev,JsonNode p,Map<String,Object> body,String k)throws Exception{return dev.call("POST","/postings/"+p.path("postingId").asText()+"/applications",body,k,true);}
     record Case(Browser owner,Browser developer,JsonNode posting,JsonNode application) {}
-    Case scenario()throws Exception{var owner=member();var developer=member();profile(developer,false);var p=posting(owner);var r=apply(developer,p,proposal(p,null),key());assertEquals(201,r.statusCode(),r.body());return new Case(owner,developer,p,data(r));}
+    Case scenario(String menuClause)throws Exception{var owner=member();var developer=member();profile(developer,false);var p=posting(owner,menuClause);var r=apply(developer,p,proposal(p,null),key());assertEquals(201,r.statusCode(),r.body());return new Case(owner,developer,p,data(r));}
     String appPath(Case c){return "/applications/"+c.application().path("applicationId").asText();}
     Map<String,Object> askBody(Case c,Long run){var x=new LinkedHashMap<String,Object>();x.put("expectedApplicationVersion",c.application().path("rowVersion").asLong());x.put("postingRevisionId",c.posting().path("postingRevisionId").asText());x.put("applicationRevisionId",c.application().path("applicationRevisionId").asText());x.put("itemId",c.posting().path("items").get(1).path("itemId").asText());x.put("question","예약 간격·관리 범위를 알려 주세요. 😀");if(run!=null)x.put("aiRunId",Long.toString(run));return x;}
     JsonNode ask(Case c,Long run)throws Exception{var r=c.owner().call("POST",appPath(c)+"/clarifications",askBody(c,run),key(),true);assertEquals(201,r.statusCode(),r.body());return data(r);}
@@ -50,7 +50,7 @@ class ChangeHttpIntegrationTest {
  JsonNode applySet(Case c,JsonNode o,JsonNode d,List<Object> selected)throws Exception{var r=c.owner().call("POST",applyPath(o),applyBody(refresh(c),d,selected),key(),true);ok(r);return data(r);}
 
  record Flow(Case c,JsonNode offer,JsonNode draft) {}
- Flow flow()throws Exception{var c=scenario();var a=answered(c,ask(c,null),10000,2);var o=accepted(refresh(c));return new Flow(c,o,applySet(c,o,draft(c,o),List.of(selection(a))));}
+ Flow flow(String menuClause)throws Exception{var c=scenario(menuClause);var a=answered(c,ask(c,null),10000,2);var o=accepted(refresh(c));return new Flow(c,o,applySet(c,o,draft(c,o),List.of(selection(a))));}
  Map<String,Object> supplementBody(Flow f){var c=f.c();var d=f.draft();var b=new LinkedHashMap<String,Object>(createBody(c,d.path("stateEpoch").asLong()));b.put("expectedApplicationVersion",d.path("applicationVersion").asLong());b.put("expectedDraftVersion",d.path("rowVersion").asLong());b.put("taxType","INCLUDED");b.put("startMode","AGREED_START");b.put("startDate",null);b.put("reviewDays",3);b.put("recheckDays",2);b.put("reviewStartRule","SUBMISSION");b.put("explicitReviewDate",null);b.put("paymentClause","검수 완료 후 계약 총액을 외부 이체하고 지급 기록을 남깁니다.");b.put("paymentDueDate",null);b.put("additionalCosts","문자 발송·서버 사용료는 별도 협의합니다.");b.put("sourceCodeClause","소스코드와 설치·운영 안내를 전달합니다.");b.put("defectSupportClause","납품 기능 오류를30일간 수정합니다.");b.put("cancellationClause","중도 종료는 진행 범위와 지급액을 양측이 별도 합의합니다.");var criteria=new ArrayList<Object>();for(var i:d.path("items"))criteria.add(Map.of("requirementId",i.path("requirementId").asText(),"inspectorType","CLIENT","method","검수용 사이트에서 해당 기능을 실행합니다.","expectedResult",i.path("text").asText(),"environmentNote","PC와 휴대폰의 테스트 사이트"));b.put("criteria",criteria);return b;}
  Flow complete(Flow f)throws Exception{var r=f.c().owner().call("PATCH",draftPath(f.draft()),supplementBody(f),key(),true);ok(r);return new Flow(f.c(),f.offer(),data(r));}
  JsonNode proposal(Flow f)throws Exception{var d=f.draft();var r=f.c().owner().call("POST",space(f.offer())+"/proposals",Map.of("candidateRevisionId",d.path("revisionId").asText(),"expectedDraftVersion",d.path("rowVersion").asLong(),"expectedEpoch",d.path("stateEpoch").asLong(),"expectedPreviewHash",d.path("snapshotHash").asText()),key(),true);assertEquals(201,r.statusCode(),r.body());return data(r);}
@@ -61,7 +61,8 @@ class ChangeHttpIntegrationTest {
  JsonNode currentDraft(Flow f)throws Exception{var r=f.c().owner().call("GET",draftPath(f.draft()),null,null,false);ok(r);return data(r);}
 
  record Active(Flow flow,JsonNode agreement,long epoch) {}
- Active active()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));ok(f.c().developer().call("POST",pp(p)+"/accept",decision(p),key(),true));return current(new Active(f,data(f.c().owner().call("GET",space(f.offer())+"/agreement",null,null,false)),0));}
+ Active active()throws Exception{return active("메뉴와 가격 표시");}
+ Active active(String menuClause)throws Exception{var f=complete(flow(menuClause));var p=submit(f,proposal(f));ok(f.c().developer().call("POST",pp(p)+"/accept",decision(p),key(),true));return current(new Active(f,data(f.c().owner().call("GET",space(f.offer())+"/agreement",null,null,false)),0));}
  Active current(Active a)throws Exception{return new Active(a.flow(),data(a.flow().c().owner().call("GET",space(a.flow().offer())+"/agreement",null,null,false)),data(a.flow().c().owner().call("GET",space(a.flow().offer()),null,null,false)).path("stateEpoch").asLong());}
  Map<String,Object> requestBody(Active a){return Map.of("baseRevisionId",a.agreement().path("revisionId").asText(),"expectedEpoch",a.epoch(),"description","예약 전날 손님에게 자동 알림을 보내 주세요. 😀","targetRequirementIds",List.of(a.agreement().path("contract").path("items").get(0).path("requirementId").asText()));}
  JsonNode request(Active a)throws Exception{var r=a.flow().c().owner().call("POST",space(a.flow().offer())+"/work-requests",requestBody(a),key(),true);assertEquals(201,r.statusCode(),r.body());return data(r);}
@@ -113,6 +114,20 @@ class ChangeHttpIntegrationTest {
     ok(owner.call("DELETE", "/ai-runs/" + run + "/consent", null, key(), true));
     assertTrue(await(active, run, "STALE").path("result").isNull());
     assertEquals(active.agreement(), current(active).agreement());
+
+    var restricted = active("로그인한 경우 메뉴와 가격을 표시한다.");
+    var restrictedRequest = new LinkedHashMap<>(requestBody(restricted));
+    restrictedRequest.put("description", body.get("description"));
+    var restrictedOwner = restricted.flow().c().owner();
+    var pending = restrictedOwner.call("POST", space(restricted.flow().offer()) + "/work-requests", restrictedRequest, key(), true);
+    assertEquals(201, pending.statusCode(), pending.body());
+    long restrictedRun = analyze(restricted, data(pending));
+    var restrictedJob = await(restricted, restrictedRun, "SUCCEEDED").path("result");
+    assertEquals("UNCLEAR", restrictedJob.path("classification_candidate").asText());
+    assertFalse(restrictedJob.path("source_ids").isEmpty());
+    assertEquals(restricted.agreement(), current(restricted).agreement());
+    System.out.println("CHANGE_PREREQUISITE_PASS confirmed login clause stays provisional with evidence");
+
     if ("true".equals(System.getenv("RUN_CHANGE_CHROME"))) {
         var frontend = Path.of("..", "frontend-vue");
         var chrome = new ProcessBuilder("node", "tests/change-live.mjs")

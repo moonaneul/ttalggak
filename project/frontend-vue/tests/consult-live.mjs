@@ -132,8 +132,30 @@ try {
   assert.equal(postingRequests, 0)
   await page.getByRole('group', { name: '의뢰 항목 3' }).waitFor()
 
+  const longBrief = saved.brief + ' ' + [
+    '점주는 한눈에 예약이 몰린 날짜를 확인하고 전날에 손님 수를 다시 검토합니다.',
+    '예약 변경과 취소 절차를 화면 안내로 구분하고 운영자가 접수 내역을 확인합니다.',
+    '단체 좌석과 일반 좌석의 문의 흐름을 구분하며, 휴무일은 공개 화면에 별도로 표시합니다.',
+    '희망 사항과 이미 결정된 범위를 구분해 주세요. 외부 결제와 자동 알림은 이번에 제외합니다.',
+  ].join(' ').repeat(6)
+  await page.getByLabel('의뢰 내용', { exact: true }).fill(longBrief)
+  for (const [index, title, text] of [
+    [4, '휴무일 공지', '매장에서 정한 휴무일을 공개합니다.'],
+    [5, '좌석 수 안내', '단체와 일반 예약의 좌석 수를 보여줍니다.'],
+    [6, '예약 확인 화면', '점주가 날짜별 예약 내역을 확인합니다.'],
+  ]) {
+    await page.getByRole('button', { name: '의뢰 항목 추가' }).click()
+    const item = page.getByRole('group', { name: '의뢰 항목 ' + index })
+    await item.getByLabel('항목 이름', { exact: true }).fill(title)
+    await item.getByLabel('범위 상태').selectOption('KNOWN')
+    await item.getByLabel('항목 내용', { exact: true }).fill(text)
+  }
+  const longDraft = await readResponse(page, 'PATCH', /\/api\/v1\/drafts\/\d+$/, () =>
+    page.getByRole('button', { name: '의뢰 초안 저장' }).click())
+  assert.equal(longDraft.items.filter(item => item.state === 'KNOWN').length, 5)
+  assert.ok(longDraft.brief.length >= 900)
   await arm('timeout')
-  const timedOut = await consult('다시 상담하기')
+  const timedOut = await consult(/^(AI 상담 시작|다시 상담하기)$/)
   assert.equal(timedOut.error?.code, 'MODEL_TIMEOUT')
   await panel.getByRole('alert').filter({ hasText: '상담 응답 시간이 지났어요.' }).waitFor()
   await arm('kill')
@@ -142,13 +164,14 @@ try {
   await panel.getByRole('alert').filter({ hasText: '지금 AI 상담을 연결할 수 없어요.' }).waitFor()
   assert.equal(await page.getByLabel('예산 (원)', { exact: true }).inputValue(), '3000000')
   assert.equal(await page.getByLabel('희망 완료일', { exact: true }).inputValue(), dueDate)
-  assert.equal(await page.getByLabel('항목 이름', { exact: true }).count(), 3)
+  assert.equal(await page.getByLabel('항목 이름', { exact: true }).count(), 6)
   assert.equal(postingRequests, 0)
 
-  await page.getByLabel('의뢰 내용', { exact: true }).fill(saved.brief + ' 운영자가 예약 현황을 직접 검토합니다.')
+  await page.getByLabel('의뢰 내용', { exact: true }).fill(longDraft.brief + ' 운영자가 예약 현황을 직접 검토합니다.')
   const manualUpdate = await readResponse(page, 'PATCH', /\/api\/v1\/drafts\/\d+$/, () =>
     page.getByRole('button', { name: '의뢰 초안 저장' }).click())
-  assert.equal(manualUpdate.items.length, 3)
+  assert.deepEqual(manualUpdate.items.map(item => item.title), longDraft.items.map(item => item.title))
+  assert.equal(manualUpdate.items.find(item => item.title === excludedTitle).state, 'EXCLUDED')
   assert.equal(manualUpdate.budgetAmountWon, saved.budgetAmountWon)
   await page.getByText('의뢰 초안을 저장했어요.').waitFor()
 
@@ -163,7 +186,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])
   console.log('TEAM_CONSULT_CHROME_PASS', JSON.stringify({
-    memberId: member.memberId, draftId: saved.draftId, runs: [first.aiRunId, second.aiRunId, timedOut.aiRunId, unavailable.aiRunId],
+    memberId: member.memberId, draftId: saved.draftId, confirmedLongItems: 5, longBriefLength: longDraft.brief.length, runs: [first.aiRunId, second.aiRunId, timedOut.aiRunId, unavailable.aiRunId],
   }))
 } finally {
   await browser?.close()

@@ -82,6 +82,9 @@ class ConsultationChromeIntegrationTest {
                         """, String.class, runIds.get(index), draft, member);
                     assertEquals(index == 2 ? "MODEL_TIMEOUT" : "MODEL_UNAVAILABLE", error);
                 }
+                assertEquals(5, evidence.path("confirmedLongItems").asInt());
+                assertTrue(evidence.path("longBriefLength").asInt() >= 900);
+                System.out.println("TEAM_CONSULT_LONG_TIMEOUT_PASS five confirmed items and explicit manual publish");
                 System.out.println("TEAM_CONSULT_CHROME_PASS two turns, selected apply, timeout, unavailable, explicit publish");
             } finally {
                 if (browser.isAlive()) browser.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
