@@ -129,6 +129,17 @@ class ChangeHttpIntegrationTest {
     assertEquals(restricted.agreement(), current(restricted).agreement());
     System.out.println("CHANGE_PREREQUISITE_PASS confirmed login clause stays provisional with evidence");
 
+    var variant = active("로그인한 경우 메뉴와 가격을 표시한다.");
+    var variantResult = reportDisplayDefect(variant, "손님용 화면에 합의한 메뉴와 가격이 표시되지 않아요. 이 문제를 수정해 주세요.");
+    assertEquals("NEEDS_CLARIFICATION", variantResult.path("classification_candidate").asText());
+    var afterLogin = active("로그인한 회원만 공고명과 접수 기간을 표시한다.");
+    var afterLoginResult = reportDisplayDefect(afterLogin, "회원으로 로그인한 상태에서 공고명과 접수 기간이 보이지 않아요. 수정해 주세요.");
+    assertEquals("IN_SCOPE_CORRECTION_CANDIDATE", afterLoginResult.path("classification_candidate").asText());
+    System.out.println("CHANGE_FINAL_VARIANT " + json.writeValueAsString(Map.of(
+      "expected", "NEEDS_CLARIFICATION", "observed", variantResult.path("classification_candidate").asText(),
+      "revision", variant.agreement().path("revisionId").asText(), "snapshotHash", variant.agreement().path("snapshotHash").asText(),
+      "evidence", variantResult.path("source_ids"), "satisfied", afterLoginResult.path("classification_candidate").asText())));
+
     var supplemental = current(active);
     long modelRun = analyze(supplemental, request(supplemental));
     JsonNode modelJob = null;
@@ -156,8 +167,8 @@ class ChangeHttpIntegrationTest {
         try {
             try (var input = chrome.getOutputStream()) {
                 input.write(json.writeValueAsBytes(Map.of("javaOrigin", "http://127.0.0.1:" + port,
-                  "loginId", owner.loginId, "password", "Synthetic-matching-password!",
-                  "workspaceId", active.flow().offer().path("workspaceId").asText())));
+                  "loginId", variant.flow().c().owner().loginId, "password", "Synthetic-matching-password!",
+                  "workspaceId", variant.flow().offer().path("workspaceId").asText(), "expectPrerequisite", true)));
             }
             assertTrue(chrome.waitFor(65, TimeUnit.SECONDS), "Vue automation timed out");
             var output = new String(chrome.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -169,6 +180,19 @@ class ChangeHttpIntegrationTest {
         }
     }
  }
+
+ private JsonNode reportDisplayDefect(Active basis, String description) throws Exception {
+    var body = new LinkedHashMap<>(requestBody(basis));
+    body.put("description", description);
+    var created = basis.flow().c().owner().call("POST", space(basis.flow().offer()) + "/work-requests", body, key(), true);
+    assertEquals(201, created.statusCode(), created.body());
+    var run = analyze(basis, data(created));
+    var result = await(basis, run, "SUCCEEDED").path("result");
+    assertFalse(result.path("source_ids").isEmpty());
+    assertEquals(basis.agreement(), current(basis).agreement());
+    return result;
+ }
+
  private final HttpClient relayClient = HttpClient.newHttpClient();
 
  private JsonNode relay(String method, String path) throws Exception {

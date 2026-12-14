@@ -52,8 +52,10 @@ try {
     if (fixture.expectFailure) {
       await page.getByText(/요청은 등록되어 있으며 수동으로 협의할 수 있습니다/).waitFor({ timeout: 36_000 })
     } else {
-      await page.getByRole('heading', { name: '기존 범위 보완 후보' }).waitFor({ timeout: 36_000 })
+      const resultName = fixture.expectPrerequisite ? '추가 확인 필요' : '기존 범위 보완 후보'
+      await page.getByRole('heading', { name: resultName }).waitFor({ timeout: 36_000 })
       await page.getByRole('list', { name: '현행 계약 근거' }).getByText(/메뉴와 가격/).first().waitFor()
+      if (fixture.expectPrerequisite) console.log('CHANGE_FINAL_VARIANT_VUE NEEDS_CLARIFICATION')
     }
   }
   if (!fixture.expectFailure) {
@@ -78,7 +80,8 @@ try {
     } else if (fixture.expectFailure) {
       await captureRelease(page, '11-change-manual-' + width, page.getByText(/요청은 등록되어 있으며 수동으로 협의할 수 있습니다/))
     } else {
-      await captureRelease(page, '06-change-evidence-' + width, page.getByRole('heading', { name: '기존 범위 보완 후보' }))
+      const resultName = fixture.expectPrerequisite ? '추가 확인 필요' : '기존 범위 보완 후보'
+      await captureRelease(page, '06-change-evidence-' + width, page.getByRole('heading', { name: resultName }))
     }
   }
   assert.deepEqual(errors, [])
