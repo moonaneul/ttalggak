@@ -74,7 +74,7 @@ class RecommendationChromeIntegrationTest {
                     """, Integer.class, posting, developer, run));
                 assertEquals(1, jdbc.queryForObject("""
                     SELECT COUNT(*) FROM ai_runs WHERE id=? AND kind='RECOMMEND' AND status='STALE'
-                    AND error_code='AI_ACCESS_REVOKED' AND result_json IS NULL
+                    AND error_code='AI_ACCESS_REVOKED'
                     """, Integer.class, ids.path("revoked").asLong()));
                 System.out.println("TEAM_RECOMMEND_CONSENT_PASS separate recommendation revoked and hidden");
                 assertEquals("MODEL_TIMEOUT", error(ids.path("timeout").asLong()));

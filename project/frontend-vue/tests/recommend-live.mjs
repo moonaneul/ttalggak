@@ -148,6 +148,10 @@ try {
   await consentPanel.getByRole('button', { name: '이 추천 동의 철회', exact: true }).click()
   await consentPanel.getByText('이번 추천의 동의를 철회했어요.', { exact: true }).waitFor()
   assert.deepEqual((await api(owner.page, '/postings/' + consentPosting.postingId + '/recommendations')).developers, [])
+  const revoked = await api(owner.page, '/ai-runs/' + revocable.job.aiRunId)
+  assert.equal(revoked.status, 'STALE')
+  assert.equal(revoked.result, null)
+  assert.equal(revoked.error?.code, 'AI_ACCESS_REVOKED')
 
   const second = await publish(owner.page, '추천 실패 후 직접 탐색 테스트')
   const failurePanel = await openOwnPosting(owner.page, second.postingId, second.title)
