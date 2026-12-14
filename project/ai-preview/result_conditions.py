@@ -39,7 +39,7 @@ _LIMIT = re.compile(r"\d|조건|전제|이상|이하|미만|이후|이전|경우
 _OTHER_SURFACE = re.compile(r"PDF|CSV|엑셀|이메일|문자|푸시|인쇄|종이|내려받|다운로드|모바일|관리자|운영자", re.I)
 _NEW_SCOPE = re.compile(r"추가|새로|다운로드|내려받|연동|발송|삭제|기준을\s*바꾸|변경(?:해|하)")
 
-def compound_display_clause(request, evidence):
+def compound_display_decision(request, evidence):
     if not _NO_DISPLAY.search(request) or MIXED.search(request) or _NEW_SCOPE.search(request):
         return None
     if len(_NO_DISPLAY.findall(request)) != 1 or _OTHER_SURFACE.search(request):
@@ -49,11 +49,23 @@ def compound_display_clause(request, evidence):
         return None
     reported = request[:defect.start()].strip()
     offered = []
+    uncertain = []
     for row in evidence:
         _, separator, body = row["text"].partition(": ")
         body = body if separator else row["text"]
         match = _DISPLAY_FIELDS.fullmatch(body.strip())
         if not match:
+            # Only flag a partial or conditional display when a reported field
+            # is explicitly present in this clause.
+            if ACTION.search(body):
+                fields = re.split(r"와\s+|과\s+|\s+및\s+|·", reported)
+                last = fields[-1].strip()
+                first = fields[0].strip().rsplit(" ", 1)[-1]
+                if len(fields) == 2 and min(len(first), len(last)) >= 2 and (
+                    re.search(re.escape(first) + r"(?:을|를|와|과)?\s+표시", body)
+                    or (first in body and last in body and _LIMIT.search(body))
+                ):
+                    uncertain.append(row)
             continue
         fields = match["fields"].strip()
         if fields.endswith(("을","를")):
@@ -61,6 +73,16 @@ def compound_display_clause(request, evidence):
         if not re.search(r"(?:^|\s)" + re.escape(fields) + r"$", reported):
             continue
         if row["scope"] != "included" or _LIMIT.search(body) or _OTHER_SURFACE.search(body):
-            return None
-        offered.append(row)
-    return offered[0] if len(offered) == 1 else None
+            uncertain.append(row)
+        else:
+            offered.append(row)
+    if len(offered) == 1 and not uncertain:
+        return offered[0], "existing_work_candidate"
+    if not offered and len(uncertain) == 1:
+        return uncertain[0], "needs_clarification"
+    return None
+
+
+def compound_display_clause(request, evidence):
+    result = compound_display_decision(request, evidence)
+    return result[0] if result and result[1] == "existing_work_candidate" else None
