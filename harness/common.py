@@ -62,8 +62,10 @@ def git(repo, *arguments, network=False, check=True, binary=False, config=None):
         username = (config or {}).get('git_username') or os.getenv('DDALKKAK_GIT_USERNAME')
         if username:
             options += ['-c', f'credential.https://lab.ssafy.com.username={username}']
+    # A push also waits for the pre-push hook to inspect the complete outgoing history.
+    timeout = 360 if network and arguments[0] == 'push' else 75
     run = subprocess.run(['git', '-C', str(repo), *options, *arguments], env=env,
-                         capture_output=True, timeout=75)
+                         capture_output=True, timeout=timeout)
     if run.returncode and check:
         raise ValueError(f'git {arguments[0]} failed (exit {run.returncode}); raw output omitted')
     return run.stdout if binary else run.stdout.decode('utf-8', errors='replace').rstrip('\n\r')
