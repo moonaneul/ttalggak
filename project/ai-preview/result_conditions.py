@@ -33,6 +33,8 @@ def direct_result_clause(request, evidence):
     return candidates[0] if len(candidates) == 1 else None
 
 # Fast path for a defect that names every field of a single display clause.
+# A named field on a gated display can stand alone. Do not broaden the ungated detector.
+_GATED_SINGLE = re.compile(r"(?P<fields>[\w]{1,32}(?:\s+[\w]{1,24}){0,2}?)(?:을|를)?\s*표시(?:한다|합니다|할 수 있다)?[.!。]?$")
 _DISPLAY_FIELDS = re.compile(r"(?P<fields>[\w ]{2,65}(?:와|과|및|·)\s*[\w ]{1,35})\s*(?:을|를)?\s*표시(?:한다|합니다|할 수 있다)?[.!。]?$")
 _NO_DISPLAY = re.compile(r"(?:가|이)\s*(?:표시되지|보이지|나오지)\s*(?:않|않습)|(?:가|이)\s*(?:안\s*(?:나오|보이)|빠져|누락)")
 _LIMIT = re.compile(r"\d|조건|전제|이상|이하|미만|이후|이전|경우|승인|로그인|없이|에게만|시에만|제외|금지|불가")
@@ -48,9 +50,9 @@ _DISPLAY_GATE = re.compile(
     r"(?P<data>[^,.!?]{2,28}?)(?:이|가)\s*(?:있는|존재하는)\s*경우(?:에만)?|"
     r"(?P<time>[^,.!?]{2,28}?)(?:\s+후(?:에만)?|\s+이후(?:에만)?|\s*상태에서만|\s*일\s*때만))\s+"
 )
-_SIGNED_IN = re.compile(r"로그인(?:한\s*상태|한\s*(?:회원|사용자|계정)(?:으로|로)|을\s*마친|(?:을\s*)?했(?:는데|지만)|\s*(?:후|뒤|완료))")
+_SIGNED_IN = re.compile(r"로그인(?:에\s*성공|한\s*상태|한\s*(?:회원|사용자|계정)(?:으로|로)|을\s*마친|(?:을\s*)?했(?:는데|지만)|\s*(?:후|뒤|완료))")
 _SIGNED_OUT = re.compile(r"로그인\s*(?:없이|전)|로그인(?:을)?\s*(?:하지|안\s*한)|비회원|미로그인")
-_ENLARGE = re.compile(r"(?:도\s*표시|까지\s*표시|표시(?:할 수)?\s*있게|볼 수 있게|공개\s*해)")
+_ENLARGE = re.compile(r"(?:에게도\s+[^.?!]{1,45}표시|도\s*표시|까지\s*표시|표시(?:할 수)?\s*있게|볼 수 있게|공개\s*해)")
 _SHOW_REQUEST = re.compile(r"(?:을|를)?\s*표시(?:할 수 있게|해|되게)")
 _DISPLAY_MEDIUM = re.compile(r"PDF|CSV|엑셀|이메일|문자|푸시|인쇄|종이|내려받|다운로드|모바일", re.I)
 
@@ -71,7 +73,10 @@ def display_prerequisite(request, evidence):
         _, separator, text = row["text"].partition(": ")
         body = text if separator else row["text"]
         gate = _DISPLAY_GATE.match(body)
-        fields = _DISPLAY_FIELDS.fullmatch(body[gate.end():].strip() if gate else body.strip())
+        field_text = body[gate.end():].strip() if gate else body.strip()
+        fields = _DISPLAY_FIELDS.fullmatch(field_text)
+        if gate and not fields:
+            fields = _GATED_SINGLE.fullmatch(field_text)
         if not fields:
             continue
         names = fields["fields"].strip().removesuffix("을").removesuffix("를").rstrip()
@@ -105,7 +110,7 @@ def display_prerequisite(request, evidence):
     if confirmed:
         clause = re.split(r"[.!?。\n]", request[:confirmed.start()])[-1] + request[confirmed.start():]
         clause = re.split(r"[.!?。\n]", clause)[0]
-        if re.search(r"계약(?:서)?(?:에는|에|상)|합의서|명세|설명서|문구|라고\s*(?:적|하|했)|(?:해야|한다|된다)는|조건(?:은|으로)|규칙|라고\s*알|라고\s*써|라고\s*되어|[“‘\"']", clause):
+        if re.search(r"매뉴얼|조항|안내문|계약(?:서)?(?:에는|에|상)|합의서|명세|설명서|문구|라고\s*(?:적|하|했)|(?:해야|한다|된다)는|조건(?:은|으로|이|을)|규칙|라고\s*알|라고\s*써|라고\s*되어|[“‘\"']", clause):
             confirmed = None
         elif re.search(r"(?:완료|승인|로그인|결제|예약|접속|생성|등록|인증)(?:이|가|을|를|도)?\s*(?:되지|안\s*(?:되|됩|됐)|못|실패|아직|불가|하지\s*못|안\s*됐|됐는지|했는지|전입니다)", clause):
             confirmed = None
