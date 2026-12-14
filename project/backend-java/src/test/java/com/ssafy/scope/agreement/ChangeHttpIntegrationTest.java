@@ -192,10 +192,10 @@ class ChangeHttpIntegrationTest {
 
  private void assertRealOverlap(Active basis, long run, String label) throws Exception {
     relay("POST", "/mutation");
-    var state = awaitRelay("model_finished");
+    var state = awaitRelay("stream_read_finished");
     long first = state.path("first_token").asLong();
     long mutation = state.path("mutation").asLong();
-    long finished = state.path("model_finished").asLong();
+    long finished = state.path("stream_read_finished").asLong();
     assertTrue(first < mutation && mutation < finished, state.toString());
     var stale = await(basis, run, "STALE");
     assertTrue(stale.path("result").isNull());

@@ -105,9 +105,13 @@ def model_relay(model_manager, *, timeout_hold_seconds=18):
                                     relay.release.wait(timeout_hold_seconds)
                                     self.send_json({}, 503)
                                     return
+                                # Keep the model HTTP response in flight until Java mutates the contract or consent.
+                                if mode == "race" and not relay.release.wait(8):
+                                    self.send_json({}, 503)
+                                    return
                         finish_reason = choice["finish_reason"] or finish_reason
-                relay.state["model_finished"] = monotonic_ns()
-                if not relay.release.wait(8) or not pieces or finish_reason is None:
+                relay.state["stream_read_finished"] = monotonic_ns()
+                if not pieces or finish_reason is None:
                     self.send_json({}, 503)
                     return
                 self.send_json({"choices": [{"message": {"content": "".join(pieces)},
