@@ -101,9 +101,9 @@ def start_ai():
                 time.sleep(min(3, remaining))
         manager = ModelManager(models)
         manager.restart()
-        if args.suite in {'consult', 'compare'}:
-            from prepare_consult_model import prepare_consult_model
-            prepare_consult_model(manager.port, manager.token)
+        if args.suite in {'consult', 'compare', 'change', 'review', 'races'}:
+            from prepare_consult_model import prepare_indexed_consult
+            prepare_indexed_consult(manager.port, manager.token)
         elif args.suite == 'recommend':
             schema = {'type': 'object', 'properties': {'ready': {'type': 'boolean'}}, 'required': ['ready']}
             warmup = ask_local_json({'ready': True}, schema, 'Return the received JSON object.',

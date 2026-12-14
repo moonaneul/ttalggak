@@ -1,5 +1,5 @@
 """Start the team's FastAPI and its loopback-only llama.cpp provider on Windows."""
-from argparse import ArgumentParser
+from argparse import ArgumentParser, BooleanOptionalAction
 import os
 from pathlib import Path
 import subprocess
@@ -15,7 +15,7 @@ def main():
     cli.add_argument('--model-file', type=Path, help='A locally downloaded, verified GGUF; default is the tested Qwen 4B.')
     cli.add_argument('--gpu-layers', type=int, help='GPU layers to offload for a larger model.')
     cli.add_argument('--workspace', type=Path, default=Path('C:/ssafy_workspace/ttalggak'))
-    cli.add_argument('--prepare-consult', action='store_true',
+    cli.add_argument('--prepare-consult', action=BooleanOptionalAction, default=True,
                      help='Validate one synthetic CONSULT inference before binding FastAPI.')
     cli.add_argument('--repository', type=Path, help='Explicit checkout; defaults to workspace/repository.')
     args = cli.parse_args()

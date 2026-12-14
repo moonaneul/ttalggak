@@ -175,6 +175,11 @@ def analyze_change(request, model, rows, citations):
                     warnings=["MIXED_REVIEW_REQUIRED"] if mixed else [], error=None)
 
 
+def configured_build():
+    name = os.getenv("AI_LOCAL_OLLAMA_MODEL") or os.getenv("AI_MODEL_BUILD", "")
+    return name if re.fullmatch(r"[A-Za-z0-9._:/-]{1,100}", name) else ""
+
+
 def failure(request, code, status, *, retryable=False):
     response = Failure.model_validate({
         "schema_version": VERSION, "request_id": request.request_id, "task": request.task,
@@ -238,9 +243,8 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
         validate_pair(wire, result)
         headers = {"X-AI-Mode": "inference" if model and model.called else "rules"}
         if model and getattr(model, "completed", 0):
-            name = os.getenv("AI_LOCAL_OLLAMA_MODEL") or os.getenv("AI_MODEL_BUILD", "")
-            if name and all(c.isascii() and (c.isalnum() or c in "._:-/") for c in name) and len(name)<=100:
-                headers["X-AI-Model"]=name
+            if name := configured_build():
+                headers["X-AI-Model"] = name
         return JSONResponse(content=result.model_dump(mode="json"),headers=headers)
     except (InvalidBasis, InvalidConsultBasis, InvalidRecommendBasis, InvalidCompareBasis):
         outcome = "INVALID_REQUEST"
@@ -254,5 +258,9 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
         return failure(wire, outcome, 502)
     finally:
         request_id = wire.request_id if re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", wire.request_id) else "[redacted]"
-        logger.info("task=%s request_id=%s outcome=%s model_called=%s elapsed_ms=%d",
-                    wire.task, request_id, outcome, bool(model and model.called), (monotonic() - started) * 1000)
+        attempted = bool(model and model.called)
+        logger.info("task=%s request_id=%s outcome=%s model_called=%s elapsed_ms=%d "
+                    "configured_build=%s completed_calls=%d",
+                    wire.task, request_id, outcome, attempted, (monotonic() - started) * 1000,
+                    (configured_build() or "unknown") if attempted else "-",
+                    getattr(model, "completed", 0))
