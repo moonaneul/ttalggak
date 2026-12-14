@@ -56,11 +56,25 @@ try {
       await page.getByRole('list', { name: '현행 계약 근거' }).getByText(/메뉴와 가격/).first().waitFor()
     }
   }
+  if (!fixture.expectFailure) {
+    const region = fixture.inspectionId ? page.getByRole('heading', { name: 'AI 검수 절차 초안' }).locator('..')
+      : page.getByRole('list', { name: '현행 계약 근거' })
+    const source = region.locator('details').first()
+    const summary = source.getByText('근거 번호 확인', { exact: true })
+    await summary.waitFor()
+    assert.equal(await source.locator('small').isVisible(), false)
+    await summary.click()
+    assert.equal(await source.locator('small').isVisible(), true)
+    assert.match(await source.locator('small').innerText(), /agreement-/)
+    await summary.click()
+  }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     if (fixture.inspectionId) {
-      await captureRelease(page, '07-review-guide-' + width, page.getByRole('heading', { name: 'AI 검수 절차 초안' }))
+      const guideHeading = page.getByRole('heading', { name: 'AI 검수 절차 초안' })
+      await guideHeading.waitFor()
+      await captureRelease(page, '07-review-guide-' + width, guideHeading)
     } else if (fixture.expectFailure) {
       await captureRelease(page, '11-change-manual-' + width, page.getByText(/요청은 등록되어 있으며 수동으로 협의할 수 있습니다/))
     } else {

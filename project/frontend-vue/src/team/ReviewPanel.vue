@@ -150,7 +150,7 @@ function guide() {
           <article v-for="item in job.result.guide_items" :key="item.criterion_id">
             <strong>{{ item.expected_result }}</strong>
             <ol><li v-for="step in item.steps" :key="step">{{ step }}</li></ol>
-            <small>근거 {{ item.source_ids.join(', ') }}</small>
+            <details v-if="item.source_ids.length"><summary>근거 번호 확인</summary><small>{{ item.source_ids.join(', ') }}</small></details>
           </article>
           <ul v-if="job.result.missing_environment.length" aria-label="추가로 확인할 환경과 증빙">
             <li v-for="missing in job.result.missing_environment" :key="missing">{{ missing }}</li>
@@ -166,7 +166,8 @@ function guide() {
   background: var(--paper); border: 1px solid var(--border); border-radius: 16px; overflow-wrap: anywhere; }
 label { display: grid; gap: .5rem; }
 select { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: 6px; }
-.consent { display: flex; }
+.consent { display: flex; align-items: center; }
+.consent input[type=checkbox] { width: auto; flex: none; }
 button { justify-self: start; background: var(--blue); color: white; border: 0; border-radius: 7px; padding: .7rem 1rem; }
 button:disabled { opacity: .65; }
 article { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }

@@ -217,7 +217,10 @@ function analyze() {
               <h3>{{ labels[job.result.classification_candidate] }}</h3>
               <p>{{ job.result.explanation }}</p>
               <ul v-if="citations.length" aria-label="현행 계약 근거">
-                <li v-for="citation in citations" :key="citation.id">{{ citation.text }} <small>{{ citation.id }}</small></li>
+                <li v-for="citation in citations" :key="citation.id">
+                  {{ citation.text }}
+                  <details><summary>근거 번호 확인</summary><small>{{ citation.id }}</small></details>
+                </li>
               </ul>
               <ul v-if="job.result.questions.length" aria-label="확인 질문">
                 <li v-for="question in job.result.questions" :key="question">{{ question }}</li>
@@ -248,6 +251,7 @@ h1 { margin: 1rem 0 1.5rem; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
 .fields, label { display: grid; gap: .75rem; }
 .inline { display: flex; align-items: center; }
+.inline input[type=checkbox] { width: auto; flex: none; }
 input:not([type=checkbox]), select, textarea { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: 6px; }
 button { justify-self: start; background: var(--blue); color: white; border: 0; border-radius: 7px; padding: .7rem 1rem; }
 button:disabled { opacity: .65; }

@@ -93,4 +93,5 @@ onMounted(() => load())
 
 <style scoped>
 .postings-more { margin-top: 16px; }
+.modal p { word-break: keep-all; overflow-wrap: anywhere; }
 </style>
