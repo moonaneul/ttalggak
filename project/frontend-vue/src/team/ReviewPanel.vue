@@ -147,7 +147,8 @@ function guide() {
         <template v-else>
           <h3>AI 검수 절차 초안</h3>
           <p>실행 전 · 합격 판정 전</p>
-          <article v-for="item in job.result.guide_items" :key="item.criterion_id">
+          <article v-for="item in job.result.guide_items" :key="item.criterion_id"
+                   :data-review-key="job.aiRunId + '/' + item.criterion_id">
             <strong>{{ item.expected_result }}</strong>
             <ol><li v-for="step in item.steps" :key="step">{{ step }}</li></ol>
             <details v-if="item.source_ids.length"><summary>근거 번호 확인</summary><small>{{ item.source_ids.join(', ') }}</small></details>

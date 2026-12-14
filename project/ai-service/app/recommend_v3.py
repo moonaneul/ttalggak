@@ -151,36 +151,71 @@ def evidence_clauses(text):
             if clause.strip() and not MISSING_EXPERIENCE.search(clause)]
 
 
-def experience_excerpt(text, query):
+# Kept aligned with the retrieval vocabulary in RecommendationInputBuilder.
+CONCEPTS = (
+    ("입출고", re.compile("재고|자재|창고|물품|물건|비품|부품|수불|입고|출고"), re.compile("입출고|수불|입고|출고|들어오|들어온|들어가|나간|나가|들인|반출|반입")),
+    ("담당배정", re.compile("담당|작업|수리|업무|사람|인력|직원|기사|일감"), re.compile("배정|지정|배분|할당|분배|맡기|붙여")),
+    ("일정예약", re.compile("시간|일정|날짜|방문|수업|자리"), re.compile("예약|잡고|잡을|잡아|선점")),
+    ("주문취소", re.compile("주문|구매|결제|발송"), re.compile("취소|철회|무르|무를|돌리")),
+    ("가입승인", re.compile("가입|신규 회원|멤버"), re.compile("승인|심사|허용|받아들")),
+    ("교육신청", re.compile("강좌|수강|교육|강의|과목"), re.compile("신청|접수|등록")),
+    ("배송주소", re.compile("배송|받을|수령|배달|배송지"), re.compile("변경|수정|바꾸|바꿔")),
+    ("매출집계", re.compile("매출|판매액|팔렸|판매 금액"), re.compile("합계|집계|모아|총액|합산")),
+    ("대출연장", re.compile("대출|빌린|빌려|대여"), re.compile("연장|늘려|늘리|더 오래")),
+    ("이용정지", re.compile("회원권|멤버십|이용권|구독"), re.compile("정지|멈추|멈춰|중지")),
+    ("장비대여", re.compile("장비|기기|공구"), re.compile("대여|빌리|빌려")),
+    ("반납알림", re.compile("반납|대여"), re.compile("알림|통보|안내|알려")),
+)
+
+
+def concepts(text):
+    return {label for label, subject, action in CONCEPTS if subject.search(text) and action.search(text)}
+
+
+def experience_excerpt(text, query, *, intent=frozenset(), title="", frequencies=None):
     # Overlapping original slices preserve source substrings and find evidence
     # later in longer summaries without sending the entire profile to the model.
     windows = (clause[offset:offset + MAX_EXCERPT] for clause in evidence_clauses(text)
                for offset in range(0, len(clause), 160))
-    return max(windows, key=lambda excerpt: len(query & relevant_terms(excerpt)), default="").strip()
+    def quality(excerpt):
+        terms = relevant_terms(excerpt)
+        overlap = len(query & terms)
+        primary = len(relevant_terms(title) & terms)
+        common = (frequencies or {}).get(excerpt, 1)
+        return 10 * len(intent & concepts(excerpt)) + overlap + 0.6 * primary - log(common)
+    return max(windows, key=quality, default="").strip()
 
 
 def shortlist(request, evidence):
     items = [item for item in request.payload.posting.items if item.state == "KNOWN"]
     groups = []
     documents = [" ".join(evidence_clauses(row.text)) for row in evidence]
+    frequency = Counter(c for row in evidence for c in set(evidence_clauses(row.text)))
     for item in items:
-        query = relevant_terms(f"{item.title} {item.text}")
+        context = f"{item.title} {item.text}"
+        query = relevant_terms(context)
+        intent = concepts(context)
         ranks = bm25_rank(query, documents)
-        ordered = sorted(zip(evidence, ranks), key=lambda row: (-row[1], row[0].member_id, row[0].source_id))
-        if ordered and ordered[-1][1] == 0:
-            # Reserve an early slot for a paraphrase with zero shared terms.
-            zero = next(i for i, row in enumerate(ordered) if row[1] == 0)
-            ordered.insert(min(2, zero), ordered.pop(zero))
-        groups.append((item, query, ordered))
-
-    pairs = []
-    for depth in range(len(evidence)):
-        for item, query, ordered in groups:
-            if len(pairs) == MAX_PAIRS:
-                return pairs, True
-            row, score = ordered[depth]
-            pairs.append(Pair(item, row, experience_excerpt(row.text, query), score))
-    return pairs, False
+        scored = []
+        for row, rank in zip(evidence, ranks):
+            excerpt = experience_excerpt(row.text, query, intent=intent, title=row.title,
+                                         frequencies=frequency)
+            score = rank + 12 * len(intent & concepts(excerpt))
+            score += len(relevant_terms(row.title) & query) - log(frequency.get(excerpt, 1))
+            scored.append(Pair(item, row, excerpt, score))
+        # Keep provenance even for identical prose. Prioritize one useful
+        # quote per owner, then unseen excerpts before repeated boilerplate.
+        ordered = sorted(scored, key=lambda p: (-p.score, p.evidence.member_id, p.evidence.source_id))
+        seen, quotes, buckets = set(), set(), [[], [], []]
+        for pair in ordered:
+            owner = pair.evidence.member_id
+            bucket = 0 if owner not in seen else (1 if pair.excerpt not in quotes else 2)
+            buckets[bucket].append(pair)
+            seen.add(owner)
+            quotes.add(pair.excerpt)
+        groups.append([p for bucket in buckets for p in bucket])
+    pairs = [group[n] for n in range(len(evidence)) for group in groups]
+    return pairs[:MAX_PAIRS], len(pairs) > MAX_PAIRS
 
 
 def semantic_matches(pairs, model):

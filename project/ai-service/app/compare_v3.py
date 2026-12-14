@@ -55,6 +55,9 @@ def advance_times(text):
     times = {int(value) * {"시간": 60, "분": 1, "일": 1440}[unit] for value, unit in TIME.findall(text)}
     if re.search(r"하루\s*전|전날|하루\s*앞", text):
         times.add(1440)
+    for name, days in (("이틀", 2), ("사흘", 3), ("나흘", 4)):
+        if re.search(r"(?<![가-힣])" + name + r"\s*(?:전|앞)", text):
+            times.add(days * 1440)
     if re.search(r"당일", text):
         times.add(0)
     return times
@@ -293,6 +296,8 @@ def render(comparison, label):
         if disposition == "conflict":
             status = "CONFLICT"
             reason = f"공고와 제출 답변에 명시된 {dimension}이 다릅니다."
+            if dimension == "시간 조건":
+                reason += f" 공고 원문 일부 «{item.text.strip()[:120]}»"
         elif disposition == "conditional":
             reason = "제출 답변의 추가 승인, 비용 또는 협의 조건이 충족되어야 제공할 수 있습니다."
         else:

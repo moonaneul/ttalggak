@@ -480,7 +480,7 @@ MIXED_RESTRICTION = re.compile(
     r"[^.!?]{1,65}(?:만\s*[^.!?]{1,24}고|허용하고|가능하고)[^.!?]{1,50}(?:하지\s*않|금지|불가)"
 )
 ACTION_CLAUSE = re.compile(
-    r"(?:을|를)\s*(?:직접\s*)?(?:바꾸|바꿉|변경|관리|신청|예약|조회|수정|등록|접수|저장|검색|처리|제출|열람|표시|발송|입력|반영|확인|추가|다운로드|승인)[가-힣]{0,9}(?:합니다|습니다|니다|한다|주세요|해야\s*해요)[.!。]?$"
+    r"(?:을|를)\s*(?:(?:직접|반드시|꼭)\s*)?(?:바꾸|바꿉|변경|관리|신청|예약|조회|수정|등록|접수|저장|검색|처리|제출|열람|표시|발송|입력|반영|확인|추가|다운로드|승인)[가-힣]{0,9}(?:합니다|습니다|니다|한다|주세요|해야\s*해요)[.!。]?$"
 )
 
 
@@ -518,7 +518,12 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
     if units is None:
         units = intake_units(quotes)
     if len(units) > 12:
-        units = units[:7] + units[-5:]
+        # Keep answer precedence, then explicit commitments anywhere in the brief.
+        # Fill remaining capacity from the original head/tail in source order.
+        important = [i for i,(ref,text) in enumerate(units) if ref != "brief"
+                     or re.search(r"필수|반드시|꼭\s|제외|불가|금지|해야\s*합|예산|기한|마감|기간은", text)]
+        order = important + list(range(7)) + list(range(len(units)-5,len(units)))
+        units = [units[i] for i in sorted(list(dict.fromkeys(order))[:12])]
     # A single constrained sequence avoids emitting twelve JSON field names.
     tags = {"type": "string", "pattern": "^[FCXUN]{" + str(len(units)) + "}$"}
     if not units:
@@ -556,7 +561,8 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
     for tag, (ref, text) in zip(tags, units, strict=True):
         if standalone_terms(text) or any(text == old.text for old in by_key.values()):
             continue
-        if tag == "N" and not ACTION_CLAUSE.search(text):
+        mandatory = bool(re.search(r"반드시|필수|꼭\s", text) and ACTION_CLAUSE.search(text))
+        if tag == "N" and not (ACTION_CLAUSE.search(text) or NEGATED.search(text)):
             continue
         if ref == "brief" and CANCELLATION_QUESTION.search(text) and any(
                 CANCELLATION_ANSWER.fullmatch(answer["text"].strip()) for answer in prompt["answers"]):
@@ -567,7 +573,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
             tag = "X"
         elif UNCERTAIN.search(text):
             tag = "U"
-        elif tag in {"X", "N", "U"} and ACTION_CLAUSE.search(text):
+        elif mandatory or (tag in {"X", "N", "U"} and ACTION_CLAUSE.search(text)):
             tag = "F"
         elif tag == "X":
             tag = "U"

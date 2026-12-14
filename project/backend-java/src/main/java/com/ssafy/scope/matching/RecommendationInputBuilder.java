@@ -45,6 +45,26 @@ public class RecommendationInputBuilder {
         double best;
         Match(long id){this.id=id;}
     }
+    // Signals may improve retrieval, but never constitute evidence.
+    private record Concept(String name, java.util.regex.Pattern subject, java.util.regex.Pattern action) {
+        Concept(String name, String subject, String action) {
+            this(name,java.util.regex.Pattern.compile(subject),java.util.regex.Pattern.compile(action));
+        }
+    }
+    private static final List<Concept> concepts=List.of(
+        new Concept("입출고","재고|자재|창고|물품|물건|비품|부품|수불|입고|출고","입출고|수불|입고|출고|들어오|들어온|들어가|나간|나가|들인|반출|반입"),
+        new Concept("담당배정","담당|작업|수리|업무|사람|인력|직원|기사|일감","배정|지정|배분|할당|분배|맡기|붙여"),
+        new Concept("일정예약","시간|일정|날짜|방문|수업|자리","예약|잡고|잡을|잡아|선점"),
+        new Concept("주문취소","주문|구매|결제|발송","취소|철회|무르|무를|돌리"),
+        new Concept("가입승인","가입|신규 회원|멤버","승인|심사|허용|받아들"),
+        new Concept("교육신청","강좌|수강|교육|강의|과목","신청|접수|등록"),
+        new Concept("배송주소","배송|받을|수령|배달|배송지","변경|수정|바꾸|바꿔"),
+        new Concept("매출집계","매출|판매액|팔렸|판매 금액","합계|집계|모아|총액|합산"),
+        new Concept("대출연장","대출|빌린|빌려|대여","연장|늘려|늘리|더 오래"),
+        new Concept("이용정지","회원권|멤버십|이용권|구독","정지|멈추|멈춰|중지"),
+        new Concept("장비대여","장비|기기|공구","대여|빌리|빌려"),
+        new Concept("반납알림","반납|대여","알림|통보|안내|알려")
+    );
     private static Set<String> terms(String text){
         Set<String> result=new HashSet<>();
         for(String word:text.toLowerCase(Locale.ROOT).split("[^가-힣a-z0-9]+")){
@@ -52,6 +72,9 @@ public class RecommendationInputBuilder {
             result.add(word);
             for(int i=0;i+1<word.length();i++)result.add(word.substring(i,i+2));
         }
+        for (var concept:concepts)
+            if(concept.subject.matcher(text).find() && concept.action.matcher(text).find())
+                result.add("@"+concept.name);
         return result;
     }
     private List<Match> rank(MatchingMapper.Posting posting,PostingAiScopeBuilder.Scope scope){
@@ -67,12 +90,20 @@ public class RecommendationInputBuilder {
                 after=row.profileId();
                 var match=pool.computeIfAbsent(row.memberId(),Match::new);
                 if(row.experienceId()==null)continue;
-                var words=terms(row.title()+" "+row.summary());
+                var title=terms(row.title());
+                var words=terms(row.summary());
                 var skills=terms(Objects.toString(row.skills(),""));
                 double best=0;
                 for(var query:queries){
                     double score=0;
-                    for(String term:query)score+=words.contains(term)?1:skills.contains(term)?0.2:0;
+                    for(String term:query){
+                        boolean primary=title.contains(term);
+                        if (term.startsWith("@")) {
+                            if(primary || words.contains(term)) score+=primary?16:9;
+                        } else if(primary) score+=3;
+                        else if(words.contains(term)) score+=0.55;
+                        else if(skills.contains(term)) score+=0.2;
+                    }
                     best=Math.max(best,score/Math.max(1,query.size()));
                 }
                 match.scores.put(row.experienceId(),best);

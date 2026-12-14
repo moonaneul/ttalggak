@@ -19,6 +19,20 @@ try {
   browser = await chromium.launch({ executablePath: process.env.DL_CHROME, headless: true })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
+  const reviewEvidence = new Map()
+  const timeOrigin = Date.now()
+  const mark = () => Date.now() - timeOrigin
+  page.on('response', async response => {
+    if (!fixture.inspectionId || !new URL(response.url()).pathname.includes('/api/v1/')) return
+    const body = await response.json().catch(() => null)
+    const data = body?.data
+    const job = data?.result?.guide_items ? data : data?.job
+    if (job?.status !== 'SUCCEEDED' || !job.result?.guide_items) return
+    for (const item of job.result.guide_items) {
+      const key = job.aiRunId + '/' + item.criterion_id
+      if (!reviewEvidence.has(key)) reviewEvidence.set(key, { api: mark(), ids: item.source_ids })
+    }
+  })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(new URL('/team/', origin).href)
   await page.getByLabel('아이디', { exact: true }).fill(fixture.loginId)
@@ -65,9 +79,26 @@ try {
     const summary = source.getByText('근거 번호 확인', { exact: true })
     await summary.waitFor()
     assert.equal(await source.locator('small').isVisible(), false)
+    const rendered = mark()
+    const key = fixture.inspectionId ? await source.locator('..').getAttribute('data-review-key') : null
+    const opened = mark()
     await summary.click()
-    assert.equal(await source.locator('small').isVisible(), true)
-    assert.match(await source.locator('small').innerText(), /agreement-/)
+    const value = source.locator('small')
+    await value.waitFor({ state: 'visible' })
+    const initial = await value.innerText()
+    await page.waitForFunction(el => el.isConnected && el.closest('details')?.open &&
+      el.getClientRects().length > 0 && /agreement-/.test(el.innerText), await value.elementHandle())
+    const observed = await value.innerText()
+    assert.equal(await value.isVisible(), true)
+    assert.match(observed, /agreement-/)
+    if (fixture.inspectionId) {
+      const api = reviewEvidence.get(key)
+      assert.ok(api, 'Missing API evidence for rendered review criterion ' + key)
+      const sample = JSON.stringify({key, ...api, rendered, opened, initial, observed, read:mark()})
+      console.log('REVIEW_TIMING ' + sample)
+      if (process.env.DLK_REVIEW_TRACE) require('node:fs').appendFileSync(process.env.DLK_REVIEW_TRACE, sample + '\n')
+      assert.equal(observed.trim(), api.ids.join(', '))
+    }
     await summary.click()
   }
   for (const width of [1440, 390]) {

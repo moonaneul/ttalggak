@@ -70,3 +70,14 @@ def test_a_generated_exclusion_requires_a_negative_clause():
     draft = indexed_intake(classifier({"tags": "X", "question": ""}),
                            {"brief": {}, "answers": []}, {"brief": (text, "draft")}, {})
     assert [p.state for p in draft.items] == ["KNOWN"]
+
+
+def test_mid_brief_commitment_and_exclusion_survive_sampling():
+    lines = [f"배경 {i}." for i in range(30)]
+    lines[15:15] = ["담당자가 반드시 현황을 저장합니다.", "전화 알림은 제외합니다."]
+    original = " ".join(lines)
+    draft = indexed_intake(classifier({"tags": "F"*12, "question": ""}),
+                           {"brief": {}, "answers": []}, {"brief": (original, "draft")}, {})
+    result = {x.quote: x.state for x in draft.items}
+    assert result[lines[15]] == "KNOWN"
+    assert result[lines[16]] == "EXCLUDED"

@@ -47,7 +47,7 @@ function openRequest(id: string) {
     <template v-else>
       <p v-if="job?.status === 'FAILED'" class="error" role="status">{{ failureMessage }} 공고의 지원자와 공개 프로필은 계속 확인할 수 있어요.</p>
       <p v-else-if="job?.status === 'STALE'" class="message">공고나 후보 정보가 바뀌었어요. 최신 기준으로 추천을 다시 실행해 주세요.</p>
-      <p v-else-if="job?.status === 'SUCCEEDED' && !result.developers.length" class="panel">추천 대상 {{ result.eligibleCandidateCount }}명 중 {{ result.consideredCandidateCount }}명을 정밀 검토했어요.
+      <p v-else-if="job?.status === 'SUCCEEDED' && !result.developers.length" class="panel">추천 대상 {{ result.eligibleCandidateCount }}명 중 {{ result.consideredCandidateCount }}명을 추천 분석 후보로 골랐어요.
         검토한 경험에서 공고와 일치하는 근거를 찾지 못했어요. 아래에서 개발자 ID로 공개 프로필을 직접 조회할 수 있어요.</p>
       <p v-if="!canManage" class="muted">모집 중인 공고에서 추천과 지원 요청을 진행할 수 있어요.</p>
       <section v-else-if="policy" class="panel fields">
@@ -83,7 +83,8 @@ function openRequest(id: string) {
 
     <section v-if="!pending && job?.status === 'SUCCEEDED' && result.developers.length">
       <h2>추천 후보 {{ result.developers.length }}명</h2>
-      <p v-if="result.coverageLimited" class="muted">추천 대상 {{ result.eligibleCandidateCount }}명 중 관련성 상위 {{ result.consideredCandidateCount }}명을 검토했어요.</p>
+      <p class="muted">후보 수는 검색에서 고른 인원입니다. AI는 요구사항별로 선별한 경험 원문을 검토합니다.</p>
+      <p v-if="result.coverageLimited" class="muted">추천 대상 {{ result.eligibleCandidateCount }}명 중 관련성 상위 {{ result.consideredCandidateCount }}명을 추천 분석 후보로 골랐어요.</p>
       <div class="gallery-grid candidate-gallery">
         <GalleryCard v-for="candidate in result.developers" :key="candidate.memberId" kind="developer"
           :title="candidate.nickname">

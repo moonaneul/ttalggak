@@ -236,3 +236,21 @@ def test_relevant_search_omission_stays_unverified(wire, fake_model):
 def test_search_does_not_pad_empty_semantic_result(wire, monkeypatch):
     monkeypatch.setattr(change_v3, "ask_local_json", lambda *_a, **_k: {"direct": [], "similar": []})
     assert post(wire).json()["result"] == {"outcome": "NO_CANDIDATES", "candidates": []}
+
+
+def test_owner_diversity_and_original_evidence(wire):
+    for n in range(10,44):
+        add_candidate(wire, str(n), "주문 변경 기능을 구현했습니다. 이력을 확인했습니다.")
+    request = RecommendRequest.model_validate(wire)
+    pairs, limited = shortlist(request, recommendation_basis(request))
+    assert limited and len({p.evidence.member_id for p in pairs}) == MAX_PAIRS
+    assert all(p.excerpt in p.evidence.text for p in pairs)
+
+
+def test_entity_plus_action_and_repeated_tail():
+    from app.recommend_v3 import concepts, experience_excerpt
+    text = "자재 입출고 이력을 구현했습니다. 변경 이력을 확인했습니다."
+    terms = concepts("창고로 물건이 들어온 날짜")
+    assert terms and not concepts("담당 부서를 검색")
+    assert experience_excerpt(text, {"변경", "이력을"}, intent=terms,
+                              frequencies={"변경 이력을 확인했습니다.": 26}) == text.split(". ")[0] + "."
