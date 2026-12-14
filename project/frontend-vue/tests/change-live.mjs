@@ -36,7 +36,12 @@ try {
     await page.getByText('실행 전 · 합격 판정 전', { exact: true }).waitFor()
   } else {
     await page.getByRole('heading', { name: '현행 계약 v1', exact: true }).waitFor()
-    await page.getByLabel('요청 내용').fill('손님용 화면에 합의한 메뉴와 가격이 표시되지 않아요. 이 문제를 수정해 주세요.')
+    // The agreed display defect can be resolved by a deterministic contract rule.
+    // Use a scope change that requires the model to test provider interruption.
+    const description = fixture.expectFailure
+      ? '예약 전날 손님에게 자동 알림을 보내 주세요.'
+      : '손님용 화면에 합의한 메뉴와 가격이 표시되지 않아요. 이 문제를 수정해 주세요.'
+    await page.getByLabel('요청 내용').fill(description)
     await page.getByRole('button', { name: '변경 요청 등록' }).click()
     const analyze = page.getByRole('button', { name: 'AI 분석 요청' })
     await analyze.waitFor()
