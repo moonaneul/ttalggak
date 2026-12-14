@@ -116,6 +116,7 @@ function revoke(id: string) {
     <p v-if="job?.status === 'FAILED'" role="alert">{{ failure || '상담 결과를 받지 못했어요. 다시 요청하거나 직접 작성해 주세요.' }}</p>
     <p v-if="job?.status === 'STALE'">이전 결과는 사용할 수 없어요. 현재 초안으로 다시 상담해 주세요.</p>
     <template v-if="job?.status === 'SUCCEEDED' && job.result">
+      <p class="muted">긴 의뢰는 일부 문장만 분석할 수 있어요. 원문과 금액·기한·제외 조건을 확인한 뒤 필요한 항목을 선택해 주세요.</p>
       <form v-if="job.result.questions.length" class="fields" @submit.prevent="save('answer')">
         <h3>추가 질문</h3>
         <label v-for="q in job.result.questions" :key="q.question_id">{{ q.question }}

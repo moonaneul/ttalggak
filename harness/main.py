@@ -166,8 +166,11 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
         run('guard',[python,'-B','run_ai.py','guard'],p/'ai-preview')
     if profile in {'vue','full'}:
         pnpm=runtime_executable(cfg, 'pnpm')
-        run('vue-types',[pnpm,'exec','vue-tsc','--noEmit'],p/'frontend-vue')
-        run('vue-build',[pnpm,'build'],p/'frontend-vue')
+        # Offline workstations may have a fully installed dependency tree but no global pnpm.
+        node=runtime_executable(cfg,'node')
+        local=not pnpm or not shutil.which(pnpm)
+        run('vue-types',[node,'node_modules/vue-tsc/bin/vue-tsc.js','--noEmit'] if local else [pnpm,'exec','vue-tsc','--noEmit'],p/'frontend-vue')
+        run('vue-build',[node,'node_modules/vite/bin/vite.js','build'] if local else [pnpm,'build'],p/'frontend-vue')
         if browser:
             run('vue-browser',[runtime_executable(cfg, 'node'),'tests/restaurant-demo.mjs'],p/'frontend-vue')
             run('vue-team-account',[runtime_executable(cfg, 'node'),'tests/team-account.mjs'],p/'frontend-vue')

@@ -7,7 +7,24 @@ public interface MatchingMapper {
     @Select("SELECT id,owner_id,current_revision_id AS revision_id,row_version,status,is_restricted,recruit_deadline,UTC_TIMESTAMP(6) AS db_now FROM postings WHERE id=#{id} AND deleted_at IS NULL FOR UPDATE") Posting lockPosting(long id);
     @Select("SELECT posting_id FROM posting_revisions WHERE id=#{id}") Long postingForRevision(long id);
     @Select("SELECT kind FROM ai_runs WHERE id=#{id}") String runKind(long id);
-    @Select("SELECT p.member_id FROM developer_profiles p JOIN members m ON m.id=p.member_id WHERE p.member_id!=#{owner} AND p.is_public=1 AND p.matching_opt_in=1 AND p.available_for_new_work=1 AND p.is_restricted=0 AND m.status='ACTIVE' AND m.account_type='USER' AND NOT EXISTS(SELECT 1 FROM applications a WHERE a.posting_id=#{posting} AND a.applicant_id=p.member_id) ORDER BY p.id DESC LIMIT #{limit}") List<Long> candidates(@Param("posting")long posting,@Param("owner")long owner,@Param("limit")int limit);
+    record SearchRow(long profileId,long memberId,Long experienceId,String title,String summary,String skills) {}
+    @Select("""
+        SELECT q.id AS profile_id,q.member_id,e.id AS experience_id,e.title,e.summary,
+               (SELECT GROUP_CONCAT(s.code SEPARATOR ' ') FROM profile_skills ps
+                JOIN skills s ON ps.skill_id=s.id WHERE ps.profile_id=q.id) AS skills
+        FROM (
+            SELECT p.id,p.member_id FROM developer_profiles p JOIN members m ON m.id=p.member_id WHERE p.member_id!=#{owner} AND p.is_public=1 AND p.matching_opt_in=1 AND p.available_for_new_work=1 AND p.is_restricted=0 AND m.status='ACTIVE' AND m.account_type='USER' AND NOT EXISTS(SELECT 1 FROM applications a WHERE a.posting_id=#{posting} AND a.applicant_id=p.member_id)
+              AND p.id > #{after}
+              AND (SELECT (c.granted=1 AND c.policy_version=#{version} AND c.content_hash=#{publicHash})
+                   FROM consent_events c WHERE c.member_id=p.member_id AND c.purpose='PROFILE_PUBLIC' ORDER BY c.id DESC LIMIT 1)
+              AND (SELECT (c.granted=1 AND c.policy_version=#{version} AND c.content_hash=#{aiHash})
+                   FROM consent_events c WHERE c.member_id=p.member_id AND c.purpose='AI_RECOMMENDATION' ORDER BY c.id DESC LIMIT 1)
+            ORDER BY p.id LIMIT 128
+        ) q LEFT JOIN developer_experiences e ON e.profile_id=q.id
+        ORDER BY q.id,e.id
+        """)
+    List<SearchRow> searchPage(@Param("posting") long posting,@Param("owner") long owner,@Param("after") long after,
+                  @Param("version") String version,@Param("publicHash") String publicHash,@Param("aiHash") String aiHash);
     record InvitationRow(long id,long senderId,long recipientId,long postingId,Long postingRevisionId,Long aiRunId,String message,int responseHours,LocalDateTime expiresAt,String status,long rowVersion) {}
     String INV="SELECT id,sender_id,recipient_id,posting_id,posting_revision_id,ai_run_id,message,response_hours,expires_at,status,row_version FROM invitations WHERE kind='SUPPORT' ";
     @Select(INV+"AND id=#{id}") InvitationRow invitation(long id);

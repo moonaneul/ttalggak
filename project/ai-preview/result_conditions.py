@@ -46,7 +46,7 @@ _DISPLAY_GATE = re.compile(
     r"(?P<role>[가-힣]{0,8}(?:담당자|운영자|관리자|회원|직원|고객|검수자|승인자|신청자|소유자))(?:\s*(?:계정|역할))?(?:에게만|만)|"
     r"(?P<approval>[^,.!?]{0,25}?승인)\s*(?:완료\s*)?후(?:에만)?|"
     r"(?P<data>[^,.!?]{2,28}?)(?:이|가)\s*(?:있는|존재하는)\s*경우(?:에만)?|"
-    r"(?P<time>[^,.!?]{2,28}?)(?:\s+후(?:에만)?|\s+이후(?:에만)?))\s+"
+    r"(?P<time>[^,.!?]{2,28}?)(?:\s+후(?:에만)?|\s+이후(?:에만)?|\s*상태에서만|\s*일\s*때만))\s+"
 )
 _SIGNED_IN = re.compile(r"로그인(?:한\s*상태|한\s*(?:회원|사용자|계정)(?:으로|로)|을\s*마친|(?:을\s*)?했(?:는데|지만)|\s*(?:후|뒤|완료))")
 _SIGNED_OUT = re.compile(r"로그인\s*(?:없이|전)|로그인(?:을)?\s*(?:하지|안\s*한)|비회원|미로그인")
@@ -101,6 +101,21 @@ def display_prerequisite(request, evidence):
         confirmed = re.search(quoted + r"\s*(?:후|뒤|이후)", request)
         outside = re.search(quoted + r"\s*(?:전|이전)", request)
 
+    # A quotation, a failed attempt and an observation of success have different force.
+    if confirmed:
+        clause = re.split(r"[.!?。\n]", request[:confirmed.start()])[-1] + request[confirmed.start():]
+        clause = re.split(r"[.!?。\n]", clause)[0]
+        if re.search(r"계약(?:서)?(?:에는|에|상)|합의서|명세|설명서|문구|라고\s*(?:적|하|했)|(?:해야|한다|된다)는|조건(?:은|으로)|규칙|라고\s*알|라고\s*써|라고\s*되어|[“‘\"']", clause):
+            confirmed = None
+        elif re.search(r"(?:완료|승인|로그인|결제|예약|접속|생성|등록|인증)(?:이|가|을|를|도)?\s*(?:되지|안\s*(?:되|됩|됐)|못|실패|아직|불가|하지\s*못|안\s*됐|됐는지|했는지|전입니다)", clause):
+            confirmed = None
+            outside = True
+    if defect and kind == "login" and not confirmed and re.search(r"로그인(?:\s*완료)?[이가]?\s*(?:안\s*됩|안\s*되|실패|되지\s*않)", request):
+        # v3 permits one candidate. Link an explicit sign-in obligation only, not the gated display.
+        login_rows = [r for r in evidence if r is not row and r["scope"] == "included"
+                      and re.search(r"로그인(?:을|이)?\s*(?:지원|제공|가능|할 수|한다)", r["text"])]
+        if len(login_rows) == 1:
+            return login_rows[0], "existing_work_candidate", "로그인", False
     if widen and outside and not confirmed:
         return row, "contract_change_candidate", gate[0].strip(), False
     if defect:

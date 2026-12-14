@@ -19,7 +19,7 @@ public class ConsultationWorker {
         try{
             var claimed=transactions.claim(id);if(claimed==null)return;
             try{
-                var reply=http.execute(claimed.body(),claimed.hash());
+                var reply=http.execute(claimed.body(),claimed.hash());if(reply.modelName()!=null)runs.recordInference(id,reply.modelName());
                 int status=reply.httpStatus();
                 if(status!=200&&status!=502&&status!=503&&status!=504){
                     transactions.finish(id,null,"MODEL_UNAVAILABLE");return;

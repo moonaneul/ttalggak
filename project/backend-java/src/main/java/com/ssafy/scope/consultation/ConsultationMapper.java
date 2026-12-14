@@ -35,4 +35,6 @@ public interface ConsultationMapper {
     int terminal(@Param("id")long id,@Param("status")String status,@Param("error")String error);
     @Update("UPDATE ai_runs SET status='SUCCEEDED',result_json=#{response},error_code=NULL,completed_at=UTC_TIMESTAMP(6) WHERE id=#{id} AND status='RUNNING'") int succeed(@Param("id")long id,@Param("response")String response);
     @Update("UPDATE ai_runs SET status='FAILED',error_code='AI_EXECUTION_INTERRUPTED',completed_at=UTC_TIMESTAMP(6) WHERE kind='CONSULT' AND status='RUNNING'") int recoverInterrupted();
+    @org.apache.ibatis.annotations.Update("UPDATE ai_runs SET model_name=#{model} WHERE id=#{id} AND status='RUNNING' AND model_name IS NULL")
+    int recordInference(@org.apache.ibatis.annotations.Param("id") long id,@org.apache.ibatis.annotations.Param("model") String model);
 }

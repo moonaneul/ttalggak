@@ -126,10 +126,6 @@ function selectSkill(skill: Skill) {
 function submitProfile() {
   const version = policy.value?.version
   if (!version || editorOpen.value) return
-  if (draft.value.isPublic && (!draft.value.skills.length || !profile.value?.experiences.length)) {
-    error.value = '공개하려면 사용 기술과 저장한 작업 경험이 각각 하나 이상 필요해요.'
-    return
-  }
   return run(async () => {
     const { headline, bio, field, skills, ...settings } = draft.value
     const payload = {
@@ -253,7 +249,7 @@ function removeExperience(item: Experience) {
             <p>{{ policy.publicNotice }}</p>
             <p>{{ policy.recommendationNotice }}</p>
           </details>
-          <p class="profile-note">다른 회원의 프로필 조회에는 공개와 AI 추천 참여 설정이 모두 켜져 있어야 해요.</p>
+          <p class="profile-note">기술과 경험은 나중에 추가할 수 있어요. 추천 근거에는 저장한 작업 경험이 사용돼요. 다른 회원의 프로필 조회에는 공개와 AI 추천 참여 설정이 모두 켜져 있어야 해요.</p>
           <p class="muted" v-if="demo">공개와 추천 참여를 모두 선택하면 양측이 제출한 받은 후기와 태그도 다른 로그인 회원에게 보여요.</p>
           <label class="account-check"><input v-model="draft.isPublic" type="checkbox"> 프로필 공개</label>
           <label class="account-check"><input v-model="draft.matchingOptIn" type="checkbox"> AI 추천 참여</label>

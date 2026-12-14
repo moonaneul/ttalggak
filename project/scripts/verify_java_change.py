@@ -124,6 +124,8 @@ def start_service(key, model_port, model):
         token = secrets.token_urlsafe(32)
         env = {**os.environ, 'AI_SERVICE_TOKEN': token, 'AI_LOCAL_MODEL_PORT': str(model_port),
                'AI_LOCAL_MODEL_TOKEN': key}
+        if isinstance(model, dict) and model.get('model_file') and model.get('release'):
+            env['AI_MODEL_BUILD']=Path(model['model_file']).name+':'+model['release']
         test_env = {'CHANGE_TEST_AI_TOKEN': token, 'CHANGE_TEST_AI_URL': f'http://127.0.0.1:{port}'}
         if args.suite == 'races':
             test_env.update(RUN_CHANGE_MODEL_RACES='true', TEST_MODEL_RELAY_URL=f'http://127.0.0.1:{model_port}',

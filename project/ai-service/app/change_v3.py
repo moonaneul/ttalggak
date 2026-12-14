@@ -59,6 +59,7 @@ class LocalModel:
         self.timeout = timeout
         self.deadline = monotonic() + timeout
         self.called = False
+        self.completed = 0
 
     @classmethod
     def from_env(cls):
@@ -78,7 +79,9 @@ class LocalModel:
             raise LocalModelError("MODEL_TIMEOUT")
         self.called = True
         try:
-            return operation(*args, **kwargs, timeout=remaining, token=self.token)
+            value = operation(*args, **kwargs, timeout=remaining, token=self.token)
+            self.completed += 1
+            return value
         except URLError as error:
             code = "MODEL_TIMEOUT" if isinstance(error.reason, TimeoutError) else "MODEL_UNAVAILABLE"
             raise LocalModelError(code) from None
@@ -233,7 +236,12 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
             model = LocalModel.from_env()
             result = await run_in_threadpool(analyze_review, wire, model)
         validate_pair(wire, result)
-        return JSONResponse(content=result.model_dump(mode="json"))
+        headers = {"X-AI-Mode": "inference" if model and model.called else "rules"}
+        if model and getattr(model, "completed", 0):
+            name = os.getenv("AI_LOCAL_OLLAMA_MODEL") or os.getenv("AI_MODEL_BUILD", "")
+            if name and all(c.isascii() and (c.isalnum() or c in "._:-/") for c in name) and len(name)<=100:
+                headers["X-AI-Model"]=name
+        return JSONResponse(content=result.model_dump(mode="json"),headers=headers)
     except (InvalidBasis, InvalidConsultBasis, InvalidRecommendBasis, InvalidCompareBasis):
         outcome = "INVALID_REQUEST"
         return failure(wire, outcome, 422)

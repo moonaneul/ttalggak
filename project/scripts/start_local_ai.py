@@ -31,8 +31,10 @@ def main():
     from run_ai import MODEL_TOKENS, model_server
 
     with model_server(args.backend, 'balanced', args.device, context_size=8192, slots=1,
-                      model_path=args.model_file, gpu_layers=args.gpu_layers) as (port, _):
+                      model_path=args.model_file, gpu_layers=args.gpu_layers) as (port, meta):
         env = {**os.environ, 'AI_LOCAL_MODEL_PORT': str(port), 'AI_LOCAL_MODEL_TOKEN': MODEL_TOKENS[port]}
+        model = args.model_file or Path(meta['model_file'])
+        env['AI_MODEL_BUILD'] = model.name + ':' + meta['release']
         if args.prepare_consult:
             readiness = subprocess.run([sys.executable, '-B', str(project / 'scripts' / 'prepare_consult_model.py')],
                                        cwd=project, env=env, check=False)

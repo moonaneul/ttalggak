@@ -52,11 +52,14 @@ function operationKey(operation: string, body: unknown) {
   return pending.key
 }
 
-function refresh() {
+function refresh(addedOnly = false) {
   if (update) return update
   const selected = submitted.value.filter(row => chosen.value.includes(row.applicationId))
   update = Promise.all(selected.map(async applicant => {
     const id = applicant.applicationId
+    const previous = columns.value.find(col => col.applicant.applicationId === id)
+    // A selection change alone cannot start a job. Periodic/server refresh still rechecks grants.
+    if (addedOnly && previous && previous.applicant === applicant && current(previous) && !isPending(previous)) return previous
     try {
       const opts = { signal: controller.signal }
       const [application, analysis] = await Promise.all([api<Application>('/applications/' + id, opts), api<Analysis>(path(id), opts)])
@@ -121,10 +124,16 @@ function revoke(row: Column) {
   })
 }
 
+watch(() => [props.posting.postingRevisionId, props.applications], async () => {
+  columns.value = []
+  if (update) await update
+  if (expanded.value && !busy.value) await refresh()
+}, { deep: true })
+
 watch(chosen, async () => {
   if (!expanded.value || busy.value) return
   if (update) await update
-  await refresh()
+  await refresh(true)
   schedule()
 })
 onUnmounted(() => { controller.abort(); clearTimeout(timer) })

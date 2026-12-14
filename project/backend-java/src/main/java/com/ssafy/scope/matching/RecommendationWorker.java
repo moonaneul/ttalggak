@@ -11,7 +11,7 @@ public class RecommendationWorker {
         try{
             var claimed=service.claim(id);if(claimed==null)return;
             AiConsultHttpClient.Reply reply;
-            try{reply=http.execute(claimed.body(),claimed.hash());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
+            try{reply=http.execute(claimed.body(),claimed.hash());if(reply.modelName()!=null)runs.recordInference(id,reply.modelName());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
             int status=reply.httpStatus();
             if(status!=200&&status!=502&&status!=503&&status!=504){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
             RecommendResponseValidator.Validated value;
