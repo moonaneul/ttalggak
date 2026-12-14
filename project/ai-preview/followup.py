@@ -7,7 +7,7 @@ import re
 from pipeline import analyze, ask_model
 from fr22_scope_matching import SCOPE_MATCHING, compare_sentences
 from quantity_conditions import allowed_upload_failure, changed_quantity
-from result_conditions import direct_result_clause
+from result_conditions import compound_display_clause, direct_result_clause
 from time_conditions import decide_window, explicit_scope_condition
 
 
@@ -94,7 +94,7 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
                     upload, "existing_work_candidate", "permitted_upload_rule",
                     "신고한 파일 크기는 합의 한도 안에 있습니다. 파일 형식과 다른 첨부의 합산 용량도 확인해 주세요.",
                 )
-            elif (field := direct_result_clause(user_text, evidence)) is not None:
+            elif (field := compound_display_clause(user_text, evidence) or direct_result_clause(user_text, evidence)) is not None:
                 finding = (
                     field, "existing_work_candidate", "direct_result_rule",
                     "나오지 않았다고 신고한 항목은 현재 계약에 표시 또는 조회 대상으로 명시돼 있습니다.",

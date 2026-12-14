@@ -31,3 +31,36 @@ def direct_result_clause(request, evidence):
         if ACTION.search(text) and len(shared_context) >= 2:
             candidates.append(row)
     return candidates[0] if len(candidates) == 1 else None
+
+# Fast path for a defect that names every field of a single display clause.
+_DISPLAY_FIELDS = re.compile(r"(?P<fields>[\w ]{2,65}(?:와|과|및|·)\s*[\w ]{1,35})\s*(?:을|를)?\s*표시(?:한다|합니다|할 수 있다)?[.!。]?$")
+_NO_DISPLAY = re.compile(r"(?:가|이)\s*(?:표시되지|보이지|나오지)\s*(?:않|않습)|(?:가|이)\s*(?:안\s*(?:나오|보이)|빠져|누락)")
+_LIMIT = re.compile(r"\d|조건|전제|이상|이하|미만|이후|이전|경우|승인|로그인|없이|에게만|시에만|제외|금지|불가")
+_OTHER_SURFACE = re.compile(r"PDF|CSV|엑셀|이메일|문자|푸시|인쇄|종이|내려받|다운로드|모바일|관리자|운영자", re.I)
+_NEW_SCOPE = re.compile(r"추가|새로|다운로드|내려받|연동|발송|삭제|기준을\s*바꾸|변경(?:해|하)")
+
+def compound_display_clause(request, evidence):
+    if not _NO_DISPLAY.search(request) or MIXED.search(request) or _NEW_SCOPE.search(request):
+        return None
+    if len(_NO_DISPLAY.findall(request)) != 1 or _OTHER_SURFACE.search(request):
+        return None
+    defect = _NO_DISPLAY.search(request)
+    if defect is None:
+        return None
+    reported = request[:defect.start()].strip()
+    offered = []
+    for row in evidence:
+        _, separator, body = row["text"].partition(": ")
+        body = body if separator else row["text"]
+        match = _DISPLAY_FIELDS.fullmatch(body.strip())
+        if not match:
+            continue
+        fields = match["fields"].strip()
+        if fields.endswith(("을","를")):
+            fields = fields[:-1].rstrip()
+        if not re.search(r"(?:^|\s)" + re.escape(fields) + r"$", reported):
+            continue
+        if row["scope"] != "included" or _LIMIT.search(body) or _OTHER_SURFACE.search(body):
+            return None
+        offered.append(row)
+    return offered[0] if len(offered) == 1 else None
