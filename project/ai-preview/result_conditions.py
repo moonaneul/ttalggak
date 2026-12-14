@@ -71,6 +71,13 @@ def compound_display_decision(request, evidence):
         if fields.endswith(("을","를")):
             fields = fields[:-1].rstrip()
         if not re.search(r"(?:^|\s)" + re.escape(fields) + r"$", reported):
+            if _LIMIT.search(body) and len(reported.split()) >= 3:
+                # Conditions can be part of the clause's subject, ahead of the reported fields.
+                for size in (3, 4, 5):
+                    detail = " ".join(reported.split()[-size:])
+                    if len(detail.split()) == size and fields.endswith(" " + detail):
+                        uncertain.append(row)
+                        break
             continue
         if row["scope"] != "included" or _LIMIT.search(body) or _OTHER_SURFACE.search(body):
             uncertain.append(row)
