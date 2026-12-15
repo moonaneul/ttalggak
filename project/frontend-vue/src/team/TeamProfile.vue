@@ -56,6 +56,10 @@ async function report(cause: unknown) {
     await router.replace({ name: 'login', query: { next: 'profile' } })
     return
   }
+  if (failure?.status === 503) {
+    error.value = '서버 응답이 늦어 처리 결과를 확인하지 못했어요. 입력한 내용은 이 화면에 남아 있어요. 잠시 후 다시 시도해 주세요.'
+    return
+  }
   stale.value ||= ['STALE_REVISION', 'POLICY_CHANGED', 'IDEMPOTENCY_EXPIRED'].includes(failure?.code ?? '')
   error.value = stale.value ? '프로필이나 안내가 바뀌었어요. 최신 정보를 다시 불러와 주세요.' : ({
     ACTION_NOT_ALLOWED: '일반 회원으로 로그인하면 프로필을 관리할 수 있어요.',
@@ -204,7 +208,7 @@ function removeExperience(item: Experience) {
 <template>
   <div class="profile-page">
     <header class="page-head">
-      <h1>개발자 프로필</h1>
+      <div><h1>개발자 프로필</h1><p class="muted">직접 맡은 작업과 구현한 내용을 기록하고, 공개 범위와 추천 참여를 선택하세요.</p></div>
       <RouterLink v-if="profile && auth.member" class="button-link"
         :to="{ name: 'developer-portfolio', params: { memberId: auth.member.memberId } }">프로필 미리보기</RouterLink>
     </header>
@@ -218,7 +222,7 @@ function removeExperience(item: Experience) {
     <template v-if="!loading && policy">
       <PublicFeedback v-if="profile?.isPublic && profile.matchingOptIn && auth.member"
         :key="auth.member.memberId + ':' + profile.rowVersion" :member="auth.member.memberId" label="공개 후기" />
-      <form class="account-panel" @submit.prevent="submitProfile">
+      <form class="account-panel profile-base" @submit.prevent="submitProfile">
         <h2>기본 정보</h2>
         <fieldset :disabled="busy || stale" class="profile-fields">
           <label>한 줄 소개 <input v-model="draft.headline" required maxlength="120"></label>
@@ -244,18 +248,21 @@ function removeExperience(item: Experience) {
             </ul>
           </div>
 
+          <section class="privacy-fields" aria-labelledby="profile-settings">
+          <h3 id="profile-settings">공개와 추천 설정</h3>
           <details>
             <summary>프로필 공개 및 AI 추천 안내</summary>
             <p>{{ policy.publicNotice }}</p>
             <p>{{ policy.recommendationNotice }}</p>
           </details>
           <p class="profile-note">기술과 경험은 나중에 추가할 수 있어요. 추천 근거에는 저장한 작업 경험이 사용돼요. 다른 회원의 프로필 조회에는 공개와 AI 추천 참여 설정이 모두 켜져 있어야 해요.</p>
-          <p class="muted" v-if="demo">공개와 추천 참여를 모두 선택하면 양측이 제출한 받은 후기와 태그도 다른 로그인 회원에게 보여요.</p>
+          <p class="muted" v-if="demo">공개와 추천 참여를 모두 선택하면 받은 후기와 태그도 다른 로그인 회원에게 보여요.</p>
           <label class="account-check"><input v-model="draft.isPublic" type="checkbox"> 프로필 공개</label>
           <label class="account-check"><input v-model="draft.matchingOptIn" type="checkbox"> AI 추천 참여</label>
           <label class="account-check"><input v-model="draft.availableForNewWork" type="checkbox"> 새 작업 가능</label>
+          </section>
           <p v-if="editorOpen" class="profile-note">작업 경험 편집을 마친 뒤 프로필을 저장할 수 있어요.</p>
-          <button class="button primary" type="submit" :disabled="editorOpen">프로필 저장</button>
+          <button class="button primary" type="submit" :disabled="editorOpen">{{ busy ? '저장 중…' : '프로필 저장' }}</button>
           <p v-if="error && !editorOpen && !deleteId" class="account-error">{{ error }}</p>
         </fieldset>
       </form>
@@ -321,4 +328,15 @@ function removeExperience(item: Experience) {
 .experience-editor { display: grid; gap: .55rem; width: min(100%, 720px); padding: .85rem 0; border-top: 1px solid var(--border); }
 .profile-note { color: var(--muted); }
 details p { padding-top: .55rem; }
+.profile-base > fieldset { grid-template-columns:1.15fr 1fr; column-gap:32px; }
+.profile-base > fieldset > * { grid-column:1; }
+.profile-base > fieldset > .privacy-fields { grid-column:2; grid-row:1/6; align-self:start; display:grid; gap:13px; padding:19px; background:#f3f7ff; border-radius:11px; border:1px solid #dae5fa; }
+.privacy-fields h3 { font-size:17px; }
+.profile-note { font-size:14px; }
+.profile-base .profile-fields .profile-fields { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+.profile-base .profile-fields .profile-fields :is(ul,p) { grid-column:1/-1; }
+@media(max-width:800px){
+  .profile-base > fieldset { grid-template-columns:1fr; }
+  .profile-base > fieldset > .privacy-fields { grid-area:auto; }
+}
 </style>

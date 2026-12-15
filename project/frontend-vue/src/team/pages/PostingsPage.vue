@@ -58,7 +58,7 @@ onMounted(() => load())
 </script>
 <template>
   <header class="page-head">
-    <h1>내 공고</h1>
+    <div><h1>내 공고</h1><p class="muted">공고별로 개발자 경험을 살펴보고 제출된 제안을 비교하세요.</p></div>
     <div class="actions"><button :disabled="busy" @click="load()">새로고침</button><RouterLink v-if="canWrite" :to="{ name: 'intake' }" class="primary button-link">새 공고 작성</RouterLink></div>
   </header>
   <p v-if="notice" role="status" class="message">{{ notice }}</p><p v-if="error && !selected" role="alert" class="error">{{ error }}</p><p v-if="busy && !selected" role="status">공고를 불러오는 중…</p>
@@ -73,7 +73,7 @@ onMounted(() => load())
       <template #actions>
         <RouterLink :to="{ name: 'posting-detail', params: { id: row.postingId }, query: { from: 'postings' } }" class="button-link">공고 보기</RouterLink>
         <RouterLink :to="{ name: 'posting-applicants', params: { id: row.postingId } }" class="button-link">지원자 확인</RouterLink>
-        <RouterLink v-if="row.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: row.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
+        <RouterLink v-if="row.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: row.postingId } }" class="button-link primary">AI 개발자 추천</RouterLink>
         <template v-if="canWrite && editable(row.status)">
           <button :disabled="busy" @click="open(row, 'edit', $event.currentTarget)">수정</button>
           <button v-if="row.status === 'OPEN'" :disabled="busy" @click="open(row, 'cancel', $event.currentTarget)">모집 취소</button>

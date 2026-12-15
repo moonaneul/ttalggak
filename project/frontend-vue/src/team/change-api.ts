@@ -14,7 +14,8 @@ export type TaskGroup = {
 export type Agreement = {
   revisionId: string; versionNo: number; snapshotHash: string;
   contract: {
-    items: { requirementId: string; name: string; description: string }[];
+    amountWon?: number; durationDays?: number
+    items: { requirementId: string; name: string; title?: string; description: string; scopeType?: 'INCLUDED' | 'EXCLUDED' | 'DEFERRED' }[];
     criteria: { id: string; requirementId: string; expectedResult: string }[];
     payments?: { sequenceNo: number; amount: number; conditionText: string; dueDate: string | null }[];
   }

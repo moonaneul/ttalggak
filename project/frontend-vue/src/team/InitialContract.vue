@@ -57,6 +57,19 @@ const mayEdit = computed(() => sender.value && phase.value === 'NEGOTIATING' && 
   && (!draft.value || (draft.value.status === 'DRAFT' && draft.value.basisCurrent)) && !proposal.value)
 const mayCopy = computed(() => sender.value && !stale.value && phase.value === 'NEGOTIATING' &&
   draft.value?.status === 'FROZEN' && !!proposal.value && ['REJECTED', 'WITHDRAWN', 'STALE'].includes(proposal.value.status))
+const stage = computed(() => {
+  if (phase.value === 'NEGOTIATION_CLOSED') return '협의 종료'
+  if (stale.value) return '최신 계약 확인 필요'
+  if (proposal.value) {
+    if (proposal.value.status === 'PENDING' && proposal.value.canAccept) return '계약안 확인 필요'
+    return labels[proposal.value.status] ?? proposal.value.status
+  }
+  if (!workspace.value || phase.value !== 'NEGOTIATING') return ''
+  if (!sender.value) return '계약안 도착 대기'
+  if (!draft.value || scopeEdited.value || draft.value.items.some(item => item.scopeType === 'DEFERRED')) return '계약 범위 협의'
+  if (!draft.value.terms.supplement || termsEdited.value) return '검수와 지급 조건 작성'
+  return '계약안 미리보기 가능'
+})
 const keyValue = ref<{ value: string; key: string } | null>(null)
 function key(action: string, input: unknown) {
   const value = JSON.stringify([action, input])
@@ -239,38 +252,56 @@ function copy() {
 </script>
 
 <template>
-  <main class="account-page initial-page">
-    <RouterLink v-if="selected" to="/recruitment">공개 모집</RouterLink>
-    <RouterLink v-else :to="{ name:'intake' }">의뢰와 초대</RouterLink>
-    <h1>최초 계약 협의</h1>
-    <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="error" role="alert" class="account-error">{{ error }}</p>
-    <button class="button" type="button" :disabled="busy" @click="run(load)">최신 계약 상태 확인</button>
+  <section class="initial-page" aria-labelledby="initial-title">
+    <header class="page-head">
+      <div>
+        <RouterLink v-if="selected" to="/recruitment" class="text-link">공개 모집</RouterLink>
+        <RouterLink v-else :to="{ name:'intake' }" class="text-link">의뢰와 초대</RouterLink>
+        <div class="contract-heading">
+          <h1 id="initial-title">최초 계약 협의</h1>
+          <span v-if="stage" class="badge">{{ stage }}</span>
+        </div>
+        <p v-if="workspace && phase" class="muted">
+          프로젝트 #{{ workspace }} · {{ sender ? '의뢰인' : '개발자' }}
+          <template v-if="application"> · 공고 #{{ application.postingId }}</template>
+        </p>
+      </div>
+      <div class="actions">
+        <button type="button" :disabled="busy" @click="run(load)">최신 계약 상태 확인</button>
+        <NegotiationClose v-if="phase === 'NEGOTIATING'" :workspace="workspace" :epoch="epoch"
+          :direct="!selected" :disabled="busy || stale" @closed="phase = $event.phase; message = ''; error = ''" />
+      </div>
+    </header>
+    <p v-if="busy" class="muted" role="status">계약 상태를 확인하는 중…</p>
+    <p v-if="message" role="status" class="message">{{ message }}</p>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
     <DocumentPanel v-if="workspace && phase" :key="workspace" scope="workspace" :target-id="workspace"
       :upload-disabled="['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(phase)" />
-    <NegotiationClose v-if="phase === 'NEGOTIATING'" :workspace="workspace" :epoch="epoch"
-      :direct="!selected" :disabled="busy || stale" @closed="phase = $event.phase; message = ''; error = ''" />
     <p v-if="phase === 'NEGOTIATION_CLOSED'" role="status">종료된 협의입니다. 이 계약안을 더 이상 수정하거나 수락할 수 없어요.</p>
     <template v-else>
     <p v-if="invitation && !workspace">개발자가 초대를 수락하면 계약 협의를 열 수 있어요.</p>
     <section v-if="workspace && invitation" class="account-panel">
       <h2>{{ invitation.draftSnapshot.title }}</h2>
-      <p>{{ invitation.draftSnapshot.brief }}</p>
+      <p class="preserve">{{ invitation.draftSnapshot.brief }}</p>
       <InvitationRequirements :items="invitation.draftSnapshot.items" open />
-      <RouterLink v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
+      <RouterLink class="button-link primary" v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
       <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
     </section>
     <section v-if="application && workspace" class="account-panel">
       <h2>선정한 지원서 #{{ application.applicationId }}</h2>
       <p>최초 견적 {{ won(application.quoteAmountWon) }} / {{ application.durationDays }}일</p>
-      <p>{{ application.workPlan }} / 추가 비용 조건 — {{ application.additionalCosts }}</p>
-      <RouterLink v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
+      <div class="source-grid">
+        <div><h3>작업 계획</h3><p class="preserve">{{ application.workPlan }}</p></div>
+        <div><h3>추가 비용 조건</h3><p class="preserve">{{ application.additionalCosts }}</p></div>
+      </div>
+      <RouterLink class="button-link primary" v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
       <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
-      <form v-if="mayEdit" @submit.prevent="saveSelection(application)">
+      <form v-if="mayEdit" class="fields" @submit.prevent="saveSelection(application)">
         <template v-if="draft">
           <h3>저장된 계약 범위 {{ won(draft.totalAmountWon) }} / {{ draft.durationDays }}일</h3>
-          <div v-for="item in draft.items" :key="item.requirementId">
-            <p>{{ item.title }} ({{ labels[item.scopeType] }}) — {{ item.text }}</p>
+          <div v-for="item in draft.items" :key="item.requirementId" class="scope-row">
+            <h3>{{ item.title }} <span class="badge">{{ labels[item.scopeType] }}</span></h3>
+            <p class="preserve">{{ item.text }}</p>
             <label v-if="replies.some(t => t.itemId === item.postingItemId)">
               포함할 답변
               <select v-model="choices[item.requirementId]" @change="scopeEdited = true">
@@ -287,7 +318,7 @@ function copy() {
         <button v-if="!draft || scopeEdited" class="button primary" :disabled="busy">{{ draft ? '선택한 답변 반영' : '지원서로 계약 초안 만들기' }}</button>
       </form>
     </section>
-    <form v-if="mayEdit && workspace && !selected" class="account-panel" @input="scopeEdited = true" @submit.prevent="saveScope">
+    <form v-if="mayEdit && workspace && !selected" class="account-panel contract-grid" @input="scopeEdited = true" @submit.prevent="saveScope">
       <h2>계약 금액과 범위</h2>
       <label>계약 금액 (원)<input v-model.number="amount" type="number" required min="1" max="999999999999999"></label>
       <label>작업 기간 (일)<input v-model.number="duration" type="number" required min="1" max="36500"></label>
@@ -303,7 +334,7 @@ function copy() {
       <button class="button primary" type="submit" :disabled="busy">금액과 범위 저장</button>
       <p v-if="draft?.terms.supplement">금액과 범위를 다시 저장하면 검수·지급 조건도 다시 확인해야 해요.</p>
     </form>
-    <form v-if="mayEdit && draft && criteria.length && !draft.items.some(item => item.scopeType === 'DEFERRED')" class="account-panel" @input="termsEdited = true" @submit.prevent="saveTerms">
+    <form v-if="mayEdit && draft && criteria.length && !draft.items.some(item => item.scopeType === 'DEFERRED')" class="account-panel contract-grid" @input="termsEdited = true" @submit.prevent="saveTerms">
       <h2>검수와 지급 조건</h2>
       <label>부가세 처리<select v-model="terms.taxType" required><option value="">선택</option><option value="INCLUDED">포함</option><option value="EXCLUDED">별도</option><option value="EXEMPT">면세</option></select></label>
       <label>착수 방식<select v-model="terms.startMode" required><option value="">선택</option><option value="AGREED_START">착수일 협의</option><option value="FIXED_DATE">착수일 지정</option></select></label>
@@ -313,9 +344,12 @@ function copy() {
       <label>검수 기간 (일)<input v-model.number="terms.reviewDays" type="number" min="1" max="3650" required></label>
       <label>재검수 기간 (일)<input v-model.number="terms.recheckDays" type="number" min="1" max="3650" required></label>
       <label>약정 지급일 (선택)<input v-model="terms.paymentDueDate" type="date"></label>
+      <h3>비용과 인도 조건</h3>
       <label v-for="{key,label} in termInputs" :key="key">{{ label }}<textarea v-model="terms[key]" maxlength="2000" rows="2" required></textarea></label>
+      <h3>포함 항목별 검수 기준</h3>
       <fieldset v-for="item in criteria" :key="item.requirementId" class="fields">
         <legend>검수 기준 · {{ draft.items.find(row => row.requirementId === item.requirementId)?.title }}</legend>
+        <p class="preserve">{{ draft.items.find(row => row.requirementId === item.requirementId)?.text }}</p>
         <label>검수 주체<select v-model="item.inspectorType"><option value="CLIENT">의뢰인</option><option value="DEVELOPER">개발자</option><option value="EXTERNAL_REPORT">외부 보고서</option></select></label>
         <label>확인 방법<textarea v-model="item.method" rows="2" maxlength="2000" required></textarea></label>
         <label>예상 결과<textarea v-model="item.expectedResult" rows="2" maxlength="2000" required></textarea></label>
@@ -329,6 +363,7 @@ function copy() {
     <p v-else-if="mayEdit && draft">미정 항목을 포함 또는 제외로 저장한 뒤 검수 기준을 작성해 주세요.</p>
     <section v-if="proposal" class="account-panel">
       <ContractPreview :proposal="proposal" />
+      <p v-if="proposal.status === 'PENDING' && sender" class="muted">상대방이 이 계약안에 동의하면 계약이 확정돼요.</p>
       <form v-if="sender && proposal.basisCurrent && proposal.status === 'DRAFT' && !stale" class="fields" @submit.prevent="send">
         <button class="button" type="button" :disabled="busy" @click="editPrepared">계약안 다시 편집</button>
         <label>상대 응답 기한 (이 기기의 시간대)<input v-model="expiry" type="datetime-local" required></label>
@@ -348,15 +383,35 @@ function copy() {
       <button v-if="mayCopy" class="button" type="button" :disabled="busy" @click="copy">이 계약안에서 새 초안 작성</button>
     </section>
     </template>
-  </main>
+  </section>
 </template>
 
 <style scoped>
-.initial-page { width: min(780px, calc(100% - 2rem)); overflow-wrap: anywhere; }
-.initial-page > * { margin-bottom: .85rem; }
-h2, h3, p, ul, dl { margin: 0; }
-.fields, fieldset { display: grid; gap: .6rem; }
-fieldset { min-width: 0; border: 1px solid var(--border); border-radius: .45rem; }
-select, textarea { width: 100%; padding: .55rem; font: inherit; border: 1px solid var(--border); border-radius: .4rem; }
-.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.initial-page { width: 100%; overflow-wrap: anywhere; }
+.initial-page .account-panel { margin-bottom: 20px; }
+.contract-heading, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.contract-heading { margin-top: 6px; }
+.contract-heading .badge { background: var(--blue-light); color: var(--blue-dark); font-size: 14px; }
+.initial-page .fields { display: grid; gap: 14px; }
+.initial-page :is(.button, .button-link) { justify-self: start; }
+.source-grid, .contract-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.source-grid > div { background: var(--soft); padding: 16px; border-radius: 10px; }
+.source-grid h3, .scope-row h3 { font-size: 16px; margin-bottom: 6px; }
+.scope-row { border-top: 1px solid var(--line); padding-top: 16px; }
+.scope-row label { margin-top: 10px; }
+.initial-page .contract-grid > :not(label) { grid-column: 1 / -1; }
+.contract-grid > h3 { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 8px; }
+.contract-grid fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.contract-grid legend { max-width: 100%; font-weight: 700; color: var(--blue-dark); padding-inline: 6px; }
+.contract-grid .preserve { color: var(--reading); }
+@media (min-width: 900px) {
+  .contract-grid fieldset { grid-template-columns: repeat(3, minmax(0,1fr)); align-items: start; }
+  .contract-grid fieldset > p { grid-column: 1 / 3; }
+  .contract-grid fieldset:not(:has(p)) { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
+}
+@media (max-width: 760px) {
+  .source-grid, .contract-grid { grid-template-columns: minmax(0, 1fr); }
+  .initial-page .page-head { flex-wrap: wrap; }
+  .contract-grid fieldset { padding: 12px; }
+}
 </style>

@@ -60,15 +60,15 @@ onMounted(loadPage)
 </script>
 
 <template>
-  <main class="dashboard">
-    <div class="page-heading">
+  <section class="dashboard">
+    <div class="page-head">
       <div>
         <h1>마이페이지</h1>
-        <p v-if="member">{{ member }} 님</p>
+        <p class="muted" v-if="member">{{ member }} 님</p>
       </div>
       <div v-if="member" class="section-heading">
-        <RouterLink class="button" :to="{ name: 'profile' }">개발자 프로필</RouterLink>
-        <RouterLink class="button" to="/account">회원정보</RouterLink>
+        <RouterLink class="button-link" :to="{ name: 'profile' }">개발자 프로필</RouterLink>
+        <RouterLink class="button-link" to="/account">회원정보</RouterLink>
       </div>
     </div>
 
@@ -88,7 +88,7 @@ onMounted(loadPage)
         <ul v-else class="dashboard-list">
           <li v-for="project in projects" :key="project.workspaceId">
             <div class="section-heading"><strong>{{ project.title }}</strong><span>{{ sideLabel(project.mySide) }}</span></div>
-            <p>{{ phaseName(project.phase) }}</p>
+            <p class="muted">프로젝트 #{{ project.workspaceId }} · {{ phaseName(project.phase) }}</p>
             <p v-if="project.nextAction && project.phase !== 'NEGOTIATION_CLOSED'">{{ project.nextAction.label }}</p>
             <RouterLink v-if="project.phase === 'NEGOTIATING'" :to="negotiationLink(project).to">
               {{ negotiationLink(project).text }}
@@ -120,18 +120,19 @@ onMounted(loadPage)
                 @click="act(() => loadTasks(true))">할 일 더 보기</button>
       </section>
     </div>
-  </main>
+  </section>
 </template>
 
 <style scoped>
-.dashboard { width: min(1100px, calc(100% - 2rem)); margin: clamp(1.5rem, 5vw, 3.5rem) auto; overflow-wrap: anywhere; }
-.page-heading, .section-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
-.page-heading { margin-bottom: 1.5rem; }
+.dashboard { width: 100%; overflow-wrap: anywhere; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
+.dashboard .page-head { flex-wrap: wrap; }
 h1, h2, p { margin: 0; }
 .dashboard-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1rem; align-items: start; }
 .dashboard-list { list-style: none; margin: 0; padding: 0; }
 .dashboard-list > li { padding: .75rem 0; border-top: 1px solid var(--border); }
 .dashboard-list > li > p { margin-top: .35rem; }
+.dashboard-list > li > a { display: inline-block; margin-top: 8px; }
 .dashboard-list ul { margin: .25rem 0; padding-inline-start: 1.25rem; }
 .dashboard a { color: var(--blue-dark); font-weight: 650; }
 .section-heading span, .task-label { color: var(--muted); font-size: .875rem; }

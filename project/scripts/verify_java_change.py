@@ -168,9 +168,9 @@ def start_service(key, model_port, model):
                     service.wait(timeout=15)
 
 
-port = free_port()
-with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
-    test_dir = Path(temp)
+@contextmanager
+def isolated_database(test_dir):
+    port = free_port()
     datadir = test_dir / 'data'
     log = test_dir / 'mysql.log'
     server_command = [str(mysql/'bin/mysqld.exe'), '--no-defaults', f'--basedir={mysql}', f'--datadir={datadir}', '--lower-case-table-names=1', f'--log-error={log}']
@@ -207,6 +207,27 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                'DB_PORT': str(port), 'DB_NAME': 'ddalkkak_auth_test', 'V3_DB_NAME': 'ddalkkak_auth_test',
                'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password,
                'DOCUMENT_STORAGE_DIRECTORY': str(test_dir / 'private-documents')}
+        yield env
+    finally:
+        if proc.poll() is None:
+            admin = mysql / 'bin' / 'mysqladmin.exe'
+            try:
+                subprocess.run(
+                    [str(admin), *cli[1:-2], 'shutdown'],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=20,
+                )
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=20)
+
+
+with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
+    test_dir = Path(temp)
+    with isolated_database(test_dir) as env:
+        password = env['DB_PASSWORD']
         core_suites = {
             'AUTH': 'AuthHttpIntegrationTest',
             'POLICY': 'PolicyAccountHttpIntegrationTest',
@@ -250,21 +271,27 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             if args.suite == 'core':
                 # Reclaim old Spring containers so unrelated scheduler instances cannot touch this fixture.
                 command.append('-Dspring.test.context.cache.maxSize=1')
-            started = time.time()
-            run = subprocess.run(
-                [*command, 'test'],
-                cwd=backend, env={**env, **ai_env}, capture_output=True, timeout={'core':900,'compare':275}.get(args.suite,210),
-            )
-            log_text = (run.stdout + run.stderr).decode('utf-8', errors='replace').replace(password, '[redacted]')
+            sys.path.insert(0, str(project.parent/'harness'))
+            from java_evidence import surefire_cases
+            classes = set(core_suites.values()) if args.suite=='core' else {test_class}
+            if args.suite == 'core':
+                from core_pair import run_core
+                run, log_text, cases = run_core(backend, root, command, env, core_suites,
+                                                isolated_database, surefire_cases)
+            else:
+                started = time.time()
+                run = subprocess.run(
+                    [*command, 'test'],
+                    cwd=backend, env={**env, **ai_env}, capture_output=True,
+                    timeout=275 if args.suite=='compare' else 210,
+                )
+                log_text = (run.stdout + run.stderr).decode('utf-8', errors='replace').replace(password, '[redacted]')
+                cases = surefire_cases(backend, started, classes)
             if ai_env:
                 log_text = log_text.replace(ai_env['CHANGE_TEST_AI_TOKEN'], '[redacted]')
                 if 'TEST_MODEL_RELAY_TOKEN' in ai_env:
                     log_text = log_text.replace(ai_env['TEST_MODEL_RELAY_TOKEN'], '[redacted]')
             (root / (run_name + '.log')).write_text(log_text, encoding='utf-8')
-            sys.path.insert(0, str(project.parent/'harness'))
-            from java_evidence import surefire_cases
-            classes = set(core_suites.values()) if args.suite=='core' else {test_class}
-            cases = surefire_cases(backend, started, classes)
             (root/(run_name+'-cases.json')).write_text(json.dumps(cases, indent=2)+'\n', encoding='utf-8')
             stats = {key: cases[key] for key in ('tests', 'failures', 'errors', 'skipped')}
             stats['missing_classes'] = sorted(classes - {name.rsplit('.',1)[-1] for name in cases['classes']})
@@ -312,17 +339,3 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                 or (args.suite in {'team','core'} and env.get('RUN_TEAM_BROWSER')=='true' and not stats['team_basic_chrome_verified'])
                 or ((chrome or args.suite in browser_classes) and not stats['vue_chrome_verified'])):
             raise SystemExit(1)
-    finally:
-        if proc.poll() is None:
-            admin = mysql / 'bin' / 'mysqladmin.exe'
-            try:
-                subprocess.run(
-                    [str(admin), *cli[1:-2], 'shutdown'],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=20,
-                )
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.terminate()
-                proc.wait(timeout=20)

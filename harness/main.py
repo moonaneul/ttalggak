@@ -285,7 +285,7 @@ def main():
     end.add_argument('--excluded-document', help='The single restricted PDF omitted from that integration tree')
     push=sub.add_parser('safe-push');push.add_argument('--expected',required=True);push.add_argument('--apply',action='store_true')
     checkpoint=sub.add_parser('checkpoint');checkpoint.add_argument('--completed',action='append',default=[]);checkpoint.add_argument('--in-progress',action='append',default=[]);checkpoint.add_argument('--failed',action='append',default=[]);checkpoint.add_argument('--unresolved',action='append',default=[]);checkpoint.add_argument('--next-command',required=True)
-    sub.add_parser('restore');sub.add_parser('install-hook')
+    sub.add_parser('restore');sub.add_parser('install-hook').add_argument('--windows-python',action='store_true', help='Use native Git for Windows with python.exe on PATH (no MSYS shell)')
     args=parser.parse_args();repo=ROOT;cfg=configuration(repo);state=state_dir(repo)
     try:
         if args.action=='check-environment': result=environment(repo,cfg)
@@ -322,7 +322,9 @@ def main():
             hooks=git(repo,'config','--get','core.hooksPath',check=False)
             if hooks: raise ValueError('custom hooks path exists; review manually')
             target=Path(git(repo,'rev-parse','--absolute-git-dir'))/'hooks/pre-push'
-            source=repo/'harness/pre-push'
+            if args.windows_python and (os.name != 'nt' or not shutil.which('python.exe')):
+                raise ValueError('the native Windows hook requires python.exe on PATH')
+            source=repo/'harness'/('pre-push-python' if args.windows_python else 'pre-push')
             if target.exists() and target.read_bytes()!=source.read_bytes(): raise ValueError('active pre-push hook exists; preserve it')
             python=configured(cfg,'python') or sys.executable
             existing=git(repo,'config','--get','ddalkkak.harnessPython',check=False)

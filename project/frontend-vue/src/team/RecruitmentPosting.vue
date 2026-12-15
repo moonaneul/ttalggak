@@ -16,6 +16,7 @@ withDefaults(defineProps<{
       <div>
         <p class="posting-byline">
           <span class="badge" :class="{ 'status-open': posting.status === 'OPEN' }">{{ labels[posting.status] ?? posting.status }}</span>
+          <span class="muted">공고 #{{ posting.postingId }}</span>
           <span v-if="posting.ownerNickname" class="muted">{{ posting.ownerNickname }}</span>
         </p>
         <component :is="heading">{{ posting.title }}</component>
@@ -53,7 +54,7 @@ withDefaults(defineProps<{
 .posting-heading { align-items: flex-end; flex-wrap: wrap; }
 .posting-heading > div:first-child { min-width: 0; }
 .posting-byline { justify-content: start; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.posting-action { flex: none; }
+.posting-action { max-width: 100%; }
 .posting-facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -73,7 +74,7 @@ withDefaults(defineProps<{
   list-style: none;
 }
 .requirements-grid li { display: grid; align-content: start; gap: 7px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
-.requirement-heading { align-items: flex-start; }
+.requirement-heading { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
 .requirement-heading h3 { font-size: 15px; line-height: 1.45; }
 .requirement-heading .badge { flex: none; }
 .requirements-grid p { color: var(--muted); font-size: 14px; line-height: 1.55; }

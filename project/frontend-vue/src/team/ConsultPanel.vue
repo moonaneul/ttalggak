@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Sparkles } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
@@ -21,6 +22,8 @@ const audience = ref<Record<string,RequestItem['audience']>>({})
 const busy = ref(false)
 const message = ref('')
 const failure = computed(() => ({
+  MODEL_NOT_CONFIGURED: 'AI 상담을 준비하고 있어요. 저장한 초안에서 잠시 후 다시 상담하거나 직접 작성하세요.',
+  AI_SERVICE_NOT_CONFIGURED: '지금은 상담을 시작할 수 없어요. 초안은 저장돼 있어요.',
   MODEL_TIMEOUT: '상담 응답 시간이 지났어요. 저장한 초안으로 다시 시도하거나 직접 작성할 수 있어요.',
   MODEL_UNAVAILABLE: '지금 AI 상담을 연결할 수 없어요. 저장한 초안은 직접 편집할 수 있어요.',
   AI_OUTPUT_INVALID: '상담 결과를 확인하지 못했어요. 저장한 초안에는 반영하지 않았어요.',
@@ -104,14 +107,18 @@ function revoke(id: string) {
 
 <template>
   <fieldset class="fields consult-panel" :disabled="busy">
-    <legend>의뢰 상담</legend>
+    <legend><Sparkles :size="18" aria-hidden="true" />의뢰 상담</legend>
+    <details class="original-brief" :open="!!job">
+      <summary>내가 저장한 의뢰 원문</summary>
+      <p>{{ draft.brief }}</p>
+    </details>
     <p>답변을 저장하고 다시 상담하면 현재 의뢰 조건을 반영해요. 공고는 확인 후 직접 등록하세요.</p>
     <p v-if="message" role="status">{{ message }}</p>
     <details v-if="draft.consultationAnswers?.length">
       <summary>저장한 답변 보기</summary>
       <p v-for="a in draft.consultationAnswers" :key="a.questionId">{{ a.questionText }} — {{ a.answerText }}</p>
     </details>
-    <p v-if="waiting" role="status">의뢰 내용을 정리하고 있어요.</p>
+    <p v-if="waiting" role="status">의뢰 내용을 정리하고 있어요. 응답을 기다리는 동안에도 저장한 초안은 남아 있어요.</p>
     <button v-if="waiting && message" class="button" @click="run(() => refresh(job!.aiRunId))">결과 다시 확인</button>
     <p v-if="job?.status === 'FAILED'" role="alert">{{ failure || '상담 결과를 받지 못했어요. 다시 요청하거나 직접 작성해 주세요.' }}</p>
     <p v-if="job?.status === 'STALE'">이전 결과는 사용할 수 없어요. 현재 초안으로 다시 상담해 주세요.</p>
@@ -128,7 +135,7 @@ function revoke(id: string) {
       <form v-if="job.result.suggested_items.length" class="fields" @submit.prevent="save('apply')">
         <h3>초안에 넣을 항목</h3>
         <p>미정 항목을 선택해도 초안에서 미정으로 남아요.</p>
-        <div v-for="item in job.result.suggested_items" :key="item.item_id" class="consult-item">
+        <div v-for="item in job.result.suggested_items" :key="item.item_id" class="consult-item" :data-state="item.state">
           <label><input v-model="picks" type="checkbox" :value="item.item_id" :disabled="item.state === 'EXCLUDED'"> {{ item.title }} ({{ states[item.state] }})</label>
           <p>{{ item.text }}</p>
           <details v-if="item.source_ids.length"><summary>근거 출처 {{ item.source_ids.length }}개</summary><p>{{ item.source_ids.join(' · ') }}</p></details>
@@ -150,8 +157,20 @@ function revoke(id: string) {
 </template>
 
 <style scoped>
+.original-brief { background:#fff; border:1px solid var(--line); padding:12px 14px; border-radius:10px; }
+.original-brief p { white-space:pre-wrap; overflow-wrap:anywhere; max-height:14rem; overflow:auto; }
+.original-brief summary { cursor:pointer; font-weight:700; }
 .consult-panel { border: 1px solid var(--border); border-radius: .75rem; padding: 1rem; min-width: 0; }
 .consult-panel legend { font-size: 1.1rem; font-weight: 750; }
 .consult-item { border-top: 1px solid var(--border); padding: .75rem 0; overflow-wrap: anywhere; }
 .consult-item p { margin: .35rem 0; }
+.consult-panel { background:#f0f5ff; padding:18px; border-color:#d4e1ff; }
+.consult-panel legend { display:flex; align-items:center; gap:7px; padding:0 7px; color:var(--blue-dark); }
+.consult-panel form { padding:16px; border:1px solid var(--border); background:white; border-radius:11px; }
+.consult-panel form h3 { font-size:17px; }
+.consult-panel .consult-item { padding:13px 0 0; }
+.consult-panel .consult-item p { margin:8px 0; color:var(--reading); }
+.consult-panel .consult-item details { margin-bottom:8px; }
+.consult-panel .consult-item[data-state=EXCLUDED] { color:#8f411a; }
+.consult-panel [role=alert] { color:#9a212e; }
 </style>

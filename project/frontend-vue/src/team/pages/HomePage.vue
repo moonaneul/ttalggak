@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { ArrowRight, ClipboardList, MessagesSquare, Search, RefreshCw, UserRound, Archive, FolderOpen } from 'lucide-vue-next'
 import ProjectOverviewCard from '../ProjectOverviewCard.vue'
 import { useAuthStore } from '../auth-store'
 import { errorMessage, myProjects, phaseName, setProjectArchive, type DashboardProject, type NegotiationResult } from '../policy-api'
@@ -78,21 +79,21 @@ onMounted(() => load())
 <template>
   <div class="page-head">
     <div>
-      <p class="eyebrow">오늘의 딸깍</p>
+      <p class="eyebrow">내 작업</p>
       <h1>{{ auth.member?.nickname }}님의 작업</h1>
       <p class="muted">함께하는 프로젝트와 다음 할 일을 확인하세요.</p>
     </div>
-    <button :disabled="busy" @click="load()">새로고침</button>
+    <button :disabled="busy" @click="load()"><RefreshCw :size="15" aria-hidden="true"/>새로고침</button>
   </div>
   <nav class="shortcuts" aria-label="작업 바로가기">
-    <RouterLink to="/intake">의뢰 작성과 초대</RouterLink>
-    <RouterLink to="/recruitment">모집 공고 찾기</RouterLink>
-    <RouterLink to="/profile">개발자 프로필</RouterLink>
-    <RouterLink to="/mypage">내 할 일과 상대방 응답</RouterLink>
+    <RouterLink to="/intake"><MessagesSquare aria-hidden="true" />의뢰 작성과 초대<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+    <RouterLink to="/recruitment"><Search aria-hidden="true" />모집 공고 찾기<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+    <RouterLink to="/profile"><UserRound aria-hidden="true" />개발자 프로필<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+    <RouterLink to="/mypage"><ClipboardList aria-hidden="true"/>내 할 일과 상대방 응답<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
   </nav>
   <div class="project-filter" role="group" aria-label="프로젝트 목록 선택">
-    <button :aria-pressed="!archived" :disabled="busy" @click="load(false)">내 프로젝트</button>
-    <button :aria-pressed="archived" :disabled="busy" @click="load(true)">보관함</button>
+    <button :aria-pressed="!archived" :disabled="busy" @click="load(false)"><FolderOpen :size="17" aria-hidden="true"/>내 프로젝트</button>
+    <button :aria-pressed="archived" :disabled="busy" @click="load(true)"><Archive :size="16" aria-hidden="true"/>보관함</button>
     <label>참여 역할
       <select :value="side" :disabled="busy" @change="filterBy('side', $event)">
         <option value="ALL">전체 역할</option>
@@ -108,7 +109,7 @@ onMounted(() => load())
     </label>
     <button v-if="side !== 'ALL' || phase !== 'ALL'" :disabled="busy" @click="load(archived, false, 'ALL', 'ALL')">필터 초기화</button>
   </div>
-  <p class="muted">보관해도 상대방의 목록과 두 사람의 할 일은 그대로 유지돼요.</p>
+  <p v-if="archived" class="muted">보관해도 상대방의 목록과 두 사람의 할 일은 그대로 유지돼요.</p>
   <p v-if="error" role="alert" class="error">{{ error }}</p>
   <p role="status">{{ busy ? '내 작업을 확인하는 중…' : notice }}</p>
   <section v-if="!busy && !error && !rows.length" class="panel empty">
@@ -125,12 +126,25 @@ onMounted(() => load())
 </template>
 
 <style scoped>
-.shortcuts { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.shortcuts { margin-bottom: 24px; }
-.shortcuts a { color: #214fa8; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.project-filter label { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
-.project-filter select { width: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: white; font: inherit; }
-.project-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.shortcuts { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 0 0 32px; }
+.shortcuts a { display:flex; align-items:center; gap:12px; font-weight:680; background:white; padding:16px; border-radius:12px; border:1px solid var(--line); }
+.shortcuts a:hover { border-color:#9ab4ea; color:var(--blue-dark); }
+.shortcuts a svg:first-child { color:var(--blue); padding:9px; width:39px; height:39px; border-radius:10px; background:var(--blue-light); }
+.shortcuts a svg:last-child { margin-left:auto; color:#6d82a1; }
+.project-filter { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+.project-filter label { display:flex; align-items:center; flex-direction:row; gap:8px; font-weight:500; color:var(--muted); }
+.project-filter label:first-of-type { margin-left:auto; }
+.project-filter select { width:auto; padding:9px; font-size:14px; }
+.project-filter button[aria-pressed=true] { background:#eaf0ff; color:var(--blue-dark); border-color:#bacdf8; }
 .gallery-grid { margin-block: 16px; }
-.project-filter button[aria-pressed="true"] { background: #214fa8; color: white; border-color: #214fa8; }
+@media (max-width: 950px) { .shortcuts { grid-template-columns:1fr 1fr; } }
+@media (max-width: 710px) {
+  .project-filter label { flex-direction:column; align-items:start; width:calc(50% - 6px); }
+  .project-filter label:first-of-type { margin:0; }
+  .project-filter select { width:100%; }
+  .shortcuts { gap:8px; margin-bottom:22px; }
+  .shortcuts a { gap:8px; font-size:14px; padding:12px 10px; }
+  .shortcuts a svg:first-child {width:28px; height:28px; padding:5px;}
+  .shortcuts a svg:last-child { display:none; }
+}
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FilePenLine, Mail, Plus, Sparkles } from 'lucide-vue-next'
 import DocumentPanel from './DocumentPanel.vue'
 import InvitationRequirements from './InvitationRequirements.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -77,6 +78,11 @@ async function loadInvitations(append = false) {
 onMounted(() => run(async () => {
   await Promise.all([loadDrafts(), loadInvitations()])
 }))
+function focusConsult() {
+  const target = document.getElementById('draft-consultation')
+  target?.focus({ preventScroll: true })
+  target?.scrollIntoView({ block: 'start' })
+}
 function newDraft() {
   editing.value = true
   draft.value = null
@@ -152,24 +158,28 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
 </script>
 
 <template>
-  <main class="account-page intake-page">
-    <h1>의뢰와 초대</h1>
+  <div class="account-page intake-page">
+    <div class="page-head"><div><h1>의뢰와 초대</h1>
+      <p class="muted">필요한 기능을 정리한 뒤 공개 모집을 시작하거나 개발자를 직접 초대하세요.</p></div></div>
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
     <p v-if="message" role="status">{{ message }}</p>
-    <section class="account-panel">
-      <h2>의뢰 초안</h2>
-      <button class="button" type="button" :disabled="busy || consulting" @click="newDraft">새 의뢰 작성</button>
-      <ul v-if="drafts.length">
+    <div class="intake-work">
+    <section class="account-panel draft-editor">
+      <div class="intake-title"><h2><FilePenLine :size="19" aria-hidden="true"/>의뢰 초안</h2>
+      <button class="button primary" type="button" :disabled="busy || consulting" @click="newDraft"><Plus :size="16" aria-hidden="true"/>새 의뢰 작성</button></div>
+      <p v-if="!editing && !drafts.length && !busy">아직 작성한 의뢰가 없어요. 새 의뢰를 작성하고 초안을 저장하세요.</p>
+      <ul v-if="drafts.length" class="saved-drafts">
         <li v-for="item in drafts" :key="item.draftId">
           <button class="button" type="button" :disabled="busy || consulting" @click="editDraft(item.draftId)">{{ item.title || '제목 없는 초안' }} 열기</button>
         </li>
       </ul>
       <button v-if="draftCursor" class="button" type="button" :disabled="busy" @click="run(() => loadDrafts(true))">초안 더 보기</button>
       <p v-if="editing && !form.items.length">제목과 의뢰 내용을 저장하면 AI 상담을 시작할 수 있어요. 직접 의뢰 항목을 추가해도 돼요.</p>
-      <form v-if="editing" @submit.prevent="save">
+      <button v-if="editing && draft?.editable && !dirty && !stale" type="button" class="consult-shortcut" @click="focusConsult"><Sparkles :size="16" aria-hidden="true"/>AI 상담으로 이동</button>
+      <form v-if="editing" class="draft-body" @submit.prevent="save">
         <fieldset :disabled="busy || consulting || stale || draft?.editable === false">
-          <label>의뢰 제목<input v-model="form.title" required maxlength="160"></label>
-          <label>의뢰 내용<textarea v-model="form.brief" required maxlength="4000" rows="3"></textarea></label>
+          <label>의뢰 제목<input placeholder="예) 레스토랑 메뉴와 예약 웹사이트" v-model="form.title" required maxlength="160"></label>
+          <label>의뢰 내용<textarea v-model="form.brief" placeholder="누가 어떤 일을 할 수 있어야 하나요? 필요한 기능과 제외할 작업을 알려 주세요." required maxlength="4000" rows="3"></textarea></label>
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
           <label v-if="form.budgetMode === 'AMOUNT'">예산 (원)<input v-model.number="form.budgetAmountWon" type="number" min="1" max="999999999999999" required></label>
           <label>희망 납기<select v-model="form.deadlineMode"><option value="NEGOTIABLE">협의</option><option value="DATE">날짜 입력</option></select></label>
@@ -189,8 +199,6 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       </form>
       <DocumentPanel v-if="editing && draft" :key="draft.draftId" scope="draft" :target-id="draft.draftId"
         :upload-disabled="!draft.editable" />
-      <ConsultPanel v-if="editing && draft?.editable && !dirty && !stale" :key="draft.draftId + ':' + draft.rowVersion"
-        :draft="draft" @working="consulting = $event" @updated="editDraft" />
       <p v-if="dirty && draft?.consultationAnswers?.length">의뢰 내용을 직접 수정해 저장하면 기존 상담 답변이 초기화돼요.</p>
       <form v-if="editing && draft?.editable && draft.items.length" @submit.prevent="publishDraft">
         <fieldset :disabled="busy || consulting || !!dirty || stale">
@@ -211,8 +219,15 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
         <p v-if="dirty">변경 내용을 저장한 뒤 초대할 수 있어요.</p>
       </form>
     </section>
+    <aside class="intake-side" aria-label="상담과 초대함">
+      <ConsultPanel id="draft-consultation" tabindex="-1" v-if="editing && draft?.editable && !dirty && !stale" :key="draft.draftId + ':' + draft.rowVersion"
+        :draft="draft" @working="consulting = $event" @updated="editDraft" />
+      <div v-else-if="!draft || (draft.editable && !stale)" class="account-panel consult-prompt">
+        <h2><Sparkles :size="19" aria-hidden="true"/>AI 의뢰 상담</h2>
+        <p>{{ dirty ? '바뀐 내용을 저장하면 새 조건으로 상담할 수 있어요.' : '의뢰 제목과 내용을 저장하면, AI가 초안에 넣을 기능과 더 확인할 조건을 제안해요.' }}</p>
+      </div>
     <section class="account-panel" aria-labelledby="invitations-title">
-      <h2 id="invitations-title">초대</h2>
+      <h2 id="invitations-title"><Mail :size="19" aria-hidden="true"/>초대</h2>
       <p v-if="member">나를 직접 초대할 때 쓰는 아이디 <strong>{{ member.loginId }}</strong></p>
       <label>초대함<select v-model="box" :disabled="busy" @change="run(() => loadInvitations())">
         <option value="RECEIVED">받은 초대</option><option value="SENT">보낸 초대</option>
@@ -235,7 +250,9 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       </article>
       <button v-if="invitationCursor" class="button" type="button" :disabled="busy" @click="run(() => loadInvitations(true))">초대 더 보기</button>
     </section>
-  </main>
+    </aside>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -249,4 +266,26 @@ article { border-top: 1px solid var(--border); padding-top: .75rem; }
 input, select, textarea { font: inherit; }
 select, textarea { width: 100%; padding: .55rem; border: 1px solid var(--border); border-radius: .4rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.intake-work { display:grid; grid-template-columns: minmax(0,1.28fr) minmax(0,1fr); gap:18px; align-items:start; }
+.intake-title, h2 { display:flex; align-items:center; gap:9px; }
+.intake-title { justify-content:space-between; flex-wrap:wrap; }
+h2 svg { color:var(--blue); }
+.intake-side { display:grid; gap:18px; }
+.intake-side .account-panel { margin:0; }
+.intake-side .consult-prompt { background:#eff4ff; border-color:#d5e2fe; color:var(--reading); }
+.saved-drafts { display:flex; flex-wrap:wrap; gap:8px; padding:0; list-style:none; }
+.saved-drafts button { text-align:left; }
+.draft-body > fieldset { padding:0; border:none; margin:0; gap:15px; }
+.draft-body fieldset fieldset { padding:14px; background:var(--soft); border-radius:10px; }
+.draft-body legend { padding:0 5px; color:var(--blue-dark); font-weight:650; }
+.intake-work form:not(.draft-body) fieldset { padding:16px; gap:12px; }
+.intake-page .consult-shortcut { display:none; }
+@media (max-width: 880px) {
+  .intake-page .consult-shortcut { display:inline-flex; color:var(--blue-dark); background:var(--blue-light); border-color:#ceddf9; }
+  #draft-consultation { scroll-margin-top:16px; }
+  .intake-work { display:flex; flex-direction:column; gap:0; }
+  .intake-work > * { width:100%; }
+  .intake-work .intake-side { display:contents; }
+  .intake-side > * { margin-bottom:18px !important; }
+}
 </style>

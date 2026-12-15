@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import homeArt from '../../review/assets/home.webp'
+import { CalendarDays } from 'lucide-vue-next'
 import TeamLogin from '../TeamLogin.vue'
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -21,7 +23,16 @@ async function submit() {
 }
 </script>
 <template>
-  <section class="auth-card panel">
+  <div class="signin-layout">
+    <div class="signin-scene">
+      <p class="eyebrow">소규모 웹사이트 외주</p>
+      <h2>처음 약속한 내용부터<br>마지막 검수까지</h2>
+      <figure>
+        <img :src="homeArt" width="640" height="398" alt="레스토랑에서 노트북을 확인하는 사장님">
+        <figcaption><CalendarDays :size="20" aria-hidden="true"/> 레스토랑 메뉴·예약 웹사이트 <span>의뢰 예시</span></figcaption>
+      </figure>
+    </div>
+    <section class="auth-card panel">
     <p class="eyebrow">반가워요</p><h1>내 작업을 이어가세요</h1><p class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
     <p v-if="auth.notice" role="status" class="message">{{ auth.notice }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -33,4 +44,5 @@ async function submit() {
     <TeamLogin />
     <p class="muted">처음 이용하시나요? <RouterLink to="/register" class="text-link">회원가입</RouterLink></p>
   </section>
+  </div>
 </template>

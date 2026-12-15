@@ -6,7 +6,8 @@ from math import log
 import re
 import unicodedata
 
-from contracts.v3.adapters.models import Item, Match, RecommendOK, RecommendResult, VERSION
+from contracts.v3.adapters.models import RecommendOK, RecommendResult, VERSION
+from app.recommend_parts import Part, format_matches, item_parts
 from ai_shared.recommend_text import artifact_only, relevant_terms
 
 
@@ -31,7 +32,10 @@ role or operating condition. Do not include a pair in both arrays. A paraphrase 
 implemented workflow can be direct. A technology name, shared keyword, industry, plan, design
 artifact, a statement of no experience, or generic UI/backend work alone is neither.
 For example a time-slot reservation with cancellation is related to cancellation limited by a
-specific time, but that exact limit needs direct evidence. Use empty arrays if there is no evidence."""
+specific time, but that exact limit needs direct evidence. Use empty arrays if there is no evidence.
+Check every requirement separately, even when the headings are identical. For each group include
+all supported refs in that group. Do not carry evidence from another group or confuse a shared
+noun with a matching operation. Delivering a working module is implementation evidence."""
 
 SCHEMA = {
     "type": "object",
@@ -58,10 +62,22 @@ class Evidence:
 
 @dataclass(frozen=True)
 class Pair:
-    item: Item
+    part: Part
     evidence: Evidence
     excerpt: str
     score: float
+
+    @property
+    def item(self):
+        return self.part.item
+
+    @property
+    def start(self):
+        return self.part.start
+
+    @property
+    def end(self):
+        return self.part.end
 
 
 def checked_source(source, kind, version=None):
@@ -151,9 +167,9 @@ def evidence_clauses(text):
             if clause.strip() and not MISSING_EXPERIENCE.search(clause)]
 
 
-# Kept aligned with the retrieval vocabulary in RecommendationInputBuilder.
+# Refine Java retrieval using the specific action of each requirement.
 CONCEPTS = (
-    ("입출고", re.compile("재고|자재|창고|물품|물건|비품|부품|수불|입고|출고"), re.compile("입출고|수불|입고|출고|들어오|들어온|들어가|나간|나가|들인|반출|반입")),
+    ("입출고", re.compile("재고|자재|창고|물품|물건|비품|부품|수불|입출고"), re.compile("입출고|수불|입고|출고|들어오|들어온|들어가|나간|나가|들인|반출|반입")),
     ("담당배정", re.compile("담당|작업|수리|업무|사람|인력|직원|기사|일감"), re.compile("배정|지정|배분|할당|분배|맡기|붙여")),
     ("일정예약", re.compile("시간|일정|날짜|방문|수업|자리"), re.compile("예약|잡고|잡을|잡아|선점")),
     ("주문취소", re.compile("주문|구매|결제|발송"), re.compile("취소|철회|무르|무를|돌리")),
@@ -165,6 +181,13 @@ CONCEPTS = (
     ("이용정지", re.compile("회원권|멤버십|이용권|구독"), re.compile("정지|멈추|멈춰|중지")),
     ("장비대여", re.compile("장비|기기|공구"), re.compile("대여|빌리|빌려")),
     ("반납알림", re.compile("반납|대여"), re.compile("알림|통보|안내|알려")),
+    ("도서검색", re.compile("도서(?!관)|책(?!임)|서적|장서"), re.compile("검색|찾[아기을고]")),
+    ("반납확인", re.compile("반납(?!일|기한)|돌려준|돌려줬|회수"), re.compile("확인|조회|검사|여부|대조")),
+    ("일정조회", re.compile("일정|시간표|스케줄"), re.compile("확인|조회|열람(?!실| 제한)|찾[아기을고]|보여")),
+    ("예약취소", re.compile("예약|예매"), re.compile("취소|철회|무르|무를")),
+    ("기간만료", re.compile("회원권|멤버십|이용권|구독"), re.compile("만료|끝나|종료")),
+    ("납부확인", re.compile("납부|납입|입금|냈|결제|수납"), re.compile("확인|조회|검사|여부|대조")),
+
 )
 
 
@@ -187,12 +210,12 @@ def experience_excerpt(text, query, *, intent=frozenset(), title="", frequencies
 
 
 def shortlist(request, evidence):
-    items = [item for item in request.payload.posting.items if item.state == "KNOWN"]
+    parts = [part for item in request.payload.posting.items if item.state == "KNOWN" for part in item_parts(item)]
     groups = []
     documents = [" ".join(evidence_clauses(row.text)) for row in evidence]
     frequency = Counter(c for row in evidence for c in set(evidence_clauses(row.text)))
-    for item in items:
-        context = f"{item.title} {item.text}"
+    for part in parts[:MAX_PAIRS]:
+        context = f"{part.heading} {part.text}"
         query = relevant_terms(context)
         intent = concepts(context)
         ranks = bm25_rank(query, documents)
@@ -202,7 +225,7 @@ def shortlist(request, evidence):
                                          frequencies=frequency)
             score = rank + 12 * len(intent & concepts(excerpt))
             score += len(relevant_terms(row.title) & query) - log(frequency.get(excerpt, 1))
-            scored.append(Pair(item, row, excerpt, score))
+            scored.append(Pair(part, row, excerpt, score))
         # Keep provenance even for identical prose. Prioritize one useful
         # quote per owner, then unseen excerpts before repeated boilerplate.
         ordered = sorted(scored, key=lambda p: (-p.score, p.evidence.member_id, p.evidence.source_id))
@@ -213,9 +236,30 @@ def shortlist(request, evidence):
             buckets[bucket].append(pair)
             seen.add(owner)
             quotes.add(pair.excerpt)
-        groups.append([p for bucket in buckets for p in bucket])
-    pairs = [group[n] for n in range(len(evidence)) for group in groups]
-    return pairs[:MAX_PAIRS], len(pairs) > MAX_PAIRS
+        groups.append(buckets)
+    # Round-robin allotment with contiguous references in each model group.
+    # Give multi-condition evidence from one owner an early place in each group.
+    if len(groups) > 1:
+        coverage = Counter(p.evidence.member_id for primary, _, _ in groups for p in primary
+                           if concepts(p.part.text) & concepts(p.excerpt))
+        for primary, _, _ in groups:
+            primary.sort(key=lambda p: -coverage[p.evidence.member_id]
+                         if concepts(p.part.text) & concepts(p.excerpt) else 0)
+    flat = [[p for bucket in group for p in bucket] for group in groups]
+    pairs = [pair for i, group in enumerate(flat)
+             for pair in group[:len(range(i, MAX_PAIRS, len(groups)))]]
+    return pairs, len(evidence) * len(parts) > MAX_PAIRS
+
+
+def incompatible(requirement, excerpt):
+    """Reject an unrelated implemented action even if the model chose its ref."""
+    requested, shown = concepts(requirement), concepts(excerpt)
+    if PLANNED.search(excerpt) or (requested and shown and not requested & shown):
+        return True
+    # An implementation for another workflow cannot satisfy an action merely
+    # because its description shares a role or boundary with the request.
+    return bool(requested and not shown and FUNCTION.search(excerpt)
+                and not anchor_terms(requirement) & anchor_terms(excerpt))
 
 
 def semantic_matches(pairs, model):
@@ -223,11 +267,11 @@ def semantic_matches(pairs, model):
         return []
     groups = {}
     for number, pair in enumerate(pairs, 1):
-        item = pair.item
-        group = groups.setdefault(item.item_id, {
-            "requirement": item.title,
-            "details": item.text[:250],
-            "kind": item.kind,
+        part = pair.part
+        group = groups.setdefault(part.key, {
+            "requirement": part.heading,
+            "details": part.text[:250],
+            "kind": part.item.kind,
             "experiences": [],
         })
         group["experiences"].append({
@@ -247,9 +291,11 @@ def semantic_matches(pairs, model):
                 raise ValueError("unexpected or duplicate RECOMMEND reference")
             seen.add(ref)
             pair = pairs[ref - 1]
-            condition = {re.sub(r"\s+", "", value) for value in NUMERIC_CONDITION.findall(pair.item.text)}
+            if incompatible(pair.part.text, pair.excerpt):
+                continue
+            condition = {re.sub(r"\s+", "", value) for value in NUMERIC_CONDITION.findall(pair.part.text)}
             cited = {re.sub(r"\s+", "", value) for value in NUMERIC_CONDITION.findall(pair.excerpt)}
-            direct = kind == "direct" and condition <= cited and len(pair.item.text) <= 250
+            direct = kind == "direct" and condition <= cited and len(pair.part.text) <= 250
             matches.append((pair, direct))
     return matches
 
@@ -258,17 +304,25 @@ def rank_matches(matches):
     by_member = defaultdict(dict)
     for pair, direct in matches:
         rows = by_member[pair.evidence.member_id]
-        item_id = pair.item.item_id
+        item_id = pair.part.key
         previous = rows.get(item_id)
         if previous is None or (direct, pair.score) > (previous[1], previous[0].score):
             rows[item_id] = (pair, direct)
 
-    def rank(member):
-        rows = by_member[member].values()
-        return (-sum(direct for _, direct in rows), -len(rows),
-                -sum(pair.score for pair, _ in rows), member)
+    result, covered = [], set()
 
-    return [(member, by_member[member]) for member in sorted(by_member, key=rank)[:5]]
+    def rank(member):
+        rows = by_member[member]
+        direct = {key for key, (_, yes) in rows.items() if yes}
+        return (-len(direct), -len(direct - covered), -len(rows),
+                -sum(pair.score for pair, _ in rows.values()), member)
+
+    while by_member and len(result) < 5:
+        member = min(by_member, key=rank)
+        rows = by_member.pop(member)
+        covered.update(key for key, (_, direct) in rows.items() if direct)
+        result.append((member, rows))
+    return result
 
 
 
@@ -295,12 +349,17 @@ def search_alternative(pairs, ranked):
         if (pair.evidence.member_id in selected or not IMPLEMENTED.search(pair.excerpt)
                 or PLANNED.search(pair.excerpt)):
             continue
-        overlap = anchor_terms(f"{pair.item.title} {pair.item.text}") & anchor_terms(pair.excerpt)
+        part = getattr(pair, "part", None)
+        text = part.text if part else pair.item.text
+        if incompatible(text, pair.excerpt):
+            continue
+        heading = part.heading if part else pair.item.title
+        overlap = anchor_terms(f"{heading} {text}") & anchor_terms(pair.excerpt)
         if len(overlap) < 2:
             continue
         workflow = any(FUNCTION.fullmatch(term) for term in overlap)
         same_object = (pair.score > 0 and not COPY_ONLY.search(pair.excerpt)
-                       and experience_phrases(pair.item.text) & experience_phrases(pair.excerpt))
+                       and experience_phrases(text) & experience_phrases(pair.excerpt))
         if not workflow and not same_object:
             continue
         key = (workflow, len(overlap), pair.score)
@@ -310,31 +369,16 @@ def search_alternative(pairs, ranked):
 
 def analyze_recommend(request, pairs, limited, model):
     items = [item for item in request.payload.posting.items if item.state != "EXCLUDED"]
+    parts = [item_parts(item) for item in items]
     candidates, used = [], []
     ranked = rank_matches(semantic_matches(pairs, model))
     alternative = search_alternative(pairs, ranked)
     if alternative is not None:
-        ranked.append((alternative.evidence.member_id, {alternative.item.item_id: (alternative, False)}))
+        ranked.append((alternative.evidence.member_id, {alternative.part.key: (alternative, False)}))
     for member, matched in ranked:
-        matched_ids, unverified, reasons, citations = [], [], [], []
-        for item in items:
-            if item.item_id not in matched:
-                unverified.append(item.item_id)
-                continue
-            pair, direct = matched[item.item_id]
-            label = ("관련 구현 기록" if direct else
-                     "검색된 구현 기록 (확인 필요)" if pair is alternative else "유사 구현 기록")
-            reasons.append(f"{item.title} · {label} · «{pair.excerpt}»")
-            (matched_ids if direct else unverified).append(item.item_id)
-            citations.append(pair.evidence.source_id)
-            used.extend(item.source_ids)
-        pending = [item.title for item in items if item.item_id in unverified]
-        for title in pending[:3]:
-            reasons.append(f"확인 필요 · {title}의 구현 범위와 역할을 설명해 주세요.")
-        citations = list(dict.fromkeys(citations))
-        used.extend(citations)
-        candidates.append(Match(member_id=member, matched_item_ids=matched_ids, unverified_item_ids=unverified,
-                                reasons=reasons, source_ids=citations))
+        candidate, sources = format_matches(member, matched, parts, alternative)
+        candidates.append(candidate)
+        used.extend(sources)
 
     warnings = ["RECOMMEND_SEARCH_LIMITED"] if limited else []
     if not any(item.state == "KNOWN" for item in items):

@@ -123,7 +123,7 @@ async function cancel() {
 </script>
 
 <template>
-  <main class="account-page">
+  <section class="account-page social-registration">
     <h1>{{ title }}</h1>
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
     <p v-if="loading" role="status">가입 화면을 준비하고 있어요.</p>
@@ -162,12 +162,13 @@ async function cancel() {
     </form>
     <template v-else>
       <button v-if="error" class="button" type="button" @click="loadSignup">다시 불러오기</button>
-      <RouterLink :to="{ name: 'login' }">로그인으로 돌아가기</RouterLink>
+      <RouterLink class="text-link" :to="{ name: 'login' }">로그인으로 돌아가기</RouterLink>
     </template>
-  </main>
+  </section>
 </template>
 
 <style scoped>
+.social-registration { width: min(100%, 620px); margin: 0 auto; }
 .signup-note { margin: 0; color: var(--muted); }
 .signup-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 </style>

@@ -72,13 +72,35 @@ class ContextTests(unittest.TestCase):
 
 class GitTests(unittest.TestCase):
     def setUp(self):
+        # Never inherit external remotes, hooks, credentials or telemetry from a workstation.
+        from unittest.mock import patch
+        local = {key: value for key, value in os.environ.items()
+                 if not key.upper().startswith(('GIT_', 'GCM_', 'DDALKKAK_GIT_'))}
+        local.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                     GIT_ALLOW_PROTOCOL='ext' if os.name=='nt' else 'file',
+                     GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never',
+                     GCM_TELEMETRY_DISABLED='1', DOTNET_CLI_TELEMETRY_OPTOUT='1')
+        isolated = patch.dict(os.environ, local, clear=True)
+        isolated.start()
+        self.addCleanup(isolated.stop)
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name);self.repo=self.root/'repo';self.repo.mkdir();self.bare=self.root/'remote';self.bare.mkdir()
         call(self.repo,'init','-b','master');call(self.bare,'init','--bare','-b','master')
         call(self.repo,'config','user.name','Fixture');call(self.repo,'config','user.email','fixture@example.test')
         self.base=commit(self.repo,'PROGRESS.md','baseline')
         call(self.repo,'branch','feature/haneul-java');call(self.repo,'branch','feature/subin-ai-vue')
-        call(self.repo,'remote','add','origin',str(self.bare));call(self.repo,'push','origin','--all');call(self.repo,'remote','set-head','origin','-a')
+        # The Win32 sandbox cannot start MSYS sh for Git's local path transport.
+        # Only this disposable fixture gets the built-in, shell-free transport.
+        # The command and relative repository are literals, never environment input.
+        if os.name == 'nt':
+            self.assertEqual(self.bare.resolve(),(self.repo/'../remote').resolve())
+            origin = 'ext::git %s ../remote'
+        else:
+            origin = str(self.bare)
+        call(self.repo,'remote','add','origin',origin)
+        call(self.repo,'push','origin','--all')
+        call(self.repo,'remote','set-head','origin','-a')
+        self.assertEqual(call(self.bare,'rev-parse','HEAD'),self.base)
         (self.repo/'harness').mkdir();self.cfg={'fixture_remote':True,'peer_branch':'feature/haneul-java','peer_documents':['PROGRESS.md']}
         self.baseline={'default_branch':'master','default_sha':self.base,'refs':{'master':self.base,'feature/haneul-java':self.base,'feature/subin-ai-vue':self.base},'markdown':{'PROGRESS.md':{'blob':call(self.repo,'rev-parse','HEAD:PROGRESS.md')}},'peer_sha':self.base,'last_integrated_peer_sha':self.base}
         write_json(self.repo/'harness/baseline.json',self.baseline)
@@ -180,10 +202,13 @@ class GitTests(unittest.TestCase):
     def test_real_pre_push_hook_against_local_bare(self):
         for file in ('guard.py','common.py','context.py','backend.py'):
             shutil.copy2(ROOT/'harness'/file,self.repo/'harness'/file)
-        hook=self.repo/'.git/hooks/pre-push';shutil.copy2(ROOT/'harness/pre-push',hook);hook.chmod(0o755)
+        hook=self.repo/'.git/hooks/pre-push'
+        launcher='pre-push-python' if os.name=='nt' else 'pre-push'
+        shutil.copy2(ROOT/'harness'/launcher,hook);hook.chmod(0o755)
         call(self.repo,'config','ddalkkak.harnessPython',sys.executable)
         new=commit(self.repo,'safe.txt','safe')
-        result=subprocess.run(['git','-C',str(self.repo),'push','--force','origin','HEAD:'+SUBIN],capture_output=True)
+        env = dict(os.environ, PATH=str(Path(sys.executable).parent)+os.pathsep+os.environ['PATH'])
+        result=subprocess.run(['git','-C',str(self.repo),'push','--force','origin','HEAD:'+SUBIN],env=env,capture_output=True)
         self.assertNotEqual(result.returncode,0)
         self.assertIn(b'unapproved destination remote',result.stderr)
         self.assertEqual(call(self.bare,'rev-parse',SUBIN),self.base)

@@ -90,6 +90,10 @@ async function download(item: AttachedDocument) {
 <template>
   <details class="document-panel" @toggle="($event.target as HTMLDetailsElement).open && !loaded && run(load)">
     <summary>{{ workspace ? '프로젝트 첨부 파일' : '의뢰 초안 첨부 파일' }}</summary>
+    <p class="muted" v-if="!uploadDisabled">
+      처음 올린 파일은 나만 볼 수 있어요.
+      <template v-if="workspace">상대에게 공유한 뒤에도 프로젝트의 AI 사용은 별도로 허용해야 해요.</template>
+    </p>
     <form v-if="!uploadDisabled" class="document-upload" @submit.prevent="add">
       <label>PDF 또는 UTF-8 TXT, 최대 10MiB
         <input ref="picker" type="file" accept=".pdf,.txt" :disabled="busy" @change="selectFile">
@@ -98,14 +102,24 @@ async function download(item: AttachedDocument) {
         <input v-model="ownerAiAllowed" type="checkbox" :disabled="busy" @change="resetUploadKey">
         파일의 AI 사용 허용
       </label>
-      <button class="button" type="submit" :disabled="busy || !file">첨부하기</button>
+      <button class="button primary" type="submit" :disabled="busy || !file">첨부하기</button>
     </form>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="status" role="status">{{ status }}</p>
-    <p v-if="loaded && !documents.length">볼 수 있는 첨부 파일이 없어요.</p>
+    <p v-if="busy" class="muted" role="status">첨부 파일을 처리하는 중…</p>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="status" role="status" class="message">{{ status }}</p>
+    <p v-if="loaded && !error && !busy && !documents.length" class="muted">볼 수 있는 첨부 파일이 없어요.</p>
     <ul v-if="documents.length">
       <li v-for="item in documents" :key="item.documentId">
-        <span>{{ item.originalName }} <small>{{ item.shareEnabled ? '공유 중' : '나만 보기' }}</small></span>
+        <div class="document-info">
+          <strong :id="'attachment-' + scope + '-' + targetId + '-' + item.documentId">{{ item.originalName }}</strong>
+          <div class="document-meta">
+            <small v-if="Number.isFinite(item.sizeBytes)">{{ item.sizeBytes.toLocaleString('ko-KR') }}바이트</small>
+            <small v-if="item.uploadedAt">{{ new Date(item.uploadedAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</small>
+            <span class="badge" :class="{ shared: item.shareEnabled }">{{ item.shareEnabled ? '공유 중' : '나만 보기' }}</span>
+            <small v-if="workspace && item.shareEnabled">{{ item.aiAllowed ? '프로젝트 AI 허용' : '프로젝트 AI 미허용' }}</small>
+          </div>
+        </div>
+        <div class="file-actions" role="group" :aria-labelledby="'attachment-' + scope + '-' + targetId + '-' + item.documentId">
         <button class="button" type="button" :disabled="busy" @click="download(item)">다운로드</button>
         <button v-if="workspace && item.owned && (item.shareEnabled || !uploadDisabled)"
           class="button" type="button" :disabled="busy" @click="share(item, !item.shareEnabled)">
@@ -115,6 +129,7 @@ async function download(item: AttachedDocument) {
           class="button" type="button" :disabled="busy" @click="share(item, true, !item.aiAllowed)">
           {{ item.aiAllowed ? '프로젝트 AI 허용 해제' : '프로젝트 AI 사용 허용' }}
         </button>
+        </div>
       </li>
     </ul>
     <div class="document-actions">
@@ -125,12 +140,27 @@ async function download(item: AttachedDocument) {
 </template>
 
 <style scoped>
-.document-panel { border: 1px solid #cbd5e1; border-radius: 8px; margin-block: 1rem; padding: .75rem 1rem; }
-summary { cursor: pointer; font-weight: 600; }
-.document-upload, .document-actions, li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
-label { display: grid; gap: .25rem; }
-.document-checkbox { display: flex; align-items: center; }
-ul { padding: 0; }
-span { overflow-wrap: anywhere; }
-small { display: inline-block; opacity: .8; margin-inline-start: .25rem; }
+.document-panel { border: 1px solid var(--line); background: var(--paper); border-radius: 13px; margin-block: 20px; padding: 16px 20px; overflow-wrap: anywhere; }
+.document-panel > summary { cursor: pointer; font-weight: 650; }
+.document-panel[open] > summary { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.document-panel > p { margin: 12px 0; }
+.document-upload, .document-actions, .file-actions, li, .document-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.document-upload { padding: 14px; border-radius: 10px; background: var(--soft); gap: 14px; align-items: end; margin: 14px 0; }
+.document-upload label:first-child { flex: 1 1 250px; }
+.document-upload input[type=file] { max-width: 100%; padding: 8px; text-overflow: ellipsis; }
+.document-upload input::file-selector-button { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--soft); color: var(--ink); cursor: pointer; }
+.document-upload .document-checkbox { padding-block: 10px; }
+.document-panel ul { margin: 0; padding: 0; list-style: none; }
+.document-panel li { gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.document-info { flex: 1 1 240px; display: grid; gap: 6px; }
+.document-meta small { font-size: 13px; }
+.document-meta .shared { color: #166348; background: #e6f3ed; }
+.document-actions { margin-top: 14px; }
+@media (max-width: 640px) {
+  .document-panel { padding: 14px; }
+  .document-upload { gap: 10px; padding: 12px; }
+  .document-upload label:first-child { flex-basis: 100%; }
+  .file-actions { gap: 8px; }
+  .file-actions button { padding: 8px 10px; }
+}
 </style>

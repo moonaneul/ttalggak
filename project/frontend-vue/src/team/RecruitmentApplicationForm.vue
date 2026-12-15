@@ -22,6 +22,8 @@ defineEmits<{ submit: []; close: [] }>()
       <div class="scope-grid">
         <fieldset v-for="(row, index) in answers" :key="row.itemId" class="scope-item">
           <legend>{{ items[index]?.title }}</legend>
+          <p v-if="items[index]?.text" class="scope-source">{{ items[index]?.text }}</p>
+          <small v-if="items[index]?.state === 'EXCLUDED'">의뢰인이 제외한 항목이에요.</small>
           <label>작업 범위
             <select v-model="row.state" :disabled="items[index]?.state === 'EXCLUDED'">
               <option value="INCLUDED">포함</option>
@@ -41,7 +43,10 @@ defineEmits<{ submit: []; close: [] }>()
       <label>추가 비용 조건<textarea v-model.trim="form.additionalCosts" required maxlength="4000" rows="3"></textarea></label>
     </div>
     <footer class="application-footer">
-      <p class="muted">제출하면 개발자 프로필과 지원서가 의뢰인에게 전달돼요.</p>
+      <div>
+        <strong v-if="answers.length">포함 {{ answers.filter(a => a.state === 'INCLUDED').length }} · 협의 {{ answers.filter(a => a.state === 'DISCUSS').length }} · 제외 {{ answers.filter(a => a.state === 'EXCLUDED').length }}</strong>
+        <p class="muted">제출하면 개발자 프로필과 지원서가 의뢰인에게 전달돼요.</p>
+      </div>
       <div class="application-actions">
         <button type="button" @click="$emit('close')">접기</button>
         <button class="primary" type="submit">지원서 제출</button>
@@ -60,5 +65,12 @@ defineEmits<{ submit: []; close: [] }>()
 .scope-item { display: grid; align-content: start; gap: 10px; padding: 8px 12px 12px; border: 1px solid var(--border); border-radius: 10px; }
 .scope-item legend { padding: 0 4px; font-size: 14px; font-weight: 650; }
 .application-footer, .application-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.application-footer { justify-content: space-between; }
+.application-footer { justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--line); }
+.scope-source { background: var(--soft); padding: 12px; white-space: pre-wrap; border-radius: 8px; color: var(--reading); font-size: 14px; }
+.scope-item legend { max-width: 100%; overflow-wrap: anywhere; }
+.application-footer strong { color: var(--blue-dark); }
+@media (max-width: 540px) {
+  .application-actions { width: 100%; }
+  .application-actions .primary { flex: 1; }
+}
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ArrowLeft } from 'lucide-vue-next'
+import { ArrowLeft, Search } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { isOpenForRecruitment } from './access'
 import GalleryCard from './GalleryCard.vue'
@@ -28,7 +28,14 @@ const {
 const portfolio = (app: { applicantId: string; applicationId: string }) => ({
   name: 'developer-portfolio', params: { memberId: app.applicantId }, query: { application: app.applicationId },
 })
+const filterInput = ref<HTMLInputElement>()
+const lastCard = ref('')
 const applicationHeading = ref<HTMLElement>()
+async function clearSearch() {
+  search.value = ''
+  await nextTick()
+  filterInput.value?.focus()
+}
 const postingDetail = ref<HTMLElement>()
 const applyButton = ref<HTMLButtonElement>()
 const applicationForm = ref<HTMLElement>()
@@ -40,16 +47,21 @@ const canApply = computed(() => props.mode === 'browse' && current.value
 watch(() => current.value?.postingRevisionId, () => { formOpen.value = false })
 
 async function showPosting(id: string) {
+  lastCard.value = id
   await run(() => open(id))
   await nextTick()
   if (current.value?.postingId === id) postingDetail.value?.focus()
 }
 
-function backToList() {
+async function backToList() {
   if (route.query.posting || route.query.application) {
     void router.replace({ name: props.mode === 'applied' ? 'applications' : 'recruitment' })
   } else {
     close()
+    await nextTick()
+    const previous = document.getElementById('open-posting-' + lastCard.value)
+    if (previous) previous.focus()
+    else filterInput.value?.focus()
   }
 }
 
@@ -87,6 +99,8 @@ onMounted(() => run(reload))
     <header v-if="!current || mode === 'posted'" class="page-head">
       <div>
         <h1>{{ headings[mode] }}</h1>
+        <p v-if="mode === 'browse'" class="muted">작업 범위와 마감일을 확인한 뒤 지원서를 작성하세요.</p>
+        <p v-else-if="mode === 'applied'" class="muted">제출한 견적과 의뢰인의 질문, 선정 요청을 확인하세요.</p>
         <div v-if="mode === 'posted'" class="actions">
           <RouterLink :to="{ name: 'postings' }" class="text-link">내 공고</RouterLink>
           <RouterLink v-if="current?.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: current.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
@@ -96,23 +110,33 @@ onMounted(() => run(reload))
     </header>
     <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="mode !== 'posted'" to="/profile">개발자 프로필</RouterLink></p>
     <p v-if="message" class="message" role="status">{{ message }}</p>
-    <fieldset class="recruitment-content" :disabled="busy">
+    <p v-if="busy" role="status" class="muted">공고와 지원 정보를 확인하는 중…</p>
+    <fieldset class="recruitment-content" :disabled="busy" :aria-busy="busy">
       <section v-if="!current && mode !== 'posted'" class="recruitment-gallery">
         <template v-if="mode === 'applied'">
-          <p v-if="!busy && !sent.length">제출한 지원서가 없어요.</p>
+          <p v-if="!busy && !error && !sent.length" class="panel empty">제출한 지원서가 없어요.</p>
           <div v-else class="gallery-grid">
             <GalleryCard v-for="a in sent" :key="a.applicationId" kind="posting" heading="h2"
               :title="postingTitles[a.postingId] ?? '공고 #' + a.postingId" :badge="labels[a.status] ?? a.status">
               <p class="gallery-meta"><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
               <template #actions>
-                <button type="button" @click="showPosting(a.postingId)">지원서 보기</button>
+                <span class="muted" :id="'application-number-' + a.applicationId">지원서 #{{ a.applicationId }}</span>
+                <button type="button" :id="'open-posting-' + a.postingId" :aria-describedby="'application-number-' + a.applicationId" @click="showPosting(a.postingId)">지원서 보기</button>
               </template>
             </GalleryCard>
           </div>
         </template>
         <template v-else>
-          <label class="recruitment-search">공고 제목 검색<input v-model="search" type="search"></label>
-          <p v-if="!busy && !listings.length">표시할 공고가 없어요.</p>
+          <div class="recruitment-search panel" role="search">
+            <label for="board-search"><Search aria-hidden="true" :size="18" />공고 제목 검색</label>
+            <input id="board-search" ref="filterInput" v-model="search" type="search" placeholder="공고 제목의 일부를 입력하세요" @keydown.esc="clearSearch">
+            <button v-if="search" type="button" @click="clearSearch">검색어 지우기</button>
+            <strong v-if="!busy && !error" role="status">{{ search.trim() ? '검색 결과' : '전체 공고' }} {{ listings.length }}건</strong>
+          </div>
+          <div v-if="!busy && !error && !listings.length" class="panel empty">
+            <p>표시할 공고가 없어요.</p>
+            <p v-if="search.trim()" class="muted">다른 단어로 검색하거나 검색어를 지워 보세요.</p>
+          </div>
           <div v-else class="gallery-grid">
             <GalleryCard v-for="p in listings" :key="p.postingId" kind="posting" heading="h2"
               :title="p.title" :badge="labels[p.status] ?? p.status">
@@ -121,7 +145,8 @@ onMounted(() => run(reload))
                 <span v-if="p.recruitDeadline"><time :datetime="p.recruitDeadline">{{ time(p.recruitDeadline) }}</time> 마감</span>
               </p>
               <template #actions>
-                <button type="button" @click="showPosting(p.postingId)">공고 보기</button>
+                <span :id="'board-entry-' + p.postingId" class="muted">공고 #{{ p.postingId }}</span>
+                <button :id="'open-posting-' + p.postingId" type="button" :aria-describedby="'board-entry-' + p.postingId" @click="showPosting(p.postingId)">공고 보기</button>
               </template>
             </GalleryCard>
           </div>
@@ -165,7 +190,7 @@ onMounted(() => run(reload))
           <RecruitmentApplicationForm v-model="form" v-model:answers="answers" :items="current.items"
             @submit="submitApplication(current)" @close="setFormOpen(false)" />
         </section>
-        <section v-if="application" class="account-panel">
+        <section v-if="application" class="account-panel submitted-application">
           <h2 ref="applicationHeading" tabindex="-1">
             {{ owner ? application.profileSnapshot?.headline || '개발자 #' + application.applicantId : '내 지원서' }}
           </h2>
@@ -173,8 +198,17 @@ onMounted(() => run(reload))
           <RouterLink v-if="owner" :to="portfolio(application)" class="text-link">프로필·프로젝트</RouterLink>
           <PublicFeedback v-if="owner" :key="application.applicantId" :member="application.applicantId" label="공개 후기" />
           <p>착수 가능일 {{ application.availableStartDate ?? '협의' }}</p>
-          <p>작업 계획 — {{ application.workPlan }}</p><p>추가 비용 — {{ application.additionalCosts }}</p>
-          <p v-for="a in application.answers" :key="a.itemId">{{ title(a.itemId) }} / {{ labels[a.state] }} {{ a.text }}</p>
+          <div class="form-grid">
+            <div><h3>작업 계획</h3><p>{{ application.workPlan }}</p></div>
+            <div><h3>추가 비용</h3><p>{{ application.additionalCosts }}</p></div>
+          </div>
+          <div v-if="application.answers.length" class="submitted-scope">
+            <article v-for="a in application.answers" :key="a.itemId">
+              <span class="badge" :class="{ discuss: a.state === 'DISCUSS' }">{{ labels[a.state] ?? a.state }}</span>
+              <h3>{{ title(a.itemId) }}</h3>
+              <p v-if="a.text">{{ a.text }}</p>
+            </article>
+          </div>
           <p v-if="application.postingRevisionId !== current.postingRevisionId">이전 공고에 제출된 지원서예요.</p>
           <article v-for="t in questions" :key="t.threadId" class="clarification">
             <strong>{{ title(t.itemId) }} — {{ t.question }}</strong>
@@ -200,7 +234,7 @@ onMounted(() => run(reload))
           </form>
           <p v-if="offer">선정 요청 {{ labels[offer.status] ?? offer.status }} / 응답 기한 {{ time(offer.expiresAt) }}</p>
           <p v-if="offer?.workspaceId && application.status === 'CLOSED'">협의 종료</p>
-          <RouterLink v-else-if="offer?.workspaceId" :to="{ name: 'selected-contract', params: { id: application.applicationId } }">계약 협의 열기</RouterLink>
+          <RouterLink v-else-if="offer?.workspaceId" class="button-link primary" :to="{ name: 'selected-contract', params: { id: application.applicationId } }">계약 협의 열기</RouterLink>
           <template v-else-if="offer?.status === 'PENDING'">
             <button v-if="owner" class="button" @click="decide(offer,'cancel')">선정 요청 취소</button>
             <template v-else>
@@ -221,7 +255,23 @@ onMounted(() => run(reload))
 <style scoped>
 .recruitment { overflow-wrap: anywhere; }
 .recruitment-gallery { display: grid; gap: 14px; margin-bottom: 18px; }
-.recruitment-search { max-width: 380px; }
+.recruitment .recruitment-search { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 20px; margin: 0; }
+.recruitment .recruitment-search label { display: flex; flex-direction: row; align-items: center; }
+.recruitment-search svg, .recruitment-search strong { color: var(--blue-dark); }
+.recruitment-search input { flex: 1 1 280px; }
+.recruitment-search strong { margin-inline-start: auto; font-size: 14px; }
+.recruitment-gallery :deep(.gallery-card-actions > span:first-child) { margin-right: auto; }
+.recruitment .submitted-application { width: 100%; }
+.submitted-application h3 { font-size: 16px; }
+.submitted-application .form-grid > div { display: grid; align-content: start; gap: 8px; }
+.submitted-scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,260px), 1fr)); gap: 12px; }
+.submitted-scope article { padding: 16px; background: var(--soft); border-radius: 10px; display: grid; align-content: start; gap: 9px; }
+.submitted-scope .badge { color: var(--blue-dark); background: white; }
+.submitted-scope .discuss { color: #76420d; background: #fff1d6; }
+@media (max-width: 620px) {
+  .recruitment-search input { flex-basis: 100%; }
+  .recruitment .recruitment-search { padding: 14px; gap: 8px; }
+}
 .recruitment-content, .account-panel form, .clarification { display: grid; gap: .65rem; min-width: 0; }
 .recruitment-content { border: 0; margin: 0; padding: 0; }
 .recruitment .posting-back { justify-self: start; gap: 6px; padding-inline: 0; border: 0; background: transparent; }

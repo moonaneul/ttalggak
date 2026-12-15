@@ -15,6 +15,7 @@ public interface ProfileMapper {
     String PROFILE="SELECT id,member_id,headline,bio,field,is_public,matching_opt_in,available_for_new_work,is_restricted,row_version FROM developer_profiles ";
     @Select(PROFILE+"WHERE member_id=#{member}") ProfileRow find(long member);
     @Select(PROFILE+"WHERE member_id=#{member} FOR UPDATE") ProfileRow lock(long member);
+    @Select(PROFILE+"WHERE member_id=#{member} FOR SHARE") ProfileRow lockForReading(long member);
     @Select("SELECT id,code,name FROM skills WHERE code LIKE #{pattern} ESCAPE '!' OR name LIKE #{pattern} ESCAPE '!' ORDER BY name,id LIMIT #{limit}")
     List<SkillRow> searchSkills(@Param("pattern") String pattern,@Param("limit") int limit);
     @Select("SELECT id,code,name FROM skills WHERE id=#{id}") SkillRow skill(long id);

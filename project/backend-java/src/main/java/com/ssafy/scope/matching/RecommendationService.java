@@ -35,13 +35,13 @@ public class RecommendationService {
     }
     @Transactional(isolation=Isolation.READ_COMMITTED) public Revoked revoke(long id,String key){var owner=access.actor(false);return commands.run(owner.id(),"RECOMMEND_REVOKE",key,id,Revoked.class,()->{lock(id,owner);common.appendConsent(owner.id(),purpose(id),RecommendationPolicy.VERSION,false,policy.hash());common.terminal(id,"STALE","AI_ACCESS_REVOKED");return new Revoked(Long.toString(id),true,runs.find(id).status());});}
     @Transactional(propagation=Propagation.MANDATORY) public void requireCandidate(long id,long postingId,long recipient){
-        var owner=access.actor(true);var l=lock(id,owner);if(l.posting().id()!=postingId)throw ApiException.hidden();String invalid=guard(l);if(invalid!=null||l.run().status().equals("STALE"))throw new ApiException(409,"STALE_REVISION","추천 기준 또는 개발자 참여 상태가 바뀌었습니다.");
+        var owner=access.actor(true);var l=lock(id,owner);if(l.posting().id()!=postingId)throw ApiException.hidden();String invalid=guard(l,false);if(invalid!=null||l.run().status().equals("STALE"))throw new ApiException(409,"STALE_REVISION","추천 기준 또는 개발자 참여 상태가 바뀌었습니다.");
         if(!l.run().status().equals("SUCCEEDED"))throw new ApiException(409,"AI_NOT_READY","사용할 수 있는 추천 결과가 없습니다.");
         var result=checked(l);if(result.path("candidates").valueStream().noneMatch(c->c.path("member_id").asText().equals(Long.toString(recipient))))throw MatchingAccess.invalid("이 추천 결과에 실제 포함된 개발자를 선택해 주세요.");
     }
-    @Transactional(isolation=Isolation.READ_COMMITTED) public Claimed claim(long id){var l=workerLock(id);if(l==null||!l.run().status().equals("PENDING"))return null;String invalid=guard(l);if(invalid!=null){common.terminal(id,"STALE",invalid);return null;}try{byte[] bytes=store.read(l.snapshot().requestObjectKey(),l.snapshot().requestHash());var request=json.readTree(bytes);verify(l,request);if(runs.claim(id)!=1)return null;return new Claimed(id,bytes,l.run().inputHash(),request);}catch(RuntimeException ex){common.terminal(id,"FAILED","AI_REQUEST_UNAVAILABLE");return null;}}
+    @Transactional(isolation=Isolation.READ_COMMITTED) public Claimed claim(long id){var l=workerLock(id);if(l==null||!l.run().status().equals("PENDING"))return null;String invalid=guard(l,true);if(invalid!=null){common.terminal(id,"STALE",invalid);return null;}try{byte[] bytes=store.read(l.snapshot().requestObjectKey(),l.snapshot().requestHash());var request=json.readTree(bytes);verify(l,request);if(runs.claim(id)!=1)return null;return new Claimed(id,bytes,l.run().inputHash(),request);}catch(RuntimeException ex){common.terminal(id,"FAILED","AI_REQUEST_UNAVAILABLE");return null;}}
     @Transactional(isolation=Isolation.READ_COMMITTED) public void finish(long id,RecommendResponseValidator.Validated response,String error){
-        var l=workerLock(id);if(l==null||!l.run().status().equals("RUNNING"))return;String invalid=guard(l);if(invalid!=null){common.terminal(id,"STALE",invalid);return;}if(error!=null){common.terminal(id,"FAILED",error);return;}
+        var l=workerLock(id);if(l==null||!l.run().status().equals("RUNNING"))return;String invalid=guard(l,false);if(invalid!=null){common.terminal(id,"STALE",invalid);return;}if(error!=null){common.terminal(id,"FAILED",error);return;}
         RecommendResponseValidator.Validated validated;
         try{var request=json.readTree(store.read(l.snapshot().requestObjectKey(),l.snapshot().requestHash()));verify(l,request);validated=validator.validate(json.writeValueAsBytes(response.envelope()),request);}catch(RuntimeException ex){common.terminal(id,"FAILED","AI_OUTPUT_INVALID");return;}
         if(validated.failureCode()!=null){common.terminal(id,"FAILED",validated.failureCode());return;}
@@ -51,15 +51,26 @@ public class RecommendationService {
     @Transactional(isolation=Isolation.READ_COMMITTED) public void recover(){runs.recover();}
     private Locked lock(long id,Member owner){var r=runs.find(id);if(r==null||r.requestedBy()!=owner.id())throw ApiException.hidden();Long posting=matching.postingForRevision(r.postingRevisionId());if(posting==null)throw ApiException.hidden();var p=access.posting(posting,owner.id(),false);r=runs.lock(id);return new Locked(owner,p,r,common.snapshot(id));}
     private Locked workerLock(long id){var r=runs.find(id);if(r==null)return null;var owner=members.lock(r.requestedBy());Long posting=matching.postingForRevision(r.postingRevisionId());if(owner==null||posting==null)return null;var p=matching.lockPosting(posting);r=runs.lock(id);return p==null||r==null?null:new Locked(owner,p,r,common.snapshot(id));}
-    private String guard(Locked l){
+    private String guard(Locked l, boolean protectRead){
         if(l.snapshot()==null||!l.snapshot().task().equals("RECOMMEND"))return "AI_REQUEST_UNAVAILABLE";
         var manifest=json.readTree(l.snapshot().evidenceManifest());var owner=l.owner();var p=l.posting();var consent=common.latestConsent(owner.id(),purpose(l.run().id()));
         if(!owner.status().equals("ACTIVE")||!owner.accountType().equals("USER")||owner.authVersion()!=manifest.path("ownerAuthVersion").asLong(-1)||consent==null||!consent.granted()||!consent.policyVersion().equals(RecommendationPolicy.VERSION)||!consent.contentHash().equals(policy.hash())||!manifest.path("consentHash").asText().equals(policy.hash()))return "AI_ACCESS_REVOKED";
         if(p.ownerId()!=owner.id()||p.id()!=manifest.path("postingId").asLong()||p.rowVersion()!=manifest.path("postingVersion").asLong(-1)||p.revisionId()!=l.run().postingRevisionId()||p.isRestricted()||!p.status().equals("OPEN")||!p.recruitDeadline().isAfter(p.dbNow()))return "POSTING_CHANGED";
-        for(var c:manifest.path("candidates")){long member=c.path("memberId").asLong();if(!inputs.eligible(member,c.path("profileVersion").asLong(),c.path("authVersion").asLong())||profiles.find(member).id()!=c.path("profileId").asLong())return "CANDIDATE_CHANGED";}
+        // Protect delivery to the model (claim) or caller (result) until this transaction ends.
+        // Inserts later lock members via foreign keys. Taking profile locks first would
+        // reverse the members -> profile write order. All paths still check the snapshot.
+        var candidates=manifest.path("candidates").valueStream()
+            .sorted(Comparator.comparingLong(c -> c.path("memberId").asLong())).toList();
+        for(var c:candidates){
+            long member=c.path("memberId").asLong();
+            long version=c.path("profileVersion").asLong();
+            var current=protectRead ? profiles.lockForReading(member) : profiles.find(member);
+            if(current==null || current.id()!=c.path("profileId").asLong() || current.rowVersion()!=version ||
+               !inputs.eligible(member,version,c.path("authVersion").asLong()))return "CANDIDATE_CHANGED";
+        }
         return null;
     }
-    private Result result(Locked l){String status=l.run().status(),error=l.run().errorCode();JsonNode result=null;if(Set.of("PENDING","RUNNING","SUCCEEDED").contains(status)){String invalid=guard(l);if(invalid!=null){common.terminal(l.run().id(),"STALE",invalid);status="STALE";error=invalid;}}
+    private Result result(Locked l){String status=l.run().status(),error=l.run().errorCode();JsonNode result=null;if(Set.of("PENDING","RUNNING","SUCCEEDED").contains(status)){String invalid=guard(l,true);if(invalid!=null){common.terminal(l.run().id(),"STALE",invalid);status="STALE";error=invalid;}}
         if(status.equals("SUCCEEDED"))try{result=checked(l);}catch(RuntimeException ex){common.terminal(l.run().id(),"FAILED","AI_OUTPUT_INVALID");status="FAILED";error="AI_OUTPUT_INVALID";}
         return new Result(Long.toString(l.run().id()),"RECOMMEND",status,ConsultationInputBuilder.VERSION,result,error==null?null:failure(error));
     }

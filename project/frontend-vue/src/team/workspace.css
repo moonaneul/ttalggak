@@ -1,0 +1,143 @@
+/* The live team workspace uses the same type, width, wordmark and accents as /demo/. */
+.team-app {
+  --muted: #506079;
+  --reading: #374b68;
+  --line: #dde5f0;
+  --shell: min(1248px, calc(100% - 64px));
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: -.016em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  background: #f7f9fc;
+}
+.team-app :where(input,select,textarea,button) { letter-spacing: inherit; }
+.team-app .skip { position: fixed; top: 4px; left: 4px; z-index: 100; }
+.team-app .service-header { background: white; border-bottom: 1px solid var(--border); }
+.team-app :is(.nav-width, .app-layout) { width: var(--shell); margin-inline: auto; }
+.team-app .utility-bar { background: #f7f9fc; border-bottom: 1px solid #e9edf4; }
+.team-app .utility-links, .team-app .utility-links a, .team-app .signout {
+  display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 550; color: var(--muted);
+}
+.team-app .utility-links { min-height: 35px; gap: 21px; justify-content: flex-end; }
+.team-app .test-note { margin-right: auto; font-size: 12px; color: #4c607e; }
+.team-app .who { max-width: 18em; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; color: var(--ink); }
+.team-app .signout { padding: 0; min-height: 32px; border: 0; background: none; }
+.team-app .utility-links :is(a:hover, .router-link-active, button:hover) { color: var(--blue); }
+.team-app .service-row { display: flex; align-items: center; min-height: 66px; justify-content: space-between; gap: 16px; }
+.team-app .destinations { position:relative; display: flex; gap: clamp(16px,2vw,30px); align-self: stretch; }
+.team-app .destinations a { display: flex; align-items: center; color: var(--muted); font-weight: 650; border-block: 2px solid transparent; white-space: nowrap; }
+.team-app .destinations a:is(.active,:hover) { color: var(--blue); border-bottom-color: var(--blue); }
+.team-app .nav-toggle { display: none; }
+.team-app .app-layout, .team-app .app-layout.anonymous { display: block; max-width: 1248px; }
+.team-app .app-layout .app-content { min-height: 65vh; padding: 32px 0 60px; min-width: 0; }
+.team-app .app-content > main { min-height: auto; }
+.team-app .app-content .account-page.intake-page { width: 100%; margin: 0 auto; }
+.team-app .app-content :where(h1,h2,h3) { text-wrap: pretty; }
+.team-app .app-content h1 { font-size: 30px; letter-spacing: -.045em; line-height: 1.33; }
+.team-app .eyebrow { color: var(--blue-dark); font-size: 14px; letter-spacing: -.01em; }
+.team-app .app-content .page-head { align-items: center; margin-bottom: 22px; }
+.team-app .page-head > :first-child { min-width: 0; }
+.team-app .page-head .muted { margin-top: 5px; font-size: 15px; }
+.team-app .app-content :is(.panel,.account-panel) { border-radius: 13px; border-color: var(--line); box-shadow: 0 2px 4px #1d315403; min-width: 0; }
+.team-app .app-content :where(section,article,form,div,fieldset,label,ul,details) { min-width: 0; }
+.team-app .app-content fieldset { margin-inline: 0; min-inline-size: 0; }
+.team-app .app-content label:has(>input:is([type=checkbox],[type=radio])) { display: flex; flex-direction: row; align-items: flex-start; gap: 9px; line-height: 1.5; }
+.team-app .app-content input:is([type=checkbox],[type=radio]) { width: 18px; height: 18px; margin: 2px 0 0; flex: none; padding: 0; accent-color: var(--blue); }
+.team-app .app-content :is(input,textarea,select):focus-visible { outline: 3px solid #bad1ff; outline-offset: 1px; border-color: var(--blue); }
+.team-app .app-content button,.team-app .app-content .button-link { gap: 7px; max-width: 100%; white-space: normal; }
+.team-app .app-content :is(button,.button-link,.button):not(:disabled,.primary,.danger):hover { color: var(--blue-dark); border-color: #9ab4ea; background: #f7faff; }
+.team-app :is(button,.button-link).primary:not(:disabled):hover { background: var(--blue-dark); }
+.team-app .app-content :is(button,.button):disabled { color: #66778e; border-color: #e3e9f2; background: #edf1f6; opacity: 1; }
+.team-app .app-content details summary { font-size: 14px; font-weight: 650; line-height: 1.65; }
+.team-app .app-content details[open]>summary { margin-bottom: 8px; }
+.team-app .app-content details[open]>p { color: var(--reading); }
+.team-app :where(input, textarea)::placeholder {color: #6b7890; }
+.team-app .app-content fieldset:disabled { opacity: .87; }
+.team-app .app-content .error:empty, .team-app .app-content p[role=status]:empty { margin: 0; }
+.team-app .signin-layout { max-width: 1110px; margin: clamp(16px, 6vh, 84px) auto; display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(32px,7vw,105px); align-items: center; }
+.team-app .signin-scene h2 { font-size: clamp(30px,3.1vw,43px); line-height: 1.23; margin-bottom: 24px; }
+.team-app .signin-scene figure { margin: 0; overflow: hidden; border-radius: 15px; border: 1px solid var(--border); background: white; }
+.team-app .signin-scene img { width: 100%; height: auto; }
+.team-app .signin-scene figcaption { display: flex; align-items: center; gap: 9px; padding: 14px 18px; font-weight: 650; }
+.team-app .signin-scene figcaption svg { color: var(--blue); }
+.team-app .signin-scene figcaption span { margin-left: auto; color: var(--muted); font-size: 13px; }
+.team-app .app-content .auth-card { width: 100%; margin: 0 auto; gap: 14px; padding: clamp(22px,3vw,38px); }
+.team-app .auth-card .eyebrow { margin-bottom: 0; }
+.team-app .auth-card .fields { margin: 8px 0; }
+.team-app .auth-card .fields > small { margin-top: -12px; font-size: 13px; }
+.team-app .auth-card .primary { min-height: 46px; }
+@media (max-width: 1020px) {
+  .team-app { --shell: calc(100% - 40px); }
+  .team-app .service-row { flex-wrap: wrap; gap: 0 12px; min-height: 60px; }
+  .team-app .service-row .wordmark { min-height: 58px; }
+  .team-app .service-row .work-link { margin-left: auto; min-height: 38px; }
+  .team-app .nav-toggle { display: flex; padding: 7px; min-height: 38px; }
+  .team-app .destinations { width: 100%; order: 1; gap: 23px; overflow-x: auto; scrollbar-width: thin; }
+  .team-app .destinations a { min-height: 44px; font-size: 14px; }
+  .team-app .expanded .destinations { flex-wrap: wrap; gap: 0 16px; }
+  .team-app .utility-links { gap: 0 14px; flex-wrap: wrap; }
+  .team-app .test-note { width: 100%; padding: 4px 0; }
+}
+@media (max-width: 760px) {
+  .team-app { --shell: calc(100% - 32px); }
+  .team-app .signin-layout { display:block; margin: 0 auto; }
+  .team-app .signin-scene { display:none; }
+  .team-app .utility-links { justify-content: space-between; gap: 0 8px; }
+  .team-app .utility-links :is(button,a) { font-size: 12px; min-height: 34px; }
+  .team-app .utility-links .who { display:none; }
+  .team-app .test-note { font-size: 11px; text-align: center; }
+  .team-app .app-layout .app-content { padding-block: 22px 42px; }
+  .team-app .app-content h1 { font-size: 25px; }
+  .team-app .app-content :is(.panel,.account-panel) { padding: 17px; }
+  .team-app .app-content .page-head { align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+  .team-app .page-head > .actions { flex-shrink: 1; }
+  .team-app .app-content :is(select,input,textarea) { max-width: 100%; }
+}
+.team-app .gallery-grid { gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%,345px),1fr)); }
+.team-app .gallery-card { border-radius: 13px; border-color: var(--line); }
+.team-app .gallery-card-cover { padding:18px 20px 0; min-height:unset; background:none; color: var(--blue-dark); }
+.team-app .gallery-card-icon { background: var(--blue-light); border-radius: 9px; width: 36px; height: 36px; }
+.team-app .gallery-card-badge { color:#1a654e; background:#e8f6f0; font-size:13px; }
+.team-app .gallery-card-content { padding:13px 20px 18px; gap:13px; }
+.team-app .gallery-card .gallery-card-title { font-size:20px; }
+.team-app .gallery-card-actions { padding-top:14px; }
+.team-app .gallery-card--posting .gallery-card-actions { border-top:1px solid var(--border); }
+.team-app .gallery-card-actions :is(button,.button-link) { padding:8px 11px; min-height:39px; }
+.team-app .gallery-meta span+span::before { content:"·"; margin-right:9px; color:#8c9ab0; }
+.team-app .gallery-meta { gap:4px 9px; }
+.team-app .profile-page > form { width:100%; }
+.team-app .profile-page .profile-fields { gap:16px; }
+
+@media (max-width: 610px) {
+  .team-app .destinations { gap:0; scroll-snap-type:x mandatory; scrollbar-width:none; }
+  .team-app .destinations a { flex:0 0 25%; justify-content:center; font-size:13px; }
+  .team-app .destinations a:nth-child(n+5) { flex-basis:33.3333%; }
+  .team-app .destinations a:nth-child(1), .team-app .destinations a:nth-child(5) { scroll-snap-align:start; }
+  .team-app .expanded .destinations { gap:0; }
+  .team-app .expanded .destinations a:nth-child(n+5) { background:#f6f8fc; }
+}
+
+/* Let form content and keyboard targets reflow inside cards and dialogs. */
+.team-app .app-content :where(legend, input, select, textarea, pre, code) { max-width: 100%; }
+.team-app .app-content :where(legend, pre, code, summary, dd, li) { min-width: 0; overflow-wrap: anywhere; }
+.team-app .app-content :where(button, summary, a, input, textarea, select, [tabindex]) { scroll-margin-block: 24px; }
+.team-app :where(summary, a, button, [tabindex]):focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.team-app .app-content .account-panel :where(textarea, select):focus-visible { outline-color: var(--blue); }
+.team-app .app-content .modal { margin: auto; }
+.team-app .app-content .modal :is(.fields, .page-head) { min-width: 0; }
+.team-app .app-content :where(select, input[type=date], input[type=datetime-local]) { min-width: 0; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .team-app .page-head { flex-wrap: wrap; }
+  .team-app .app-content .modal { padding: 18px; }
+  .team-app .app-content .modal .page-head { align-items: center; }
+  .team-app .gallery-meta { min-width: 0; overflow-wrap: anywhere; }
+  .team-app .app-content input:not([type=checkbox],[type=radio],[type=file]), .team-app .app-content :is(select, textarea) { font-size: 16px; }
+}
+@media (max-width: 360px) {
+  .team-app { --shell: calc(100% - 24px); }
+  .team-app .service-row { gap: 8px; }
+  .team-app .app-content :is(.panel,.account-panel) { padding: 14px; }
+  .team-app .app-content .actions :is(button, .button-link) { padding-inline: 10px; }
+}

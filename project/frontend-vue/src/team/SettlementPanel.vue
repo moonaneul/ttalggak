@@ -40,6 +40,17 @@ const disputes = computed(() => {
 const canPay = computed(() => mutable.value && client.value && row.value?.status === 'OPEN' && !pending.value && row.value.remainingWon > 0)
 const completeReady = computed(() => mutable.value && client.value && row.value?.status === 'OPEN'
   && row.value.remainingWon === 0 && row.value.pendingTotalWon === 0 && row.value.unresolvedDisputes === 0)
+const stage = computed(() => {
+  if (!fresh.value || busy.value) return ''
+  if (phase.value === 'CLOSED_NORMAL' && completed.value) return '프로젝트 종료'
+  if (row.value?.status === 'COMPLETE') return '정산 완료'
+  if (pending.value) return '수령 확인 대기'
+  if (disputes.value.length) return '지급 재확인 필요'
+  if (row.value?.status === 'OPEN' && row.value.remainingWon === 0) return '전액 수령 확인'
+  if (row.value) return '정산 진행 중'
+  if (basis.value) return '검수 합격'
+  return ''
+})
 const labels: Record<PaymentRecord['status'], string> = { PENDING: '수령 확인 대기', CONFIRMED: '수령 확인', DISPUTED: '재확인 요청' }
 
 function commandKey(action: string, data: unknown) {
@@ -154,33 +165,46 @@ function closeProject() {
 
 <template>
   <section class="settlement fields" aria-labelledby="settlement-title">
-    <h2 id="settlement-title">외부 지급과 정산</h2>
-    <p>외부에서 이루어진 지급과 상대방의 수령 확인을 기록하는 화면이에요.</p>
-    <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <button type="button" :disabled="busy" @click="run(load)">정산 상태 새로고침</button>
+    <header class="settlement-heading">
+      <div>
+        <h2 id="settlement-title">외부 지급과 정산</h2>
+        <span v-if="stage" class="badge" :class="{ settled: completed }">{{ stage }}</span>
+      </div>
+      <button type="button" :disabled="busy" @click="run(load)">정산 상태 새로고침</button>
+    </header>
+    <p class="muted">외부에서 이루어진 지급과 상대방의 수령 확인을 기록하는 화면이에요. 실제 송금은 별도로 진행해 주세요.</p>
+    <p v-if="busy" role="status" class="muted">정산 상태를 확인하는 중…</p>
+    <p v-if="message" role="status" class="message">{{ message }}</p>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="row && !fresh && !busy" class="muted">이전 조회 결과예요. 새로고침 후 최신 내역을 확인하세요.</p>
+    <dl v-if="row" class="balance">
+      <div><dt>계약 총액</dt><dd>{{ won(row.agreedTotalWon) }}</dd></div>
+      <div><dt>수령 확인 합계</dt><dd>{{ won(row.receivedTotalWon) }}</dd></div>
+      <div><dt>수령 확인 대기</dt><dd>{{ won(row.pendingTotalWon) }}</dd></div>
+      <div><dt>수령 미확인 잔액</dt><dd>{{ won(row.remainingWon) }}</dd></div>
+    </dl>
     <template v-if="agreement.contract.payments?.length">
       <h3>확정 계약의 지급 조건</h3>
-      <ul>
+      <ul class="terms">
         <li v-for="item in agreement.contract.payments" :key="item.sequenceNo">
           {{ item.conditionText }} · {{ won(item.amount) }}<template v-if="item.dueDate"> · 약정 지급일 {{ item.dueDate }}</template>
         </li>
       </ul>
     </template>
     <template v-if="row">
-      <dl>
-        <dt>계약 총액</dt><dd>{{ won(row.agreedTotalWon) }}</dd>
-        <dt>수령 확인 합계</dt><dd>{{ won(row.receivedTotalWon) }}</dd>
-        <dt>수령 확인 대기</dt><dd>{{ won(row.pendingTotalWon) }}</dd>
-        <dt>수령 미확인 잔액</dt><dd>{{ won(row.remainingWon) }}</dd>
-      </dl>
       <article v-for="payment in row.payments" :key="payment.paymentRecordId" class="fields">
         <strong>지급 기록 #{{ payment.paymentRecordId }} · {{ won(payment.amountWon) }} · {{ labels[payment.status] }}</strong>
-        <p>{{ payment.paidOn }} · {{ payment.methodMemo }}</p>
+        <p class="preserve">{{ payment.paidOn }} · {{ payment.methodMemo }}</p>
         <p v-if="payment.receiptReason">재확인 사유 {{ payment.receiptReason }}</p>
         <p v-if="payment.supersedesRecordId">기존 지급 기록 #{{ payment.supersedesRecordId }} 보완</p>
       </article>
-      <form v-if="canPay" class="fields" @submit.prevent="pay">
+      <p v-if="mutable && client && pending" class="muted">개발자의 수령 확인을 기다리고 있어요. 응답 후 정산 상태를 새로고침하세요.</p>
+      <p v-else-if="mutable && !client && !pending && !completed" class="muted">
+        {{ row.status === 'COMPLETE' ? '의뢰인이 프로젝트 완료를 기록하면 종료 이력을 확인할 수 있어요.'
+          : row.remainingWon === 0 ? '의뢰인이 정산을 마치면 여기에서 확인할 수 있어요.'
+          : '의뢰인이 지급 기록을 남기면 실제 받은 금액과 대조해 주세요.' }}
+      </p>
+      <form v-if="canPay" class="payment-entry fields" @submit.prevent="pay">
         <h3>외부 지급 기록</h3>
         <label v-if="disputes.length">보완할 지급 기록
           <select v-model="replacement" required>
@@ -188,15 +212,17 @@ function closeProject() {
             <option v-for="item in disputes" :key="item.paymentRecordId" :value="item.paymentRecordId">#{{ item.paymentRecordId }} · {{ won(item.amountWon) }}</option>
           </select>
         </label>
-        <label>지급 금액 (원)<input v-model.number="amount" type="number" required min="1" :max="Math.min(row.remainingWon, 999999999999999)" step="1"></label>
-        <label>실제 지급일<input v-model="paidOn" type="date" required min="1000-01-01" :max="today"></label>
+        <div class="form-grid">
+          <label>지급 금액 (원)<input v-model.number="amount" type="number" required min="1" :max="Math.min(row.remainingWon, 999999999999999)" step="1"></label>
+          <label>실제 지급일<input v-model="paidOn" type="date" required min="1000-01-01" :max="today"></label>
+        </div>
         <label>지급 설명<textarea v-model="memo" required maxlength="500" rows="2" placeholder="전체 계좌번호나 인증 정보는 입력하지 마세요."></textarea></label>
-        <button type="submit" :disabled="busy || !memo.trim()">외부 지급 기록 저장</button>
+        <button class="primary" type="submit" :disabled="busy || !memo.trim()">외부 지급 기록 저장</button>
       </form>
       <div v-if="mutable && side === 'DEVELOPER' && pending && row.status === 'OPEN'" class="fields">
         <h3>지급 기록 #{{ pending.paymentRecordId }} 수령 확인</h3>
         <label class="inline"><input v-model="receiptAcknowledged" type="checkbox"> {{ won(pending.amountWon) }}을 실제로 수령했어요.</label>
-        <button type="button" :disabled="busy || !receiptAcknowledged" @click="receipt('CONFIRM')">수령 확인 기록</button>
+        <button class="primary" type="button" :disabled="busy || !receiptAcknowledged" @click="receipt('CONFIRM')">수령 확인 기록</button>
         <form class="fields" @submit.prevent="receipt('DISPUTE')">
           <label>재확인 사유<textarea v-model="reason" required maxlength="900" rows="2"></textarea></label>
           <button type="submit" :disabled="busy || !reason.trim()">재확인 요청</button>
@@ -204,34 +230,47 @@ function closeProject() {
       </div>
       <div v-if="completeReady" class="fields">
         <label class="inline"><input v-model="finishAcknowledged" type="checkbox"> 계약 총액의 수령 확인 기록을 검토했어요.</label>
-        <button type="button" :disabled="busy || !finishAcknowledged" @click="finish">정산 완료 기록</button>
+        <button class="primary" type="button" :disabled="busy || !finishAcknowledged" @click="finish">정산 완료 기록</button>
       </div>
       <div v-if="mutable && client && row.status === 'COMPLETE'" class="fields">
         <label class="inline"><input v-model="endAcknowledged" type="checkbox"> 현재 계약, 검수 결과와 정산 완료 기록을 확인했어요.</label>
-        <button type="button" :disabled="busy || !endAcknowledged" @click="closeProject">프로젝트 완료 기록</button>
+        <button class="primary" type="button" :disabled="busy || !endAcknowledged" @click="closeProject">프로젝트 완료 기록</button>
       </div>
-      <div v-if="completed" class="fields">
+      <div v-if="completed" class="completion fields">
         <h3>프로젝트 완료 이력</h3>
-        <FeedbackPanel v-if="!archived" :key="workspaceId" :workspace="workspaceId" />
         <p>{{ new Date(completed.completedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
         <p>계약 리비전 {{ row.revisionId }} · 납품 #{{ row.deliveryId }} · 검수 #{{ row.inspectionId }}</p>
-        <p>완료 이력 해시 <code>{{ completed.snapshotHash }}</code></p>
+        <details><summary>완료 이력 해시</summary><code>{{ completed.snapshotHash }}</code></details>
+        <FeedbackPanel v-if="!archived" :key="workspaceId" :workspace="workspaceId" />
       </div>
     </template>
-    <button v-else-if="client && open && basis" type="button" :disabled="busy" @click="start">검수 완료 건 정산 시작</button>
+    <button v-else-if="client && open && basis" class="primary" type="button" :disabled="busy" @click="start">검수 완료 건 정산 시작</button>
+    <p v-else-if="fresh && !client && basis">의뢰인이 정산을 시작하면 이곳에서 지급 내역을 확인할 수 있어요.</p>
     <p v-else-if="fresh && !row">검수 합격 기록을 확인한 뒤 정산을 시작할 수 있어요.</p>
   </section>
 </template>
 
 <style scoped>
-.settlement { margin-top: 1rem; padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--border); border-radius: 1rem; background: var(--paper); overflow-wrap: anywhere; }
-.fields, label { display: grid; gap: .65rem; }
-.inline { display: flex; align-items: center; gap: .45rem; }
-input:not([type=checkbox]), textarea, select { width: 100%; font: inherit; padding: .5rem; border-radius: .4rem; border: 1px solid var(--border); }
-button { justify-self: start; border: 0; border-radius: .45rem; padding: .6rem .85rem; background: var(--blue); color: white; }
-button:disabled { opacity: .55; }
-p, h2, h3, ul { margin: 0; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .8rem; margin: 0; }
-dd { margin: 0; }
-article { padding: .65rem 0; border-top: 1px solid var(--border); }
+.settlement { margin-top: 20px; padding: clamp(16px, 3vw, 26px); border: 1px solid var(--line); border-radius: 13px; background: var(--paper); overflow-wrap: anywhere; }
+.settlement-heading, .settlement-heading div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.settlement-heading { justify-content: space-between; }
+.settlement .settled { color: #196044; background: #e6f3ed; }
+.settlement.fields, .settlement .fields { display: grid; gap: 14px; }
+.settlement :is(p, h2, h3, ul, dl, dd) { margin: 0; }
+.settlement h3 { font-size: 16px; }
+.settlement article { padding: 14px 0 0; border-top: 1px solid var(--line); }
+.settlement article.fields { gap: 6px; }
+.balance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.balance > div { padding: 16px; background: var(--soft); border-radius: 10px; }
+.balance > div:last-child { color: var(--blue-dark); background: var(--blue-light); }
+.balance dt { font-size: 14px; }
+.balance dd { font-size: clamp(16px,1.5vw,20px); font-weight: 700; font-variant-numeric: tabular-nums; }
+.terms { padding-inline-start: 20px; color: var(--reading); white-space: pre-wrap; }
+.payment-entry, .completion { padding-top: 18px; border-top: 1px solid var(--line); }
+.settlement button { justify-self: start; }
+@media (max-width: 940px) { .balance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) {
+  .balance { grid-template-columns: minmax(0,1fr); gap: 5px; }
+  .balance > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 10px 12px; }
+}
 </style>

@@ -146,6 +146,32 @@ class ProfileHttpIntegrationTest {
         Browser admin=new Browser();admin.csrf();ok(admin.send("POST","/sessions",Map.of("loginId",other.loginId,"password",PASSWORD),null,null,true));admin.csrf();
         error(admin.send("PUT","/members/me/profile",profile(0,true),key(),null,true),403,"ACTION_NOT_ALLOWED");
     }
+    @Test void independentMembersCanCreateAndUpdateWithTheSameKeyPerWave()throws Exception {
+        var actors=List.of(member(),member(),member(),member());
+        var pool=Executors.newFixedThreadPool(actors.size());
+        try {
+            for(int wave=0;wave<2;wave++) {
+                final int version=wave;
+                String sharedKey=key();
+                var ready=new CyclicBarrier(actors.size());
+                var responses=new ArrayList<Future<HttpResponse<String>>>();
+                for(var actor:actors)responses.add(pool.submit(()->{
+                    ready.await(10,TimeUnit.SECONDS);
+                    return actor.send("PUT","/members/me/profile",profile(version,false),sharedKey,null,true);
+                }));
+                for(int i=0;i<actors.size();i++){
+                    var actor=actors.get(i);
+                    var response=responses.get(i).get(30,TimeUnit.SECONDS);
+                    ok(response);
+                    assertEquals(actor.member,data(response).path("memberId").asLong());
+                    assertEquals(version+1,data(response).path("rowVersion").asLong());
+                    assertEquals(1,count("developer_profiles",actor.member));
+                    assertEquals(version+1,count("idempotency_keys",actor.member));
+                    assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM consent_events WHERE member_id=? AND purpose IN ('PROFILE_PUBLIC','AI_RECOMMENDATION')",Integer.class,actor.member));
+                }
+            }
+        } finally {pool.shutdownNow();}
+    }
     @Test void concurrentReplayWritesOnceAndConcurrentEditsDoNotOverwrite()throws Exception {
         Browser b=member();String createKey=key();var pool=Executors.newFixedThreadPool(6);
         try {

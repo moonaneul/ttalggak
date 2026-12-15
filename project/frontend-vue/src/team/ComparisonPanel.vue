@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Columns2 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
@@ -141,11 +142,11 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
 
 <template>
   <section v-if="submitted.length" class="account-panel comparison" aria-label="제출 제안 비교">
-    <h2>제출 제안 비교</h2>
-    <button type="button" class="button" :aria-expanded="expanded" @click="toggle">{{ expanded ? '비교 닫기' : '제출 제안 비교 열기' }}</button>
+    <div class="compare-title"><h2><Columns2 :size="19" aria-hidden="true"/>제출 제안 비교</h2>
+    <button type="button" class="button" :aria-expanded="expanded" @click="toggle">{{ expanded ? '비교 닫기' : '제출 제안 비교 열기' }}</button></div>
     <template v-if="expanded">
       <p v-if="error" role="alert">{{ error }}</p>
-      <fieldset class="fields" :disabled="busy">
+      <fieldset class="fields compare-options" :disabled="busy">
         <legend>비교할 제출 제안</legend>
         <label v-for="app in submitted" :key="app.applicationId" class="account-check">
           <input v-model="chosen" type="checkbox" :value="app.applicationId"> {{ name(app.applicantId) }} 제안
@@ -155,12 +156,13 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
         <details><summary>AI 제안 분석 안내</summary><p>{{ policy.content }}</p></details>
         <label class="account-check"><input v-model="consent" type="checkbox"> 선택한 제안의 분석 요청에 동의합니다.</label>
       </template>
-      <div v-if="columns.length" class="matrix" tabindex="0" aria-label="공고 요구사항별 제안 비교표">
+      <p v-if="columns.length" class="muted">각 제안의 원문과 AI가 짚은 확인 사항을 비교하세요. <span class="swipe-hint">표를 옆으로 밀어 다른 제안을 확인할 수 있어요.</span></p>
+      <div v-if="columns.length" class="matrix" role="region" tabindex="0" aria-label="공고 요구사항별 제안 비교표">
         <table>
           <thead><tr><th scope="col">공고 요구사항</th><th v-for="row in columns" :key="row.applicant.applicationId" scope="col">
             {{ name(row.applicant.applicantId) }}
             <template v-if="row.application">
-              <small>지원서 리비전 {{ row.application.applicationRevisionId }}</small>
+              <small>지원서 버전 {{ row.application.applicationRevisionId }}</small>
               <p>{{ row.application.quoteAmountWon.toLocaleString('ko-KR') }}원 · {{ row.application.durationDays }}일</p>
               <button class="button" type="button" :disabled="busy" @click="emit('inspect', row.application.applicationId)">지원서 원문 열기</button>
               <p v-if="!current(row)" role="status">현재 공고와 다시 대조해 주세요.</p>
@@ -175,6 +177,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
           <tbody><tr v-for="item in posting.items" :key="item.itemId">
             <th scope="row">{{ item.title }}<small>{{ item.text }}</small></th>
             <td v-for="row in columns" :key="row.applicant.applicationId">
+              <span class="cell-link" aria-hidden="true">{{ item.title }} · {{ name(row.applicant.applicantId) }}</span>
               <template v-if="row.application">
                 <p><strong>제안 원문</strong> {{ answer(row, item.itemId)?.text || '미기재' }}</p>
                 <p v-if="answer(row, item.itemId)"><small>제출자가 표시한 범위 · {{ labels[answer(row, item.itemId)!.state] }}</small></p>
@@ -205,4 +208,32 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
 .matrix p { margin: .25rem 0; white-space: pre-wrap; }
 [data-result] { display: inline-block; color: var(--blue-dark); margin-block-start: .45rem; }
 [data-result=CONFLICT] { color: #982a24; }
+.compare-title, .compare-title h2 { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.compare-title { justify-content:space-between; }
+.compare-title svg { color:var(--blue); }
+.comparison .compare-options { flex-direction:row; flex-wrap:wrap; gap:10px 18px; padding:14px; border:1px solid var(--line); border-radius:9px; }
+.compare-options legend { font-size:14px; font-weight:650; padding:0 5px; }
+.matrix table { border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:10px; overflow:clip; }
+.matrix :is(th,td) { border:0; border-bottom:1px solid var(--border); padding:16px; }
+.matrix tr > *+* { border-left:1px solid var(--border); }
+.matrix thead th { background:#eff4ff; }
+.matrix th:first-child { min-width:155px; max-width:230px; background:#f5f8fc; position:sticky; left:0; z-index:1; }
+.matrix th small { margin-top:5px; }
+.matrix td { min-width:240px; }
+.matrix .button { margin-right:5px; padding:7px 10px; min-height:36px; font-size:13px; }
+.matrix [data-result] { font-size:13px; padding:3px 8px; border-radius:6px; background:#e8f1ff; }
+.matrix [data-result=INCLUDED] { background:#e6f5f0; color:#17674f; }
+.matrix [data-result=EXCLUDED] { background:#edf0f7; color:#47526a; }
+.matrix [data-result=NEEDS_CONFIRMATION] { background:#fff1d9; color:#884911; }
+.matrix [data-result=CONFLICT] { background:#ffedec; color:#9d302d; }
+.swipe-hint { display:none; }
+@media(max-width:800px) {
+ .swipe-hint { display:inline; }
+ .matrix :is(th,td) { padding:12px; font-size:14px; }
+ .matrix th:first-child { min-width:104px; width:104px; }
+ .matrix td { min-width:188px; }
+}
+.cell-link { display:none; }
+@media(max-width:800px) { .cell-link { display:block; font-size:13px; color:var(--blue-dark); font-weight:700; margin:0 0 8px; overflow-wrap:anywhere; } }
+@media(max-width:375px){.matrix th:first-child { position:static; }}
 </style>

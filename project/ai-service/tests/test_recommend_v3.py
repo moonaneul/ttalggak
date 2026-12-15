@@ -254,3 +254,111 @@ def test_entity_plus_action_and_repeated_tail():
     assert terms and not concepts("담당 부서를 검색")
     assert experience_excerpt(text, {"변경", "이력을"}, intent=terms,
                               frequencies={"변경 이력을 확인했습니다.": 26}) == text.split(". ")[0] + "."
+
+
+def feature_request(wire, *descriptions):
+    wire["payload"]["posting"]["items"] = []
+    wire["payload"]["candidates"] = []
+    wire["sources"] = []
+    for i, text in enumerate(descriptions):
+        sid = f"post-{i}"
+        wire["sources"].append(source(sid, "POSTING", text))
+        wire["payload"]["posting"]["items"].append(dict(
+            item_id=f"feature-{i}", item_key=f"requested-{i}", kind="FEATURE",
+            title="의뢰 범위", text=text, state="KNOWN", source_ids=[sid]))
+
+
+def add_experience(wire, member, exp, text):
+    candidate = next(c for c in wire["payload"]["candidates"] if c["member_id"] == member)
+    sid = f"experience-{exp}-v1"
+    wire["sources"].append(source(sid, "PROFILE", text))
+    candidate["experiences"].append(dict(experience_id=exp, title="업무", implemented_features=[text],
+                                         source_id=sid))
+
+
+def test_one_item_two_actions_preserves_offsets_original_id_and_partial_scope(wire, monkeypatch):
+    requested = "🛠 장비 대여 신청과 장비 반납 기한 알림을 제공합니다."
+    feature_request(wire, requested)
+    apply = "공방의 장비 대여 신청 기능을 구현했습니다."
+    notify = "장비 반납 기한 알림을 구현했습니다."
+    add_candidate(wire, "7", apply)
+    add_candidate(wire, "8", apply)
+    add_experience(wire, "8", "22", notify)
+    request = RecommendRequest.model_validate(wire)
+    pairs, limited = shortlist(request, recommendation_basis(request))
+    assert not limited and len(pairs) == 6
+    assert {requested[p.start:p.end] for p in pairs} == {
+        "🛠 장비 대여 신청", "장비 반납 기한 알림을 제공합니다."}
+    assert all(p.item == request.payload.posting.items[0] for p in pairs)
+
+    def generate(payload, *_args, **_kwargs):
+        groups = payload["requirements"]
+        assert [g["details"] for g in groups] == [
+            "🛠 장비 대여 신청", "장비 반납 기한 알림을 제공합니다."]
+        # The provider cannot assign the application excerpt to the alert too.
+        return {"direct": list(range(1, len(pairs) + 1)), "similar": []}
+
+    monkeypatch.setattr(change_v3, "ask_local_json", generate)
+    response = post(wire).json()
+    validate_pair(request, RecommendOK.model_validate(response))
+    full, partial = response["result"]["candidates"]
+    assert full["member_id"] == "8" and full["matched_item_ids"] == ["feature-0"]
+    assert full["unverified_item_ids"] == []
+    assert full["source_ids"] == ["experience-8-v1", "experience-22-v1"]
+    assert partial["member_id"] == "7" and partial["unverified_item_ids"] == ["feature-0"]
+    assert partial["matched_item_ids"] == [] and partial["source_ids"] == ["experience-7-v1"]
+    assert len(partial["reasons"]) == 2
+    assert apply in partial["reasons"][0] and notify not in str(partial)
+    assert "확인 필요" in partial["reasons"][1] and "반납 기한 알림" in partial["reasons"][1]
+
+
+def test_conflicting_actions_rejected_even_if_provider_returns_direct(wire, monkeypatch):
+    feature_request(wire, "수리할 기계마다 작업할 사람을 지정해 주세요.")
+    add_candidate(wire, "7", "장소별 작업대 시간 예약 화면을 구현했습니다.")
+    add_candidate(wire, "8", "정비 현장 업무 담당자 배정 기능을 구현했습니다.")
+    monkeypatch.setattr(change_v3, "ask_local_json",
+                        lambda *_a, **_k: {"direct": [1, 2], "similar": []})
+    chosen, = post(wire).json()["result"]["candidates"]
+    assert chosen["member_id"] == "8"
+    assert chosen["source_ids"] == ["experience-8-v1"]
+
+
+@pytest.mark.parametrize(("one", "two", "first", "second"), [
+    ("책 검색을 하고,", "빌린 책을 반납했는지 확인하고 싶습니다.",
+     "도서관 책 검색 화면을 구현했습니다.", "서점에 도서 반납 확인 기능을 납품했습니다."),
+    ("강사 일정을 조회하고,", "수강료를 냈는지도 확인하고 싶습니다.",
+     "문화 센터에 강사 일정 조회 모듈을 납품했습니다.", "수강료 납부 확인을 구현했습니다."),
+])
+def test_repeated_titles_independent_experience_and_owner_priority(
+        wire, monkeypatch, one, two, first, second):
+    feature_request(wire, one, two)
+    for i in range(10, 29):
+        add_candidate(wire, str(i), first)
+    add_candidate(wire, "29", first)
+    add_experience(wire, "29", "100", second)
+    request = RecommendRequest.model_validate(wire)
+    pairs, limited = shortlist(request, recommendation_basis(request))
+    assert limited and len(pairs) == 30
+    assert pairs[0].excerpt == first and pairs[15].excerpt == second
+    assert pairs[0].evidence.member_id == pairs[15].evidence.member_id == "29"
+    monkeypatch.setattr(change_v3, "ask_local_json",
+                        lambda *_a, **_k: {"direct": [1, 2, 16], "similar": []})
+    complete, partial, *_ = post(wire).json()["result"]["candidates"]
+    assert complete["member_id"] == "29"
+    assert complete["matched_item_ids"] == ["feature-0", "feature-1"]
+    assert complete["source_ids"] == ["experience-29-v1", "experience-100-v1"]
+    assert partial["matched_item_ids"] == ["feature-0"]
+    assert partial["unverified_item_ids"] == ["feature-1"]
+    assert "의뢰 범위" not in str(partial["reasons"])
+
+
+@pytest.mark.parametrize("description", [
+    "전화번호와 주소를 저장합니다.", "주문 취소 또는 예약 변경 중 하나만 지원합니다.",
+    "입고 등록과 재고 변경은 제외합니다.", "예약 취소 이후 금액을 환불합니다.",
+])
+def test_do_not_turn_objects_dependencies_or_alternatives_into_distinct_obligations(wire, description):
+    from app.recommend_parts import item_parts
+    feature_request(wire, description)
+    item = RecommendRequest.model_validate(wire).payload.posting.items[0]
+    part, = item_parts(item)
+    assert part.text == description

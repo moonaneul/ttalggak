@@ -8,6 +8,7 @@ import java.time.YearMonth;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.ssafy.scope.profile.ProfileDtos.*;
 
@@ -55,7 +56,9 @@ public class ProfileService {
             !profile.isPublic() || !profile.matchingOptIn() || profile.isRestricted()) throw ApiException.hidden();
         return view(profile);
     }
-    @Transactional
+    // Lock the existing member before looking up a possibly absent key or profile.
+    // READ COMMITTED avoids locking the surrounding index gap for unrelated creators.
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public ProfileView save(SaveProfile input,String key) {
         Member member=user(true);
         if (!ProfilePolicy.VERSION.equals(input.consentVersion())) throw new ApiException(409,"POLICY_CHANGED","현재 프로필 공개·추천 안내를 확인해 주세요.");

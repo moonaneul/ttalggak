@@ -61,6 +61,25 @@ class MatchingHttpIntegrationTest {
     @Test void profileOptOutDuringModelCallMakesResultStale()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);MODES.put(p.path("postingRevisionId").asLong(),"BLOCK");TARGET.put(p.path("postingRevisionId").asLong(),dev.id);long id=start(owner,p,key());assertTrue(entered.await(4,TimeUnit.SECONDS));ok(dev.call("PUT","/members/me/profile",profile(1,false),key(),true));release.countDown();assertTrue(await(owner,id,"STALE").path("result").isNull());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
     }
+    @Test void unpublishingAloneHidesTheOldRecommendationEvenAfterReplay()throws Exception{
+        var owner=member();var developer=member();String original=key();
+        ok(developer.call("PUT","/members/me/profile",profile(0,true),original,true));
+        var post=posting(owner);
+        long id=success(owner,developer,post);
+        var privateProfile=profile(1,true);
+        privateProfile.put("isPublic",false);
+        ok(developer.call("PUT","/members/me/profile",privateProfile,key(),true));
+        ok(developer.call("PUT","/members/me/profile",profile(0,true),original,true));
+        var view=owner.call("GET","/postings/"+post.path("postingId").asText()+"/recommendations",null,null,false);
+        ok(view);
+        assertTrue(data(view).path("developers").isArray());
+        assertTrue(data(view).path("developers").isEmpty());
+        assertEquals(id,data(view).path("job").path("aiRunId").asLong());
+        assertEquals("STALE",data(view).path("job").path("status").asText());
+        assertTrue(data(view).path("job").path("result").isNull());
+        assertEquals(0,jdbc.queryForObject("SELECT is_public FROM developer_profiles WHERE member_id=?",Integer.class,developer.id));
+        error(owner.call("GET","/developer-profiles/"+developer.id,null,null,false),404,"RESOURCE_NOT_FOUND");
+    }
     @Test void staleSuccessfulRecommendationCannotInviteChangedProfile()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);long id=success(owner,dev,p);var changed=profile(1,true);changed.put("headline","변경한 경험 소개");ok(dev.call("PUT","/members/me/profile",changed,key(),true));assertTrue(await(owner,id,"STALE").path("result").isNull());error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/support-invitations",inviteBody(p,dev,id),key(),true),409,"STALE_REVISION");
     }
