@@ -253,8 +253,18 @@ def shortlist(request, evidence):
     return pairs, len(evidence) * len(parts) > MAX_PAIRS
 
 
+# The action in an object phrase can differ from the requested operation,
+# e.g. "search refund requests" vs "submit a refund request".
+_SEARCH_REQUEST = re.compile(r"(?:검색|필터링|조건별\s*조회)(?!어|창|결과를\s*(?:저장|등록|삭제|내려))")
+_SEARCH_PROOF = re.compile(r"검색|찾아|찾기|찾을|찾는|조회|필터|조건별|걸러|자료\s*탐색|질의")
+_SEARCH_NEGATED = re.compile(r"(?:검색|조회|필터링?)(?:은|는|을|를|이|가)?\s*(?:제외|미구현|없이|하지\s*않|불가|안\s*(?:함|했))")
+
+
 def incompatible(requirement, excerpt):
     """Reject an unrelated implemented action even if the model chose its ref."""
+    if _SEARCH_REQUEST.search(requirement) and (
+            not _SEARCH_PROOF.search(excerpt) or _SEARCH_NEGATED.search(excerpt)):
+        return True
     requested, shown = concepts(requirement), concepts(excerpt)
     if PLANNED.search(excerpt) or (requested and shown and not requested & shown):
         return True
@@ -385,7 +395,8 @@ def missing_workflow(pairs, ranked):
         # Require the same object + operation in the requirement, the owner's
         # title and the exact selected passage. A title alone is insufficient.
         intent = concepts(pair.part.text)
-        if not intent or not intent <= concepts(pair.evidence.title) & concepts(excerpt):
+        if (not intent or incompatible(pair.part.text, excerpt) or
+                not intent <= concepts(pair.evidence.title) & concepts(excerpt)):
             continue
         if (COPY_ONLY.search(excerpt) or PLANNED.search(excerpt) or
                 re.search(r"제외|미개발|예정|계획|구상|검토|못했|않았|않고|없는|없습니다|불가|제공하지", excerpt)):

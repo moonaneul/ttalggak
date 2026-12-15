@@ -417,3 +417,23 @@ def test_queue_ticket_is_not_machine_rental():
     from app.recommend_v3 import incompatible
     assert incompatible("손님에게 대기 번호표를 발급합니다.", "운동기구 대여 신청을 구현했습니다.")
     assert not incompatible("손님에게 대기 번호표를 발급합니다.", "순번을 뽑는 화면을 구현했습니다.")
+
+
+@pytest.mark.parametrize("evidence,expected", [
+    ("환불 요청 등록 기능을 만들었습니다.", False),
+    ("환불 요청 조회는 제외하고 등록만 구현했습니다.", False),
+    ("환불 요청 등록과 신청 내역 검색을 구현했습니다.", True),
+    ("환불 내역을 접수자별로 조회하는 기능을 개발했습니다.", True),
+])
+def test_reusing_submission_evidence_for_search_requires_its_own_action(
+        wire, monkeypatch, evidence, expected):
+    feature_request(wire, "이용자가 환불을 신청합니다.", "담당자가 환불 신청 내역을 검색합니다.")
+    add_candidate(wire, "7", evidence)
+    monkeypatch.setattr(change_v3, "ask_local_json",
+                        lambda *_a, **_k: {"direct": [1, 2], "similar": []})
+    row, = post(wire).json()["result"]["candidates"]
+    assert "feature-0" in row["matched_item_ids"]
+    assert ("feature-1" in row["matched_item_ids"]) == expected
+    assert ("feature-1" in row["unverified_item_ids"]) != expected
+    if not expected:
+        assert any("확인 필요" in text and "검색" in text for text in row["reasons"])
