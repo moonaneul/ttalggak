@@ -168,6 +168,23 @@ def start_service(key, model_port, model):
                     service.wait(timeout=15)
 
 
+def schema_batches(text, limit=12):
+    # Only the initial CREATE TABLE/INDEX and ALTER file is split. Each new
+    # local client must repeat its charset and UTC session setup.
+    starts = [m.start() for m in re.finditer(r'^(?:CREATE (?:UNIQUE )?(?:TABLE|INDEX)|ALTER TABLE) ', text, re.M)]
+    if not starts:
+        yield text
+        return
+    setup = text[:starts[0]]
+    if [s.strip() for s in setup.splitlines() if s.strip() and not s.lstrip().startswith('--')] != [
+            'SET NAMES utf8mb4;', "SET time_zone = '+00:00';"] or 'DELIMITER' in text.upper():
+        yield text
+        return
+    boundaries = starts[::limit] + [len(text)]
+    for start, end in zip(boundaries, boundaries[1:]):
+        yield setup + text[start:end]
+
+
 @contextmanager
 def isolated_database(test_dir):
     port = free_port()
@@ -197,7 +214,15 @@ def isolated_database(test_dir):
         for filename in ('01_schema_mysql84.sql', '03_immutability.sql', '04_matching_delta.sql',
                          '05_review_delta.sql', '06_change_delta.sql', '07_delivery_delta.sql',
                          '08_direct_invitation_delta.sql', '09_social_signup_delta.sql', '10_policy_lifecycle_delta.sql'):
-            sql((sql_dir / filename).read_text(encoding='utf-8'), db=True)
+            script = (sql_dir / filename).read_text(encoding='utf-8')
+            batches = schema_batches(script) if filename == '01_schema_mysql84.sql' else (script,)
+            for batch, statement in enumerate(batches, 1):
+                start = time.monotonic()
+                try:
+                    sql(statement, db=True)
+                finally:
+                    print(f'isolated-db {filename} batch={batch} seconds={time.monotonic()-start:.3f}',
+                          file=sys.stderr, flush=True)
         sql((project/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(encoding='utf-8'), db=True)
         if args.suite in {'core', 'compare'}:
             sql((project/'docs/implementation/16_feedback/demo.sql').read_text(encoding='utf-8'), db=True)
