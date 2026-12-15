@@ -20,11 +20,18 @@ class TechnicalDeliverables(unittest.TestCase):
                            results=[dict(name=name,status='PASS') for name in sorted(bind.GROUPS)])
         self._summary()
         write_json(self.run/'java-core.json', dict(
-            database='new isolated local MySQL', tests=1, failures=0, errors=0, skipped=0,
+            database='new isolated local MySQL', tests=2, failures=0, errors=0, skipped=0,
             exit_code=0, missing_classes=[], team_basic_chrome_verified=True,
             team_profile_chrome_verified=True, team_delete_chrome_verified=True))
-        (self.run/'runner-java-core-stub.log').write_text(''.join(
-            f'isolated-db {s} batch=1 seconds=0.1\n' for s in bind.INSTALL), encoding='utf8')
+        for db in ('primary', 'secondary'):
+            write_json(self.run/f'core-{db}.json', dict(tests=1, failures=0, errors=0,
+                       skipped=0, exit_code=0, missing=[]))
+        write_json(self.run/'core-inventory.json', dict(observed=2, expected=2,
+                   missing=[], unexpected=[], matched=True))
+        self.part=''.join(f'isolated-db {script} batch={i} seconds=0.1\n'
+                          for script in bind.INSTALL
+                          for i in range(1, 19 if script.startswith('01_') else 2))
+        (self.run/'runner-java-core-stub.log').write_text(self.part * 2, encoding='utf8')
         self.git_status = ''
         self.files = {k:k.encode() for k in bind.FILES}
         for mock in [patch.object(bind,'git',side_effect=self.git),
@@ -85,6 +92,19 @@ class TechnicalDeliverables(unittest.TestCase):
         self.files['A08'] = b'new vue'
         self.assertNotIn('A08', self.current())
         self.assertIn('A07', self.current())
+
+    def test_each_database_needs_exact_batches(self):
+        for bad in (self.part, self.part*3, self.part+self.part.replace('batch=9 ', 'batch=10 ')):
+            (self.run/'runner-java-core-stub.log').write_text(bad,encoding='utf8')
+            with self.assertRaises(ValueError):
+                bind.full_report(self.repo,self.head)
+
+    def test_missing_core_test_must_block_registration(self):
+        f=self.run/'core-secondary.json'
+        write_json(f, {**read_json(f),'tests':2})
+        with self.assertRaises(ValueError):
+            bind.full_report(self.repo,self.head)
+
 
     def test_missing_sql_stage_and_corrupt_record_fail_closed(self):
         record=self.dest/'record.json'

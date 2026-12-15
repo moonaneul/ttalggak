@@ -87,10 +87,29 @@ def full_report(repo, head):
                   'team_profile_chrome_verified', 'team_delete_chrome_verified')),
           'missing Java or team UI evidence')
     log = plain(run/'runner-java-core-stub.log', repo)
-    scripts = re.findall(rb'(?m)^isolated-db ([^ ]+\.sql) batch=1 ', log.read_bytes())
-    check([x.decode('ascii') for x in scripts] == list(INSTALL), 'SQL installation order differs')
+    # Core creates two independent DBs sequentially, then merges the two
+    # disjoint test inventories. Both must show every install step in order.
+    installs = re.findall(rb'(?m)^isolated-db ([^ ]+\.sql) batch=(\d+) ', log.read_bytes())
+    batches = [(INSTALL[0], i) for i in range(1, 19)] + [(name, 1) for name in INSTALL[1:]]
+    check([(name.decode('ascii'), int(batch)) for name, batch in installs] == batches * 2,
+          'expected two complete core installations in order')
+    hashes = {}
+    count = 0
+    for part in ('primary', 'secondary'):
+        detail = plain(run/('core-'+part+'.json'), repo)
+        row = read_json(detail)
+        check(row['exit_code'] == row['failures'] == row['errors'] == row['skipped'] == 0
+              and not row['missing'] and row['tests'] > 0, 'incomplete core partition')
+        count += row['tests']
+        hashes[part] = digest(detail.read_bytes())
+    inventory = plain(run/'core-inventory.json', repo)
+    cases = read_json(inventory)
+    check(cases['matched'] is True and not cases['missing'] and not cases['unexpected']
+          and cases['observed'] == cases['expected'] == result['tests'] == count,
+          'core test inventory differs')
     return dict(head=head, run=run.name, summary=digest(summary.read_bytes()),
-                java=digest(core.read_bytes()), setup=digest(log.read_bytes()))
+                java=digest(core.read_bytes()), setup=digest(log.read_bytes()),
+                partitions=hashes, inventory=digest(inventory.read_bytes()))
 
 
 def snapshot(repo, prefix):
