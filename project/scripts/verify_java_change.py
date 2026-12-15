@@ -101,7 +101,12 @@ def start_ai():
                 time.sleep(min(3, remaining))
         manager = ModelManager(models)
         manager.restart()
-        if args.suite in {'consult', 'compare', 'change', 'review', 'races'}:
+        if args.suite == 'change':
+            # Use the same pre-bind checks as start_local_ai.py. This occurs
+            # before the HTTP log and the timed Java requests begin.
+            from prepare_consult_model import prepare_service
+            prepare_service(manager.port, manager.token)
+        elif args.suite in {'consult', 'compare', 'review', 'races'}:
             from prepare_consult_model import prepare_indexed_consult
             prepare_indexed_consult(manager.port, manager.token)
         elif args.suite == 'recommend':

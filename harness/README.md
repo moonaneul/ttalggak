@@ -59,3 +59,14 @@ Codex의 AGENTS.md 자동 검색 및 Claude의 CLAUDE.md 가져오기를 사용�
 ## 명세와 상태
 
 specs/reference-index.json은 원본 v19 ZIP의 화면/UC 식별자와 해시만 포함한다. specs/trace.json은 기존 v19 요구 JSON과 v3 추적표에서 생성한 검증용 스냅샷이며 trace 명령은 현재 코드·DDL·API로 재계산한다. 정적 후보와 실제 AC 검증은 구분한다. 최신 팀 원문 R-*·정책 48개는 specs/PEER_REVIEW.md에서 별도로 관리한다. 일시적인 세션 상태, 보고서, 환경 설정 및 공통 Drive 사본은 .harness에 보관하고 조회 명령으로 복원한다.
+
+## 현재 커밋의 기술 산출물 검증
+
+기존 설치 안내의 Python 환경에서 저장소 루트를 기준으로 실행한다.
+
+1. 깨끗한 작업 트리에서 `python -B harness/main.py run-tests --profile full --browser`로 전체 검사를 마친다.
+2. 전 그룹 통과 후 `python -B harness/release_proof.py`를 실행한다. A07 Spring Boot와 A08 Vue는 추적된 소스 전체, A09는 빈 MySQL용 01 및 03~10, A10은 검토된 합성 SQL과 설명만 내보낸다. 02는 이전 버전 업그레이드용이므로 신규 설치에 넣지 않는다.
+3. `python -B harness/main.py run-tests --profile compliance --mode submission`으로 독립 검사한다. `.harness/deliverables/<HEAD>/<전체 실행 ID>/`의 검증 기록과 네 파일을 원래 소스에서 다시 계산해 대조한다. 같은 커밋 안에 미래의 자기 커밋 번호를 적지 않는다.
+4. 파일을 수정하거나 다른 전체 회차를 시작한 뒤에는 해당 회차를 다시 확인한다. 이전 자료가 달라졌을 때 덮어쓰지 않는다. 소스 변경 시 새 커밋에서 전체 검사를 다시 진행한다.
+
+로컬 기술 자료를 확인한 결과는 실제 외부 계정 연동, 개인정보 보관·파기 기준, 다른 문서의 검토, 팀과 학교의 승인을 대신하지 않는다. 실행 도중의 개발 검사와 종료 후 별도 제출 검사도 별개다.

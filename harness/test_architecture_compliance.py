@@ -73,12 +73,15 @@ class FitnessFixtures(unittest.TestCase):
 
 
 class ComplianceFixtures(unittest.TestCase):
-    def test_development_does_not_claim_submission(self):
+    @patch('compliance.evidence_directory',return_value=(None,set()))
+    def test_development_does_not_claim_submission(self, no_prior_evidence):
         result=compliance.evaluate(ROOT)
         self.assertFalse(result['errors'],result['errors'])
         self.assertTrue(result['passed'])
         self.assertFalse(result['submission_ready'])
+        no_prior_evidence.assert_called()
         self.assertTrue({'F1304','F1308','A14'}.issubset(result['submission_blockers']))
+        self.assertTrue({'F1310','CURRENT_FULL_MODEL_BROWSER_EVIDENCE'}.issubset(result['submission_blockers']))
         self.assertFalse(compliance.evaluate(ROOT,mode='submission')['passed'])
 
     def test_missing_official_id_is_a_development_error(self):

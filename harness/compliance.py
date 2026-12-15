@@ -5,6 +5,7 @@ import re
 
 from common import git, read_json, state_dir
 from trace import REQ, controllers, ddl, norm
+from release_proof import verify as verify_technical_files
 
 MANIFEST = 'specs/ssafy-compliance.json'
 FEATURES = {f'F{i}' for i in range(1301,1311)}
@@ -197,6 +198,11 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
             # A hand-edited status alone cannot enable submission.
             errors.append(f'{ident}: PASS needs validated runtime evidence')
             row['status']='UNKNOWN'
+    # Export follows a complete run. Do not reuse a previous run while
+    # another full suite is being evaluated.
+    verified_files = {}
+    if (run_dir is None and run_head in {None,head} and full_model_proof and team_browser):
+        verified_files = verify_technical_files(repo, head)
     for row in content['artifacts']:
         pages(row)
         row['available_sources']=[p for p in row['sources'] if evidence_path(p)]
@@ -204,6 +210,11 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
             errors.append(row['id']+': invalid artifact state')
         if row['sources'] and not row['available_sources']:
             row['status']='MISSING'
+        if (row['id'] in verified_files and row['status']=='UPDATE_REQUIRED'
+                and row['available_sources']):
+            row.update(verified_files[row['id']])
+            row['status']='READY'
+            row['verification_scope']='technical files only; no policy, external or school approval'
         if row['status']=='READY':
             file=row.get('final_artifact')
             if not file or row.get('verified_git_sha')!=head or not evidence_path({'path':file}):
