@@ -33,10 +33,10 @@ class Part:
 
 # Split independent feature clauses only. Do not detach deadlines, alternatives,
 # exceptions, shared objects ("이름과 주소를 검색") or conditions from their action.
-_SEPARATOR = re.compile(r"(?:과|와|하고)(?:,)?\s+|\s+(?:및|그리고|또한)\s+|[,\n;]\s*")
+_SEPARATOR = re.compile(r"(?:과|와|하고)(?:,)?\s+|\s+(?:및|그리고|또한)\s+|[,\n;]\s*|(?<=받고)\s+|(?<=보고)\s+")
 _ACTION = re.compile(
     r"신청|예약|알림|통지|검색|찾[아기]|확인|조회|등록|승인|배정|지정|취소|결제|환불|저장|"
-    r"내려받|다운로드|발송|전송|출력|차단|변경|갱신|수정|삭제|집계|계산|검증|납부|주문|반납"
+    r"내려받|다운로드|발송|전송|출력|차단|변경|갱신|수정|삭제|집계|계산|검증|납부|주문|반납|냈는지"
 )
 _BOUND = re.compile(r"제외|하지\s*않|할\s*때|(?:^|\s)(?:또는|혹은|다만|만약|이후|이전|단,)|(?:하면|되면|인\s*경우)\b")
 _ENDING = re.compile(r"(?:을|를)?\s*(?:제공합니|지원합니|하고\s*싶|할\s*수|하고$|해\s*주|합니|해요)")
@@ -58,6 +58,11 @@ def item_parts(item):
     for sep in _SEPARATOR.finditer(item.text):
         left = item.text[start:sep.start()].rstrip()
         right = item.text[sep.end():]
+        # A connective verb is often part of a single task. Only a second
+        # additive object or explicit parallel clause marks a new request.
+        if sep.group().isspace() and not re.search(
+                r"^(?:또|별도로|따로)|[가-힣]도\s", right):
+            continue
         if not (_independent(left) and _independent(right)):
             continue
         # Never turn "예약하고 싶어요" into a feature and a request ending.

@@ -169,6 +169,8 @@ def evidence_clauses(text):
 
 # Refine Java retrieval using the specific action of each requirement.
 CONCEPTS = (
+    ("순번발급", re.compile("대기|기다리|기다릴|순번|번호표"), re.compile("발급|부여|뽑|배부")),
+    ("잔여석갱신", re.compile("잔여석|남은 자리|빈자리|잔여 좌석|자리.*남"), re.compile("갱신|바꾸|업데이트|새로|고쳐|변경")),
     ("입출고", re.compile("재고|자재|창고|물품|물건|비품|부품|수불|입출고"), re.compile("입출고|수불|입고|출고|들어오|들어온|들어가|나간|나가|들인|반출|반입")),
     ("담당배정", re.compile("담당|작업|수리|업무|사람|인력|직원|기사|일감"), re.compile("배정|지정|배분|할당|분배|맡기|붙여")),
     ("일정예약", re.compile("시간|일정|날짜|방문|수업|자리"), re.compile("예약|잡고|잡을|잡아|선점")),
@@ -179,14 +181,14 @@ CONCEPTS = (
     ("매출집계", re.compile("매출|판매액|팔렸|판매 금액"), re.compile("합계|집계|모아|총액|합산")),
     ("대출연장", re.compile("대출|빌린|빌려|대여"), re.compile("연장|늘려|늘리|더 오래")),
     ("이용정지", re.compile("회원권|멤버십|이용권|구독"), re.compile("정지|멈추|멈춰|중지")),
-    ("장비대여", re.compile("장비|기기|공구"), re.compile("대여|빌리|빌려")),
+    ("장비대여", re.compile("장비|기기|공구|기구|물품|물건"), re.compile("대여|빌리|빌려")),
     ("반납알림", re.compile("반납|대여"), re.compile("알림|통보|안내|알려")),
     ("도서검색", re.compile("도서(?!관)|책(?!임)|서적|장서"), re.compile("검색|찾[아기을고]")),
     ("반납확인", re.compile("반납(?!일|기한)|돌려준|돌려줬|회수"), re.compile("확인|조회|검사|여부|대조")),
     ("일정조회", re.compile("일정|시간표|스케줄"), re.compile("확인|조회|열람(?!실| 제한)|찾[아기을고]|보여")),
     ("예약취소", re.compile("예약|예매"), re.compile("취소|철회|무르|무를")),
     ("기간만료", re.compile("회원권|멤버십|이용권|구독"), re.compile("만료|끝나|종료")),
-    ("납부확인", re.compile("납부|납입|입금|냈|결제|수납"), re.compile("확인|조회|검사|여부|대조")),
+    ("납부확인", re.compile("납부|납입|입금|냈|결제|수납"), re.compile("확인|조회|검사|여부|대조|냈는지")),
 
 )
 
@@ -367,12 +369,42 @@ def search_alternative(pairs, ranked):
             best = (key, pair)
     return best[1] if best is not None else None
 
+def missing_workflow(pairs, ranked):
+    """One independent search result for an uncovered workflow, never a confirmed match."""
+    if not ranked or len(ranked) >= 5:
+        return None
+    direct = {key for _, rows in ranked for key, (_, yes) in rows.items() if yes}
+    if not direct:
+        return None
+    chosen = {member for member, _ in ranked}
+    found = []
+    for pair in pairs:
+        if pair.part.key in direct or pair.evidence.member_id in chosen:
+            continue
+        excerpt = pair.excerpt
+        # Require the same object + operation in the requirement, the owner's
+        # title and the exact selected passage. A title alone is insufficient.
+        intent = concepts(pair.part.text)
+        if not intent or not intent <= concepts(pair.evidence.title) & concepts(excerpt):
+            continue
+        if (COPY_ONLY.search(excerpt) or PLANNED.search(excerpt) or
+                re.search(r"제외|미개발|예정|계획|구상|검토|못했|않았|않고|없는|없습니다|불가|제공하지", excerpt)):
+            continue
+        if not re.search(r"(?:구현|개발|구축|적용|연동|개선|납품)(?:했|하였|한|해|하고)|만들었", excerpt):
+            continue
+        if NUMERIC_CONDITION.search(pair.part.text) and not set(
+                NUMERIC_CONDITION.findall(pair.part.text)) <= set(NUMERIC_CONDITION.findall(excerpt)):
+            continue
+        found.append(pair)
+    return max(found, key=lambda pair: pair.score, default=None)
+
+
 def analyze_recommend(request, pairs, limited, model):
     items = [item for item in request.payload.posting.items if item.state != "EXCLUDED"]
     parts = [item_parts(item) for item in items]
     candidates, used = [], []
     ranked = rank_matches(semantic_matches(pairs, model))
-    alternative = search_alternative(pairs, ranked)
+    alternative = missing_workflow(pairs, ranked) or search_alternative(pairs, ranked)
     if alternative is not None:
         ranked.append((alternative.evidence.member_id, {alternative.part.key: (alternative, False)}))
     for member, matched in ranked:

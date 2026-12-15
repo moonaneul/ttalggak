@@ -362,3 +362,58 @@ def test_do_not_turn_objects_dependencies_or_alternatives_into_distinct_obligati
     item = RecommendRequest.model_validate(wire).payload.posting.items[0]
     part, = item_parts(item)
     assert part.text == description
+
+
+@pytest.mark.parametrize("excerpt, expected", [
+    ("도서관에서 책 검색 화면을 개발했습니다.", True),
+    ("도서관에서 책 검색을 구현할 예정입니다.", False),
+    ("책 검색을 제외하고 새 화면만 개발했습니다.", False),
+    ("책 검색 배너를 개발했습니다.", False),
+    ("도서 대출 기간을 변경하도록 개발했습니다.", False),
+])
+def test_uncovered_group_only_gets_attributed_search_evidence(wire, monkeypatch, excerpt, expected):
+    from app.recommend_v3 import missing_workflow
+    feature_request(wire, "대여 장비의 반납 여부를 확인합니다.", "자료실에서 책 검색을 하고 싶어요.")
+    add_candidate(wire, "7", "반납 여부 확인 화면을 구현했습니다.")
+    add_candidate(wire, "8", excerpt)
+    wire["payload"]["candidates"][1]["experiences"][0]["title"] = "자료실 책 검색"
+    request = RecommendRequest.model_validate(wire)
+    pairs, _ = shortlist(request, recommendation_basis(request))
+    first = next(p for p in pairs if p.evidence.member_id == "7" and p.part.item.item_id == "feature-0")
+    others = [p for p in pairs if p.evidence.member_id == "8"]
+    assert missing_workflow(others, []) is None
+    assert missing_workflow(others, [("7", {first.part.key: (first, False)})]) is None
+    extra = missing_workflow(others, [("7", {first.part.key: (first, True)})])
+    assert (extra is not None) == expected
+    if expected:
+        monkeypatch.setattr(change_v3, "ask_local_json",
+                            lambda *_a, **_k: {"direct": [pairs.index(first)+1], "similar": []})
+        out = post(wire).json()["result"]["candidates"]
+        assert len(out) == 2
+        assert out[1]["matched_item_ids"] == []
+        assert "feature-1" in out[1]["unverified_item_ids"]
+        assert out[1]["source_ids"] == [extra.evidence.source_id]
+        assert excerpt in out[1]["reasons"][0]
+        assert "확인 필요" in out[1]["reasons"][0]
+
+
+@pytest.mark.parametrize("text,count", [
+    ("대여 신청을 받고 교육 좌석도 갱신해 주세요.", 2),
+    ("요금을 냈는지 보고 강의 일정도 조회합니다.", 2),
+    ("신청을 받고 승인하면 기록을 저장합니다.", 1),
+    ("계약서를 보고 담당자를 지정해 주세요.", 1),
+    ("확인 결과를 보고 결제를 취소합니다.", 1),
+])
+def test_connective_verbs_require_an_additive_condition(wire, text, count):
+    from app.recommend_parts import item_parts
+    feature_request(wire, text)
+    item = RecommendRequest.model_validate(wire).payload.posting.items[0]
+    parts = item_parts(item)
+    assert len(parts) == count
+    assert all(p.item is item and text[p.start:p.end] == p.text for p in parts)
+
+
+def test_queue_ticket_is_not_machine_rental():
+    from app.recommend_v3 import incompatible
+    assert incompatible("손님에게 대기 번호표를 발급합니다.", "운동기구 대여 신청을 구현했습니다.")
+    assert not incompatible("손님에게 대기 번호표를 발급합니다.", "순번을 뽑는 화면을 구현했습니다.")
