@@ -6,6 +6,7 @@ import jakarta.validation.constraints.*;
 
 public final class ProfileDtos {
     private ProfileDtos() {}
+    public record VisibleVersion(String memberId,long rowVersion) {}
     public record SkillChoice(@NotNull @Pattern(regexp="[1-9][0-9]{0,18}") String skillId) {}
     public record SaveProfile(
         @NotBlank @Size(max=120) String headline,

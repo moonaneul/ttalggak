@@ -37,7 +37,7 @@ public class ProfileService {
         return new SkillsView(profiles.searchSkills(pattern,limit).stream().map(this::skillView).toList());
     }
     @Transactional(readOnly=true)
-    public List<ProfileMapper.VisibleVersion> publicVersions(List<Long> ids) {
+    public List<VisibleVersion> publicVersions(List<Long> ids) {
         user(false);
         // Up to five recommended developers plus the separately opened profile.
         if (ids==null || ids.isEmpty() || ids.size()>6 || ids.stream().anyMatch(id -> id==null || id<=0))

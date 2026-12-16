@@ -22,7 +22,7 @@ public class ProfileController {
     @PutMapping("/members/me/profile")
     public ApiResponse<ProfileView> save(@Valid @RequestBody SaveProfile input,@RequestHeader(value="Idempotency-Key",required=false) String key,HttpServletRequest r) { return ApiResponse.of(service.save(input,key),r); }
     @GetMapping("/developer-profile-versions")
-    public ApiResponse<java.util.List<ProfileMapper.VisibleVersion>> versions(
+    public ApiResponse<java.util.List<VisibleVersion>> versions(
             @RequestParam java.util.List<Long> ids, HttpServletRequest r) {
         return ApiResponse.of(service.publicVersions(ids),r);
     }
