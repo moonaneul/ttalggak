@@ -8,6 +8,7 @@ import { nextTick, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../auth-store'
 import { errorMessage } from '../policy-api'
+import { dashboard, nextQuery, returnPath } from '../navigation'
 const auth = useAuthStore(), router = useRouter(), route = useRoute()
 const id = ref(''), password = ref(''), error = ref(''), busy = ref(false)
 const passwordField = ref<InstanceType<typeof PasswordField>>()
@@ -16,10 +17,10 @@ async function submit() {
   busy.value = true; error.value = ''
   try {
     await auth.login(id.value.trim(), password.value)
-    const next = route.query.next
-    const target = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
-      && router.resolve(next).matched.some(record => !record.meta.public && record.name !== undefined) ? next : '/'
-    await router.replace(route.query.social === 'not_registered' ? '/account' : target)
+    const type = auth.member?.accountType
+    const target = returnPath(router, route.query.next)
+    await router.replace(type === 'ADMIN' ? '/admin' :
+      route.query.social === 'not_registered' ? '/account' : target ?? dashboard(type))
   }
   catch (e) {
     error.value = e instanceof ApiError && e.status < 500 ? errorMessage(e) : '로그인에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
@@ -41,7 +42,9 @@ async function submit() {
     </div>
     <section class="auth-card panel">
       <h1>내 작업을 이어가세요</h1>
-      <p class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
+      <p v-if="route.query.next === '/admin'" class="muted">관리자 계정으로 로그인하면 관리자 홈으로 이동해요.</p>
+      <p v-else-if="returnPath(router, route.query.next)" class="muted">로그인하면 방금 선택한 화면으로 돌아가요.</p>
+      <p v-else class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
       <p v-if="auth.notice && !error" role="status" class="message">{{ auth.notice }}</p>
       <form class="fields" :aria-busy="busy" @submit.prevent="submit">
         <label>아이디<input v-model="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required></label>
@@ -51,13 +54,15 @@ async function submit() {
         <button class="primary" :disabled="busy">{{ busy ? '로그인 중…' : '로그인' }}</button>
       </form>
       <TeamLogin />
-      <p class="join muted">처음 이용하시나요? <RouterLink to="/register" class="text-link">회원가입</RouterLink></p>
+      <p class="join muted">처음 이용하시나요? <RouterLink :to="{ name: 'local-signup', query: nextQuery(router, route.query.next) }" class="text-link">회원가입</RouterLink></p>
+      <RouterLink v-if="route.query.next !== '/admin'" to="/admin" class="admin-entry">관리자 로그인</RouterLink>
     </section>
   </div>
 </template>
 
 <style scoped>
 .signin-layout .auth-card :is(.error,.message) { margin: 0; }
+.admin-entry { display:flex; justify-content:center; align-items:center; min-height:44px; font-size:14px; color:#52647e; }
 .signin-layout .auth-card .join { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .join .text-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; }
 .signin-layout .auth-card .fields input { min-height: 48px; font-size: 16px; }

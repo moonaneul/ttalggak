@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { PanelsTopLeft, ChevronRight, ChevronLeft, Bell, LogOut, Menu, X, Settings, CircleUserRound, FlaskConical } from 'lucide-vue-next'
 import PersonMark from './PersonMark.vue'
 import { useAuthStore } from './auth-store'
 import { publicGet, type LogoutScope } from './session-api-client'
 import { errorMessage } from './policy-api'
+import { nextQuery } from './navigation'
 const auth = useAuthStore(), router = useRouter(), route = useRoute(), logoutDialog = ref<HTMLDialogElement>(), scope = ref<LogoutScope | ''>(''), busy = ref(false), testEnvironment = ref(false)
+const admin = computed(() => auth.member?.accountType === 'ADMIN')
+const continuation = computed(() => nextQuery(router, route.meta.guestOnly ? route.query.next :
+  route.name === 'recruitment' || route.name === 'posting-detail' ? route.fullPath : undefined))
 provide('testEnvironment', testEnvironment)
 const content = ref<HTMLElement>()
 const navOpen = ref(false)
@@ -85,12 +89,12 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener('resize', fitFocusedField)
 })
 const sections = [
-  ['/', '내 작업'], ['/intake', '의뢰와 초대'], ['/postings', '내 공고'],
+  ['/home', '내 작업'], ['/intake', '의뢰와 초대'], ['/postings', '내 공고'],
   ['/recruitment', '공고 탐색'], ['/applications', '내 지원'], ['/requests', '받은 지원 요청'], ['/profile', '개발자 프로필'],
 ] as const
 function currentSection() {
   const path = route.path
-  if (route.name === 'home') return '/'
+  if (route.name === 'home') return '/home'
   if (['projects', 'selected-contract', 'initial-contract'].includes(String(route.name))) return '/change'
   if (route.name === 'developer-portfolio') {
     if (route.query.application && route.params.memberId === auth.member?.memberId) return '/applications'
@@ -99,7 +103,7 @@ function currentSection() {
   if (route.name === 'posting-detail' && route.query.from !== 'postings') {
     if (route.query.from === 'applications') return '/applications'
     if (route.query.from === 'requests') return '/requests'
-    return route.query.from === 'recruitment' ? '/recruitment' : '/notifications'
+    return route.query.from === 'notifications' ? '/notifications' : '/recruitment'
   }
   if (path.startsWith('/postings/')) return '/postings'
   return path
@@ -132,8 +136,25 @@ function cycleDialog(event: KeyboardEvent) {
   }
 }
 function openLogout() { scope.value = ''; logoutDialog.value?.showModal() }
-async function logout() { if (!scope.value || busy.value) return; busy.value = true; try { await auth.logout(scope.value); logoutDialog.value?.close() } catch (e) { auth.notice = '서버의 로그아웃을 확인하지 못했습니다. ' + errorMessage(e) } finally { busy.value = false; await router.replace('/login') } }
-watch(() => auth.member, member => { if (!member && !route.meta.public) void router.replace('/login') })
+async function logout() {
+  if (!scope.value || busy.value) return
+  busy.value = true
+  try { await auth.logout(scope.value) }
+  catch (e) { auth.notice = '서버의 로그아웃을 확인하지 못했습니다. ' + errorMessage(e) }
+  finally {
+    logoutDialog.value?.close()
+    await router.replace('/')
+    busy.value = false
+  }
+}
+watch(() => auth.member, member => {
+  if (member) return
+  logoutDialog.value?.close()
+  navOpen.value = false
+  if (busy.value || route.meta.public) return
+  const query = auth.sessionExpired ? nextQuery(router, route.fullPath) : {}
+  void router.replace({ name: 'login', query })
+})
 onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status: string }>('/registration-policy')).status === 'DRAFT' } catch { /* login view handles network errors */ } })
 </script>
 <template>
@@ -148,16 +169,18 @@ onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status:
             </span>
             <template v-if="auth.member">
               <span class="who" :title="auth.member.nickname"><PersonMark :name="auth.member.nickname" :size="24"/><span>{{ auth.member.nickname }}님</span></span>
-              <RouterLink to="/notifications" aria-label="알림" title="알림"><Bell :size="16" aria-hidden="true"/><span>알림</span></RouterLink>
-              <RouterLink to="/mypage" aria-label="마이페이지" title="마이페이지 · 할 일과 상대방 응답"><CircleUserRound :size="16" aria-hidden="true"/><span>마이페이지</span></RouterLink>
-              <RouterLink to="/account" aria-label="회원정보" title="회원정보 · 계정 설정"><Settings :size="16" aria-hidden="true"/><span>회원정보</span></RouterLink>
+              <template v-if="!admin">
+                <RouterLink to="/notifications" aria-label="알림" title="알림"><Bell :size="16" aria-hidden="true"/><span>알림</span></RouterLink>
+                <RouterLink to="/mypage" aria-label="마이페이지" title="마이페이지 · 할 일과 상대방 응답"><CircleUserRound :size="16" aria-hidden="true"/><span>마이페이지</span></RouterLink>
+                <RouterLink to="/account" aria-label="회원정보" title="회원정보 · 계정 설정"><Settings :size="16" aria-hidden="true"/><span>회원정보</span></RouterLink>
+              </template>
               <button class="signout" type="button" aria-label="로그아웃" title="로그아웃" @click="openLogout"><LogOut :size="16" aria-hidden="true"/><span>로그아웃</span></button>
             </template>
           </div>
         </div>
         <div class="nav-width service-row">
           <RouterLink to="/" class="wordmark" aria-label="딸깍 홈" aria-current-value="false"><span class="brand-mark"><PanelsTopLeft :size="20" :stroke-width="2.3" aria-hidden="true" /></span>딸깍</RouterLink>
-          <template v-if="auth.member">
+          <template v-if="auth.member && !admin">
             <button ref="toggler" class="nav-toggle" type="button" aria-controls="service-destinations" :aria-expanded="navOpen" :aria-label="navOpen ? '메뉴 한 줄로 보기' : '전체 메뉴 보기'" @click="navOpen = !navOpen" @keydown.tab="checkMenuAfterTab">
               <component :is="navOpen ? X : Menu" :size="20" aria-hidden="true" /><span>{{ navOpen ? '접기' : '전체' }}</span>
             </button>
@@ -173,13 +196,24 @@ onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status:
             </div>
             <RouterLink to="/change" class="button primary work-link" :aria-current="isCurrent('/change') ? 'page' : undefined">계약·검수 <ChevronRight :size="16" aria-hidden="true" /></RouterLink>
           </template>
-          <RouterLink v-else-if="route.path === '/login'" to="/register" class="button outline">새 계정 만들기</RouterLink>
-          <RouterLink v-else to="/login" class="button outline">로그인</RouterLink>
+          <div v-else class="public-links">
+            <RouterLink class="guide-link" to="/#guide" :aria-current-value="route.hash === '#guide' ? 'location' : 'false'">이용 안내</RouterLink>
+            <RouterLink to="/recruitment" :aria-current="isCurrent('/recruitment') ? 'page' : undefined">공고 탐색</RouterLink>
+            <RouterLink v-if="admin" to="/admin" class="button primary">관리자</RouterLink>
+            <RouterLink v-else-if="route.name === 'login'" :to="{ name: 'local-signup', query: continuation }" class="button outline">새 계정 만들기</RouterLink>
+            <template v-else>
+              <RouterLink v-if="!route.meta.guestOnly" :to="{ name: 'local-signup', query: continuation }" class="join-link">회원가입</RouterLink>
+              <RouterLink :to="{ name: 'login', query: continuation }" class="button primary">로그인</RouterLink>
+            </template>
+          </div>
         </div>
       </nav>
     </header>
-    <div class="app-layout" :class="{ anonymous: !auth.member }">
-      <main ref="content" id="team-content" class="app-content" tabindex="-1"><RouterView :key="route.fullPath" /></main>
+    <div class="app-layout" :class="{ anonymous: route.meta.guestOnly }">
+      <main ref="content" id="team-content" class="app-content" tabindex="-1">
+        <p v-if="auth.notice && !auth.member && !route.meta.guestOnly" class="message" role="status">{{ auth.notice }}</p>
+        <RouterView v-if="route.meta.public || auth.member" :key="route.meta.guestOnly ? route.fullPath : [route.fullPath, auth.member?.memberId, auth.member?.accountType].join('|')" />
+      </main>
     </div>
     <dialog ref="logoutDialog" class="modal" @keydown.tab="cycleDialog" aria-labelledby="logout-title" @cancel="busy && $event.preventDefault()"><div class="page-head"><h2 id="logout-title">로그아웃 범위 선택</h2><button :disabled="busy" @click="logoutDialog?.close()" aria-label="닫기"><X :size="20" aria-hidden="true"/></button></div><form class="fields" @submit.prevent="logout"><p>어디에서 로그아웃할지 선택해 주세요.</p><label class="radio-option"><input v-model="scope" type="radio" value="CURRENT" name="logout-scope" required><span><strong>이 로그인에서만</strong><small>다른 기기의 로그인은 유지합니다.</small></span></label><label class="radio-option"><input v-model="scope" type="radio" value="ALL" name="logout-scope" required><span><strong>모든 로그인에서</strong><small>다른 기기에서도 다시 로그인해야 합니다.</small></span></label><button type="submit" class="primary" :disabled="busy || !scope">{{ busy ? '로그아웃 중…' : '선택한 범위에서 로그아웃' }}</button></form></dialog>
   </div>

@@ -122,3 +122,17 @@
 }
 .team-app .nav-edge:disabled { color:#8796ad; cursor:default; background:transparent; }
 .team-app .nav-edge svg { pointer-events:none; }
+.team-app .public-links { display:flex; align-items:center; gap:clamp(14px,2.4vw,36px); font-size:15px; font-weight:650; }
+.team-app .public-links a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; white-space:nowrap; }
+.team-app .public-links a:not(.button) { color:#34435d; text-decoration:none; }
+.team-app .public-links a:not(.button):is(:hover,[aria-current="page"]) { color:#1645b5; text-decoration:underline; text-underline-offset:6px; }
+@media (max-width:610px) {
+  .team-app .public-links { gap:14px; font-size:14px; }
+  .team-app .public-links .join-link { display:none; }
+  .team-app .public-links .button { padding-inline:12px; font-size:14px; }
+}
+@media (max-width:430px) {
+  .team-app .public-links .guide-link { display:none; }
+  .team-app .public-links { gap:10px; }
+  .team-app .public-links .button { padding-inline:9px; }
+}

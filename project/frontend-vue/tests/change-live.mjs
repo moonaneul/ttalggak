@@ -25,7 +25,7 @@ try {
   const timeOrigin = Date.now()
   const mark = () => Date.now() - timeOrigin
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto(new URL('/team/', origin).href)
+  await page.goto(new URL('/team/#/login', origin).href)
   await page.getByLabel('아이디', { exact: true }).fill(fixture.loginId)
   await page.getByLabel('비밀번호', { exact: true }).fill(fixture.password)
   await page.getByRole('button', { name: '로그인', exact: true }).click()

@@ -16,7 +16,8 @@ const browser = await chromium.launch({ headless:true, executablePath: process.e
 const reports = [], errors = []
 const widths = (process.env.UI_WIDTHS || '1440,930,390,360').split(',').map(Number)
 const entries = {
-  login:'/login', home:'/', postings:'/postings', recommend:'/postings/24/recommendations',
+  login:'/login', home:baseline ? '/' : '/home', postings:'/postings', recommend:'/postings/24/recommendations',
+  ...(baseline ? {} : {publicHome:'/', publicBrowse:'/recruitment', publicDetail:'/postings/24?from=recruitment'}),
   compare:'/postings/24/applications', consult:'/intake', profile:'/profile', change:'/change?workspace=1',
   ...(baseline ? {} : {compound:'/postings/24/recommendations'}), review:'/change?workspace=1', none:'/postings/24/recommendations', register:'/register',
 }
@@ -24,7 +25,8 @@ const run = async (width, screen, path) => {
   const page = await browser.newPage({ viewport:{width, height: width < 500 ? 844 : 980}, locale:'ko-KR', reducedMotion:'reduce' })
   page.setDefaultTimeout(6500)
   page.on('pageerror', e => errors.push([width,screen,e.message]))
-  const {unexpected} = await mockTeam(page, {guest:['login','register'].includes(screen),noMatch:screen==='none',reviewDelay:450})
+  const guest = ['login','register','publicHome','publicBrowse','publicDetail'].includes(screen)
+  const {unexpected} = await mockTeam(page, {guest,noMatch:screen==='none',reviewDelay:450})
   if (screen==='compound') {
     await page.route('**/api/v1/postings/24', async route=>{
       const items=['강사 일정을 조회합니다.', '수강료 납부를 확인합니다.'].map((text,i)=>({itemId:String(61+i),title:'의뢰 범위',state:'KNOWN',kind:'FEATURE',text}))
@@ -56,6 +58,19 @@ const run = async (width, screen, path) => {
   try {
     await page.goto(base+path)
     await page.locator('h1').first().waitFor()
+    if(screen.startsWith('public')) {
+      await ready('공방 비품 입출고 관리')
+      assert.equal(new URL(page.url()).hash, '#' + path)
+      assert.equal(await role('link','마이페이지').count(),0)
+      assert.equal(await btn('지원하기').count(),0)
+      if (screen==='publicHome') {
+        await role('heading','딸깍 이용 안내').waitFor()
+        await role('link','의뢰 시작하기').waitFor()
+        await role('link','공고 둘러보기').waitFor()
+      }
+      if (screen==='publicBrowse') await label('공고 제목 검색').waitFor()
+      if (screen==='publicDetail') await role('link','로그인하고 지원하기').waitFor()
+    }
     if(screen==='home') await ready('공방 장비 대여 사이트')
     if(screen==='postings') await ready('공방 비품 입출고 관리')
     if(screen==='recommend') await ready('창고지기')
@@ -113,6 +128,24 @@ const run = async (width, screen, path) => {
       else await measure('guide', page.locator('.review [aria-live="polite"]'))
     }
     await measure(screen)
+    if(screen==='publicHome') {
+      let calls = 0
+      await page.route(/\/api\/v1\/postings(?:\?|$)/, r => {
+        calls++
+        return calls === 1
+          ? r.fulfill({status:503,json:{error:{code:'TEMPORARY_ERROR'}}})
+          : r.fulfill({json:{data:{items:[],nextCursor:null}}})
+      })
+      await page.reload()
+      await ready('공고를 불러오지 못했습니다.')
+      await btn('다시 불러오기').click()
+      await ready('지금 모집 중인 공고가 없습니다.')
+      assert.equal(calls,2)
+      assert.equal(await page.getByText('공방 비품 입출고 관리',{exact:true}).count(),0)
+      await role('link','의뢰 시작하기').click()
+      await page.waitForURL(url => url.hash.startsWith('#/login?') &&
+        new URLSearchParams(url.hash.split('?')[1]).get('next') === '/intake')
+    }
     if(screen==='review' && !baseline) {
       await page.route('**/api/v1/inspections/81/guides', r=>r.fulfill({status:503,json:{error:{code:'TEMPORARY_ERROR'}}}))
       await btn('AI 검수 안내 요청').click()

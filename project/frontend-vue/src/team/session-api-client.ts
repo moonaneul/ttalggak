@@ -13,18 +13,18 @@ let generation = 0
 let jwtAvailable = false
 let refreshTask: Promise<Member> | null = null
 let refreshAbort: AbortController | null = null
-const listeners = new Set<() => void>()
+const listeners = new Set<(explicit: boolean) => void>()
 const storageKey = 'ddalkkak-explicit-logout'
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ddalkkak-auth') : null
 const signedOut = () => { try { return sessionStorage.getItem(storageKey) === 'yes' } catch { return false } }
 const suppress = (value: boolean) => { try { value ? sessionStorage.setItem(storageKey, 'yes') : sessionStorage.removeItem(storageKey) } catch { /* private mode */ } }
 
-export function onSessionCleared(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener) }
+export function onSessionCleared(listener: (explicit: boolean) => void) { listeners.add(listener); return () => listeners.delete(listener) }
 export function clearSession(explicit = false) {
   generation++; refreshAbort?.abort(); refreshAbort = null; refreshTask = null
   access = null; expiresAt = 0; identity = null; mode = null
   if (explicit) suppress(true)
-  for (const listener of listeners) listener()
+  for (const listener of listeners) listener(explicit)
 }
 channel?.addEventListener('message', event => {
   if (event.data === 'signed-out' || event.data === 'account-changed') clearSession(true)

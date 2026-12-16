@@ -36,10 +36,16 @@ async function register(page, account) {
   await login(page, account.id, password)
 }
 
-async function login(page, id, secret) {
+async function submitLogin(page, id, secret) {
   await page.getByLabel('아이디', { exact: true }).fill(id)
   await page.getByLabel('비밀번호', { exact: true }).fill(secret)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
+}
+
+async function login(page, id, secret) {
+  await submitLogin(page, id, secret)
+  await page.waitForURL(url => url.hash === '#/home')
+  await page.getByRole('heading', { name: /님의 작업/ }).waitFor()
   await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '마이페이지', exact: true }).click()
   await page.getByRole('heading', { name: '마이페이지', exact: true }).waitFor()
 }
@@ -54,12 +60,112 @@ async function openPosting(page, name) {
   await page.getByRole('heading', { name, exact: true }).waitFor()
 }
 
+const navLink = (page, name) => page.getByRole('navigation', { name: '주요 메뉴' })
+  .getByRole('link', { name, exact: true })
+const loginTarget = url => new URLSearchParams(url.hash.slice('#/login?'.length)).get('next')
+async function publicHome(page) {
+  await page.waitForURL(url => url.hash === '#/')
+  await page.getByRole('heading', { level: 1, name: /의뢰부터 검수까지/ }).waitFor()
+  await navLink(page, '공고 탐색').waitFor()
+  await navLink(page, '로그인').waitFor()
+  assert.equal(await navLink(page, '내 작업').count(), 0)
+  assert.equal(await page.getByLabel('비밀번호', { exact: true }).count(), 0)
+}
+
+async function guestJourney(guest) {
+  const forbidden = [], admin = []
+  const observeGuest = req => {
+    const path = new URL(req.url()).pathname
+    if (!path.startsWith('/api/v1/')) return
+    // Session discovery may query the current member, but never their private collections.
+    if (req.method() === 'GET' && /^\/api\/v1\/(?:auth-capabilities|registration-policy|members\/me|social\/status|csrf|postings(?:\/\d+)?)$/.test(path)) return
+    if (req.method() === 'POST' && path === '/api/v1/token-sessions/refresh') return
+    forbidden.push(req.method() + ' ' + path)
+  }
+  guest.on('request', observeGuest)
+  guest.on('request', req => {
+    const path = new URL(req.url()).pathname
+    if (path.startsWith('/api/v1/admin/')) admin.push(path)
+  })
+  await guest.goto(new URL('/team/', home).href)
+  await publicHome(guest)
+  await navLink(guest, '로그인').click()
+  await guest.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor()
+  await navLink(guest, '딸깍 홈').click()
+  await publicHome(guest)
+  await guest.reload()
+  await publicHome(guest)
+  await navLink(guest, '공고 탐색').click()
+  await guest.getByLabel('공고 제목 검색').fill('예약 관리 범위를 함께')
+  assert.equal(await guest.getByText(revisedTitle, { exact: true }).count(), 0)
+  await guest.getByRole('button', { name: '본문·요구사항까지 검색' }).click()
+  await guest.getByText(revisedTitle, { exact: true }).first().waitFor()
+  await guest.getByText(/본문·요구사항 포함 .+건/).waitFor()
+  assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+  await guest.getByLabel('공고 제목 검색').fill(revisedTitle)
+  await openPosting(guest, revisedTitle)
+  await guest.waitForURL(url => /^#\/postings\/\d+\?from=recruitment$/.test(url.hash))
+  const detail = new URL(guest.url()).hash.slice(1)
+  const path = detail.split('?')[0]
+  const prompt = guest.getByRole('link', { name: '로그인하고 지원하기', exact: true })
+  await prompt.waitFor()
+  await guest.reload()
+  await prompt.waitFor()
+  await guest.getByText('메뉴와 예약 관리 범위를 함께 확인합니다.', { exact: true }).waitFor()
+  assert.equal(await guest.getByRole('button', { name: '지원하기', exact: true }).count(), 0)
+  assert.equal(await guest.getByRole('link', { name: '지원자 확인', exact: true }).count(), 0)
+  assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+
+  for (const route of ['/home', '/intake', '/postings', '/postings/new', '/applications', '/profile',
+    '/requests', '/notifications', '/account', '/mypage', '/change', '/developers/1',
+    '/projects', '/initial-contract/1', '/selected-contract/1',
+    path + '/applications', path + '/recommendations', '/admin']) {
+    await go(guest, route)
+    await guest.waitForURL(url => url.hash.startsWith('#/login?') && loginTarget(url) === route)
+  }
+  for (const [tab, destination] of [
+    ['mine', '/postings'], ['applied', '/applications'],
+    ['mine&posting=' + path.split('/').at(-1), path + '/applications'],
+    ['applied&application=42', '/applications?application=42'],
+  ]) {
+    await go(guest, '/recruitment')
+    await guest.getByLabel('공고 제목 검색').waitFor()
+    await go(guest, '/recruitment?tab=' + tab)
+    await guest.waitForURL(url => url.hash.startsWith('#/login?') && loginTarget(url) === destination)
+  }
+  await go(guest, detail)
+  await prompt.click()
+  await guest.waitForURL(url => url.hash.startsWith('#/login?') && loginTarget(url) === detail)
+  await guest.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor()
+  guest.off('request', observeGuest)
+  assert.deepEqual(forbidden, [], '비회원은 공개 정보 및 인증 상태만 요청해야 합니다.')
+  await submitLogin(guest, other.id, password)
+  await guest.waitForURL(url => url.hash === '#' + detail)
+  await guest.getByRole('heading', { name: revisedTitle, exact: true }).waitFor()
+  await guest.getByRole('button', { name: '지원하기', exact: true }).waitFor()
+  assert.equal(await prompt.count(), 0)
+  await navLink(guest, '딸깍 홈').click()
+  await guest.waitForURL(url => url.hash === '#/')
+  await guest.getByRole('heading', { level: 1, name: /의뢰부터 검수까지/ }).waitFor()
+  await navLink(guest, '내 작업').click()
+  await guest.waitForURL(url => url.hash === '#/home')
+  await guest.getByRole('heading', { name: other.nickname + '님의 작업', exact: true }).waitFor()
+  await go(guest, '/recruitment')
+  await guest.getByLabel('공고 제목 검색').waitFor()
+  await go(guest, '/admin')
+  await guest.waitForURL(url => url.hash === '#/home')
+  await guest.getByRole('heading', { name: other.nickname + '님의 작업', exact: true }).waitFor()
+  assert.deepEqual(admin, [], '비회원과 일반 회원은 관리자 API를 요청할 수 없습니다.')
+  console.log('TEAM_PUBLIC_CHROME_PASS logo search detail reload guest permissions login return member-only admin denial')
+}
+
 try {
   browser = await chromium.launch({ executablePath: process.env.DL_CHROME, headless: true })
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const viewer = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const guest = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const errors = []
-  for (const p of [page, viewer]) {
+  for (const p of [page, viewer, guest]) {
     p.setDefaultTimeout(12000)
     p.on('pageerror', error => errors.push(error.message))
   }
@@ -94,6 +200,8 @@ try {
 
 
   await register(viewer, other)
+  await guestJourney(guest)
+  await guest.close()
   await go(viewer, '/recruitment')
   await openPosting(viewer, revisedTitle)
   assert.equal(await viewer.getByRole('button', { name: '공고 수정', exact: true }).count(), 0)
@@ -178,9 +286,12 @@ try {
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await page.getByLabel('이 로그인에서만').check()
   await page.getByRole('button', { name: '선택한 범위에서 로그아웃' }).click()
+  await publicHome(page)
+  await navLink(page, '공고 탐색').click()
+  await page.getByLabel('공고 제목 검색').waitFor()
+  await go(page, '/postings')
+  await page.waitForURL(url => url.hash.startsWith('#/login?') && loginTarget(url) === '/postings')
   await page.getByRole('heading', { name: '내 작업을 이어가세요', exact: true }).waitFor()
-  await page.goto(new URL('/team/#/recruitment', server.resolvedUrls.local[0]).href)
-  await page.waitForURL(url => url.hash.startsWith('#/login?'))
   await viewer.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '회원정보', exact: true }).click()
   await viewer.getByRole('button', { name: '탈퇴 절차 확인' }).click()
   const withdrawal = viewer.getByRole('dialog', { name: '회원탈퇴 확인' })

@@ -1,14 +1,13 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from './auth-store'
 import { canStartTrade } from './access'
 import { api, ApiError, post } from './change-api'
-import { allPages, basis, getApplication, latestOffer, threads } from './recruitment'
-import type { Answer, Application, ApplicationDraft, Offer, Posting, Thread } from './recruitment'
+import { allPages, basis, getApplication, latestOffer, publicListings, publicPosting, threads } from './recruitment'
+import type { Answer, Application, ApplicationDraft, Listing, Offer, Posting, Thread } from './recruitment'
 
 export type RecruitmentMode = 'browse' | 'posted' | 'applied'
 
 export function useRecruitment(mode: RecruitmentMode, options: { postingId?: string; applicationId?: string; invitationId?: string }) {
-  type Listing = Pick<Posting, 'postingId' | 'title' | 'status' | 'recruitDeadline' | 'budgetAmountWon'>
   type Summary = Pick<Application, 'applicationId' | 'postingId' | 'applicantId' | 'quoteAmountWon' | 'durationDays' | 'status'>
   const board = ref<Listing[]>([])
   const mine = ref<Listing[]>([])
@@ -23,12 +22,33 @@ export function useRecruitment(mode: RecruitmentMode, options: { postingId?: str
   const message = ref('')
   const error = ref('')
   const search = ref('')
+  const expandedResults = ref<Listing[] | null>(null)
+  const searchError = ref('')
+  watch(search, () => { expandedResults.value = null; searchError.value = '' }, { flush: 'sync' })
+  async function searchDetails() {
+    const query = search.value.trim()
+    if (!query || mode !== 'browse' || busy.value) return
+    searchError.value = ''
+    busy.value = true
+    try {
+      const rows = await publicListings(query)
+      if (query === search.value.trim()) expandedResults.value = rows
+    } catch {
+      searchError.value = '본문과 요구사항을 검색하지 못했습니다. 제목 검색 결과를 표시합니다.'
+      expandedResults.value = null
+    } finally { busy.value = false }
+  }
   const auth = useAuthStore()
+  const guest = computed(() => !auth.member)
+  const publicOnly = computed(() => auth.member?.accountType !== 'USER')
   const canWrite = computed(() => canStartTrade(auth.member))
   const owner = computed(() => mode === 'posted' || mine.value.some(row => row.postingId === current.value?.postingId))
   const submitted = computed(() => sent.value.find(row => row.postingId === current.value?.postingId))
-  const listings = computed(() => board.value
-    .filter(row => row.title.includes(search.value.trim())))
+  const listings = computed(() => {
+    if (expandedResults.value) return expandedResults.value
+    const term = search.value.trim().toLowerCase()
+    return term ? board.value.filter(row => row.title.toLowerCase().includes(term)) : board.value
+  })
   const unresolved = computed(() => {
     const app = application.value
     if (!app) return []
@@ -70,6 +90,12 @@ export function useRecruitment(mode: RecruitmentMode, options: { postingId?: str
     try { await work() }
     catch (cause) {
       const code = cause instanceof ApiError ? cause.code : ''
+      if (publicOnly.value) {
+        error.value = code === 'RESOURCE_NOT_FOUND' || (cause instanceof ApiError && cause.status === 404)
+          ? '이 공고는 더 이상 공개되지 않거나 존재하지 않아요.'
+          : '공고를 불러오지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.'
+        return
+      }
       error.value = ({
         RESOURCE_NOT_FOUND: '해당 공고나 지원서를 이 화면에서 열 수 없어요.',
         NEW_TRADE_NOT_ALLOWED: '현재 계정은 새 지원이나 선정 요청을 진행할 수 없어요.',
@@ -88,6 +114,15 @@ export function useRecruitment(mode: RecruitmentMode, options: { postingId?: str
   }
   async function reload() {
     close()
+    expandedResults.value = null
+    searchError.value = ''
+    if (publicOnly.value) {
+      if (mode !== 'browse') return
+      board.value = []
+      if (options.postingId) current.value = await publicPosting(options.postingId)
+      else board.value = await publicListings()
+      return
+    }
     if (mode === 'posted') {
       const id = options.postingId
       if (!id) return
@@ -200,6 +235,7 @@ export function useRecruitment(mode: RecruitmentMode, options: { postingId?: str
     })
   }
   return {
+    guest, publicOnly, expandedResults, searchError, searchDetails,
     application, offer, current, owner, submitted, canWrite, received, busy, message, error, search, listings, unresolved,
     expires, question, itemId, reply, answers, form, labels, time, money, title, sent, postingTitles, questions,
     run, reload, inspect, open, close, apply, select, decide, ask, answer,

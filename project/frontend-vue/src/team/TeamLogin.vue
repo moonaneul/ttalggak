@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { nextQuery, rememberEntry } from './navigation'
 import { socialStatus } from './change-api'
 import { beginSocialLogin } from './session-api-client'
 const route = useRoute()
+const router = useRouter()
+function startProvider() {
+  rememberEntry(router, route.query.next)
+  beginSocialLogin()
+}
 const socialProviders = [
   { id: 'kakao', name: '카카오', statusKey: 'kakaoEnabled' },
   { id: 'naver', name: '네이버', statusKey: 'naverEnabled' },
@@ -34,14 +40,14 @@ onMounted(async () => { providers.value = await socialStatus().catch(() => null)
   </p>
   <section v-if="providers?.kakaoEnabled || providers?.naverEnabled" class="provider-list" aria-label="소셜 로그인">
     <template v-for="p in socialProviders" :key="p.id">
-      <a v-if="providers[p.statusKey]" :class="['provider',p.id]" @click="beginSocialLogin"
+      <a v-if="providers[p.statusKey]" :class="['provider',p.id]" @click="startProvider"
         :href="'/api/v1/social/authorization/' + p.id">{{ p.name }}로 로그인</a>
     </template>
     <small>기존에 가입했거나 회원정보에서 연결한 계정으로 로그인하세요.</small>
     <template v-if="providers.testSignupEnabled">
-      <RouterLink v-if="providers.pendingProvider" to="/signup" @click="beginSocialLogin">테스트 가입 이어가기</RouterLink>
+      <RouterLink v-if="providers.pendingProvider" :to="{ name: 'signup', query: nextQuery(router, route.query.next) }" @click="beginSocialLogin">테스트 가입 이어가기</RouterLink>
       <template v-for="p in socialProviders" :key="p.id">
-        <a v-if="providers[p.statusKey]" class="text-link" @click="beginSocialLogin"
+        <a v-if="providers[p.statusKey]" class="text-link" @click="startProvider"
           :href="'/api/v1/social/authorization/' + p.id + '?intent=signup'">{{ p.name }} 테스트 회원가입</a>
       </template>
     </template>

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { downloadDocument, listDocuments, shareDocument, uploadDocument } from './document-api'
 import type { AttachedDocument, DocumentScope } from './document-api'
+import { ApiError } from './session-api-client'
 
 const props = defineProps<{ scope: DocumentScope; targetId: string; uploadDisabled?: boolean }>()
 const workspace = computed(() => props.scope === 'workspace')
@@ -16,6 +17,8 @@ const error = ref('')
 const status = ref('')
 let idempotencyKey = ''
 let active = true
+let expanded = false
+let refreshPending = false
 onBeforeUnmount(() => { active = false })
 
 function selectFile(event: Event) {
@@ -25,18 +28,50 @@ function selectFile(event: Event) {
 
 function resetUploadKey() { idempotencyKey = file.value ? crypto.randomUUID() : '' }
 
-async function run(action: () => Promise<void>) {
+function clearList() {
+  documents.value = []
+  cursor.value = null
+  loaded.value = false
+}
+
+function togglePanel(event: Event) {
+  expanded = (event.currentTarget as HTMLDetailsElement).open
+  // A grant may have changed while the panel was closed, even during a request.
+  refreshPending = expanded && busy.value
+  if (!expanded) clearList()
+  else if (!busy.value) void run(load)
+}
+
+async function run(action: () => Promise<void>, item?: AttachedDocument) {
   if (busy.value) return
   busy.value = true
   error.value = ''
   status.value = ''
   try { await action() }
-  catch (e) { error.value = e instanceof Error ? e.message : '첨부 파일을 처리하지 못했어요.' }
-  finally { busy.value = false }
+  catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      clearList()
+      error.value = '로그인 상태를 확인한 뒤 다시 시도해 주세요.'
+    } else if (e instanceof ApiError && (e.status === 404 || (e.status === 403 && e.code !== 'CSRF_INVALID'))) {
+      if (item) documents.value = documents.value.filter(row => row.documentId !== item.documentId)
+      else clearList()
+      error.value = item ? '이 파일을 더 이상 열 수 없어요. 목록을 새로고침해 주세요.' : '첨부 파일에 접근할 수 없어요. 권한을 확인해 주세요.'
+    } else if (e instanceof TypeError || e instanceof DOMException || (e instanceof ApiError && e.status >= 500)) {
+      error.value = '지금은 첨부 파일을 확인할 수 없어요. 연결 상태를 확인하고 잠시 후 다시 시도해 주세요.'
+    } else error.value = e instanceof Error ? e.message : '첨부 파일을 처리하지 못했어요.'
+  } finally {
+    busy.value = false
+    if (active && refreshPending) {
+      refreshPending = false
+      void run(load)
+    }
+  }
 }
 
 async function load(more = false) {
+  if (!more) clearList()
   const page = await listDocuments(props.scope, props.targetId, more ? cursor.value : null)
+  if (!active || !expanded || refreshPending) return
   documents.value = more ? [...documents.value, ...page.items] : page.items
   cursor.value = page.nextCursor
   loaded.value = true
@@ -68,7 +103,7 @@ async function share(item: AttachedDocument, shared: boolean, aiAllowed = false)
     } else {
       status.value = updated.shareEnabled ? '프로젝트 상대에게 파일을 공유했어요.' : '파일 공유를 해제했어요.'
     }
-  })
+  }, item)
 }
 
 async function download(item: AttachedDocument) {
@@ -83,12 +118,12 @@ async function download(item: AttachedDocument) {
     link.click()
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  })
+  }, item)
 }
 </script>
 
 <template>
-  <details class="document-panel" @toggle="($event.target as HTMLDetailsElement).open && !loaded && run(load)">
+  <details class="document-panel" @toggle="togglePanel">
     <summary>{{ workspace ? '프로젝트 첨부 파일' : '의뢰 초안 첨부 파일' }}</summary>
     <p class="muted" v-if="!uploadDisabled">
       처음 올린 파일은 나만 볼 수 있어요.

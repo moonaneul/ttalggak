@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { nextQuery } from '../navigation'
 import { useAuthStore } from '../auth-store'
 import PasswordField from '../PasswordField.vue'
 import { ApiError, publicGet, publicPost } from '../session-api-client'
@@ -8,6 +9,7 @@ import { errorMessage } from '../policy-api'
 type Policy = { status: string; terms: { version: string; content: string }; privacy: { version: string; content: string } }
 const policy = ref<Policy | null>(null), loginId = ref(''), nickname = ref(''), password = ref(''), agreeTerms = ref(false), agreePrivacy = ref(false), busy = ref(false), error = ref('')
 const auth = useAuthStore(), router = useRouter()
+const route = useRoute()
 const loading = ref(false)
 const loginField = ref<HTMLInputElement>()
 const nicknameField = ref<HTMLInputElement>()
@@ -54,7 +56,7 @@ async function submit() {
       termsVersion: policy.value.terms.version, privacyVersion: policy.value.privacy.version,
     })
     auth.notice = '가입했습니다. 로그인해 주세요.'
-    await router.replace('/login')
+    await router.replace({ name: 'login', query: nextQuery(router, route.query.next) })
   } catch (e) {
     if (e instanceof ApiError && e.code === 'POLICY_VERSION_CHANGED') {
       agreeTerms.value = agreePrivacy.value = false
@@ -80,7 +82,7 @@ async function submit() {
         <h1>회원가입</h1>
         <p class="muted">계정 하나로 의뢰와 지원을 모두 할 수 있어요.</p>
       </div>
-      <RouterLink to="/login" class="text-link">로그인으로 돌아가기</RouterLink>
+      <RouterLink :to="{ name: 'login', query: nextQuery(router, route.query.next) }" class="text-link">로그인으로 돌아가기</RouterLink>
     </header>
     <p v-if="policy?.status === 'DRAFT'" class="message">현재는 테스트용 가입 안내입니다. 실제 개인정보를 입력하지 마세요.</p>
     <form class="register-grid" :aria-busy="busy" @submit.prevent="submit">

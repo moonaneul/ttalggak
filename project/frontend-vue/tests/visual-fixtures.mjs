@@ -117,18 +117,24 @@ export async function mockTeam(page, options = {}) {
     if (path === '/registration-policy') return ok({ status: 'DRAFT', terms: policy, privacy: policy })
     if (path === '/sessions' && method === 'POST') { signedIn = true; return ok(member) }
     if (path === '/sessions/current') { signedIn = false; return ok(true) }
-    if (!signedIn) return fail(401)
+    if (method === 'GET' && path === '/postings') return ok(list(postings.slice(0, 1)))
+    if (method === 'GET' && /^\/postings\/\d+$/.test(path)) {
+      const posting = postings.find(p => p.postingId === id)
+      return posting ? ok(posting) : fail(404)
+    }
+    if (!signedIn) {
+      if (path !== '/members/me' || method !== 'GET') unexpected.push('guest ' + method + ' ' + path)
+      return fail(401)
+    }
     if (path === '/members/me') return ok(member)
     if (path === '/members/me/workspaces') return ok(list(projects.filter(p =>
       p.archived === (searchParams.get('archive') === 'ONLY') && ['ALL', p.mySide].includes(searchParams.get('side') || 'ALL') &&
       ['ALL', p.phase].includes(searchParams.get('phase') || 'ALL'))))
     if (path === '/members/me/postings') return ok(list(postings))
     if (path === '/members/me/support-invitations') return ok(list(searchParams.get('box') === 'SENT' ? inquiries : []))
-    if (path === '/postings') return ok(list(postings.slice(0, 1)))
     if (group === 'postings') {
       const posting = postings.find(p => p.postingId === id)
       if (!posting) return fail(404)
-      if (!sub) return ok(posting)
       if (sub === 'applications') return ok(list(id === '24' ? applications : []))
       if (sub === 'support-invitations') {
         const invite = { ...req.postDataJSON(), expiresAt: day(5), status: 'PENDING', postingId: id, invitationId: '81', rowVersion: 1 }

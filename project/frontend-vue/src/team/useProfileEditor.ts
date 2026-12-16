@@ -51,7 +51,7 @@ export function useProfileEditor() {
   async function report(cause: unknown) {
     const failure = cause instanceof ApiError ? cause : null
     if (failure?.status === 401) {
-      await router.replace({ name: 'login', query: { next: 'profile' } })
+      if (auth.sessionExpired) await router.replace({ name: 'login', query: { next: '/profile' } })
       return
     }
     if (failure?.status === 503) {

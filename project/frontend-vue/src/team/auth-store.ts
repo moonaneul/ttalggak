@@ -13,7 +13,11 @@ export const useAuthStore = defineStore('team-auth', () => {
     project.value = value ? { workspaceId: value.workspaceId, mySide: value.mySide } : null
   }
   let boot: Promise<void> | null = null
-  session.onSessionCleared(() => { member.value = null })
+  const sessionExpired = ref(false)
+  session.onSessionCleared(explicit => {
+    sessionExpired.value = !explicit && member.value !== null
+    member.value = null
+  })
   async function bootstrap() { return boot ??= session.restoreSession().then(value => { member.value = value }).catch(error => { notice.value = error instanceof Error ? error.message : '로그인 상태를 확인하지 못했습니다.' }) }
   async function resumeSocialLogin() {
     session.beginSocialLogin()
@@ -24,5 +28,5 @@ export const useAuthStore = defineStore('team-auth', () => {
   async function login(id: string, password: string) { member.value = await session.signIn(id, password); notice.value = '' }
   async function logout(scope: session.LogoutScope) { await session.signOut(scope); notice.value = '로그아웃했습니다.' }
   async function reloadMember() { member.value = await session.request<session.Member>('/members/me') }
-  return { member, notice, bootstrap, resumeSocialLogin, login, logout, reloadMember, activeWorkspace, projectRole, selectProject }
+  return { member, notice, sessionExpired, bootstrap, resumeSocialLogin, login, logout, reloadMember, activeWorkspace, projectRole, selectProject }
 })

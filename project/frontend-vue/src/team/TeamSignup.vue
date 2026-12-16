@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import PasswordField from './PasswordField.vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { nextQuery, returnPath } from './navigation'
 import { useAuthStore } from './auth-store'
 import {
   ApiError, cancelSocialSignup, localSignup, registrationPolicy, socialSignup, socialStatus,
@@ -9,6 +10,8 @@ import {
 
 const props = defineProps<{ local: boolean }>()
 const router = useRouter()
+const route = useRoute()
+const continuation = computed(() => nextQuery(router, route.query.next))
 const auth = useAuthStore()
 const loginId = ref('')
 const password = ref('')
@@ -35,7 +38,7 @@ async function loadSignup() {
     if (!props.local) {
       status.value = await socialStatus()
       if (!status.value.testSignupEnabled || !status.value.pendingProvider) {
-        await router.replace({ name: 'login', query: { social: 'expired' } })
+        await router.replace({ name: 'login', query: { ...continuation.value, social: 'expired' } })
         return
       }
     }
@@ -67,13 +70,13 @@ async function submit() {
   try {
     if (props.local) {
       await localSignup(loginId.value, password.value, nickname.value.trim(), docs.terms.version, docs.privacy.version)
-      await router.replace({ name: 'login', query: { registered: '1' } })
+      await router.replace({ name: 'login', query: { ...continuation.value, registered: '1' } })
       return
     }
     await socialSignup(nickname.value.trim(), docs.terms.version,
       docs.privacy.version, termsAgreed.value, privacyAgreed.value)
     await auth.resumeSocialLogin()
-    await router.replace({ name: 'mypage' })
+    await router.replace(returnPath(router, route.query.next) ?? '/mypage')
   } catch (cause) {
     const code = cause instanceof ApiError ? cause.code : ''
     if (code === 'NICKNAME_TAKEN' || code === 'SOCIAL_SIGNUP_CONFLICT') {
@@ -88,11 +91,11 @@ async function submit() {
       policy.value = await registrationPolicy().catch(() => null)
     }
     if (code === 'ALREADY_AUTHENTICATED') {
-      await router.replace({ name: 'mypage' })
+      await router.replace(returnPath(router, route.query.next) ?? '/mypage')
       return
     }
     if (['SOCIAL_SIGNUP_EXPIRED', 'SOCIAL_ACCOUNT_EXISTS'].includes(code)) {
-      await router.replace({ name: 'login', query: { social: code === 'SOCIAL_SIGNUP_EXPIRED' ? 'expired' : 'already_registered' } })
+      await router.replace({ name: 'login', query: { ...continuation.value, social: code === 'SOCIAL_SIGNUP_EXPIRED' ? 'expired' : 'already_registered' } })
       return
     }
     error.value = ({
@@ -114,7 +117,7 @@ async function cancel() {
   busy.value = true
   try {
     if (!props.local) await cancelSocialSignup()
-    await router.replace({ name: 'login' })
+    await router.replace({ name: 'login', query: continuation.value })
   } catch {
     error.value = '가입 취소 요청을 완료하지 못했어요. 다시 시도해 주세요.'
   } finally {
@@ -161,7 +164,7 @@ async function cancel() {
     </form>
     <template v-else>
       <button v-if="error" class="button" type="button" @click="loadSignup">다시 불러오기</button>
-      <RouterLink class="text-link" :to="{ name: 'login' }">로그인으로 돌아가기</RouterLink>
+      <RouterLink class="text-link" :to="{ name: 'login', query: continuation }">로그인으로 돌아가기</RouterLink>
     </template>
   </section>
 </template>

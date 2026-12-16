@@ -2,10 +2,12 @@
 import { onMounted, ref } from 'vue'
 import { negotiationLink, phaseName } from './policy-api'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from './auth-store'
 import { ApiError, currentMember, projectList, taskList } from './change-api'
 import type { Project, TaskGroup } from './change-api'
 
 const router = useRouter()
+const auth = useAuthStore()
 const member = ref('')
 const projects = ref<Project[]>([])
 const tasks = ref<TaskGroup[]>([])
@@ -38,7 +40,7 @@ async function act(operation: () => Promise<void>) {
     await operation()
   } catch (cause) {
     if (cause instanceof ApiError && cause.status === 401) {
-      await router.replace({ name: 'login' })
+      if (auth.sessionExpired) await router.replace({ name: 'login', query: { next: '/mypage' } })
     } else {
       error.value = '마이페이지 요청을 완료하지 못했어요. 다시 시도해 주세요.'
     }

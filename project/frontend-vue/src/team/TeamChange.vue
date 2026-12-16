@@ -225,7 +225,7 @@ function analyze() {
 
 <template>
   <div class="team-change">
-    <RouterLink to="/" class="project-back"><ArrowLeft :size="16" aria-hidden="true" />내 작업</RouterLink>
+    <RouterLink to="/home" class="project-back"><ArrowLeft :size="16" aria-hidden="true" />내 작업</RouterLink>
     <div class="page-head">
       <div><h1>{{ task.title }}</h1>
       <p class="muted">{{ task.info }}</p></div>
@@ -244,7 +244,7 @@ function analyze() {
     <div v-if="!selectedId && !busy && !error" class="panel empty">
       <h2>{{ projects.some(p => p.currentRevisionId) ? '확인할 프로젝트를 선택하세요' : '아직 확인할 계약이 없어요' }}</h2>
       <p class="muted">양측이 계약을 확정한 프로젝트에서 변경 요청과 납품 내역을 볼 수 있어요.</p>
-      <RouterLink to="/" class="text-link">내 작업 보기</RouterLink>
+      <RouterLink to="/home" class="text-link">내 작업 보기</RouterLink>
     </div>
     <p v-if="busy && !agreement" role="status">계약을 확인하는 중…</p>
     <template v-if="agreement && selected">

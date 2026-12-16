@@ -1,4 +1,5 @@
 import { api, post } from './change-api'
+import { publicGet } from './session-api-client'
 import type { DeveloperProfile } from './change-api'
 import type { InitialDraft, IntakeDraft, RequestItem, Scope } from './intake-api'
 
@@ -10,6 +11,7 @@ export type Posting = {
   items: (RequestItem & { itemId: string })[]
 }
 export type Answer = { itemId: string; state: 'INCLUDED' | 'EXCLUDED' | 'DISCUSS' | 'UNANSWERED'; text: string }
+export type Listing = Pick<Posting, 'postingId' | 'title' | 'status' | 'recruitDeadline' | 'budgetAmountWon'>
 export type ApplicationDraft = {
   quoteAmountWon: number | null
   durationDays: number | null
@@ -32,16 +34,20 @@ export type Thread = {
   latestReply: { replyId: string; proposedTerm: string; answer: string; additionalAmountWon: number; additionalDays: number } | null
 }
 export type Selection = { replyId: string; expectedThreadVersion: number; finalText: string; scopeType: Scope }
-export async function allPages<T>(path: string) {
+async function pages<T>(path: string, read: typeof publicGet) {
   const rows: T[] = []
   let cursor: string | null = null
   do {
-    const page: { items: T[]; nextCursor: string | null } = await api(path + (cursor ? (path.includes('?') ? '&' : '?') + new URLSearchParams({cursor}) : ''))
+    const page: { items: T[]; nextCursor: string | null } = await read(path + (cursor ? (path.includes('?') ? '&' : '?') + new URLSearchParams({cursor}) : ''))
     rows.push(...page.items)
     cursor = page.nextCursor
   } while (cursor)
   return rows
 }
+export const allPages = <T>(path: string) => pages<T>(path, api)
+// Only these two endpoints expose the public posting snapshot (FR-04).
+export const publicListings = (q = '') => pages<Listing>(q ? '/postings?' + new URLSearchParams({ q }) : '/postings', publicGet)
+export const publicPosting = (id: string) => publicGet<Posting>('/postings/' + encodeURIComponent(id))
 export const getApplication = (id: string) => api<Application>('/applications/' + id)
 export const latestOffer = (id: string) => api<Offer | null>('/applications/' + id + '/latest-selection-offer')
 export const threads = (id: string) => allPages<Thread>('/applications/' + id + '/clarifications')

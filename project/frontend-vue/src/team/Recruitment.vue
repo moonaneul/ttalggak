@@ -11,20 +11,23 @@ import RecruitmentPosting from './RecruitmentPosting.vue'
 import type { Posting } from './recruitment'
 import { useRecruitment, type RecruitmentMode } from './useRecruitment'
 
-const props = defineProps<{ mode: RecruitmentMode }>()
+const props = defineProps<{ mode: RecruitmentMode; detailId?: string }>()
 const route = useRoute()
 const router = useRouter()
-const id = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]*$/.test(value) ? value : undefined
+const id = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) ? value : undefined
+const postingId = id(props.detailId ?? (props.mode === 'posted' ? route.params.id : route.query.posting))
 const headings: Record<RecruitmentMode, string> = { browse: '공고 탐색', applied: '내 지원', posted: '지원자 확인' }
 const {
+  guest, publicOnly, expandedResults, searchError, searchDetails,
   application, offer, current, owner, submitted, canWrite, received, busy, message, error, search, listings, unresolved,
   expires, question, itemId, reply, answers, form, labels, time, money, title, sent, postingTitles, questions,
   run, reload, inspect, open, close, apply, select, decide, ask, answer,
 } = useRecruitment(props.mode, {
-  postingId: id(props.mode === 'posted' ? route.params.id : route.query.posting),
+  postingId,
   applicationId: id(route.query.application),
-  invitationId: id(route.query.request),
+  invitationId: props.detailId ? undefined : id(route.query.request),
 })
+const detailView = computed(() => !!props.detailId || (publicOnly.value && !!postingId))
 const portfolio = (app: { applicantId: string; applicationId: string }) => ({
   name: 'developer-portfolio', params: { memberId: app.applicantId }, query: { application: app.applicationId },
 })
@@ -43,10 +46,19 @@ const errorNotice = ref<HTMLElement>()
 const formOpen = ref(false)
 const canApply = computed(() => props.mode === 'browse' && current.value
   && !owner.value && canWrite.value && !submitted.value && isOpenForRecruitment(current.value))
+const showAction = computed(() => {
+  if (props.mode === 'posted' || !current.value) return false
+  if (publicOnly.value) return guest.value && isOpenForRecruitment(current.value)
+  return owner.value || canApply.value
+})
 
 watch(() => current.value?.postingRevisionId, () => { formOpen.value = false })
 
 async function showPosting(id: string) {
+  if (publicOnly.value) {
+    await router.push({ name: 'posting-detail', params: { id }, query: { from: 'recruitment' } })
+    return
+  }
   lastCard.value = id
   await run(() => open(id))
   await nextTick()
@@ -95,24 +107,28 @@ onMounted(() => run(reload))
 </script>
 
 <template>
-  <div class="recruitment">
+  <div v-if="mode === 'browse' || !publicOnly" class="recruitment">
+    <RouterLink v-if="detailView" to="/recruitment" class="context-return">
+      <ArrowLeft :size="16" aria-hidden="true" />공고 탐색으로 돌아가기
+    </RouterLink>
     <header v-if="!current || mode === 'posted'" class="page-head">
       <div>
-        <h1>{{ headings[mode] }}</h1>
-        <p v-if="mode === 'browse'" class="muted">작업 범위와 마감일을 확인한 뒤 지원서를 작성하세요.</p>
+        <h1>{{ detailView ? '공고 상세' : headings[mode] }}</h1>
+        <p v-if="!detailView && publicOnly" class="muted">모집 중인 공고의 예산과 작업 범위를 확인하세요.{{ guest ? ' 지원하려면 로그인이 필요해요.' : '' }}</p>
+        <p v-else-if="!detailView && mode === 'browse'" class="muted">작업 범위와 마감일을 확인한 뒤 지원서를 작성하세요.</p>
         <p v-else-if="mode === 'applied'" class="muted">제출한 견적과 의뢰인의 질문, 선정 요청을 확인하세요.</p>
         <div v-if="mode === 'posted'" class="actions">
           <RouterLink :to="{ name: 'postings' }" class="text-link">내 공고</RouterLink>
           <RouterLink v-if="current?.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: current.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
         </div>
       </div>
-      <button type="button" :disabled="busy" @click="run(reload)">새로고침</button>
+      <button type="button" :disabled="busy" @click="run(reload)">{{ error ? '다시 시도' : '새로고침' }}</button>
     </header>
-    <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="mode !== 'posted'" to="/profile">개발자 프로필</RouterLink></p>
+    <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="!publicOnly && mode !== 'posted'" to="/profile">개발자 프로필</RouterLink></p>
     <p v-if="message" class="message" role="status">{{ message }}</p>
-    <p v-if="busy" role="status" class="muted">공고와 지원 정보를 확인하는 중…</p>
+    <p v-if="busy" role="status" class="muted">{{ publicOnly ? '공고를 불러오는 중…' : '공고와 지원 정보를 확인하는 중…' }}</p>
     <fieldset class="recruitment-content" :disabled="busy" :aria-busy="busy">
-      <section v-if="!current && mode !== 'posted'" class="recruitment-gallery">
+      <section v-if="!detailView && !current && mode !== 'posted'" class="recruitment-gallery">
         <template v-if="mode === 'applied'">
           <p v-if="!busy && !error && !sent.length" class="panel empty">제출한 지원서가 없어요.</p>
           <div v-else class="gallery-grid">
@@ -129,12 +145,16 @@ onMounted(() => run(reload))
         <template v-else>
           <div class="recruitment-search panel" role="search">
             <label for="board-search"><Search aria-hidden="true" :size="18" />공고 제목 검색</label>
-            <input id="board-search" ref="filterInput" v-model="search" type="search" placeholder="공고 제목의 일부를 입력하세요" @keydown.esc="clearSearch">
+            <input id="board-search" ref="filterInput" v-model="search" type="search" maxlength="100"
+              placeholder="공고 제목의 일부를 입력하세요" @keydown.esc="clearSearch"
+              @keydown.enter.prevent="!$event.isComposing && searchDetails()">
+            <button v-if="search.trim()" type="button" @click="searchDetails">본문·요구사항까지 검색</button>
             <button v-if="search" type="button" @click="clearSearch">검색어 지우기</button>
-            <strong v-if="!busy && !error" role="status">{{ search.trim() ? '검색 결과' : '전체 공고' }} {{ listings.length }}건</strong>
+            <strong v-if="!busy && !error" role="status">{{ expandedResults ? '본문·요구사항 포함' : search.trim() ? '검색 결과' : '전체 공고' }} {{ listings.length }}건</strong>
+            <p v-if="searchError" class="error" role="alert">{{ searchError }}</p>
           </div>
           <div v-if="!busy && !error && !listings.length" class="panel empty">
-            <p>표시할 공고가 없어요.</p>
+            <p>{{ publicOnly && !search.trim() ? '아직 모집 중인 공고가 없어요.' : '표시할 공고가 없어요.' }}</p>
             <p v-if="search.trim()" class="muted">다른 단어로 검색하거나 검색어를 지워 보세요.</p>
           </div>
           <div v-else class="gallery-grid">
@@ -153,15 +173,17 @@ onMounted(() => run(reload))
         </template>
       </section>
       <template v-if="current">
-        <button v-if="mode !== 'posted'" class="posting-back" type="button" @click="backToList">
+        <button v-if="!detailView && mode !== 'posted'" class="posting-back" type="button" @click="backToList">
           <ArrowLeft :size="16" aria-hidden="true" />{{ mode === 'applied' ? '지원 목록' : '공고 목록' }}
         </button>
         <div ref="postingDetail" tabindex="-1" role="region" :aria-label="current.title">
           <RecruitmentPosting :posting="current" :labels="labels" :heading="mode === 'posted' ? 'h2' : 'h1'"
             :budget="current.budgetAmountWon == null ? '협의' : money(current.budgetAmountWon)"
             :deadline="time(current.recruitDeadline)">
-            <template v-if="mode !== 'posted' && (owner || canApply)" #action>
-              <RouterLink v-if="owner" :to="{ name: 'posting-applicants', params: { id: current.postingId } }" class="button-link">지원자 확인</RouterLink>
+            <template v-if="showAction" #action>
+              <RouterLink v-if="guest" class="button-link primary"
+                :to="{ name: 'login', query: { next: '/postings/' + current.postingId + '?from=recruitment' } }">로그인하고 지원하기</RouterLink>
+              <RouterLink v-else-if="owner" :to="{ name: 'posting-applicants', params: { id: current.postingId } }" class="button-link">지원자 확인</RouterLink>
               <button v-else ref="applyButton" class="primary" type="button"
                 :aria-expanded="formOpen" aria-controls="recruitment-application-form"
                 @click="setFormOpen(!formOpen)">{{ formOpen ? '지원서 접기' : '지원하기' }}</button>
@@ -190,7 +212,7 @@ onMounted(() => run(reload))
           <RecruitmentApplicationForm v-model="form" v-model:answers="answers" :items="current.items"
             @submit="submitApplication(current)" @close="setFormOpen(false)" />
         </section>
-        <section v-if="application" class="account-panel submitted-application">
+        <section v-if="!publicOnly && application" class="account-panel submitted-application">
           <h2 ref="applicationHeading" tabindex="-1">
             {{ owner ? application.profileSnapshot?.headline || '개발자 #' + application.applicantId : '내 지원서' }}
           </h2>
