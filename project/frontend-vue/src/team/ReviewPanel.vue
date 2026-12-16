@@ -255,6 +255,7 @@ function guide() {
             <details v-if="item.source_ids.length">
               <summary>근거 번호 확인</summary>
               <small>{{ item.source_ids.join(', ') }}</small>
+              <p v-if="item.source_ids.length > excerpts(current, item).length" class="muted">일부 근거는 번호만 확인할 수 있어요. 수정 내용은 이번 납품의 수정 내역과 함께 확인하세요.</p>
               <dl class="guide-basis">
                 <div v-for="line in excerpts(current, item)" :key="line.source">
                   <dt>{{ line.label }}</dt>

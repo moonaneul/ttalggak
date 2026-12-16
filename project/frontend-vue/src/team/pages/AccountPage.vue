@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PasswordField from '../PasswordField.vue'
+import { X } from 'lucide-vue-next'
 import SocialLinks from '../SocialLinks.vue'
 import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -11,14 +13,58 @@ const loaded = ref(false), busy = ref(false), error = ref(''), notice = ref(''),
 const savedProfile = ref<Profile | null>(null), headline = ref(''), bio = ref(''), field = ref('WEB'), isPublic = ref(false), matching = ref(false), available = ref(false)
 const policy = ref<{ version: string; publicNotice: string; recommendationNotice: string } | null>(null)
 let nicknameAttempt: { body: string; key: string } | null = null, profileAttempt: { body: string; key: string } | null = null
-async function act(task: () => Promise<void>) { if (busy.value) return; busy.value = true; error.value = ''; notice.value = ''; try { await task() } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }
-async function load() { await act(async () => { const [security, data, leaving, terms] = await Promise.all([localSecurity(), profile(), withdrawalPreview(), profilePolicy()]); canPassword.value = security.passwordChangeAvailable; savedProfile.value = data; preview.value = leaving; policy.value = terms; nickname.value = auth.member?.nickname ?? ''; headline.value = data?.headline ?? ''; bio.value = data?.bio ?? ''; field.value = data?.field ?? 'WEB'; isPublic.value = data?.isPublic ?? false; matching.value = data?.matchingOptIn ?? false; available.value = data?.availableForNewWork ?? false; loaded.value = true }) }
-function saveNickname() { return act(async () => { if (!auth.member) return; const body = JSON.stringify([nickname.value.trim(), auth.member.nickname]); if (nicknameAttempt?.body !== body) nicknameAttempt = { body, key: crypto.randomUUID() }; await updateNickname(nickname.value.trim(), auth.member.nickname, nicknameAttempt.key); await auth.reloadMember(); notice.value = '닉네임을 변경했습니다.' }) }
-function saveIntroduction() { return act(async () => { if (!policy.value) return; const input = { headline: headline.value.trim(), bio: bio.value, field: field.value.trim(), skills: (savedProfile.value?.skills ?? []).map(x => ({ skillId: x.skillId })), matchingOptIn: matching.value, isPublic: isPublic.value, availableForNewWork: available.value, expectedRowVersion: savedProfile.value?.rowVersion ?? 0, consentVersion: policy.value.version }; const body = JSON.stringify(input); if (profileAttempt?.body !== body) profileAttempt = { body, key: crypto.randomUUID() }; savedProfile.value = await saveProfile(input, profileAttempt.key); notice.value = '프로필을 저장했습니다.' }) }
-function savePassword() { return act(async () => { try { if (newPassword.value !== passwordAgain.value) throw new Error('새 비밀번호를 동일하게 입력해 주세요.'); if (new TextEncoder().encode(newPassword.value).length > 72) throw new Error('새 비밀번호는 UTF-8 기준 72바이트 이하여야 합니다.'); await changePassword(currentPassword.value, newPassword.value); finishAccountExit(); auth.notice = '비밀번호를 변경했습니다. 다시 로그인해 주세요.'; await router.replace('/login') } finally { currentPassword.value = ''; newPassword.value = ''; passwordAgain.value = '' } }) }
+type Area = 'load' | 'nickname' | 'password' | 'profile' | 'withdrawal'
+const area = ref<Area>('load')
+const withdrawalTrigger = ref<HTMLButtonElement>()
+const newPasswordField = ref<InstanceType<typeof PasswordField>>()
+const repeatPasswordField = ref<InstanceType<typeof PasswordField>>()
+async function act(section: Area, task: () => Promise<void>) {
+  if (busy.value) return
+  area.value = section
+  busy.value = true
+  error.value = notice.value = ''
+  try { await task() }
+  catch (e) {
+    error.value = e instanceof TypeError ? '서버에 연결할 수 없어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.' : errorMessage(e)
+  } finally { busy.value = false }
+}
+function closeWithdrawal() {
+  confirmation.value = ''
+  agreed.value = false
+  if (area.value === 'withdrawal') error.value = ''
+  withdrawalTrigger.value?.focus()
+}
+async function load() { await act('load', async () => { const [security, data, leaving, terms] = await Promise.all([localSecurity(), profile(), withdrawalPreview(), profilePolicy()]); canPassword.value = security.passwordChangeAvailable; savedProfile.value = data; preview.value = leaving; policy.value = terms; nickname.value = auth.member?.nickname ?? ''; headline.value = data?.headline ?? ''; bio.value = data?.bio ?? ''; field.value = data?.field ?? 'WEB'; isPublic.value = data?.isPublic ?? false; matching.value = data?.matchingOptIn ?? false; available.value = data?.availableForNewWork ?? false; loaded.value = true }) }
+function saveNickname() { return act('nickname', async () => { if (!auth.member) return; const body = JSON.stringify([nickname.value.trim(), auth.member.nickname]); if (nicknameAttempt?.body !== body) nicknameAttempt = { body, key: crypto.randomUUID() }; await updateNickname(nickname.value.trim(), auth.member.nickname, nicknameAttempt.key); await auth.reloadMember(); notice.value = '닉네임을 변경했습니다.' }) }
+function saveIntroduction() { return act('profile', async () => { if (!policy.value) return; const input = { headline: headline.value.trim(), bio: bio.value, field: field.value.trim(), skills: (savedProfile.value?.skills ?? []).map(x => ({ skillId: x.skillId })), matchingOptIn: matching.value, isPublic: isPublic.value, availableForNewWork: available.value, expectedRowVersion: savedProfile.value?.rowVersion ?? 0, consentVersion: policy.value.version }; const body = JSON.stringify(input); if (profileAttempt?.body !== body) profileAttempt = { body, key: crypto.randomUUID() }; savedProfile.value = await saveProfile(input, profileAttempt.key); notice.value = '프로필을 저장했습니다.' }) }
+async function savePassword() {
+  if (busy.value) return
+  if (newPassword.value !== passwordAgain.value || [...newPassword.value].length < 12
+      || new TextEncoder().encode(newPassword.value).length > 72) {
+    area.value = 'password'
+    notice.value = ''
+    const mismatch = newPassword.value !== passwordAgain.value
+    error.value = mismatch ? '새 비밀번호를 동일하게 입력해 주세요.'
+      : '새 비밀번호는 12자 이상, UTF-8 기준 72바이트 이하여야 합니다.'
+    await nextTick()
+    const target = mismatch ? repeatPasswordField : newPasswordField
+    target.value?.focus()
+    return
+  }
+  await act('password', async () => {
+    try {
+      await changePassword(currentPassword.value, newPassword.value)
+      finishAccountExit()
+      auth.notice = '비밀번호를 변경했습니다. 다시 로그인해 주세요.'
+      await router.replace('/login')
+    } finally {
+      currentPassword.value = newPassword.value = passwordAgain.value = ''
+    }
+  })
+}
 async function openWithdrawal() {
   if (busy.value) return
-  await act(async () => {
+  await act('withdrawal', async () => {
     preview.value = await withdrawalPreview()
     confirmation.value = ''
     agreed.value = false
@@ -27,13 +73,13 @@ async function openWithdrawal() {
   await nextTick()
   dialog.value?.showModal()
 }
-function leave() { return act(async () => { if (!preview.value || !agreed.value) return; if (!preview.value.canWithdraw) { preview.value = await requestWithdrawal(); notice.value = '탈퇴 요청을 접수했습니다. 진행 중인 계약을 먼저 정리해 주세요.'; dialog.value?.close(); return } if (confirmation.value !== '탈퇴') return; await withdraw(); finishAccountExit(); auth.notice = '탈퇴가 완료되어 로그인이 해제되었습니다.'; await router.replace('/login') }) }
+function leave() { return act('withdrawal', async () => { if (!preview.value || !agreed.value) return; if (!preview.value.canWithdraw) { preview.value = await requestWithdrawal(); notice.value = '탈퇴 요청을 접수했습니다. 진행 중인 계약을 먼저 정리해 주세요.'; dialog.value?.close(); return } if (confirmation.value !== '탈퇴') return; await withdraw(); finishAccountExit(); auth.notice = '탈퇴가 완료되어 로그인이 해제되었습니다.'; await router.replace('/login') }) }
 onMounted(load)
 </script>
 <template>
-  <div class="page-head"><div><h1>회원정보</h1><p class="muted">로그인 정보와 공개 프로필을 관리하세요.</p></div><button :disabled="busy" @click="load">최신 정보 불러오기</button></div>
-  <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="notice" role="status" class="message">{{ notice }}</p>
-  <p v-if="busy" role="status" class="muted">{{ loaded ? '변경 사항을 확인하는 중…' : '회원정보를 불러오는 중…' }}</p>
+  <div class="page-head"><div><h1>회원정보</h1><p class="muted">로그인 정보와 프로필 공개 범위를 관리하세요. 기술과 작업 경험은 개발자 프로필에서 편집할 수 있어요.</p></div><button :disabled="busy" @click="load">최신 정보 불러오기</button></div>
+  <p v-if="area === 'load' && error" role="alert" class="error">{{ error }}</p>
+  <p v-if="busy && area === 'load'" role="status" class="muted">{{ loaded ? '변경 사항을 확인하는 중…' : '회원정보를 불러오는 중…' }}</p>
   <div v-if="loaded" class="account-grid member-settings">
     <div class="settings-column">
       <section class="panel fields" :inert="busy">
@@ -44,7 +90,9 @@ onMounted(load)
         </div>
         <form class="fields" @submit.prevent="saveNickname">
           <label>닉네임<input v-model="nickname" minlength="2" maxlength="20" autocomplete="nickname" required></label>
-          <button class="primary" :disabled="busy">닉네임 저장</button>
+          <p v-if="area === 'nickname' && error" role="alert" class="error">{{ error }}</p>
+          <p v-if="area === 'nickname' && notice" role="status" class="message">{{ notice }}</p>
+          <button class="primary" :disabled="busy">{{ busy && area === 'nickname' ? '저장 중…' : '닉네임 저장' }}</button>
         </form>
       </section>
       <SocialLinks v-if="canPassword !== null" :password-required="canPassword" />
@@ -52,12 +100,16 @@ onMounted(load)
       <section class="panel fields" :inert="busy">
         <h2>비밀번호</h2>
         <form v-if="canPassword === true" class="fields" @submit.prevent="savePassword">
-          <label>현재 비밀번호<input v-model="currentPassword" type="password" autocomplete="current-password" required></label>
-          <label>새 비밀번호<input v-model="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required aria-describedby="new-password-rule"></label>
-          <small id="new-password-rule">12자 이상, UTF-8 기준 72바이트 이하</small>
-          <label>새 비밀번호 확인<input v-model="passwordAgain" type="password" autocomplete="new-password" required></label>
+          <PasswordField v-model="currentPassword" field-id="current-password" label="현재 비밀번호" autocomplete="current-password" />
+          <div>
+            <PasswordField ref="newPasswordField" v-model="newPassword" field-id="new-password" label="새 비밀번호"
+              autocomplete="new-password" minlength="12" maxlength="72" aria-describedby="new-password-rule" />
+            <small id="new-password-rule">12자 이상, UTF-8 기준 72바이트 이하</small>
+          </div>
+          <PasswordField ref="repeatPasswordField" v-model="passwordAgain" field-id="repeat-password" label="새 비밀번호 확인" autocomplete="new-password" />
           <small>변경하면 로그인한 모든 기기에서 다시 로그인해야 해요.</small>
-          <button :disabled="busy">비밀번호 변경</button>
+          <p v-if="area === 'password' && error" role="alert" class="error">{{ error }}</p>
+          <button :disabled="busy">{{ busy && area === 'password' ? '변경 중…' : '비밀번호 변경' }}</button>
         </form>
         <p v-else-if="canPassword === false" class="muted">소셜 로그인 전용 계정은 로그인한 인증 제공자에서 비밀번호를 관리해 주세요.</p>
         <p v-else class="muted">비밀번호 설정을 확인하는 중…</p>
@@ -69,7 +121,7 @@ onMounted(load)
           <h2>개발자 프로필</h2>
           <RouterLink to="/profile" class="text-link">기술과 경험 관리</RouterLink>
         </div>
-        <p v-if="savedProfile" class="muted">저장된 상태 · {{ savedProfile.isPublic ? '공개' : '비공개' }} · {{ savedProfile.matchingOptIn ? '추천 동의' : '추천 미동의' }}</p>
+        <p v-if="savedProfile" class="muted">저장된 상태 · {{ savedProfile.isPublic ? '공개' : '비공개' }} · {{ savedProfile.matchingOptIn ? '추천 동의' : '추천 미동의' }} · {{ savedProfile.availableForNewWork ? '새 작업 가능' : '새 작업 중지' }}</p>
         <form class="fields" @submit.prevent="saveIntroduction">
           <label>한 줄 소개<input v-model="headline" maxlength="120" required></label>
           <label>활동 분야<input v-model="field" maxlength="40" required></label>
@@ -82,7 +134,9 @@ onMounted(load)
             <label class="check"><input v-model="matching" type="checkbox" aria-describedby="recommendation-help">AI 추천에 프로필 사용 동의</label>
             <label class="check"><input v-model="available" type="checkbox">새로운 작업 가능</label>
           </div>
-          <button class="primary" :disabled="busy || !policy">프로필 저장</button>
+          <p v-if="area === 'profile' && error" role="alert" class="error">{{ error }}</p>
+          <p v-if="area === 'profile' && notice" role="status" class="message">{{ notice }}</p>
+          <button class="primary" :disabled="busy || !policy">{{ busy && area === 'profile' ? '저장 중…' : '프로필 저장' }}</button>
         </form>
       </section>
       <section class="panel fields">
@@ -99,16 +153,18 @@ onMounted(load)
           </ul>
         </div>
         <p v-if="preview?.request && !preview.request.completedAt" class="message">탈퇴 요청 접수: {{ new Date(preview.request.requestedAt).toLocaleString('ko-KR') }}</p>
-        <button class="danger-outline" :disabled="busy || !preview" @click="openWithdrawal">탈퇴 절차 확인</button>
+        <p v-if="area === 'withdrawal' && error && !dialog?.open" role="alert" class="error">{{ error }}</p>
+        <p v-if="area === 'withdrawal' && notice" role="status" class="message">{{ notice }}</p>
+        <button ref="withdrawalTrigger" class="danger-outline" :disabled="busy || !preview" @click="openWithdrawal">탈퇴 절차 확인</button>
       </section>
     </div>
   </div>
-  <dialog ref="dialog" class="modal" aria-labelledby="withdraw-title" @cancel="busy && $event.preventDefault()">
+  <dialog ref="dialog" class="modal" aria-labelledby="withdraw-title" @close="closeWithdrawal" @cancel="busy && $event.preventDefault()">
     <div class="page-head">
       <h2 id="withdraw-title">{{ preview?.canWithdraw ? '회원탈퇴 확인' : '진행 중인 계약이 있어요' }}</h2>
-      <button autofocus :disabled="busy" aria-label="닫기" @click="dialog?.close()">닫기</button>
+      <button autofocus :disabled="busy" aria-label="닫기" @click="dialog?.close()"><X :size="18" aria-hidden="true" />닫기</button>
     </div>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="area === 'withdrawal' && error" role="alert" class="error">{{ error }}</p>
     <form class="fields" @submit.prevent="leave">
       <template v-if="preview?.canWithdraw">
         <p>모집과 지원을 정리하고 공개 프로필에서 내 정보를 숨깁니다. 기존 로그인은 종료되며, 계약과 지급 기록은 권한이 있는 참여자가 계속 확인할 수 있어요.</p>
@@ -128,7 +184,14 @@ onMounted(load)
 .settings-column { display: grid; align-content: start; gap: 20px; }
 .member-settings .settings-column > .panel { margin: 0; }
 .member-settings small { display: block; margin-top: 6px; }
+.member-settings .settings-column :is(.error,.message) { margin: 0; }
+.member-settings .settings-column .text-link { display: inline-flex; min-height: 44px; align-items: center; }
+.settings-column label.check:not(:last-child) { cursor: pointer; }
 .settings-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .privacy-options { display: grid; padding: 16px; gap: 12px; background: var(--soft); border-radius: 10px; }
 .privacy-options p + label + p { padding-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 580px) {
+  .privacy-options { padding: 12px; gap: 8px; }
+  .settings-column .privacy-options label.check { padding-block: 10px; min-height: 44px; }
+}
 </style>

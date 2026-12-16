@@ -1,236 +1,66 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from 'vue'
-import PublicFeedback from './PublicFeedback.vue'
+import { ref, watch } from 'vue'
+import { Plus } from 'lucide-vue-next'
 import ExperienceCard from './ExperienceCard.vue'
-import { useAuthStore } from './auth-store'
-import { useRouter } from 'vue-router'
-import {
-  ApiError, deleteExperience, myProfile, profilePolicy, saveExperience, saveProfile, searchSkills,
-} from './change-api'
-import type { DeveloperProfile, Experience, Skill } from './change-api'
+import PersonMark from './PersonMark.vue'
+import ProfileVisibility from './ProfileVisibility.vue'
+import PublicFeedback from './PublicFeedback.vue'
+import { useProfileEditor } from './useProfileEditor'
 
-const router = useRouter()
-const auth = useAuthStore()
-const demo = inject('testEnvironment', ref(false))
-const profile = ref<DeveloperProfile | null>(null)
-const policy = ref<Awaited<ReturnType<typeof profilePolicy>> | null>(null)
-const blankProfile = () => ({
-  headline: '', bio: '', field: '', skills: [] as Skill[],
-  isPublic: false, matchingOptIn: false, availableForNewWork: false,
-})
-function profileFields(value: DeveloperProfile | null) {
-  if (!value) return blankProfile()
-  const { headline, bio, field, skills, isPublic, matchingOptIn, availableForNewWork } = value
-  return { headline, bio, field, skills: [...skills], isPublic, matchingOptIn, availableForNewWork }
-}
-const draft = ref(blankProfile())
-const loading = ref(true)
-const busy = ref(false)
-const stale = ref(false)
-const message = ref('')
-const error = ref('')
-const profileChanged = computed(() => JSON.stringify(draft.value) !== JSON.stringify(profileFields(profile.value)))
-
-const skillQuery = ref('')
-const skillResults = ref<Skill[] | null>(null)
-const searching = ref(false)
-const skillError = ref('')
-const blankExperience = () => ({
-  title: '', roleName: '', summary: '', startMonth: '', endMonth: '', ongoing: false, portfolioUrl: '',
-})
-const experience = ref(blankExperience())
-const editing = ref<Experience | null>(null)
-const editorOpen = ref(false)
-const deleteId = ref<string | null>(null)
-let attempt: { signature: string; key: string } | null = null
-
-function requestKey(action: string, body: unknown) {
-  const signature = JSON.stringify([action, body])
-  if (attempt?.signature !== signature) attempt = { signature, key: crypto.randomUUID() }
-  return attempt.key
-}
-
-async function report(cause: unknown) {
-  const failure = cause instanceof ApiError ? cause : null
-  if (failure?.status === 401) {
-    await router.replace({ name: 'login', query: { next: 'profile' } })
-    return
-  }
-  if (failure?.status === 503) {
-    error.value = '서버 응답이 늦어 처리 결과를 확인하지 못했어요. 입력한 내용은 이 화면에 남아 있어요. 잠시 후 다시 시도해 주세요.'
-    return
-  }
-  stale.value ||= ['STALE_REVISION', 'POLICY_CHANGED', 'IDEMPOTENCY_EXPIRED'].includes(failure?.code ?? '')
-  error.value = stale.value ? '프로필이나 안내가 바뀌었어요. 최신 정보를 다시 불러와 주세요.' : ({
-    ACTION_NOT_ALLOWED: '일반 회원으로 로그인하면 프로필을 관리할 수 있어요.',
-    VALIDATION_FAILED: '입력값을 확인해 주세요. 포트폴리오는 http 또는 https 주소를 입력해 주세요.',
-    NEW_TRADE_NOT_ALLOWED: '현재 계정 상태에서는 추천 참여 또는 신규 작업 가능을 켤 수 없어요.',
-    RESOURCE_NOT_FOUND: '선택한 작업 경험을 찾을 수 없어요. 프로필을 다시 불러와 주세요.',
-    CSRF_INVALID: '요청을 확인하지 못했어요. 다시 시도해 주세요.',
-  } as Record<string, string>)[failure?.code ?? ''] ?? '요청을 완료하지 못했어요. 다시 시도해 주세요.'
-}
-
-async function load() {
-  loading.value = true
-  message.value = error.value = ''
-  try {
-    const [saved, notices] = await Promise.all([myProfile(), profilePolicy()])
-    profile.value = saved
-    draft.value = profileFields(saved)
-    policy.value = notices
-    stale.value = false
-    editorOpen.value = false
-    deleteId.value = null
-    attempt = null
-  } catch (cause) {
-    await report(cause)
-  } finally {
-    loading.value = false
-  }
-}
-onMounted(load)
-
-async function run(operation: () => Promise<void>) {
-  if (busy.value || stale.value) return
-  message.value = error.value = ''
-  busy.value = true
-  try {
-    await operation()
-    attempt = null
-  } catch (cause) {
-    await report(cause)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function findSkills() {
-  if (searching.value) return
-  searching.value = true
-  skillError.value = ''
-  try {
-    skillResults.value = (await searchSkills(skillQuery.value.trim())).items
-  } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 401) await report(cause)
-    else skillError.value = '기술 목록을 불러오지 못했어요. 다시 시도해 주세요.'
-  } finally {
-    searching.value = false
-  }
-}
-
-function selected(id: string) {
-  return draft.value.skills.some(skill => skill.skillId === id)
-}
-
-function selectSkill(skill: Skill) {
-  if (selected(skill.skillId) || draft.value.skills.length >= 50) return
-  draft.value.skills.push(skill)
-}
-
-function submitProfile() {
-  const version = policy.value?.version
-  if (!version || editorOpen.value) return
-  return run(async () => {
-    const { headline, bio, field, skills, ...settings } = draft.value
-    const payload = {
-      headline: headline.trim(), bio: bio.trim(), field: field.trim(), ...settings,
-      skills: skills.map(({ skillId }) => ({ skillId })), expectedRowVersion: profile.value?.rowVersion ?? 0,
-      consentVersion: version,
-    }
-    const saved = await saveProfile(payload, requestKey('profile', payload))
-    profile.value = saved
-    draft.value = profileFields(saved)
-    message.value = '프로필을 저장했어요.'
-  })
-}
-
-function editExperience(existing: Experience | null) {
-  editing.value = existing
-  experience.value = existing ? {
-    title: existing.title, roleName: existing.roleName, summary: existing.summary,
-    startMonth: existing.startMonth ?? '', endMonth: existing.endMonth ?? '',
-    ongoing: existing.ongoing, portfolioUrl: existing.portfolioUrl ?? '',
-  } : blankExperience()
-  deleteId.value = null
-  editorOpen.value = true
-}
-
-function applyExperiences(list: Experience[], version: number) {
-  const current = profile.value
-  if (!current) return
-  profile.value = { ...current, experiences: list, rowVersion: version }
-  // An experience write touches the profile once. A larger jump means another edit was saved.
-  stale.value = version !== current.rowVersion + 1
-  if (stale.value) error.value = '다른 곳에서 프로필도 수정됐어요. 최신 정보를 다시 불러와 주세요.'
-}
-
-function submitExperience() {
-  const current = profile.value
-  if (!current) return
-  const entry = experience.value
-  if (!entry.ongoing && entry.startMonth && entry.endMonth && entry.endMonth < entry.startMonth) {
-    error.value = '종료 월은 시작 월과 같거나 이후여야 해요.'
-    return
-  }
-  return run(async () => {
-    const id = editing.value?.experienceId ?? null
-    const payload = {
-      title: entry.title.trim(), roleName: entry.roleName.trim(), summary: entry.summary.trim(),
-      startMonth: entry.startMonth || null, endMonth: entry.ongoing ? null : entry.endMonth || null,
-      ongoing: entry.ongoing, portfolioUrl: entry.portfolioUrl.trim() || null,
-      expectedVersion: editing.value?.rowVersion ?? current.rowVersion,
-    }
-    const saved = await saveExperience(id, payload, requestKey('experience:' + (id ?? 'new'), payload))
-    applyExperiences(id ? current.experiences.map(item => item.experienceId === id ? saved.experience : item)
-      : [...current.experiences, saved.experience], saved.profileRowVersion)
-    editorOpen.value = false
-    message.value = '작업 경험을 저장했어요.'
-  })
-}
-
-function removeExperience(item: Experience) {
-  const current = profile.value
-  if (!current) return
-  if (current.isPublic && current.experiences.length === 1) {
-    error.value = '마지막 작업 경험을 삭제하려면 먼저 프로필 공개를 해제해 주세요.'
-    return
-  }
-  return run(async () => {
-    const result = await deleteExperience(item.experienceId, item.rowVersion,
-      requestKey('delete:' + item.experienceId, item.rowVersion))
-    applyExperiences(current.experiences.filter(entry => entry.experienceId !== item.experienceId), result.profileRowVersion)
-    deleteId.value = null
-    message.value = '작업 경험을 삭제했어요.'
-  })
-}
+const {
+  auth, profile, policy, draft, loading, busy, stale, message, error, dirty, changeSummary, load,
+  skillQuery, skillResults, skillError, selected, selectSkill, searching, findSkills, submitProfile,
+  experience, editing, editorOpen, deleteId, editExperience, submitExperience, removeExperience, cancelEdit,
+} = useProfileEditor()
+const titleField = ref<HTMLInputElement>()
+const projectHeading = ref<HTMLElement>()
+const recovery = ref<HTMLElement>()
+const feedback = ref<HTMLElement>()
+const baseError = ref<HTMLElement>()
+const projectError = ref<HTMLElement>()
+const changes = ref<HTMLElement>()
+watch(editorOpen, open => (open ? titleField : projectHeading).value?.focus(), { flush: 'post' })
+watch([error, message, loading], () => {
+  if (loading.value) return
+  if (recovery.value) { recovery.value.focus(); return }
+  const notice = error.value ? baseError.value ?? projectError.value : changes.value ?? feedback.value
+  notice?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+}, { flush: 'post' })
 </script>
 
 <template>
   <div class="profile-page">
     <header class="page-head">
-      <div><h1>개발자 프로필</h1><p class="muted">직접 맡은 작업과 구현한 내용을 기록하고, 공개 범위와 추천 참여를 선택하세요.</p></div>
+      <div><h1>개발자 프로필</h1><p class="muted">{{ profile ? '상대방에게 보일 소개와 프로젝트를 관리하세요.' : '한 줄 소개와 개발 분야를 먼저 저장해 주세요. 그다음 프로젝트를 추가할 수 있어요.' }}</p></div>
       <RouterLink v-if="profile && auth.member" class="button-link"
         :to="{ name: 'developer-portfolio', params: { memberId: auth.member.memberId } }">프로필 미리보기</RouterLink>
     </header>
     <p v-if="loading" role="status">프로필을 불러오고 있어요.</p>
-    <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="error" class="account-error" role="alert">{{ error }}</p>
-    <button v-if="!loading && (stale || !policy)" class="button" type="button" @click="load">
-      {{ profileChanged && stale ? '편집 내용을 버리고 최신 정보 불러오기' : '다시 불러오기' }}
-    </button>
+    <div v-if="!loading && (stale || !policy)" ref="recovery" class="account-panel recovery" tabindex="-1">
+      <p class="account-error" role="alert">{{ error }}</p>
+      <div class="profile-actions">
+        <button v-if="dirty && stale" class="primary" type="button" @click="load(true)">입력 유지하고 최신 정보 확인</button>
+        <button type="button" @click="load()">{{ dirty && stale ? '편집 내용을 버리고 최신 정보 불러오기' : '다시 불러오기' }}</button>
+      </div>
+    </div>
+    <div v-if="changeSummary.length" ref="changes" class="recovery">
+      <p v-for="line in changeSummary" :key="line">{{ line }}</p>
+    </div>
 
     <template v-if="!loading && policy">
-      <PublicFeedback v-if="profile?.isPublic && profile.matchingOptIn && auth.member"
-        :key="auth.member.memberId + ':' + profile.rowVersion" :member="auth.member.memberId" label="공개 후기" />
       <form class="account-panel profile-base" @submit.prevent="submitProfile">
-        <h2>기본 정보</h2>
+        <header class="identity">
+          <PersonMark v-if="auth.member" :name="auth.member.nickname" />
+          <div><h2>기본 정보</h2><p class="muted">{{ auth.member?.nickname }}</p></div>
+          <span v-if="profile" class="badge">{{ profile.isPublic && profile.matchingOptIn ? '공개 설정 켜짐' : '나만 보기' }}</span>
+        </header>
         <fieldset :disabled="busy || stale" class="profile-fields">
-          <label>한 줄 소개 <input v-model="draft.headline" required maxlength="120"></label>
+          <label>한 줄 소개 <input v-model="draft.headline" required maxlength="120" placeholder="예: 식당 예약과 주문 관리 화면을 만들어요"></label>
           <label>개발 분야 <input v-model="draft.field" required maxlength="40" placeholder="예: 웹 개발"></label>
-          <label>자기소개 <textarea v-model="draft.bio" maxlength="4000" rows="4"></textarea></label>
+          <label>자기소개 <textarea v-model="draft.bio" placeholder="잘하는 일과 협업 방식을 소개해 주세요." maxlength="4000" rows="4"></textarea></label>
 
           <div class="profile-fields">
-            <label>사용 기술 검색 <input v-model="skillQuery" maxlength="100" @keydown.enter.prevent="findSkills"></label>
+            <label>사용 기술 검색 <input v-model="skillQuery" placeholder="예: Java, Vue" maxlength="100" @keydown.enter.prevent="findSkills"></label>
             <button class="button" type="button" :disabled="searching" @click="findSkills">기술 검색</button>
             <p v-if="skillError" role="alert" class="account-error">{{ skillError }}</p>
             <p v-if="skillResults?.length === 0" role="status">검색 결과가 없어요.</p>
@@ -248,34 +78,27 @@ function removeExperience(item: Experience) {
             </ul>
           </div>
 
-          <section class="privacy-fields" aria-labelledby="profile-settings">
-          <h3 id="profile-settings">공개와 추천 설정</h3>
-          <details>
-            <summary>프로필 공개 및 AI 추천 안내</summary>
-            <p>{{ policy.publicNotice }}</p>
-            <p>{{ policy.recommendationNotice }}</p>
-          </details>
-          <p class="profile-note">기술과 경험은 나중에 추가할 수 있어요. 추천 근거에는 저장한 작업 경험이 사용돼요. 다른 회원의 프로필 조회에는 공개와 AI 추천 참여 설정이 모두 켜져 있어야 해요.</p>
-          <p class="muted" v-if="demo">공개와 추천 참여를 모두 선택하면 받은 후기와 태그도 다른 로그인 회원에게 보여요.</p>
-          <label class="account-check"><input v-model="draft.isPublic" type="checkbox"> 프로필 공개</label>
-          <label class="account-check"><input v-model="draft.matchingOptIn" type="checkbox"> AI 추천 참여</label>
-          <label class="account-check"><input v-model="draft.availableForNewWork" type="checkbox"> 새 작업 가능</label>
-          </section>
+          <ProfileVisibility :policy="policy" v-model:is-public="draft.isPublic"
+            v-model:matching-opt-in="draft.matchingOptIn" v-model:available="draft.availableForNewWork" />
           <p v-if="editorOpen" class="profile-note">작업 경험 편집을 마친 뒤 프로필을 저장할 수 있어요.</p>
-          <button class="button primary" type="submit" :disabled="editorOpen">{{ busy ? '저장 중…' : '프로필 저장' }}</button>
-          <p v-if="error && !editorOpen && !deleteId" class="account-error">{{ error }}</p>
+          <div class="save-profile">
+            <button class="button primary" type="submit" :disabled="editorOpen">{{ busy && !editorOpen && !deleteId ? '저장 중…' : '프로필 저장' }}</button>
+            <span class="profile-note">소개와 기술, 공개 설정을 함께 저장해요.</span>
+          </div>
+          <p v-if="error && !editorOpen && !deleteId && !stale" ref="baseError" role="alert" class="account-error">{{ error }}</p>
         </fieldset>
       </form>
+      <p v-if="message" ref="feedback" role="status" class="save-notice">{{ message }}</p>
 
       <section class="account-panel" aria-labelledby="experience-title">
         <header class="experience-heading">
-          <h2 id="experience-title">작업 프로젝트</h2>
+          <h2 id="experience-title" tabindex="-1" ref="projectHeading">작업 프로젝트</h2>
           <button v-if="profile && !editorOpen" type="button" :disabled="busy || stale"
-            @click="editExperience(null)">프로젝트 추가</button>
+            @click="editExperience(null)"><Plus :size="18" aria-hidden="true" />프로젝트 추가</button>
         </header>
-        <p v-if="!profile" class="profile-note">프로필 기본 정보를 저장하면 작업 경험을 추가할 수 있어요.</p>
+        <p v-if="!profile" class="profile-note">프로젝트를 연결할 프로필을 먼저 저장해 주세요. 등록한 프로젝트는 추천 근거로 사용돼요.</p>
         <template v-else>
-          <p v-if="!profile.experiences.length && !editorOpen" class="profile-note">등록한 프로젝트가 없어요.</p>
+          <p v-if="!profile.experiences.length && !editorOpen" class="profile-note">등록한 프로젝트가 없어요. 내가 직접 만든 기능을 구체적으로 적으면 의뢰인이 경험을 확인하기 쉬워요.</p>
           <div v-if="profile.experiences.length" class="gallery-grid">
             <ExperienceCard v-for="item in profile.experiences" :key="item.experienceId" :experience="item">
               <template #actions>
@@ -284,7 +107,7 @@ function removeExperience(item: Experience) {
                 <button class="button" type="button" :disabled="busy || stale || editorOpen || deleteId === item.experienceId"
                         @click="deleteId = item.experienceId">삭제</button>
                 <div v-if="deleteId === item.experienceId" class="profile-actions">
-                  <span>{{ item.title }}을(를) 삭제할까요?</span>
+                  <span>‘{{ item.title }}’ 프로젝트를 삭제할까요?</span>
                   <button class="button" type="button" :disabled="busy || stale" @click="removeExperience(item)">삭제 확인</button>
                   <button class="button" type="button" :disabled="busy" @click="deleteId = null">취소</button>
                 </div>
@@ -294,49 +117,68 @@ function removeExperience(item: Experience) {
           <form v-if="editorOpen" class="experience-editor" @submit.prevent="submitExperience">
             <h3>{{ editing ? '프로젝트 수정' : '프로젝트 추가' }}</h3>
             <fieldset :disabled="busy || stale" class="profile-fields">
-              <label>프로젝트명 <input v-model="experience.title" required maxlength="160"></label>
+              <p class="profile-note">프로젝트 저장은 이 작업 한 건에만 적용돼요. 기본 정보는 따로 저장해 주세요.</p>
+              <label>프로젝트명 <input ref="titleField" v-model="experience.title" required maxlength="160"></label>
               <label>담당 역할 <input v-model="experience.roleName" required maxlength="120"></label>
-              <label>구현 내용 <textarea v-model="experience.summary" required maxlength="4000" rows="4"></textarea></label>
+              <label>구현 내용 <textarea v-model="experience.summary" placeholder="예: 예약 가능 시간을 표시하고 중복 예약을 막았습니다." required maxlength="4000" rows="4"></textarea></label>
               <label>시작 월 <input v-model="experience.startMonth" type="month"></label>
               <label v-if="!experience.ongoing">종료 월 <input v-model="experience.endMonth" type="month"></label>
               <label class="account-check"><input v-model="experience.ongoing" type="checkbox"> 진행 중</label>
-              <label>포트폴리오 링크 <input v-model="experience.portfolioUrl" type="url" maxlength="1000"></label>
+              <label>포트폴리오 링크 <input v-model="experience.portfolioUrl" type="url" maxlength="1000" aria-describedby="url-note"></label>
+              <p id="url-note" class="profile-note">공개 프로필과 지원서에 링크가 포함될 수 있어요. 열람을 허용할 주소만 입력해 주세요.</p>
               <div class="profile-actions">
-                <button class="button primary" type="submit">프로젝트 저장</button>
-                <button class="button" type="button" @click="editorOpen = false">취소</button>
+                <button class="button primary" type="submit">{{ busy ? '저장 중…' : '프로젝트 저장' }}</button>
+                <button class="button" type="button" @click="cancelEdit">취소</button>
               </div>
             </fieldset>
           </form>
-          <p v-if="error && (editorOpen || deleteId)" class="account-error">{{ error }}</p>
+          <p v-if="error && (editorOpen || deleteId) && !stale" ref="projectError" role="alert" class="account-error">{{ error }}</p>
         </template>
       </section>
+      <PublicFeedback v-if="profile?.isPublic && profile.matchingOptIn && auth.member"
+        :key="auth.member.memberId + ':' + profile.rowVersion" :member="auth.member.memberId" label="공개 후기" />
     </template>
   </div>
 </template>
 
 <style scoped>
-.profile-page { overflow-wrap: anywhere; }
-.profile-page > form { width: min(100%, 760px); }
-.profile-page h2, .profile-page h3, .profile-page p { margin: 0; }
-.profile-page > p, .profile-page > button { margin-bottom: 1rem; }
-.profile-fields { display: grid; gap: .8rem; border: 0; padding: 0; margin: 0; min-width: 0; }
-.profile-fields textarea { resize: vertical; min-height: 6rem; padding: .65rem; font: inherit;
-  border: 1px solid var(--border); border-radius: .5rem; }
-.profile-actions, .skill-list { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
-.skill-list { padding: 0; margin: 0; list-style: none; }
-.experience-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
-.experience-editor { display: grid; gap: .55rem; width: min(100%, 720px); padding: .85rem 0; border-top: 1px solid var(--border); }
-.profile-note { color: var(--muted); }
-details p { padding-top: .55rem; }
-.profile-base > fieldset { grid-template-columns:1.15fr 1fr; column-gap:32px; }
+.profile-page { overflow-wrap:anywhere; }
+.profile-page :is(h2,h3,p) { margin:0; }
+.profile-page > p { margin-bottom:16px; }
+.profile-page :is(.save-notice, .recovery, .account-error) { scroll-margin-block:24px; }
+.profile-page .save-notice, .profile-page .recovery { margin-bottom:16px; padding:14px 18px; color:#145641; background:#ebf8f2; border-radius:10px; }
+.profile-page .recovery { display:grid; gap:12px; background:#fff4df; color:#714008; }
+.profile-fields { display:grid; gap:14px; border:0; padding:0; margin:0; min-width:0; }
+.profile-fields textarea { resize:vertical; min-height:100px; line-height:1.6; }
+.profile-fields :is(input:not([type=checkbox]),textarea) { font-weight:450; }
+.profile-fields :is(input,textarea)::placeholder { color:#596c88; opacity:1; }
+.profile-actions, .skill-list, .identity, .save-profile { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.identity { gap:12px; padding-bottom:16px; border-bottom:1px solid var(--line); }
+.identity .badge { margin-left:auto; }
+.identity h2 { font-size:20px; }
+.identity .muted { font-size:15px; }
+.skill-list { list-style:none; padding:0; margin:0; }
+.skill-list button { overflow-wrap:anywhere; white-space:normal; }
+.skill-list[aria-label="선택한 기술"] button { background:#eff4ff; color:var(--blue-dark); border-color:#aec3ed; }
+.experience-heading { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; }
+.experience-editor { display:grid; gap:12px; max-width:740px; width:100%; padding:20px 0 4px; border-top:1px solid var(--line); }
+.profile-page .profile-note { color:var(--muted); font-size:15px; }
+.profile-base > fieldset { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); column-gap:32px; }
 .profile-base > fieldset > * { grid-column:1; }
-.profile-base > fieldset > .privacy-fields { grid-column:2; grid-row:1/6; align-self:start; display:grid; gap:13px; padding:19px; background:#f3f7ff; border-radius:11px; border:1px solid #dae5fa; }
-.privacy-fields h3 { font-size:17px; }
-.profile-note { font-size:14px; }
+.profile-base > fieldset > .privacy-fields { grid-column:2; grid-row:1/8; }
 .profile-base .profile-fields .profile-fields { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
 .profile-base .profile-fields .profile-fields :is(ul,p) { grid-column:1/-1; }
-@media(max-width:800px){
-  .profile-base > fieldset { grid-template-columns:1fr; }
+.profile-base .save-profile { gap:10px 16px; align-self:end; }
+.profile-base .save-profile .profile-note { flex:1 1 160px; }
+@media(max-width:800px) {
+  .profile-base > fieldset { grid-template-columns:minmax(0,1fr); }
   .profile-base > fieldset > .privacy-fields { grid-area:auto; }
+  .profile-page :is(button,.button-link) { min-height:44px; }
+  .profile-base .save-profile button { width:100%; }
+  .profile-base .save-profile .profile-note { text-align:center; }
+}
+@media(max-width:380px) {
+  .profile-base .profile-fields .profile-fields { grid-template-columns:minmax(0,1fr); }
+  .identity .badge { margin-left:0; }
 }
 </style>

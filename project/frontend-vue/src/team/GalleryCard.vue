@@ -14,7 +14,7 @@ const icons = { posting: FileText, developer: UserRound, project: FolderOpen }
 <template>
   <article class="gallery-card" :class="'gallery-card--' + kind">
     <div class="gallery-card-cover">
-      <span class="gallery-card-icon"><component :is="icons[kind]" :size="22" aria-hidden="true" /></span>
+      <span class="gallery-card-icon"><component :is="icons[kind]" :size="20" aria-hidden="true" /></span>
       <span v-if="badge" class="gallery-card-badge">{{ badge }}</span>
     </div>
     <div class="gallery-card-content">

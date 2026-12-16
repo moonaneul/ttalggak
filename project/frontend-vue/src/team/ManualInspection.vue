@@ -161,4 +161,12 @@ label { display: grid; gap: .4rem; }
 textarea, select { width: 100%; font: inherit; padding: .55rem; border: 1px solid var(--border); border-radius: .4rem; }
 button { justify-self: start; border: 0; border-radius: .45rem; background: var(--blue); color: white; padding: .6rem .85rem; font: inherit; }
 button:disabled { opacity: .55; }
+.manual > article > button { color:var(--blue-dark); border:1px solid #7995d7; background:white; font-weight:650; }
+.manual > form > button { min-width:144px; font-weight:650; }
+@media(min-width:761px) {
+  .manual > article > button, .manual > form > button { width:fit-content; align-self:flex-start; justify-self:start; }
+}
+@media(max-width:760px) {
+  .manual > article > button, .manual > form > button { width:100%; }
+}
 </style>

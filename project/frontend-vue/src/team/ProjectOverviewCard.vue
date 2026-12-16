@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonMark from './PersonMark.vue'
 import { computed, ref } from 'vue'
 import { ArrowRight } from 'lucide-vue-next'
 import GalleryCard from './GalleryCard.vue'
@@ -25,7 +26,7 @@ const destination = computed(() => {
   <GalleryCard kind="project" :title="project.title" :badge="phaseName(project.phase)">
     <p class="gallery-meta">
       <span>내 역할 · {{ project.mySide === 'CLIENT' ? '의뢰인' : '개발자' }}</span>
-      <span v-if="project.counterpartNickname">함께하는 사람 · {{ project.counterpartNickname }}</span>
+      <span v-if="project.counterpartNickname" class="counterpart"><PersonMark :name="project.counterpartNickname" :size="28"/>함께하는 사람 · {{ project.counterpartNickname }}</span>
     </p>
     <dl v-if="project.currentRevisionId" class="agreement-facts">
       <div v-if="project.contractVersion != null"><dt>계약</dt><dd>v{{ project.contractVersion }}</dd></div>

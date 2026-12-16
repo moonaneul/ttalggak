@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import PasswordField from './PasswordField.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './auth-store'
 import {
@@ -139,10 +140,8 @@ async function cancel() {
             aria-describedby="signup-id-help">
         </label>
         <small id="signup-id-help">영문 소문자, 숫자, 밑줄로 4~20자</small>
-        <label>비밀번호
-          <input v-model="password" required type="password" minlength="12" autocomplete="new-password"
-            aria-describedby="signup-password-help">
-        </label>
+        <PasswordField v-model="password" label="비밀번호" field-id="signup-password"
+          minlength="12" autocomplete="new-password" aria-describedby="signup-password-help" />
         <small id="signup-password-help">12자 이상, UTF-8 기준 72바이트 이하</small>
       </template>
       <label>딸깍 닉네임
@@ -156,7 +155,7 @@ async function cancel() {
       <details><summary>개인정보처리방침 보기</summary><p>{{ policy.privacy.content }}</p></details>
       <label class="account-check"><input v-model="privacyAgreed" required type="checkbox"> 개인정보처리방침에 동의합니다.</label>
       <div class="signup-actions">
-        <button class="button primary" type="submit" :disabled="busy">가입하기</button>
+        <button class="button primary" type="submit" :disabled="busy">{{ busy ? '가입 중…' : '가입하기' }}</button>
         <button class="button" type="button" :disabled="busy" @click="cancel">취소</button>
       </div>
     </form>

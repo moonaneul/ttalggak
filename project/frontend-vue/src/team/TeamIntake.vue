@@ -165,10 +165,10 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
     <p v-if="message" role="status">{{ message }}</p>
     <div class="intake-work">
     <section class="account-panel draft-editor">
-      <div class="intake-title"><h2><FilePenLine :size="19" aria-hidden="true"/>의뢰 초안</h2>
+      <div class="intake-title"><h2><FilePenLine :size="20" aria-hidden="true"/>의뢰 초안</h2>
       <button class="button primary" type="button" :disabled="busy || consulting" @click="newDraft"><Plus :size="16" aria-hidden="true"/>새 의뢰 작성</button></div>
       <p v-if="!editing && !drafts.length && !busy">아직 작성한 의뢰가 없어요. 새 의뢰를 작성하고 초안을 저장하세요.</p>
-      <ul v-if="drafts.length" class="saved-drafts">
+      <ul v-if="drafts.length" class="saved-drafts" aria-label="저장된 의뢰 초안">
         <li v-for="item in drafts" :key="item.draftId">
           <button class="button" type="button" :disabled="busy || consulting" @click="editDraft(item.draftId)">{{ item.title || '제목 없는 초안' }} 열기</button>
         </li>
@@ -179,7 +179,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <form v-if="editing" class="draft-body" @submit.prevent="save">
         <fieldset :disabled="busy || consulting || stale || draft?.editable === false">
           <label>의뢰 제목<input placeholder="예) 레스토랑 메뉴와 예약 웹사이트" v-model="form.title" required maxlength="160"></label>
-          <label>의뢰 내용<textarea v-model="form.brief" placeholder="누가 어떤 일을 할 수 있어야 하나요? 필요한 기능과 제외할 작업을 알려 주세요." required maxlength="4000" rows="3"></textarea></label>
+          <label>의뢰 내용<textarea v-model="form.brief" placeholder="예를 들어 손님이 메뉴를 보고 테이블을 예약하면, 제가 예약을 승인하고 싶어요. 결제는 매장에서만 해요." required maxlength="4000" rows="3"></textarea></label>
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
           <label v-if="form.budgetMode === 'AMOUNT'">예산 (원)<input v-model.number="form.budgetAmountWon" type="number" min="1" max="999999999999999" required></label>
           <label>희망 납기<select v-model="form.deadlineMode"><option value="NEGOTIABLE">협의</option><option value="DATE">날짜 입력</option></select></label>
@@ -223,11 +223,11 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <ConsultPanel id="draft-consultation" tabindex="-1" v-if="editing && draft?.editable && !dirty && !stale" :key="draft.draftId + ':' + draft.rowVersion"
         :draft="draft" @working="consulting = $event" @updated="editDraft" />
       <div v-else-if="!draft || (draft.editable && !stale)" class="account-panel consult-prompt">
-        <h2><Sparkles :size="19" aria-hidden="true"/>AI 의뢰 상담</h2>
-        <p>{{ dirty ? '바뀐 내용을 저장하면 새 조건으로 상담할 수 있어요.' : '의뢰 제목과 내용을 저장하면, AI가 초안에 넣을 기능과 더 확인할 조건을 제안해요.' }}</p>
+        <h2><Sparkles :size="20" aria-hidden="true"/>AI 의뢰 상담</h2>
+        <p>{{ dirty ? '바뀐 내용을 저장하면 새 조건으로 상담할 수 있어요.' : '먼저 의뢰 초안을 저장하세요. AI가 제안한 항목 중 필요한 것만 골라 반영할 수 있어요.' }}</p>
       </div>
     <section class="account-panel" aria-labelledby="invitations-title">
-      <h2 id="invitations-title"><Mail :size="19" aria-hidden="true"/>초대</h2>
+      <h2 id="invitations-title"><Mail :size="20" aria-hidden="true"/>초대</h2>
       <p v-if="member">나를 직접 초대할 때 쓰는 아이디 <strong>{{ member.loginId }}</strong></p>
       <label>초대함<select v-model="box" :disabled="busy" @change="run(() => loadInvitations())">
         <option value="RECEIVED">받은 초대</option><option value="SENT">보낸 초대</option>

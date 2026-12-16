@@ -1,0 +1,61 @@
+<script setup lang="ts">
+import { computed, inject, ref } from 'vue'
+import { Eye, EyeOff } from 'lucide-vue-next'
+
+defineProps<{ policy: { publicNotice: string; recommendationNotice: string } }>()
+const isPublic = defineModel<boolean>('isPublic', { required: true })
+const matchingOptIn = defineModel<boolean>('matchingOptIn', { required: true })
+const available = defineModel<boolean>('available', { required: true })
+const demo = inject('testEnvironment', ref(false))
+const visible = computed(() => isPublic.value && matchingOptIn.value)
+</script>
+
+<template>
+  <section class="privacy-fields" aria-labelledby="profile-settings">
+    <h3 id="profile-settings">공개와 추천 설정</h3>
+    <div>
+      <label class="account-check"><input v-model="isPublic" type="checkbox" aria-describedby="public-note">프로필 공개</label>
+      <p id="public-note">소개와 기술, 저장한 프로젝트와 포트폴리오 링크를 다른 로그인 회원에게 보여 줘요.</p>
+    </div>
+    <div>
+      <label class="account-check"><input v-model="matchingOptIn" type="checkbox" aria-describedby="matching-note">AI 추천 참여</label>
+      <p id="matching-note">의뢰와 맞는 경험을 찾을 때 내 프로필을 사용해요. 다른 회원의 프로필 조회에도 이 동의가 필요해요.</p>
+    </div>
+    <div>
+      <label class="account-check"><input v-model="available" type="checkbox" aria-describedby="work-note">새 작업 가능</label>
+      <p id="work-note">새 의뢰를 받을 수 있을 때 선택해 주세요. 세 항목과 계정 상태를 확인해 추천 후보를 정해요.</p>
+    </div>
+    <p role="status" class="privacy-state">
+      <component :is="visible ? Eye : EyeOff" :size="18" aria-hidden="true"/>
+      <span>
+        <strong>{{ visible ? '저장하면 다른 회원이 조회할 수 있어요.' : '저장하면 다른 회원에게 보이지 않아요.' }}</strong>
+        <template v-if="!visible">공개와 추천 참여를 모두 켜야 해요.</template>
+        <template v-else-if="demo">공개된 후기와 태그도 함께 보여요.</template>
+      </span>
+    </p>
+    <details><summary>프로필 공개 및 AI 추천 안내</summary>
+      <p>{{ policy.publicNotice }}</p><p>{{ policy.recommendationNotice }}</p>
+    </details>
+  </section>
+</template>
+
+<style scoped>
+.privacy-fields { display:grid; gap:12px; min-width:0; align-self:start; padding:18px 22px; border-radius:12px; background:#f5f8fd; }
+.privacy-fields h3, .privacy-fields p { margin:0; }
+.privacy-fields h3 { font-size:18px; }
+.privacy-fields p { color:var(--muted); font-size:14px; line-height:1.55; text-wrap:pretty; }
+.privacy-fields .account-check { align-items:center; min-height:36px; gap:9px; font-size:16px; font-weight:650; cursor:pointer; }
+.privacy-fields input { margin:0; width:19px; height:19px; accent-color:var(--blue); }
+.privacy-fields > div p { padding-left:28px; }
+.privacy-fields .privacy-state { display:flex; align-items:flex-start; gap:9px; padding-top:14px; border-top:1px solid var(--line); color:var(--blue-dark); }
+.privacy-state svg { flex:none; margin-top:2px; }
+.privacy-state strong { display:block; font-size:15px; }
+.privacy-fields summary { color:var(--reading); font-size:14px; padding-block:6px; }
+.privacy-fields details p { margin-top:8px; }
+@media(max-width:800px) {
+  .privacy-fields { padding:14px; }
+  .privacy-fields .account-check, .privacy-fields summary { min-height:44px; }
+  .privacy-fields summary { padding-block:10px; }
+  .privacy-fields > div p { padding-left:0; }
+}
+</style>

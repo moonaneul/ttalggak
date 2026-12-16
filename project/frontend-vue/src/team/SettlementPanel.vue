@@ -7,6 +7,7 @@ import {
 } from './change-api'
 import type { Agreement, Completion, Inspection, PaymentRecord, Settlement } from './change-api'
 
+const emit = defineEmits<{ 'phase-updated': [] }>()
 const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean }>()
 const phase = ref('')
 const basis = ref<Inspection | null>(null)
@@ -65,7 +66,7 @@ async function run(work: () => Promise<void>, success?: string) {
   message.value = error.value = ''
   try {
     await work()
-    if (success) message.value = success
+    if (success) { message.value = success; emit('phase-updated') }
   } catch (cause) {
     const code = cause instanceof ApiError ? cause.code : ''
     if (['STALE_REVISION', 'STATE_CONFLICT', 'IDEMPOTENCY_CONFLICT', 'IDEMPOTENCY_EXPIRED'].includes(code)) fresh.value = false

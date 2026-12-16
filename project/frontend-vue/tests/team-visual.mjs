@@ -9,7 +9,7 @@ import { mockTeam } from './visual-fixtures.mjs'
 const { chromium } = createRequire(import.meta.url)(process.env.DL_PLAYWRIGHT || 'playwright')
 const output = resolve(process.env.UI_CAPTURES || 'verification/team-ui')
 const baseline = Boolean(process.env.UI_BASELINE)
-const server = await createServer({root: resolve(process.env.UI_BASELINE || '.'),server:{host:'127.0.0.1',port:0,hmr:false}})
+const server = await createServer({root: resolve(process.env.UI_BASELINE || '.'),server:{host:'127.0.0.1',port:5198,hmr:false}})
 await server.listen()
 const base = new URL('/team/#', server.resolvedUrls.local[0]).href
 const browser = await chromium.launch({ headless:true, executablePath: process.env.DL_CHROME || undefined })
@@ -133,6 +133,14 @@ const run = async (width, screen, path) => {
       assert.equal(await role('navigation','주요 메뉴').getByRole('link').count(),12)
       await role('navigation','주요 메뉴').getByRole('link',{name:'개발자 프로필'}).click()
       await btn('프로필 저장').waitFor()
+      const active = page.locator('.destinations a[aria-current=page]')
+      assert.equal(await active.count(), 1)
+      assert.equal(await active.getAttribute('href'), '#/profile')
+      await active.evaluate(link => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      assert.ok(await active.evaluate(a=>{
+        const box = a.parentElement.getBoundingClientRect(), r = a.getBoundingClientRect()
+        return r.left >= box.left - 1 && r.right <= box.right + 1
+      }), '현재 메뉴가 화면 안에 보여야 합니다')
     }
     if(screen==='recommend' && !baseline) {
       await btn('재고 조회').click()
@@ -172,6 +180,13 @@ const run = async (width, screen, path) => {
 }
 try {
   await mkdir(output,{recursive:true})
+  // Prime the Vite transform cache before concurrent page checks. No UI assertion is skipped.
+  const warm = await browser.newPage()
+  try {
+    await mockTeam(warm, {guest:true})
+    await warm.goto(base + '/login')
+    await warm.getByRole('heading', { level: 1 }).waitFor()
+  } finally { await warm.close() }
   for(const width of widths) {
     const selected=Object.entries(entries).filter(([name])=>!process.env.UI_ONLY || process.env.UI_ONLY.split(',').includes(name))
     for(let i=0;i<selected.length;i+=3) await Promise.all(selected.slice(i,i+3).map(([name,path])=>run(width,name,path)))

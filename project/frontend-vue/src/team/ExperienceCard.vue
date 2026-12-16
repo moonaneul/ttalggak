@@ -7,7 +7,9 @@ import type { Experience } from './change-api'
 const props = defineProps<{ experience: Experience }>()
 const period = computed(() => {
   const { startMonth, endMonth, ongoing } = props.experience
-  return [startMonth, ongoing ? '진행 중' : endMonth].filter(Boolean).join(' ~ ')
+  if (ongoing) return startMonth ? startMonth + '부터' : ''
+  if (startMonth && endMonth) return startMonth + ' ~ ' + endMonth
+  return startMonth ? startMonth + ' 시작' : endMonth ? endMonth + ' 종료' : ''
 })
 const portfolio = computed(() => {
   const value = props.experience.portfolioUrl
@@ -30,7 +32,7 @@ const portfolio = computed(() => {
     <p class="gallery-description">{{ experience.summary }}</p>
     <template v-if="portfolio || $slots.actions" #actions>
       <a v-if="portfolio" class="button-link" :href="portfolio" target="_blank" rel="noopener noreferrer">
-        포트폴리오 <ArrowUpRight :size="15" aria-hidden="true" />
+        포트폴리오 <ArrowUpRight :size="16" aria-hidden="true" />
       </a>
       <slot name="actions" />
     </template>

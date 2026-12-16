@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, RefreshCw, Search, Sparkles } from 'lucide-vue-next'
+import PersonMark from '../PersonMark.vue'
+import { useCandidateReturn } from './useCandidateReturn'
 import { useRecommendations } from './useRecommendations'
 
 const id = String(useRoute().params.id)
-const { posting, result, policy, consent, canManage, busy, pending, error, notice, hasSent, reload, start, revoke, manualProfile, findDeveloper, invite } = useRecommendations(id)
+const { posting, result, checking, policy, consent, canManage, busy, pending, error, notice, hasSent, reload, start, revoke, manualProfile, findDeveloper, invite } = useRecommendations(id)
 const recipient = ref('')
 const message = ref('')
 const lookup = ref('')
 const manualMessage = ref('')
+watch(lookup, () => {
+  manualProfile.value = undefined
+  manualMessage.value = ''
+})
 const job = computed(() => result.value?.job)
 const failures: Record<string, string> = {
   AI_SERVICE_NOT_CONFIGURED: '추천 AI에 연결할 수 없어요.',
@@ -39,6 +45,12 @@ function filterName(itemId: string) {
 
 const query = ref('')
 const selectedItem = ref('')
+useCandidateReturn(id, result, query, selectedItem)
+// Keep the server-provided quotation intact, separating only its display label.
+function citation(reason: string) {
+  const match = /^(.+?)\s*·\s*«([\s\S]+)»$/.exec(reason)
+  return match ? { label: match[1], quote: match[2] } : { label: '', quote: reason }
+}
 const showResults = computed(() => !pending.value && job.value?.status === 'SUCCEEDED' && !!result.value?.developers.length)
 const filterItems = computed(() => posting.value?.items.filter(item => item.state === 'KNOWN' && !!item.itemId) ?? [])
 const matches = computed(() => {
@@ -52,17 +64,24 @@ function resetFilters() { query.value = ''; selectedItem.value = '' }
 watch(() => job.value?.aiRunId, () => { resetFilters(); recipient.value = ''; message.value = '' })
 
 function openRequest(id: string) {
+  if (recipient.value && message.value.trim() && !window.confirm('작성 중인 지원 요청을 지우고 다른 개발자에게 작성할까요?')) return
   recipient.value = id
   message.value = ''
+  nextTick(() => document.getElementById('invite-' + id)?.focus())
+}
+function closeRequest(member: string) {
+  if (message.value.trim() && !window.confirm('작성 중인 지원 요청을 지울까요?')) return
+  message.value = recipient.value = ''
+  nextTick(() => document.getElementById('request-' + member)?.focus())
 }
 </script>
 
 <template>
   <div class="rec-page">
-    <RouterLink :to="{ name: 'postings' }" class="rec-back"><ArrowLeft :size="15" aria-hidden="true" />내 공고</RouterLink>
+    <RouterLink :to="{ name: 'postings' }" class="rec-back"><ArrowLeft :size="16" aria-hidden="true" />내 공고</RouterLink>
     <header class="page-head">
       <div><h1>공고별 개발자 추천</h1><p class="muted">비슷한 작업을 해 본 개발자를 찾고, 의뢰 전에 확인할 내용을 살펴보세요.</p></div>
-      <button v-if="posting || error" type="button" :disabled="busy" @click="reload"><RefreshCw :size="15" aria-hidden="true"/>새로고침</button>
+      <button v-if="posting || error" type="button" aria-label="새로고침" title="새로고침" :disabled="busy" @click="reload"><RefreshCw :size="18" aria-hidden="true"/><span>새로고침</span></button>
     </header>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="message" role="status">{{ notice }}</p>
@@ -72,16 +91,17 @@ function openRequest(id: string) {
       <section class="rec-brief">
         <span class="rec-icon"><Sparkles :size="20" aria-hidden="true"/></span>
         <div><h2>{{ posting.title }}</h2><p>{{ posting.brief }}</p></div>
-        <RouterLink :to="{ name: 'posting-applicants', params: { id } }">이 공고의 지원자 확인 <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+        <RouterLink :to="{ name: 'posting-applicants', params: { id } }">이 공고의 지원자 확인 <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
       </section>
 
-      <section v-if="showResults" :data-recommend-run="job?.aiRunId" class="rec-results" aria-labelledby="results-title">
+      <p v-if="checking" class="muted" role="status">공개 범위와 추천 내역을 확인하고 있어요.</p>
+      <section v-else-if="showResults" :data-recommend-run="job?.aiRunId" class="rec-results" aria-labelledby="results-title">
         <div class="result-summary">
           <div>
             <h2 id="results-title">추천 후보 {{ result.developers.length }}명</h2>
             <p class="muted">추천 대상 {{ result.eligibleCandidateCount }}명 중 {{ result.consideredCandidateCount }}명을 분석 후보로 골랐어요. AI는 선별한 경험 원문을 검토했어요.</p>
           </div>
-          <label class="rec-search"><Search :size="17" aria-hidden="true"/><input v-model="query" type="search" aria-label="추천 후보 검색" placeholder="이름, 기술, 경험 검색"></label>
+          <label class="rec-search"><Search :size="18" aria-hidden="true"/><input v-model="query" type="search" aria-label="추천 후보 검색" placeholder="이름, 기술, 경험 검색"></label>
         </div>
         <div v-if="filterItems.length > 1" class="item-filters" aria-label="연관 항목 필터" role="group">
           <button type="button" :aria-pressed="!selectedItem" @click="selectedItem = ''">모두</button>
@@ -89,39 +109,44 @@ function openRequest(id: string) {
           <span class="muted" role="status">{{ matches.length }}명 표시</span>
         </div>
         <p v-if="!matches.length" role="status" class="panel">현재 검색 조건에 맞는 후보가 없어요. <button @click="resetFilters">검색 초기화</button></p>
-        <div class="candidate-gallery">
+        <div class="candidate-gallery" :class="{ single: matches.length === 1 }">
           <article v-for="candidate in matches" :key="candidate.memberId" class="candidate">
             <header>
-              <span class="initial" aria-hidden="true">{{ Array.from(candidate.nickname || '')[0] || '·' }}</span>
+              <PersonMark :name="candidate.nickname" :size="48" />
               <div><h3>{{ candidate.nickname }}</h3><p v-if="candidate.headline">{{ candidate.headline }}</p></div>
             </header>
-            <ul v-if="candidate.skills.length" class="gallery-tags" aria-label="보유 기술">
-              <li v-for="skill in candidate.skills" :key="skill" class="badge">{{ skill }}</li>
-            </ul>
-            <div v-if="candidate.experienceTitles.length" class="portfolios">
-              <strong>관련 경험</strong><span>{{ candidate.experienceTitles.join(' · ') }}</span>
-            </div>
             <div v-if="candidate.reasons.length" class="evidence">
               <h4><CircleCheck :size="16" aria-hidden="true"/>추천 근거</h4>
-              <p v-for="(reason, index) in candidate.reasons" :key="index" :class="{ question: reason.startsWith('확인 필요') }">{{ reason }}</p>
+              <div v-for="(reason, index) in candidate.reasons" :key="index" class="citation" :class="{ question: reason.startsWith('확인 필요') }">
+                <span v-if="citation(reason).label">{{ citation(reason).label }}</span>
+                <p>{{ citation(reason).quote }}</p>
+              </div>
             </div>
             <p v-if="candidate.matchedItemIds.length" class="match-line"><strong>연관 항목</strong>{{ candidate.matchedItemIds.map(itemTitle).join(', ') }}</p>
             <div v-if="candidate.unverifiedItemIds.length" class="verify">
-              <CircleHelp :size="16" aria-hidden="true"/><span><strong>추가 확인 항목</strong>{{ candidate.reasons.some(reason => reason.startsWith('확인 필요')) ? '위 질문으로 아직 확인되지 않은 범위를 물어보세요.' : candidate.unverifiedItemIds.map(itemTitle).join(', ') }}</span>
+              <CircleHelp :size="16" aria-hidden="true"/><span><strong>추가 확인 항목</strong>{{ candidate.unverifiedItemIds.map(itemTitle).join(', ') }}</span>
             </div>
+            <ul v-if="candidate.skills.length" class="gallery-tags" aria-label="보유 기술">
+              <li v-for="skill in candidate.skills" :key="skill" class="badge">{{ skill }}</li>
+            </ul>
+            <details v-if="candidate.experienceTitles.length" :id="'projects-' + candidate.memberId" class="portfolios">
+              <summary>등록한 프로젝트 {{ candidate.experienceTitles.length }}건</summary>
+              <ul><li v-for="(title, i) in candidate.experienceTitles" :key="i">{{ title }}</li></ul>
+            </details>
             <form v-if="canManage && recipient === candidate.memberId && !hasSent(candidate.memberId)"
               class="fields" @submit.prevent="invite(candidate.memberId, message.trim())">
-              <label>지원 요청 메시지<textarea v-model="message" rows="3" maxlength="4000" required /></label>
-              <div class="actions"><button class="primary" :disabled="busy || !message.trim()">지원 요청 보내기</button><button type="button" :disabled="busy" @click="recipient = ''">닫기</button></div>
+              <p><strong>{{ candidate.nickname }}</strong>님에게 이 공고를 보냅니다. 지원서는 개발자가 직접 제출해야 해요.</p>
+              <label>지원 요청 메시지<textarea :id="'invite-' + candidate.memberId" v-model="message" rows="3" maxlength="4000" required :disabled="busy" @keydown.esc="closeRequest(candidate.memberId)" /></label>
+              <div class="actions"><button class="primary" :disabled="busy || !message.trim()">지원 요청 보내기</button><button type="button" :disabled="busy" @click="closeRequest(candidate.memberId)">닫기</button></div>
             </form>
             <footer>
-              <RouterLink class="button-link" :to="{ name: 'developer-portfolio', params: { memberId: candidate.memberId }, query: { posting: id } }">프로필·프로젝트</RouterLink>
+              <RouterLink :id="'portfolio-' + candidate.memberId" class="button-link" :to="{ name: 'developer-portfolio', params: { memberId: candidate.memberId }, query: { posting: id } }">프로필·프로젝트</RouterLink>
               <span v-if="hasSent(candidate.memberId)" class="badge" role="status">요청 보냄</span>
-              <button v-else-if="canManage && recipient !== candidate.memberId" class="primary" type="button" :disabled="busy" @click="openRequest(candidate.memberId)">지원 요청<ArrowRight :size="15" aria-hidden="true" /></button>
+              <button v-else-if="canManage && recipient !== candidate.memberId" :id="'request-' + candidate.memberId" class="primary" type="button" :disabled="busy" @click="openRequest(candidate.memberId)">지원 요청<ArrowRight :size="16" aria-hidden="true" /></button>
             </footer>
           </article>
         </div>
-        <p class="muted scope-note">연관 항목은 일부 작업만 해당할 수 있어요. 필요한 기능과 담당 범위는 지원 전에 개발자에게 확인하세요.</p>
+        <p class="muted scope-note">연관 항목은 일부 작업만 해당할 수 있어요. 추가 확인 항목은 지원 요청에서 개발자에게 직접 물어보세요.</p>
       </section>
 
     <p v-if="pending" class="panel" role="status">AI가 이 공고의 요구 항목에 맞는 개발자를 찾고 있어요.</p>
@@ -144,19 +169,21 @@ function openRequest(id: string) {
     </template>
 
     <form class="panel lookup" @submit.prevent="manualMessage = ''; findDeveloper(lookup)">
-      <label>개발자 ID로 찾기<input v-model.trim="lookup" inputmode="numeric" pattern="[1-9][0-9]{0,18}" required /></label>
-      <div><button type="submit">공개 프로필 조회</button></div>
+      <label>개발자 ID로 찾기<input v-model.trim="lookup" :disabled="busy" inputmode="numeric" pattern="[1-9][0-9]{0,18}" required /></label>
+      <div class="lookup-action"><button type="submit" :disabled="busy">공개 프로필 조회</button></div>
     </form>
 
     <p v-if="manualProfile === null" role="status">조회할 수 있는 공개 프로필을 찾지 못했어요.</p>
     <article v-else-if="manualProfile" class="panel fields" aria-label="공개 개발자 프로필">
-      <h2>{{ manualProfile.headline || '공개 개발자 프로필' }}</h2>
+      <h2>개발자 #{{ manualProfile.memberId }}</h2>
+      <p v-if="manualProfile.headline">{{ manualProfile.headline }}</p>
       <ul v-if="manualProfile.experiences.length">
         <li v-for="experience in manualProfile.experiences" :key="experience.experienceId">{{ experience.title }}</li>
       </ul>
-      <RouterLink :to="{ name: 'developer-portfolio', params: { memberId: manualProfile.memberId }, query: { posting: id } }">프로필·프로젝트</RouterLink>
+      <RouterLink :to="{ name: 'developer-portfolio', params: { memberId: manualProfile.memberId }, query: { posting: id, source: 'lookup' } }">프로필·프로젝트</RouterLink>
       <form v-if="canManage && manualProfile.availableForNewWork && !hasSent(manualProfile.memberId)"
         class="fields" @submit.prevent="invite(manualProfile.memberId, manualMessage.trim(), true)">
+        <p>위 개발자에게 공고를 보냅니다. 실제 지원은 개발자가 결정해요.</p>
         <label>직접 지원 요청 메시지<textarea v-model="manualMessage" rows="3" maxlength="4000" required /></label>
         <div><button :disabled="busy || !manualMessage.trim()">직접 지원 요청 보내기</button></div>
       </form>
@@ -177,7 +204,7 @@ function openRequest(id: string) {
 .rec-brief h2 { font-size:17px; margin-bottom:3px; }
 .rec-brief p, .candidate header p { color:var(--muted); font-size:14px; }
 .rec-brief a { margin-left:auto; color:var(--blue-dark); font-weight:650; font-size:14px; flex-shrink:0; }
-.rec-icon, .initial { display:grid; place-items:center; flex-shrink:0; color:var(--blue); width:40px; height:40px; border-radius:10px; background:#dfe9ff; }
+.rec-icon { display:grid; place-items:center; flex-shrink:0; color:var(--blue); width:40px; height:40px; border-radius:10px; background:#dfe9ff; }
 .result-summary, .candidate header, .candidate footer, .item-filters { display:flex; align-items:center; gap:12px; }
 .result-summary { justify-content:space-between; flex-wrap:wrap; margin-bottom:16px; }
 .result-summary h2 { margin-bottom:3px; font-size:21px; }
@@ -191,17 +218,43 @@ function openRequest(id: string) {
 .candidate-gallery { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:16px; align-items:stretch; }
 .candidate { display:flex; flex-direction:column; gap:13px; border:1px solid var(--line); border-radius:13px; background:white; padding:21px 22px 16px; }
 .candidate h3 { font-size:20px; margin-bottom:3px; }
-.initial { width:46px; height:46px; border-radius:50%; color:#1847aa; background:#e3edff; font-weight:730; font-size:19px; }
-.candidate:nth-child(3n+2) .initial { background:#e0f3ef; color:#216958; }
-.candidate:nth-child(3n) .initial { background:#f3ebfd; color:#754392; }
 .candidate .badge { background:#f1f4f9; color:#38506e; font-size:13px; font-weight:550; }
-.candidate .portfolios, .match-line { display:flex; gap:10px; font-size:14px; color:var(--reading); }
+.match-line { display:flex; gap:10px; font-size:14px; color:var(--reading); }
 .candidate :where(.portfolios,.match-line) strong { flex:none; color:var(--ink); }
 .candidate .evidence { border-left:3px solid #84a3f6; border-radius:5px 9px 9px 5px; padding:12px 14px; background:#f0f5ff; color:#203c68; }
 .evidence h4 { font-size:14px; margin:0 0 5px; color:var(--blue-dark); }
-.evidence p + p { margin-top:7px; }
+.citation + .citation { margin-top:10px; }
+.citation span { color:#39537b; font-size:14px; }
+.citation p { margin-top:3px; font-size:16px; line-height:1.65; word-break:keep-all; }
+.candidate .portfolios summary { cursor:pointer; color:var(--reading); font-size:14px; font-weight:600; }
+.candidate .portfolios ul { margin:4px 0 0; padding-left:1.25rem; }
+.candidate .portfolios li { overflow-wrap:anywhere; }
+.candidate .fields { display:grid; gap:12px; border-top:1px solid var(--line); padding-top:14px; }
+.candidate .gallery-tags .badge { font-size:14px; overflow-wrap:anywhere; max-width:100%; white-space:normal; }
+.candidate-gallery.single { grid-template-columns:minmax(0,1fr); }
+.candidate-gallery.single .candidate { gap:12px; }
+@media (min-width:960px) {
+  .candidate-gallery.single .candidate {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.75fr); gap:12px 28px; align-items:start;
+  }
+  .single .candidate > header { grid-area:1/1; }
+  .single .candidate > .gallery-tags { grid-area:2/1; }
+  .single .candidate > .portfolios { grid-area:3/1; }
+  .single .candidate > .evidence { grid-area:1/2; }
+  .single .candidate > .match-line { grid-area:2/2; }
+  .single .candidate > .verify { grid-area:3/2; }
+  .single .candidate > .fields, .single .candidate > footer { grid-column:1/-1; }
+}
+.rec-page .lookup .lookup-action { align-self:end; }
+.item-filters button[aria-pressed=true] { font-weight:700; box-shadow:inset 0 -2px var(--blue); }
+.rec-brief > div, .candidate > header > div { min-width:0; overflow-wrap:anywhere; }
+.candidate .match-line, .verify { overflow-wrap:anywhere; font-size:15px; }
+.candidate .verify svg { flex:none; }
+.candidate .match-line { flex-wrap:wrap; gap:3px 10px; }
+.rec-page .rec-search { min-width:0; width:min(300px,100%); }
+.rec-page .rec-search input { width:100%; padding-left:40px; }
 .evidence .question { color:#7c4812; }
-.verify { color:#925105; align-items:flex-start; font-size:14px; }
+.verify { color:#854608; align-items:flex-start; }
 .verify svg { margin-top:3px; }
 .verify strong { margin-right:9px; }
 .candidate footer { margin-top:auto; border-top:1px solid var(--border); padding-top:14px; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
@@ -212,13 +265,33 @@ function openRequest(id: string) {
   .rec-page .page-head { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; }
   .rec-page .page-head > div { display:contents; }
   .rec-page .page-head .muted { grid-area:2/1/3/-1; margin:0; font-size:14px; }
-  .rec-page .page-head button { padding:8px; font-size:13px; min-height:36px; }
+  .rec-page .page-head button { padding:8px; font-size:14px; min-height:44px; }
   .candidate-gallery { grid-template-columns:1fr; }
   .candidate { padding:17px 16px; }
   .rec-brief { display:grid; grid-template-columns:auto 1fr; align-items:start; padding:14px; gap:10px; }
   .rec-brief a { grid-column:2; margin:0; }
   .rec-icon { width:30px; height:30px; }
   .rec-page .rec-search { width:100%; }
-  .candidate footer :is(button,a) { padding:9px; font-size:13px; }
+  .candidate .portfolios summary, .item-filters button, .rec-back, .rec-brief a { min-height:44px; }
+  .candidate .portfolios summary { padding-block:10px; }
+  .candidate footer :is(button,a) { padding:8px 12px; font-size:14px; min-height:44px; }
+  .candidate .evidence { padding:12px; }
+  .rec-brief { grid-template-columns:auto minmax(0,1fr); }
+  .rec-page .page-head { grid-template-columns:minmax(0,1fr) auto; }
+  .rec-page .page-head h1 { word-break:keep-all; overflow-wrap:anywhere; }
+}
+@media(max-width:430px) {
+  .rec-page .page-head .muted { display:none; }
+  .rec-page .page-head button { width:44px; min-width:44px; }
+  .rec-page .page-head button span { display:none; }
+  .rec-back { margin-bottom:6px; }
+  .rec-brief { margin-bottom:16px; padding-block:12px 6px; row-gap:4px; }
+}
+@media(max-width:380px) {
+  .candidate footer :is(button,a) { width:100%; }
+  .rec-brief .rec-icon { display:none; }
+  .rec-brief { grid-template-columns:minmax(0,1fr); }
+  .rec-brief a { grid-column:1; }
+  .rec-page .page-head h1 { font-size:23px; }
 }
 </style>

@@ -7,6 +7,7 @@ import './account.css'
 import './team.css'
 import './gallery.css'
 import './workspace.css'
+import './navigation.css'
 import TeamApp from './TeamApp.vue'
 import { useAuthStore } from './auth-store'
 const url = new URL(window.location.href)

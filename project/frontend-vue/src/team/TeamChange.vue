@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonMark from './PersonMark.vue'
 import { ArrowLeft, FileText, GitCompare, Sparkles, CalendarDays, Wallet, CircleCheck, ChevronRight } from 'lucide-vue-next'
 import { phaseName } from './policy-api'
 import DocumentPanel from './DocumentPanel.vue'
@@ -37,11 +38,13 @@ const settlementRefresh = ref(0)
 function reviewRefreshAfterDecision() {
   deliveryRefresh.value++
   settlementRefresh.value++
+  void refreshStage()
 }
 const openedInspection = ref<string | null>(null)
 function refreshReview(id: string | null) {
   openedInspection.value = id
   reviewRefresh.value++
+  void refreshStage()
 }
 let registerAttempt: { body: string; key: string } | null = null
 let analysisKey: string | null = null
@@ -57,6 +60,12 @@ const stages = [
   ['NEGOTIATING', '계약'], ['DEVELOPING', '개발'], ['REVIEWING', '검수'], ['REVIEW_ACCEPTED', '정산'], ['CLOSED_NORMAL', '완료'],
 ]
 const phaseIndex = computed(() => stages.findIndex(([phase]) => phase === selected.value?.phase))
+const task = computed(() => {
+  const phase = selected.value?.phase
+  if (phase === 'REVIEWING') return { title: '납품과 검수', id: 'inspection', action: '검수 내역 보기', info: '현재 납품본을 열고 계약의 확인 방법과 예상 결과를 대조하세요.' }
+  if (phase === 'REVIEW_ACCEPTED' || phase === 'CLOSED_NORMAL') return { title: '지급과 완료', id: 'settlement', action: '정산 기록 보기', info: '지급 기록과 수령 확인 상태를 확인하세요. 실제 송금은 이루어지지 않아요.' }
+  return { title: selected.value ? '계약 변경 비교' : '계약과 검수', id: 'comparison', action: '계약과 요청 비교', info: selected.value ? '기존 계약과 새 요청을 비교하세요. 변경안은 양쪽이 동의한 뒤에 적용돼요.' : '프로젝트를 선택하면 현행 계약과 납품 내역을 확인할 수 있어요.' }
+})
 const anchors = [
   ['comparison', '계약과 변경 요청'], ['revision', '변경 협의'], ['delivery', '납품'], ['inspection', '검수'], ['settlement', '지급·완료'],
 ]
@@ -122,7 +131,30 @@ onMounted(async () => {
 })
 onUnmounted(() => pending.abort())
 
+let latestStage = 0
+const stageNotice = ref('')
+async function refreshStage() {
+  const wanted = selectedId.value
+  const sequence = ++latestStage
+  stageNotice.value = ''
+  try {
+    let cursor: string | undefined
+    do {
+      const page = await projectList(cursor)
+      if (wanted !== selectedId.value || sequence !== latestStage) return
+      const current = page.items.find(item => item.workspaceId === wanted)
+      if (current) {
+        projects.value = projects.value.map(item => item.workspaceId === wanted ? current : item)
+        return
+      }
+      cursor = page.nextCursor ?? undefined
+    } while (cursor)
+  } catch { /* retain the current form, never repeat a write */ }
+  if (wanted === selectedId.value && sequence === latestStage) stageNotice.value = '최신 진행 상태를 불러오지 못했어요.'
+}
 function openProject() {
+  latestStage++
+  stageNotice.value = ''
   session.selectProject(selected.value)
   openedInspection.value = null
   agreement.value = null
@@ -193,10 +225,10 @@ function analyze() {
 
 <template>
   <div class="team-change">
-    <RouterLink to="/" class="project-back"><ArrowLeft :size="15" aria-hidden="true" />내 작업</RouterLink>
+    <RouterLink to="/" class="project-back"><ArrowLeft :size="16" aria-hidden="true" />내 작업</RouterLink>
     <div class="page-head">
-      <div><h1>계약 변경 비교</h1>
-      <p class="muted">확정한 계약과 새 요청을 비교하고, 같은 기준으로 납품본을 검수하세요.</p></div>
+      <div><h1>{{ task.title }}</h1>
+      <p class="muted">{{ task.info }}</p></div>
       <div class="project-picker">
         <label>내 프로젝트
           <select v-model="selectedId" :disabled="busy" @change="openProject">
@@ -218,14 +250,16 @@ function analyze() {
     <template v-if="agreement && selected">
       <section class="project-context" aria-label="프로젝트 요약">
         <div><small>{{ selected.mySide === 'CLIENT' ? '의뢰인' : '개발자' }} · {{ phaseName(selected.phase) }}{{ selected.archived ? ' · 보관함' : '' }}</small>
-          <h2>{{ selected.title }}</h2></div>
+          <h2>{{ selected.title }}</h2>
+          <span v-if="selected.counterpartNickname" class="counterpart"><PersonMark :name="selected.counterpartNickname" :size="28"/>{{ selected.mySide === 'CLIENT' ? '개발자' : '의뢰인' }} · {{ selected.counterpartNickname }}</span></div>
         <div class="contract-meta">
           <span><FileText :size="16" aria-hidden="true"/>현행 계약 <b>v{{ agreement.versionNo }}</b></span>
           <span v-if="agreement.contract.amountWon != null"><Wallet :size="16" aria-hidden="true"/>계약금 <b>{{ agreement.contract.amountWon.toLocaleString('ko-KR') }}원</b></span>
           <span v-if="agreement.contract.durationDays != null"><CalendarDays :size="16" aria-hidden="true"/>개발 기간 <b>{{ agreement.contract.durationDays }}일</b></span>
         </div>
       </section>
-      <div v-if="phaseIndex >= 0" class="project-stage">
+      <p v-if="stageNotice" role="status">{{ stageNotice }} <button @click="refreshStage">진행 상태 새로고침</button></p>
+      <div v-else-if="phaseIndex >= 0" class="project-stage">
         <ol aria-label="계약 진행 단계">
           <li v-for="([phase,label], i) in stages" :key="phase" :aria-current="i === phaseIndex ? 'step' : undefined">
             <ChevronRight v-if="i" :size="13" aria-hidden="true"/>
@@ -233,6 +267,7 @@ function analyze() {
           </li>
         </ol>
         <p v-if="!selected.archived && selected.nextAction">{{ selected.nextAction.label }}</p>
+        <button v-if="task.id !== 'comparison'" type="button" class="primary stage-go" @click="jumpTo(task.id)">{{ task.action }}<ChevronRight :size="16" aria-hidden="true"/></button>
       </div>
       <nav class="work-jumps" aria-label="계약 업무 바로가기">
         <button v-for="[id,label] in anchors" :key="id" type="button" @click="jumpTo(id)">{{ label }}</button>
@@ -251,7 +286,7 @@ function analyze() {
           </ul>
           <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId" />
           <AgreementVersions :key="selectedId + ':' + agreement.revisionId" :workspace="selectedId"
-            :current-id="agreement.revisionId" :busy="busy" @refresh="openProject" />
+            :current-id="agreement.revisionId" :busy="busy" @refresh="openProject(); refreshStage()" />
 
         </section>
         <section class="panel fields requested">
@@ -300,66 +335,15 @@ function analyze() {
         :upload-disabled="['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(selected.phase)" />
       <RevisionPanel id="work-revision" tabindex="-1" v-if="agreement && selected" :key="selectedId + ':' + agreement.revisionId + ':' + request?.workRequestId"
         :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived"
-        @refresh="openProject" @analyze="showAnalysis" />
+        @refresh="openProject(); refreshStage()" @analyze="showAnalysis" />
       <DeliveryPanel id="work-delivery" tabindex="-1" v-if="agreement && selected" :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
                      :side="selected.mySide" :archived="selected.archived" @review-changed="refreshReview" />
       <ReviewPanel id="work-inspection" tabindex="-1" v-if="agreement && selected" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
                    :client="selected.mySide === 'CLIENT'" :archived="selected.archived" :initial-inspection="openedInspection"
                    @inspection-updated="reviewRefreshAfterDecision" />
-      <SettlementPanel id="work-settlement" tabindex="-1" v-if="agreement && selected" :key="selectedId + ':' + settlementRefresh"
+      <SettlementPanel @phase-updated="refreshStage" id="work-settlement" tabindex="-1" v-if="agreement && selected" :key="selectedId + ':' + settlementRefresh"
                        :workspace-id="selectedId" :agreement="agreement" :side="selected.mySide" :archived="selected.archived" />
   </div>
 </template>
 
-<style scoped>
-.time-word { display:inline-block; font-size:.86rem; line-height:1.7; border-radius:5px; padding:0 7px; margin:3px 6px 0 0; background:#edf3ff; color:#163f9f; }
-.request-copy .time-word { background:#fff0da; color:#804410; }
-.team-change { overflow-wrap:anywhere; }
-.project-back, .contract-meta, .contract-meta span, .project-stage, .project-stage :is(ol,li,span), .work-jumps, .columns h2, .change-advice h3 { display:flex; align-items:center; gap:8px; }
-.project-back { margin-bottom:12px; font-size:14px; color:var(--muted); width:fit-content; }
-.project-picker { min-width:0; max-width:100%; }
-.project-picker label { min-width:min(295px,100%); }
-.project-picker select { max-width:100%; text-overflow:ellipsis; }
-.project-context { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:#edf3ff; border:1px solid #dce6fa; border-radius:11px; padding:15px 18px; }
-.project-context h2 { margin-top:3px; font-size:21px; }
-.contract-meta { flex-wrap:wrap; gap:8px 18px; font-size:14px; }
-.contract-meta b { font-size:16px; }
-.contract-meta svg,.columns h2 svg,.change-advice svg { color:var(--blue); }
-.project-stage { flex-wrap:wrap; gap:10px 22px; padding:16px 0; border-bottom:1px solid var(--line); font-size:14px; color:var(--muted); }
-.project-stage ol { margin:0; padding:0; list-style:none; gap:5px; flex-wrap:wrap; }
-.project-stage :is(li,span) { gap:4px; }
-.project-stage li>svg { color:#8796ad; }
-.project-stage span svg { color:#247058; }
-.project-stage [aria-current=step] span { background:#e5edff; color:var(--blue-dark); font-weight:700; padding:2px 7px; border-radius:5px; }
-.work-jumps { gap:18px; overflow-x:auto; border-bottom:1px solid var(--line); margin:6px 0 18px; }
-.work-jumps button { border:0; border-bottom:2px solid transparent; background:none; border-radius:0; padding:10px 3px; flex-shrink:0; color:var(--muted); }
-.work-jumps button:is(:focus-visible,:hover) { border-bottom-color:var(--blue); color:var(--blue); }
-.team-change > [tabindex] { scroll-margin-top:18px; }
-.columns { display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:start; }
-.team-change .columns .fields { gap:13px; }
-.columns h2 { border-bottom:1px solid var(--border); padding-bottom:14px; }
-.columns .primary { align-self:flex-start; }
-.terms-list { list-style:none; padding:0; margin:0; }
-.terms-list li { padding:10px 0; border-bottom:1px solid var(--line); }
-.terms-list li:first-child { padding-top:0; }
-.terms-list li p, .request-copy p { margin-top:4px; color:var(--reading); white-space:pre-wrap; }
-.terms-list .badge { margin-left:8px; color:#22534b; background:#e7f6f1; }
-.terms-list .outside { color:#8b4b0e; background:#fff3e1; }
-.change-advice, .request-copy { background:#f0f5ff; padding:15px; border-radius:9px; }
-.request-copy { background:var(--soft); }
-.change-advice h3 { margin:0 0 14px; font-size:16px; }
-.change-advice h4 { font-size:20px; margin:0; color:#884b0e; }
-.change-advice h4[data-classification=IN_SCOPE_CORRECTION_CANDIDATE] { color:#19644d; }
-.change-advice ul { margin:0; padding-inline-start:18px; }
-.change-advice li { margin-bottom:4px; }
-@media(max-width:850px){
-  .columns { grid-template-columns:1fr; }
-  .project-context { padding:14px; }
-  .project-picker { width:100%; }
-  .page-head { flex-direction:column; align-items:stretch !important; }
-  .contract-meta { gap:6px 12px; }
-  .contract-meta b { font-size:14px; }
-  .work-jumps { gap:12px; }
-  .work-jumps button { font-size:13px; }
-}
-</style>
+<style scoped src="./project-stage.css"></style>

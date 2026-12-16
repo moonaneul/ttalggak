@@ -8,7 +8,7 @@
 .account-panel :is(textarea, select) { min-width: 0; width: 100%; padding: .65rem; font: inherit;
   color: inherit; border: 1px solid var(--border); border-radius: .5rem; background: var(--paper); }
 .account-panel :focus-visible { outline: 2px solid var(--blue-dark); outline-offset: 2px; }
-.account-panel summary { cursor: pointer; font-weight: 650; }
+.account-panel summary { cursor: pointer; font-weight: 650; min-height: 44px; padding-block: 10px; }
 .account-panel details p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.account-panel .account-check { display: flex; align-items: baseline; gap: .4rem; }
-.account-error { color: #9a212e; }
+.account-panel .account-check { display: flex; align-items: baseline; gap: .4rem; cursor: pointer; min-height: 44px; padding-block: 10px; }
+.team-app .account-error { color: #9a212e; line-height: 1.6; overflow-wrap: anywhere; }

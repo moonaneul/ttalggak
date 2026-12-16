@@ -142,7 +142,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
 
 <template>
   <section v-if="submitted.length" class="account-panel comparison" aria-label="제출 제안 비교">
-    <div class="compare-title"><h2><Columns2 :size="19" aria-hidden="true"/>제출 제안 비교</h2>
+    <div class="compare-title"><h2><Columns2 :size="20" aria-hidden="true"/>제출 제안 비교</h2>
     <button type="button" class="button" :aria-expanded="expanded" @click="toggle">{{ expanded ? '비교 닫기' : '제출 제안 비교 열기' }}</button></div>
     <template v-if="expanded">
       <p v-if="error" role="alert">{{ error }}</p>
@@ -156,7 +156,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
         <details><summary>AI 제안 분석 안내</summary><p>{{ policy.content }}</p></details>
         <label class="account-check"><input v-model="consent" type="checkbox"> 선택한 제안의 분석 요청에 동의합니다.</label>
       </template>
-      <p v-if="columns.length" class="muted">각 제안의 원문과 AI가 짚은 확인 사항을 비교하세요. <span class="swipe-hint">표를 옆으로 밀어 다른 제안을 확인할 수 있어요.</span></p>
+      <p v-if="columns.length" class="muted">제출한 원문과 AI의 확인 질문을 함께 보세요. 답변이 없는 항목은 제외 조건과 구분하세요. <span class="swipe-hint">표를 옆으로 밀어 다른 제안을 확인할 수 있어요.</span></p>
       <div v-if="columns.length" class="matrix" role="region" tabindex="0" aria-label="공고 요구사항별 제안 비교표">
         <table>
           <thead><tr><th scope="col">공고 요구사항</th><th v-for="row in columns" :key="row.applicant.applicationId" scope="col">
@@ -220,13 +220,13 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
 .matrix th:first-child { min-width:155px; max-width:230px; background:#f5f8fc; position:sticky; left:0; z-index:1; }
 .matrix th small { margin-top:5px; }
 .matrix td { min-width:240px; }
-.matrix .button { margin-right:5px; padding:7px 10px; min-height:36px; font-size:13px; }
+.matrix .button { margin:6px 6px 0 0; padding:8px 10px; min-height:44px; font-size:14px; }
 .matrix [data-result] { font-size:13px; padding:3px 8px; border-radius:6px; background:#e8f1ff; }
 .matrix [data-result=INCLUDED] { background:#e6f5f0; color:#17674f; }
 .matrix [data-result=EXCLUDED] { background:#edf0f7; color:#47526a; }
 .matrix [data-result=NEEDS_CONFIRMATION] { background:#fff1d9; color:#884911; }
 .matrix [data-result=CONFLICT] { background:#ffedec; color:#9d302d; }
-.swipe-hint { display:none; }
+.swipe-hint { display:none; color:var(--blue-dark); font-weight:650; }
 @media(max-width:800px) {
  .swipe-hint { display:inline; }
  .matrix :is(th,td) { padding:12px; font-size:14px; }
@@ -235,5 +235,5 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
 }
 .cell-link { display:none; }
 @media(max-width:800px) { .cell-link { display:block; font-size:13px; color:var(--blue-dark); font-weight:700; margin:0 0 8px; overflow-wrap:anywhere; } }
-@media(max-width:375px){.matrix th:first-child { position:static; }}
+@media(max-width:460px){.matrix th:first-child { position:static; }.matrix :is(td,th:not(:first-child)) { min-width:205px; }}
 </style>

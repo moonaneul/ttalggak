@@ -1,4 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onProfileReturn } from './profileUpdates'
 import { useAuthStore } from '../auth-store'
 import { developerProfile, type Policy, type PublicDeveloperProfile } from '../change-api'
 import { canStartTrade, isOpenForRecruitment } from '../access'
@@ -16,6 +17,8 @@ export function useRecommendations(id: string) {
   const policy = ref<Policy>()
   const consent = ref(false)
   const busy = ref(false)
+  const checking = ref(false)
+  let refreshQueued = false
   const pending = ref(false)
   const error = ref('')
   const notice = ref('')
@@ -43,6 +46,7 @@ export function useRecommendations(id: string) {
   function clearPage() {
     posting.value = result.value = policy.value = undefined
     pending.value = false
+    manualProfile.value = undefined
   }
   async function run(work: () => Promise<void>) {
     if (busy.value) return
@@ -69,6 +73,10 @@ export function useRecommendations(id: string) {
       }
     } finally {
       busy.value = false
+      if (refreshQueued && !disposed) {
+        refreshQueued = false
+        void recheck()
+      }
     }
   }
   function refresh() {
@@ -91,6 +99,21 @@ export function useRecommendations(id: string) {
       track(value)
     })
   }
+  async function recheck() {
+    if (busy.value) { refreshQueued = true; return }
+    if (!posting.value || disposed || pending.value) return
+    const manual = manualProfile.value?.memberId
+    checking.value = true
+    manualProfile.value = undefined
+    try {
+      await refresh()
+      if (error.value) clearPage()
+      else if (manual && !disposed) await findDeveloper(manual)
+    } finally {
+      checking.value = false
+    }
+  }
+  onProfileReturn(recheck)
   function reload() {
     if (busy.value) return
     clearPage()
@@ -118,6 +141,7 @@ export function useRecommendations(id: string) {
       await revokeRecommendation(job.aiRunId, keyFor(['revoke', job.aiRunId]))
       attempt = undefined
       consent.value = false
+      result.value = undefined
       track(await getRecommendation(id))
       notice.value = '이번 추천의 동의를 철회했어요.'
     })
@@ -141,7 +165,7 @@ export function useRecommendations(id: string) {
     if (manual) {
       if (manualProfile.value?.memberId !== memberId || !manualProfile.value.availableForNewWork) return
     } else {
-      if (job?.status !== 'SUCCEEDED') return
+      if (job?.status !== 'SUCCEEDED' || !result.value?.developers.some(row => row.memberId === memberId)) return
       aiRunId = job.aiRunId
     }
     return run(async () => {
@@ -155,5 +179,5 @@ export function useRecommendations(id: string) {
 
   onMounted(refresh)
   onUnmounted(() => { disposed = true; clearTimeout(timer) })
-  return { posting, result, policy, consent, canManage, busy, pending, error, notice, hasSent, reload, start, revoke, manualProfile, findDeveloper, invite }
+  return { posting, result, checking, policy, consent, canManage, busy, pending, error, notice, hasSent, reload, start, revoke, manualProfile, findDeveloper, invite }
 }

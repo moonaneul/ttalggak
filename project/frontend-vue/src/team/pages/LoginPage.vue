@@ -2,12 +2,15 @@
 import homeArt from '../../review/assets/home.webp'
 import { CalendarDays } from 'lucide-vue-next'
 import TeamLogin from '../TeamLogin.vue'
-import { ref } from 'vue'
+import PasswordField from '../PasswordField.vue'
+import { ApiError } from '../session-api-client'
+import { nextTick, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../auth-store'
 import { errorMessage } from '../policy-api'
 const auth = useAuthStore(), router = useRouter(), route = useRoute()
 const id = ref(''), password = ref(''), error = ref(''), busy = ref(false)
+const passwordField = ref<InstanceType<typeof PasswordField>>()
 async function submit() {
   if (busy.value) return
   busy.value = true; error.value = ''
@@ -18,7 +21,11 @@ async function submit() {
       && router.resolve(next).matched.some(record => !record.meta.public && record.name !== undefined) ? next : '/'
     await router.replace(route.query.social === 'not_registered' ? '/account' : target)
   }
-  catch (e) { error.value = errorMessage(e) }
+  catch (e) {
+    error.value = e instanceof ApiError && e.status < 500 ? errorMessage(e) : '로그인에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
+    await nextTick()
+    passwordField.value?.focus()
+  }
   finally { password.value = ''; busy.value = false }
 }
 </script>
@@ -33,16 +40,30 @@ async function submit() {
       </figure>
     </div>
     <section class="auth-card panel">
-    <p class="eyebrow">반가워요</p><h1>내 작업을 이어가세요</h1><p class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
-    <p v-if="auth.notice" role="status" class="message">{{ auth.notice }}</p>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <form class="fields" @submit.prevent="submit">
-      <label>아이디<input v-model="id" autocomplete="username" maxlength="20" required></label>
-      <label>비밀번호<input v-model="password" type="password" autocomplete="current-password" required></label>
-      <button class="primary" :disabled="busy">{{ busy ? '로그인 중…' : '로그인' }}</button>
-    </form>
-    <TeamLogin />
-    <p class="muted">처음 이용하시나요? <RouterLink to="/register" class="text-link">회원가입</RouterLink></p>
-  </section>
+      <h1>내 작업을 이어가세요</h1>
+      <p class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
+      <p v-if="auth.notice && !error" role="status" class="message">{{ auth.notice }}</p>
+      <form class="fields" :aria-busy="busy" @submit.prevent="submit">
+        <label>아이디<input v-model="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required></label>
+        <PasswordField ref="passwordField" v-model="password" label="비밀번호" field-id="signin-password"
+          :aria-describedby="error ? 'signin-error' : undefined" autocomplete="current-password" />
+        <p v-if="error" id="signin-error" role="alert" class="error">{{ error }}</p>
+        <button class="primary" :disabled="busy">{{ busy ? '로그인 중…' : '로그인' }}</button>
+      </form>
+      <TeamLogin />
+      <p class="join muted">처음 이용하시나요? <RouterLink to="/register" class="text-link">회원가입</RouterLink></p>
+    </section>
   </div>
 </template>
+
+<style scoped>
+.signin-layout .auth-card :is(.error,.message) { margin: 0; }
+.signin-layout .auth-card .join { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.join .text-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; }
+.signin-layout .auth-card .fields input { min-height: 48px; font-size: 16px; }
+.signin-layout .auth-card .fields .primary { min-height: 48px; font-size: 16px; }
+.signin-scene figcaption { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .signin-layout .auth-card.panel { padding: 22px 18px 14px; }
+}
+</style>

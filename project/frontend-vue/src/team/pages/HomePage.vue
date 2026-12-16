@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowRight, ClipboardList, MessagesSquare, Search, RefreshCw, UserRound, Archive, FolderOpen } from 'lucide-vue-next'
 import ProjectOverviewCard from '../ProjectOverviewCard.vue'
@@ -17,6 +17,9 @@ const phase = ref(typeof initialPhase === 'string' && phases.includes(initialPha
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const loaded = ref(false)
+const showWelcome = computed(() => loaded.value && !error.value && !archived.value
+  && side.value === 'ALL' && phase.value === 'ALL' && !rows.value.length)
 
 async function load(archive = archived.value, more = false, nextSide = side.value, nextPhase = phase.value) {
   if (busy.value) return
@@ -29,6 +32,7 @@ async function load(archive = archived.value, more = false, nextSide = side.valu
     archived.value = archive
     rows.value = more ? [...rows.value, ...page.items] : page.items
     cursor.value = page.nextCursor
+    loaded.value = true
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -77,45 +81,68 @@ onMounted(() => load())
 </script>
 
 <template>
-  <div class="page-head">
-    <div>
-      <p class="eyebrow">내 작업</p>
-      <h1>{{ auth.member?.nickname }}님의 작업</h1>
-      <p class="muted">함께하는 프로젝트와 다음 할 일을 확인하세요.</p>
-    </div>
-    <button :disabled="busy" @click="load()"><RefreshCw :size="15" aria-hidden="true"/>새로고침</button>
-  </div>
-  <nav class="shortcuts" aria-label="작업 바로가기">
+  <header class="home-heading">
+    <h1>{{ auth.member?.nickname }}님의 작업</h1>
+    <button :disabled="busy" @click="load()"><RefreshCw :size="16" aria-hidden="true"/>새로고침</button>
+    <p class="muted">{{ showWelcome ? '웹사이트를 의뢰하거나 개발자로 참여할 수 있어요.' : '함께하는 프로젝트와 다음 할 일을 확인하세요.' }}</p>
+  </header>
+  <nav v-if="showWelcome" class="welcome" aria-label="작업 바로가기">
+    <RouterLink to="/intake" class="start-request">
+      <MessagesSquare :size="24" aria-hidden="true" />
+      <strong>웹사이트를 만들고 싶어요</strong>
+      <span>필요한 기능을 평소 말투로 적어 보세요. 초안을 저장하면 AI와 함께 정리할 수 있어요.</span>
+      <b>의뢰 작성과 초대 <ArrowRight :size="18" aria-hidden="true" /></b>
+    </RouterLink>
+    <RouterLink to="/profile">
+      <UserRound :size="24" aria-hidden="true" />
+      <strong>개발자로 일하고 싶어요</strong>
+      <span>기술과 프로젝트 경험을 등록하고 의뢰인에게 보여 줄 정보를 선택하세요.</span>
+      <b>개발자 프로필 작성 <ArrowRight :size="18" aria-hidden="true" /></b>
+    </RouterLink>
+  </nav>
+  <nav v-else-if="loaded" class="shortcuts" aria-label="작업 바로가기">
     <RouterLink to="/intake"><MessagesSquare aria-hidden="true" />의뢰 작성과 초대<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
     <RouterLink to="/recruitment"><Search aria-hidden="true" />모집 공고 찾기<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
     <RouterLink to="/profile"><UserRound aria-hidden="true" />개발자 프로필<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
     <RouterLink to="/mypage"><ClipboardList aria-hidden="true"/>내 할 일과 상대방 응답<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
   </nav>
   <div class="project-filter" role="group" aria-label="프로젝트 목록 선택">
-    <button :aria-pressed="!archived" :disabled="busy" @click="load(false)"><FolderOpen :size="17" aria-hidden="true"/>내 프로젝트</button>
+    <button :aria-pressed="!archived" :disabled="busy" @click="load(false)"><FolderOpen :size="18" aria-hidden="true"/>내 프로젝트</button>
     <button :aria-pressed="archived" :disabled="busy" @click="load(true)"><Archive :size="16" aria-hidden="true"/>보관함</button>
-    <label>참여 역할
-      <select :value="side" :disabled="busy" @change="filterBy('side', $event)">
-        <option value="ALL">전체 역할</option>
-        <option value="CLIENT">의뢰인</option>
-        <option value="DEVELOPER">개발자</option>
-      </select>
-    </label>
-    <label>진행 상태
-      <select :value="phase" :disabled="busy" @change="filterBy('phase', $event)">
-        <option value="ALL">전체 상태</option>
-        <option v-for="value in phases" :key="value" :value="value">{{ phaseName(value) }}</option>
-      </select>
-    </label>
+    <template v-if="!showWelcome">
+      <label>참여 역할
+        <select :value="side" :disabled="busy" @change="filterBy('side', $event)">
+          <option value="ALL">전체 역할</option>
+          <option value="CLIENT">의뢰인</option>
+          <option value="DEVELOPER">개발자</option>
+        </select>
+      </label>
+      <label>진행 상태
+        <select :value="phase" :disabled="busy" @change="filterBy('phase', $event)">
+          <option value="ALL">전체 상태</option>
+          <option v-for="value in phases" :key="value" :value="value">{{ phaseName(value) }}</option>
+        </select>
+      </label>
+    </template>
     <button v-if="side !== 'ALL' || phase !== 'ALL'" :disabled="busy" @click="load(archived, false, 'ALL', 'ALL')">필터 초기화</button>
   </div>
   <p v-if="archived" class="muted">보관해도 상대방의 목록과 두 사람의 할 일은 그대로 유지돼요.</p>
-  <p v-if="error" role="alert" class="error">{{ error }}</p>
+  <p v-if="error" role="alert" class="error">{{ error }} <button type="button" :disabled="busy" @click="load()">다시 불러오기</button></p>
   <p role="status">{{ busy ? '내 작업을 확인하는 중…' : notice }}</p>
-  <section v-if="!busy && !error && !rows.length" class="panel empty">
+  <section v-if="showWelcome" class="empty-projects">
+    <h2>목록에 프로젝트가 없어요</h2>
+    <p class="muted">개발자 선정이 끝나고 계약 협의를 시작하면 여기에 표시돼요.</p>
+    <div>
+      <RouterLink to="/postings" class="text-link">내 공고 보기</RouterLink>
+      <RouterLink to="/recruitment" class="text-link">모집 공고 찾기</RouterLink>
+      <RouterLink to="/mypage" class="text-link">내 할 일과 상대방 응답</RouterLink>
+    </div>
+  </section>
+  <section v-else-if="!busy && !error && !rows.length" class="panel empty">
     <h2 v-if="side !== 'ALL' || phase !== 'ALL'">선택한 조건에 맞는 프로젝트가 없어요</h2>
     <h2 v-else>{{ archived ? '보관한 프로젝트가 없어요' : '목록에 프로젝트가 없어요' }}</h2>
-    <p class="muted">{{ archived ? '내 프로젝트에서 보관한 항목이 여기에 표시돼요.' : '보관함이나 등록한 공고를 확인해 보세요.' }}</p>
+    <p v-if="side !== 'ALL' || phase !== 'ALL'" class="muted">참여 역할과 진행 상태를 바꾸거나 필터를 초기화해 보세요.</p>
+    <p v-else class="muted">{{ archived ? '내 프로젝트에서 보관한 항목이 여기에 표시돼요.' : '보관함이나 등록한 공고를 확인해 보세요.' }}</p>
     <RouterLink v-if="!archived" to="/postings" class="text-link">내 공고 보기</RouterLink>
   </section>
   <div class="gallery-grid">
@@ -126,19 +153,47 @@ onMounted(() => load())
 </template>
 
 <style scoped>
+.home-heading { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 12px; margin-bottom: 24px; }
+.home-heading h1 { overflow-wrap: anywhere; text-wrap: balance; }
+.home-heading p { grid-column: 1/-1; }
+.home-heading button { min-height: 44px; }
+.welcome { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin: 0 0 28px; }
+.welcome a {
+  display: grid; grid-template-rows: auto auto 1fr auto; justify-items: start; gap: 10px;
+  padding: clamp(18px,2.4vw,32px); border: 1px solid var(--line); border-radius: 13px; background: #fff;
+}
+.welcome .start-request { border-color: #b5caf5; }
+.welcome a:hover { border-color: var(--blue); }
+.welcome a > svg { color: var(--blue); margin-bottom: 4px; }
+.welcome strong { font-size: clamp(18px,1.6vw,22px); line-height: 1.4; text-wrap: balance; }
+.welcome span { max-width: 39ch; color: var(--muted); font-size: 15px; line-height: 1.65; text-wrap: pretty; }
+.welcome b { display: inline-flex; align-items: center; gap: 8px; color: var(--blue); margin-top: 6px; font-size: 15px; }
+.welcome .start-request b { padding: 10px 14px; border-radius: 8px; background: var(--blue); color: white; }
+.empty-projects { border-top: 1px solid var(--line); padding: 20px 0; }
+.empty-projects p { margin-top: 6px; }
+.empty-projects > div { display: flex; gap: 0 18px; flex-wrap: wrap; margin-top: 7px; }
+.empty-projects .text-link { display: inline-flex; align-items: center; min-height: 44px; }
+
 .shortcuts { display:grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 0 0 32px; }
 .shortcuts a { display:flex; align-items:center; gap:12px; font-weight:680; background:white; padding:16px; border-radius:12px; border:1px solid var(--line); }
 .shortcuts a:hover { border-color:#9ab4ea; color:var(--blue-dark); }
 .shortcuts a svg:first-child { color:var(--blue); padding:9px; width:39px; height:39px; border-radius:10px; background:var(--blue-light); }
-.shortcuts a svg:last-child { margin-left:auto; color:#6d82a1; }
+.shortcuts a svg:last-child { margin-left:auto; color:var(--muted); }
 .project-filter { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
 .project-filter label { display:flex; align-items:center; flex-direction:row; gap:8px; font-weight:500; color:var(--muted); }
 .project-filter label:first-of-type { margin-left:auto; }
 .project-filter select { width:auto; padding:9px; font-size:14px; }
-.project-filter button[aria-pressed=true] { background:#eaf0ff; color:var(--blue-dark); border-color:#bacdf8; }
+.project-filter button[aria-pressed=true] { background:#eaf0ff; color:var(--blue-dark); border-color:var(--blue); box-shadow:inset 0 -2px 0 var(--blue); }
 .gallery-grid { margin-block: 16px; }
-@media (max-width: 950px) { .shortcuts { grid-template-columns:1fr 1fr; } }
+@media (max-width: 950px) { .shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width: 710px) {
+  .home-heading { margin-bottom: 18px; }
+  .home-heading button { padding-inline: 11px; }
+  .welcome { grid-template-columns: minmax(0,1fr); gap: 12px; margin-bottom: 20px; }
+  .welcome a { grid-template: auto auto auto / 24px minmax(0,1fr); gap: 8px 10px; align-items: center; }
+  .welcome a > svg { margin-bottom: 0; }
+  .welcome span, .welcome b { grid-column: 1/-1; max-width: none; }
+  .project-filter button { min-height: 44px; }
   .project-filter label { flex-direction:column; align-items:start; width:calc(50% - 6px); }
   .project-filter label:first-of-type { margin:0; }
   .project-filter select { width:100%; }
@@ -146,5 +201,10 @@ onMounted(() => load())
   .shortcuts a { gap:8px; font-size:14px; padding:12px 10px; }
   .shortcuts a svg:first-child {width:28px; height:28px; padding:5px;}
   .shortcuts a svg:last-child { display:none; }
+  .shortcuts a svg:first-child { flex-shrink: 0; }
+}
+@media (max-width: 370px) {
+  .home-heading h1 { font-size: 21px; }
+  .shortcuts a { padding: 10px 7px; gap: 6px; text-wrap: balance; }
 }
 </style>
