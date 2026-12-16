@@ -154,6 +154,10 @@ export async function mockTeam(page, options = {}) {
           question: a.state === 'DISCUSS' ? '수량이 변경되는 즉시 반영되나요?' : null, source_ids: ['application-' + id + '-answer-' + a.itemId],
         })) }) })
     }
+    if (path === '/developer-profile-versions' && method === 'GET') {
+      const ids = (searchParams.get('ids') || '').split(',')
+      return ok(candidates.filter(c => ids.includes(c.memberId)).map(c => ({ memberId: c.memberId, rowVersion: 1 })))
+    }
     if (group === 'developer-profiles') {
       const candidate = candidates.find(c => c.memberId === id)
       if (!candidate) return fail(404)

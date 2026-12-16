@@ -163,6 +163,16 @@ const run = async (width, screen, path) => {
       await label('추천 후보 검색').fill('창고지기')
       await btn('지원 요청').click()
       await label('지원 요청 메시지').fill('재고 조회 업무에 지원해 주세요.')
+      const original = page.viewportSize()
+      await page.setViewportSize({width, height:320})
+      await page.waitForFunction(() => {
+        const field = document.activeElement
+        if (!(field instanceof HTMLTextAreaElement)) return false
+        const box = field.getBoundingClientRect()
+        return box.top >= 0 && box.bottom <= innerHeight
+      })
+      assert.equal(await label('지원 요청 메시지').inputValue(),'재고 조회 업무에 지원해 주세요.')
+      await page.setViewportSize(original)
       await btn('지원 요청 보내기').click()
       await ready('요청 보냄')
     }

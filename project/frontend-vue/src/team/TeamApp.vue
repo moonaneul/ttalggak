@@ -43,8 +43,39 @@ function resizeNav() {
   if (window.innerWidth > 1020) navOpen.value = false
   reveal()
 }
-onMounted(() => window.addEventListener('resize', resizeNav))
-onBeforeUnmount(() => { observer?.disconnect(); window.removeEventListener('resize', resizeNav) })
+// Mobile keyboards can shrink only the visual viewport. Never move focus,
+// reset the draft or scroll an unrelated page after the user navigates.
+let viewportFrame = 0
+function fitFocusedField() {
+  const field = document.activeElement
+  if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement || field instanceof HTMLSelectElement)
+      || !field.closest('.team-app') || field.matches('input[type=checkbox],input[type=radio],input[type=hidden]')) return
+  cancelAnimationFrame(viewportFrame)
+  viewportFrame = requestAnimationFrame(() => {
+    const view = window.visualViewport
+    if (field !== document.activeElement || !field.isConnected || (view && view.scale > 1.05)) return
+    const top = (view?.offsetTop ?? 0) + 12
+    const bottom = (view?.offsetTop ?? 0) + (view?.height ?? window.innerHeight) - 12
+    const bounds = field.getBoundingClientRect()
+    if (bounds.height > bottom - top || (bounds.top >= top && bounds.bottom <= bottom)) return
+    field.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    const next = field.getBoundingClientRect()
+    const delta = next.top < top ? next.top - top : Math.max(0, next.bottom - bottom)
+    if (delta && !field.closest('dialog')) window.scrollBy({ top: delta, behavior: 'instant' })
+  })
+}
+onMounted(() => {
+  window.addEventListener('resize', resizeNav)
+  window.addEventListener('resize', fitFocusedField)
+  window.visualViewport?.addEventListener('resize', fitFocusedField)
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  cancelAnimationFrame(viewportFrame)
+  window.removeEventListener('resize', resizeNav)
+  window.removeEventListener('resize', fitFocusedField)
+  window.visualViewport?.removeEventListener('resize', fitFocusedField)
+})
 const sections = [
   ['/', '내 작업'], ['/intake', '의뢰와 초대'], ['/postings', '내 공고'],
   ['/recruitment', '공고 탐색'], ['/applications', '내 지원'], ['/requests', '받은 지원 요청'], ['/profile', '개발자 프로필'],
