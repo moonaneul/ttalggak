@@ -39,6 +39,14 @@ function reveal(link?: HTMLElement | null) {
 function closeMenu() {
   if (navOpen.value) { navOpen.value = false; toggler.value?.focus() }
 }
+function checkMenuAfterTab() {
+  if (!navOpen.value) return
+  // Wait for native Tab navigation. Collapsing on blur can move a pointer target before its click.
+  requestAnimationFrame(() => {
+    const next = document.activeElement
+    if (next !== toggler.value && !destinations.value?.contains(next)) navOpen.value = false
+  })
+}
 function resizeNav() {
   if (window.innerWidth > 1020) navOpen.value = false
   reveal()
@@ -150,7 +158,10 @@ onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status:
         <div class="nav-width service-row">
           <RouterLink to="/" class="wordmark" aria-label="딸깍 홈" aria-current-value="false"><span class="brand-mark"><PanelsTopLeft :size="20" :stroke-width="2.3" aria-hidden="true" /></span>딸깍</RouterLink>
           <template v-if="auth.member">
-            <div class="nav-track">
+            <button ref="toggler" class="nav-toggle" type="button" aria-controls="service-destinations" :aria-expanded="navOpen" :aria-label="navOpen ? '메뉴 한 줄로 보기' : '전체 메뉴 보기'" @click="navOpen = !navOpen" @keydown.tab="checkMenuAfterTab">
+              <component :is="navOpen ? X : Menu" :size="20" aria-hidden="true" /><span>{{ navOpen ? '접기' : '전체' }}</span>
+            </button>
+            <div class="nav-track" @keydown.tab="checkMenuAfterTab">
               <div v-if="navOpen" class="menu-identity">
                 <PersonMark :name="auth.member.nickname" :size="28"/><strong>{{ auth.member.nickname }}님</strong>
               </div>
@@ -161,9 +172,6 @@ onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status:
               <button v-show="!navOpen" :disabled="!canNext" class="nav-edge next" aria-label="뒤 메뉴 보기" type="button" @click="shift(1)"><ChevronRight :size="18" aria-hidden="true"/></button>
             </div>
             <RouterLink to="/change" class="button primary work-link" :aria-current="isCurrent('/change') ? 'page' : undefined">계약·검수 <ChevronRight :size="16" aria-hidden="true" /></RouterLink>
-            <button ref="toggler" class="nav-toggle" type="button" aria-controls="service-destinations" :aria-expanded="navOpen" :aria-label="navOpen ? '메뉴 한 줄로 보기' : '전체 메뉴 보기'" @click="navOpen = !navOpen">
-              <component :is="navOpen ? X : Menu" :size="20" aria-hidden="true" /><span>{{ navOpen ? '접기' : '전체' }}</span>
-            </button>
           </template>
           <RouterLink v-else-if="route.path === '/login'" to="/register" class="button outline">새 계정 만들기</RouterLink>
           <RouterLink v-else to="/login" class="button outline">로그인</RouterLink>

@@ -44,12 +44,12 @@
   .team-app .test-note .note-detail { display:none; }
 }
 @media (max-width:1020px) {
-  .team-app .service-row { flex-wrap:wrap; min-height:60px; gap:0 10px; }
+  .team-app .service-row { flex-wrap:wrap; min-height:60px; gap:0 10px; reading-flow:flex-visual; }
   .team-app .service-row .wordmark { min-height:60px; }
   .team-app .service-row .work-link { margin-left:auto; }
-  .team-app .nav-toggle { display:inline-flex; align-items:center; min-height:44px; gap:5px; padding:0 12px; border:1px solid #8999b3; border-radius:9px; background:white; color:var(--ink); }
+  .team-app .nav-toggle { order:1; display:inline-flex; align-items:center; min-height:44px; gap:5px; padding:0 12px; border:1px solid #8999b3; border-radius:9px; background:white; color:var(--ink); }
   .team-app .nav-toggle[aria-expanded=true] { color:var(--blue-dark); background:#edf3ff; border-color:var(--blue); }
-  .team-app .nav-track { width:100%; order:1; position:relative; border-top:1px solid #edf1f6; container: service-track / inline-size; }
+  .team-app .nav-track { width:100%; order:2; position:relative; border-top:1px solid #edf1f6; container: service-track / inline-size; }
   .team-app .destinations { flex:1; overflow-x:auto; scrollbar-width:none; overscroll-behavior-inline:contain; }
   /* Two edge controls take 88px. Size whole tabs from their actual row, including landscape. */
   .team-app .service-nav:not(.expanded) .destinations { gap:0; scroll-snap-type:x mandatory; }

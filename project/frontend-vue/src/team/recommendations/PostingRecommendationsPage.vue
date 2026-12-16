@@ -1,21 +1,72 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
+import { useAuthStore } from '../auth-store'
 import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, RefreshCw, Search, Sparkles } from 'lucide-vue-next'
 import PersonMark from '../PersonMark.vue'
 import { useCandidateReturn } from './useCandidateReturn'
 import { useRecommendations } from './useRecommendations'
 
+const auth = useAuthStore()
 const id = String(useRoute().params.id)
 const { posting, result, checking, policy, consent, canManage, busy, pending, error, notice, hasSent, reload, start, revoke, manualProfile, findDeveloper, invite } = useRecommendations(id)
 const recipient = ref('')
 const message = ref('')
 const lookup = ref('')
 const manualMessage = ref('')
-watch(lookup, () => {
+const manualField = ref<HTMLTextAreaElement>()
+const candidateDraft = computed(() => !!(auth.member && recipient.value && message.value.trim() && !hasSent(recipient.value)))
+const directDraft = computed(() => !!(auth.member && lookup.value && manualMessage.value.trim() && !hasSent(lookup.value)))
+const dirty = computed(() => candidateDraft.value || directDraft.value)
+
+// Keep drafts in this component only. Neither history nor browser storage should
+// retain an invitation after a change of account, permission or recipient.
+function preventUnload(e: BeforeUnloadEvent) {
+  if (!dirty.value) return
+  e.preventDefault()
+  e.returnValue = true
+}
+watch(dirty, (active, _, cleanup) => {
+  if (!active) return
+  window.addEventListener('beforeunload', preventUnload)
+  cleanup(() => window.removeEventListener('beforeunload', preventUnload))
+})
+function confirmDiscard(action: string, directOnly = false) {
+  if (!(directOnly ? directDraft.value : dirty.value)) return true
+  if (window.confirm('작성 중인 지원 요청이 사라져요. ' + action)) return true
+  const direct = directOnly || !candidateDraft.value
+  if (!direct && !matches.value.some(row => row.memberId === recipient.value)) resetFilters()
+  nextTick(() => {
+    const field = direct ? manualField.value : document.getElementById('invite-' + recipient.value)
+    field?.focus()
+  })
+  return false
+}
+// Register before the portfolio return hook so cancellation does not save a
+// return position for a visit that never happened.
+const allowNavigation = () => confirmDiscard('이 화면을 떠날까요?')
+onBeforeRouteLeave(allowNavigation)
+onBeforeRouteUpdate(allowNavigation)
+function editLookup(event: Event) {
+  const input = event.target as HTMLInputElement
+  const value = input.value.trim()
+  if (value === lookup.value) return
+  if (!confirmDiscard('다른 개발자 ID를 입력할까요?', true)) {
+    input.value = lookup.value
+    return
+  }
+  lookup.value = value
   manualProfile.value = undefined
   manualMessage.value = ''
+}
+watch(manualProfile, person => {
+  if (person === null) manualMessage.value = ''
 })
+function reloadPage() {
+  if (!confirmDiscard('새로고침할까요?')) return
+  manualMessage.value = ''
+  reload()
+}
 const job = computed(() => result.value?.job)
 const failures: Record<string, string> = {
   AI_SERVICE_NOT_CONFIGURED: '추천 AI에 연결할 수 없어요.',
@@ -67,7 +118,7 @@ watch(() => result.value?.developers, rows => {
 watch(() => job.value?.aiRunId, () => { resetFilters(); recipient.value = ''; message.value = '' })
 
 function openRequest(id: string) {
-  if (recipient.value && message.value.trim() && !window.confirm('작성 중인 지원 요청을 지우고 다른 개발자에게 작성할까요?')) return
+  if (candidateDraft.value && !confirmDiscard('다른 개발자에게 작성할까요?')) return
   recipient.value = id
   message.value = ''
   nextTick(() => document.getElementById('invite-' + id)?.focus())
@@ -84,7 +135,7 @@ function closeRequest(member: string) {
     <RouterLink :to="{ name: 'postings' }" class="rec-back"><ArrowLeft :size="16" aria-hidden="true" />내 공고</RouterLink>
     <header class="page-head">
       <div><h1>공고별 개발자 추천</h1><p class="muted">비슷한 작업을 해 본 개발자를 찾고, 의뢰 전에 확인할 내용을 살펴보세요.</p></div>
-      <button v-if="posting || error" type="button" aria-label="새로고침" title="새로고침" :disabled="busy" @click="reload"><RefreshCw :size="18" aria-hidden="true"/><span>새로고침</span></button>
+      <button v-if="posting || error" type="button" aria-label="새로고침" title="새로고침" :disabled="busy" @click="reloadPage"><RefreshCw :size="18" aria-hidden="true"/><span>새로고침</span></button>
     </header>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="message" role="status">{{ notice }}</p>
@@ -165,14 +216,14 @@ function closeRequest(member: string) {
         <details><summary>추천 데이터 이용 안내</summary><p>{{ policy.content }}</p></details>
         <label class="check"><input v-model="consent" type="checkbox">개발자 추천을 위한 데이터 이용에 동의합니다.</label>
         <div class="actions">
-          <button type="button" class="primary" :disabled="!consent || busy" @click="start">AI 추천 실행</button>
-          <button v-if="job?.status === 'SUCCEEDED'" type="button" :disabled="busy" @click="revoke">이 추천 동의 철회</button>
+          <button type="button" class="primary" :disabled="!consent || busy" @click="(!candidateDraft || confirmDiscard('추천을 다시 실행할까요?')) && start()">AI 추천 실행</button>
+          <button v-if="job?.status === 'SUCCEEDED'" type="button" :disabled="busy" @click="(!candidateDraft || confirmDiscard('추천 동의를 철회할까요?')) && revoke()">이 추천 동의 철회</button>
         </div>
       </section>
     </template>
 
-    <form class="panel lookup" @submit.prevent="manualMessage = ''; findDeveloper(lookup)">
-      <label>개발자 ID로 찾기<input v-model.trim="lookup" :disabled="busy" inputmode="numeric" pattern="[1-9][0-9]{0,18}" required /></label>
+    <form class="panel lookup" @submit.prevent="findDeveloper(lookup)">
+      <label>개발자 ID로 찾기<input :value="lookup" @input="editLookup" :disabled="busy" inputmode="numeric" pattern="[1-9][0-9]{0,18}" required /></label>
       <div class="lookup-action"><button type="submit" :disabled="busy">공개 프로필 조회</button></div>
     </form>
 
@@ -187,7 +238,7 @@ function closeRequest(member: string) {
       <form v-if="canManage && manualProfile.availableForNewWork && !hasSent(manualProfile.memberId)"
         class="fields" @submit.prevent="invite(manualProfile.memberId, manualMessage.trim(), true)">
         <p>위 개발자에게 공고를 보냅니다. 실제 지원은 개발자가 결정해요.</p>
-        <label>직접 지원 요청 메시지<textarea v-model="manualMessage" rows="3" maxlength="4000" required /></label>
+        <label>직접 지원 요청 메시지<textarea ref="manualField" v-model="manualMessage" rows="3" maxlength="4000" required /></label>
         <div><button :disabled="busy || !manualMessage.trim()">직접 지원 요청 보내기</button></div>
       </form>
     </article>

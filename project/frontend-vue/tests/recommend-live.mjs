@@ -97,6 +97,35 @@ async function start(page, panel, postingId, label) {
   return (await finished.json()).data
 }
 
+async function checkDraftNavigation(page, panel) {
+  const toggle = page.getByRole('button', { name: '전체 메뉴 보기', exact: true })
+  await toggle.press('Enter')
+  await page.keyboard.press('Tab')
+  const first = page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '내 작업', exact: true })
+  assert.ok(await first.evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Shift+Tab')
+  assert.ok(await page.locator('.nav-toggle').evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  await toggle.waitFor()
+  assert.ok(await toggle.evaluate(el => el === document.activeElement))
+
+  const field = panel.getByRole('textbox', { name: '지원 요청 메시지', exact: true })
+  const original = await field.inputValue()
+  const dialogs = []
+  const dismiss = async dialog => { dialogs.push(dialog.type()); await dialog.dismiss() }
+  page.on('dialog', dismiss)
+  try {
+    for (const action of [panel.getByRole('link', { name: '프로필·프로젝트', exact: true }),
+      panel.getByRole('button', { name: '새로고침', exact: true })]) {
+      await action.click()
+      await page.waitForFunction(() => document.activeElement?.matches('textarea[id^="invite-"]'))
+      assert.equal(await field.inputValue(), original)
+    }
+    assert.deepEqual(dialogs, ['confirm', 'confirm'])
+  } finally { page.off('dialog', dismiss) }
+}
+
 try {
   browser = await chromium.launch({ executablePath: process.env.DL_CHROME, headless: true })
   const owner = await account('추천 검증 의뢰인', true)
@@ -115,6 +144,7 @@ try {
   await captureRelease(owner.page, '02-recommend-evidence-mobile', panel.getByRole('heading', { name: '합성 예약 개발자' }))
   await panel.getByRole('button', { name: '지원 요청', exact: true }).click()
   await owner.page.getByRole('textbox', { name: '지원 요청 메시지' }).fill('예약 접수 화면 개발에 지원해 주세요.')
+  await checkDraftNavigation(owner.page, panel)
   await owner.page.getByRole('button', { name: '지원 요청 보내기' }).click()
   await owner.page.getByText('지원 요청을 보냈어요.', { exact: false }).waitFor()
   let list = await api(owner.page, '/postings/' + posting.postingId + '/applications')
