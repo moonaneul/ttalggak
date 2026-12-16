@@ -113,7 +113,44 @@ export function useRecommendations(id: string) {
       checking.value = false
     }
   }
-  onProfileReturn(recheck)
+  // Keep the active form, search and scroll position when the permissions
+  // have not changed. A newer foreground action always owns its own result.
+  let validating = false
+  async function revalidateVisible() {
+    if (disposed || validating || busy.value || checking.value || !posting.value) return
+    const previous = result.value
+    const lookup = manualProfile.value
+    const candidates = !pending.value && previous?.developers.length
+    if (!lookup && !candidates) return
+    validating = true
+    try {
+      const [next, person] = await Promise.all([
+        candidates ? getRecommendation(id) : undefined,
+        lookup ? developerProfile(lookup.memberId).catch(cause => {
+          if (cause instanceof ApiError && cause.status === 404) return null
+          throw cause
+        }) : undefined,
+      ])
+      if (disposed || busy.value || checking.value) return
+      if (next && result.value === previous) {
+        track(next)
+        if (pending.value) {
+          clearTimeout(timer)
+          timer = setTimeout(refresh, 2500)
+        }
+      }
+      if (lookup && manualProfile.value === lookup) {
+        manualProfile.value = person?.memberId === lookup.memberId ? person : null
+      }
+    } catch {
+      if (disposed || busy.value || checking.value || result.value !== previous || manualProfile.value !== lookup) return
+      clearPage()
+      error.value = '공개 상태를 확인하지 못했어요. 새로고침해 주세요.'
+    } finally {
+      validating = false
+    }
+  }
+  onProfileReturn(recheck, revalidateVisible)
   function reload() {
     if (busy.value) return
     clearPage()

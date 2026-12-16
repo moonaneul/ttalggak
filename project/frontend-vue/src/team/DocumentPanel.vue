@@ -147,8 +147,8 @@ async function download(item: AttachedDocument) {
 .document-upload, .document-actions, .file-actions, li, .document-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .document-upload { padding: 14px; border-radius: 10px; background: var(--soft); gap: 14px; align-items: end; margin: 14px 0; }
 .document-upload label:first-child { flex: 1 1 250px; }
-.document-upload input[type=file] { max-width: 100%; padding: 8px; text-overflow: ellipsis; }
-.document-upload input::file-selector-button { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--soft); color: var(--ink); cursor: pointer; }
+.document-upload input[type=file] { border-color: #71839e; max-width: 100%; padding: 8px; text-overflow: ellipsis; }
+.document-upload input::file-selector-button { border: 1px solid #71839e; border-radius: 6px; padding: 6px 10px; background: var(--soft); color: var(--ink); cursor: pointer; }
 .document-upload .document-checkbox { padding-block: 10px; }
 .document-panel ul { margin: 0; padding: 0; list-style: none; }
 .document-panel li { gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }

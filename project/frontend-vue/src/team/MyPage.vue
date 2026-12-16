@@ -81,7 +81,7 @@ onMounted(loadPage)
       <section class="account-panel" aria-labelledby="projects-title">
         <div class="section-heading">
           <h2 id="projects-title">내 프로젝트</h2>
-          <RouterLink v-if="projects.some(project => project.currentRevisionId)"
+          <RouterLink class="text-link" v-if="projects.some(project => project.currentRevisionId)"
                       :to="{ name: 'projects' }">계약 변경·검수</RouterLink>
         </div>
         <p v-if="!projects.length && !error">아직 참여 중인 프로젝트가 없어요.</p>

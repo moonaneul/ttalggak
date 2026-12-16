@@ -208,7 +208,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <button class="button primary" :disabled="!confirmed">공고 등록</button>
         </fieldset>
       </form>
-      <RouterLink :to="{ name: 'recruitment' }">공개 모집과 내 공고 보기</RouterLink>
+      <RouterLink class="text-link" :to="{ name: 'recruitment' }">공개 모집과 내 공고 보기</RouterLink>
       <p v-if="draft && !draft.editable">초대가 수락됐거나 공고에 연결된 의뢰 초안이에요.</p>
       <form v-if="editing && draft?.editable && draft.items.length" @submit.prevent="sendInvite">
         <fieldset :disabled="busy || consulting || !!dirty || stale">

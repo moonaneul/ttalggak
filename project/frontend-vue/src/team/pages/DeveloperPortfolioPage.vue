@@ -48,11 +48,15 @@ const back = computed<{ to: RouteLocationRaw; label: string }>(() => {
     : { to: { name: 'home' }, label: '내 작업' }
 })
 
-async function load() {
+let validating = false
+async function load(silent = false) {
   const run = ++sequence
-  loading.value = true
-  profile.value = null
-  nickname.value = error.value = ''
+  validating = true
+  if (!silent) {
+    loading.value = true
+    profile.value = null
+    nickname.value = error.value = ''
+  }
   try {
     if (applicationId) {
       // Never supplement a submitted application with later edits or current reviews.
@@ -68,21 +72,34 @@ async function load() {
         developerProfile(memberId),
         recommendationPostingId && linked ? getRecommendation(recommendationPostingId).catch(() => null) : null,
       ])
-      if (run !== sequence || !current || current.memberId !== memberId) return
+      if (run !== sequence) return
+      if (!current || current.memberId !== memberId) {
+        profile.value = null
+        nickname.value = ''
+        return
+      }
       const candidate = recommendations?.job?.status === 'SUCCEEDED'
         ? recommendations.developers.find(row => row.memberId === memberId) : undefined
       nickname.value = preview.value ? auth.member?.nickname ?? '' : candidate?.nickname ?? ''
       profile.value = current
     }
   } catch (cause) {
-    if (run === sequence && !(cause instanceof ApiError && cause.status === 404)) error.value = '프로필을 불러오지 못했어요.'
+    if (run !== sequence) return
+    profile.value = null
+    nickname.value = ''
+    if (!(cause instanceof ApiError && cause.status === 404)) error.value = '프로필을 불러오지 못했어요.'
   } finally {
-    if (run === sequence) loading.value = false
+    if (run === sequence) {
+      validating = false
+      loading.value = false
+    }
   }
 }
 onBeforeRouteLeave(to => leavePortfolio(to.name, to.params.id))
-onMounted(load)
-onProfileReturn(load)
+onMounted(() => load())
+onProfileReturn(() => load(), () => {
+  if (!validating && !applicationId && profile.value) void load(true)
+})
 onUnmounted(() => { sequence++ })
 </script>
 
@@ -90,7 +107,7 @@ onUnmounted(() => { sequence++ })
   <div class="portfolio-page">
     <RouterLink :to="back.to" class="text-link portfolio-back"><ArrowLeft :size="16" aria-hidden="true" />{{ back.label }}</RouterLink>
     <p v-if="loading" role="status">프로필을 불러오는 중…</p>
-    <p v-else-if="error" class="error" role="alert">{{ error }} <button type="button" @click="load">다시 불러오기</button></p>
+    <p v-else-if="error" class="error" role="alert">{{ error }} <button type="button" @click="load()">다시 불러오기</button></p>
     <template v-else-if="profile">
       <section class="panel portfolio-profile">
         <header class="person-heading">

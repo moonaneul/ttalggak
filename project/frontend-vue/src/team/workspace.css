@@ -34,7 +34,7 @@
 .team-app .app-content :is(button,.button-link,.button):not(:disabled,.primary,.danger):hover { color: var(--blue-dark); border-color: #9ab4ea; background: #f7faff; }
 .team-app :is(button,.button-link).primary:not(:disabled):hover { background: var(--blue-dark); }
 .team-app .app-content :is(button,.button):disabled { color: #66778e; border-color: #e3e9f2; background: #edf1f6; opacity: 1; }
-.team-app .app-content details summary { font-size: 14px; font-weight: 650; line-height: 1.65; }
+.team-app .app-content details summary { min-height: 28px; font-size: 14px; font-weight: 650; line-height: 1.65; }
 .team-app .app-content details[open]>summary { margin-bottom: 8px; }
 .team-app .app-content details[open]>p { color: var(--reading); }
 .team-app :where(input, textarea)::placeholder {color: #6b7890; }
@@ -157,6 +157,9 @@
 @media(max-width:760px) {
   .team-app .app-content :is(button,.button,.button-link):not(.link,.chip,.text-link),
   .team-app .app-content :is(.profile-page,.manual,.candidate) :is(button,a.button-link,.button) { min-height:44px; }
+}
+@media(max-width:760px) {
+  .team-app .app-content :is(input[type=search],select,textarea,input[type=text]):not(:disabled) { min-height:44px; }
 }
 @media(prefers-reduced-motion:reduce) {
  .team-app *, .team-app *::after, .team-app *::before { transition-duration:0s; animation-duration:.01ms; scroll-behavior:auto; }

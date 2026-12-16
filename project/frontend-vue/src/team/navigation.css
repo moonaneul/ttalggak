@@ -96,5 +96,12 @@
   .team-app .service-nav:not(.expanded) .destinations a { font-size:13px; letter-spacing:-.04em; }
   .team-app .service-nav:not(.expanded) .destinations a { flex-basis:50%; }
 }
+@media (min-width:700px) and (max-width:1020px) and (max-height:480px) {
+  .team-app .service-nav:not(.expanded) .service-row { flex-wrap:nowrap; min-height:56px; }
+  .team-app .service-nav:not(.expanded) .wordmark { min-height:56px; }
+  .team-app .service-nav:not(.expanded) .nav-track { order:0; width:auto; flex:1; min-width:0; border-top:0; }
+  .team-app .service-nav:not(.expanded) .destinations { min-width:0; }
+  .team-app .service-nav:not(.expanded) :is(.nav-toggle,.work-link,.wordmark) { flex:none; }
+}
 .team-app .nav-edge:disabled { color:#8796ad; cursor:default; background:transparent; }
 .team-app .nav-edge svg { pointer-events:none; }
