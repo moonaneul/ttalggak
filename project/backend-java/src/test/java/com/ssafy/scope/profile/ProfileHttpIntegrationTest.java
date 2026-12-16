@@ -73,6 +73,22 @@ class ProfileHttpIntegrationTest {
         var injected=profile(0,false);injected.put("memberId",10);error(b.send("PUT","/members/me/profile",injected,key(),null,true),400,"VALIDATION_FAILED");
         assertTrue(data(b.send("GET","/members/me/profile",null,null,null,false)).isNull());
     }
+    @Test void versionsOnlyShowCurrentlyPublicRows() throws Exception {
+        Browser a=member(), b=member();
+        String url="/developer-profile-versions?ids="+a.member+","+b.member;
+        error(new Browser().send("GET",url,null,null,null,false),401,"AUTHENTICATION_REQUIRED");
+        error(b.send("GET",url+",3,4,5,6,7",null,null,null,false),400,"VALIDATION_FAILED");
+        ok(save(a,0,true));ok(save(b,0,false));
+        var rows=data(b.send("GET",url,null,null,null,false));
+        assertEquals(1,rows.size());assertEquals(2,rows.get(0).size());
+        assertEquals(Long.toString(a.member),rows.get(0).path("memberId").asText());
+        assertEquals(1,rows.get(0).path("rowVersion").asLong());
+        var withdrawn=profile(1,true);withdrawn.put("matchingOptIn",false);
+        ok(a.send("PUT","/members/me/profile",withdrawn,key(),null,true));
+        assertEquals(0,data(b.send("GET",url,null,null,null,false)).size());
+        ok(save(a,2,true));
+        assertEquals(3,data(b.send("GET",url,null,null,null,false)).get(0).path("rowVersion").asLong());
+    }
     @Test void explicitConsentAndVisibilityCanBeWithdrawn()throws Exception {
         Browser owner=member(),other=member();ok(save(owner,0,false));
         error(other.send("GET","/developer-profiles/"+owner.member,null,null,null,false),404,"RESOURCE_NOT_FOUND");

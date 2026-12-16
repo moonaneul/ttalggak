@@ -5,9 +5,9 @@
 .team-app .utility-links, .team-app .utility-links :is(a,button,.test-note,.who) {
   display:flex; align-items:center; gap:6px; line-height:1.4; font-size:13px; font-weight:550; color:#445572;
 }
-.team-app .utility-links { justify-content:flex-end; column-gap:12px; min-height:40px; }
+.team-app .utility-links { justify-content:flex-end; column-gap:12px; min-height:44px; }
 .team-app .utility-links :is(a,button) {
-  min-height:40px; padding:0 4px; border:0; background:none; white-space:nowrap; border-radius:6px; text-decoration:none;
+  min-height:44px; min-width:44px; padding:0 4px; border:0; background:none; white-space:nowrap; border-radius:6px; text-decoration:none;
 }
 .team-app .utility-links :is(a:hover,a[aria-current=page],button:hover) { color:var(--blue-dark); background:#e8eefb; }
 .team-app .utility-links [aria-current=page] span { font-weight:750; text-decoration:underline; text-underline-offset:4px; }
@@ -16,10 +16,12 @@
 .team-app .test-note svg { color:#345eaa; }
 .team-app .test-note .note-detail { border-left:1px solid #c9d4e3; padding-left:10px; margin-left:4px; }
 .team-app .utility-links .who { min-width:0; max-width:18em; color:var(--ink); font-weight:680; }
-.team-app .who > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.team-app .who > span:last-child, .team-app .menu-identity strong { min-width:0; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; }
+.team-app .who > span:last-child { padding-block:3px; }
 .team-app .service-row { display:flex; align-items:center; min-height:66px; justify-content:space-between; gap:14px; }
 .team-app .service-row .wordmark { min-height:48px; font-weight:840; font-size:23px; color:#1645b5; letter-spacing:-.065em; flex:none; }
 .team-app .service-row .brand-mark { color:white; background:var(--blue); border-radius:10px; }
+.team-app .service-row > .button { min-height:44px; }
 .team-app .service-row .work-link { min-height:44px; gap:9px; padding-inline:16px; flex:none; border-radius:9px; font-size:15px; }
 .team-app .work-link[aria-current=page] { box-shadow:inset 0 -4px 0 #123b9e; }
 .team-app .nav-track, .team-app .destinations { display:flex; min-width:0; align-self:stretch; }
@@ -47,9 +49,20 @@
   .team-app .service-row .work-link { margin-left:auto; }
   .team-app .nav-toggle { display:inline-flex; align-items:center; min-height:44px; gap:5px; padding:0 12px; border:1px solid #8999b3; border-radius:9px; background:white; color:var(--ink); }
   .team-app .nav-toggle[aria-expanded=true] { color:var(--blue-dark); background:#edf3ff; border-color:var(--blue); }
-  .team-app .nav-track { width:100%; order:1; position:relative; border-top:1px solid #edf1f6; }
+  .team-app .nav-track { width:100%; order:1; position:relative; border-top:1px solid #edf1f6; container: service-track / inline-size; }
   .team-app .destinations { flex:1; overflow-x:auto; scrollbar-width:none; overscroll-behavior-inline:contain; }
-  .team-app .destinations a { flex:1 0 auto; padding:0 12px; }
+  /* Two edge controls take 88px. Size whole tabs from their actual row, including landscape. */
+  .team-app .service-nav:not(.expanded) .destinations { gap:0; scroll-snap-type:x mandatory; }
+  .team-app .service-nav:not(.expanded) .destinations a { flex:0 0 calc(100% / var(--columns, 2)); min-width:0; padding:0 1px; scroll-snap-align:start; }
+  .team-app .service-nav:not(.expanded) .destinations a.active::after { left:12%; right:12%; }
+  @container service-track (min-width:358px) { .team-app .destinations { --columns:3; } }
+  @container service-track (min-width:480px) { .team-app .destinations { --columns:4; } }
+  @container service-track (min-width:580px) { .team-app .destinations { --columns:5; } }
+  @container service-track (min-width:680px) { .team-app .destinations { --columns:6; } }
+  @container service-track (min-width:728px) {
+    .team-app .destinations { --columns:7; }
+    .team-app .nav-track .nav-edge { display:none; }
+  }
   .team-app .nav-edge { display:flex; align-items:center; justify-content:center; min-height:44px; width:44px; flex:none; padding:0; background:white; border:0; color:var(--blue-dark); border-radius:0; }
   .team-app .nav-edge.next { border-left:1px solid var(--nav-line); }
   .team-app .nav-edge.back { border-right:1px solid var(--nav-line); }
@@ -81,24 +94,28 @@
 }
 @media (max-width:610px) {
   .team-app .expanded .destinations { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .team-app .service-nav:not(.expanded) .destinations { gap:0; scroll-snap-type:x mandatory; }
-  .team-app .service-nav:not(.expanded) .destinations a { flex:0 0 33.33333%; min-width:0; padding:0 1px; scroll-snap-align:start; }
-  .team-app .service-nav:not(.expanded) .destinations a.active::after { left:12%; right:12%; }
   .team-app .service-row { gap:0 8px; }
   .team-app .utility-links .test-note b span { display:none; }
   .team-app .nav-toggle { padding-inline:10px; }
 }
-@media (max-width:374px) {
-  .team-app .utility-links .test-note svg { display:none; }
+@media (max-width:480px) {
+  .team-app .service-nav:not(.expanded) .utility-links:has(.who) {
+    display:grid; grid-template-columns:minmax(0,1fr) repeat(4,44px); align-items:center;
+  }
+  .team-app .utility-links:has(.who) :is(a,button) { grid-row:1 / span 2; align-self:stretch; }
+  .team-app .utility-links:has(.who) .test-note { grid-row:1; grid-column:1; padding-top:3px; }
+  .team-app .utility-links .who { grid-column:1; grid-row:2; margin:0; }
+  .team-app .utility-links .who:first-child { grid-row:1 / span 2; }
   .team-app .utility-links .who .person-mark { display:none; }
+}
+@media (max-width:374px) {
   .team-app .service-row .work-link { padding-inline:9px; }
   .team-app .nav-toggle { padding-inline:7px; }
   .team-app .service-nav:not(.expanded) .destinations a { font-size:13px; letter-spacing:-.04em; }
-  .team-app .service-nav:not(.expanded) .destinations a { flex-basis:50%; }
 }
 @media (min-width:700px) and (max-width:1020px) and (max-height:480px) {
-  .team-app .service-nav:not(.expanded) .service-row { flex-wrap:nowrap; min-height:56px; }
-  .team-app .service-nav:not(.expanded) .wordmark { min-height:56px; }
+  .team-app .service-nav:not(.expanded) .service-row { flex-wrap:nowrap; min-height:52px; }
+  .team-app .service-nav:not(.expanded) .wordmark { min-height:52px; }
   .team-app .service-nav:not(.expanded) .nav-track { order:0; width:auto; flex:1; min-width:0; border-top:0; }
   .team-app .service-nav:not(.expanded) .destinations { min-width:0; }
   .team-app .service-nav:not(.expanded) :is(.nav-toggle,.work-link,.wordmark) { flex:none; }

@@ -22,7 +22,7 @@ function edges() {
 function shift(dir: number) {
   const n = destinations.value
   if (!n) return
-  n.scrollBy({ left: dir * Math.max(64, n.clientWidth - 65) })
+  n.scrollBy({ left: dir * n.clientWidth })
   edges()
 }
 function reveal(link?: HTMLElement | null) {
@@ -41,7 +41,6 @@ function closeMenu() {
 }
 function resizeNav() {
   if (window.innerWidth > 1020) navOpen.value = false
-  if (window.innerWidth > 760) { canBack.value = false; canNext.value = false }
   reveal()
 }
 onMounted(() => window.addEventListener('resize', resizeNav))
@@ -124,11 +123,11 @@ onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status:
               <div v-if="navOpen" class="menu-identity">
                 <PersonMark :name="auth.member.nickname" :size="28"/><strong>{{ auth.member.nickname }}님</strong>
               </div>
-              <button v-show="(canBack || canNext) && !navOpen" :disabled="!canBack" class="nav-edge back" aria-label="앞 메뉴 보기" type="button" @click="shift(-1)"><ChevronLeft :size="18" aria-hidden="true"/></button>
+              <button v-show="!navOpen" :disabled="!canBack" class="nav-edge back" aria-label="앞 메뉴 보기" type="button" @click="shift(-1)"><ChevronLeft :size="18" aria-hidden="true"/></button>
               <div ref="destinations" id="service-destinations" class="destinations" @scroll.passive="edges" @focusin="reveal($event.target as HTMLElement)" @click="navOpen = false">
                 <RouterLink v-for="[path, label] in sections" :key="path" :to="path" :class="{ active: isCurrent(path) }" :aria-current="isCurrent(path) ? 'page' : undefined">{{ label }}</RouterLink>
               </div>
-              <button v-show="(canBack || canNext) && !navOpen" :disabled="!canNext" class="nav-edge next" aria-label="뒤 메뉴 보기" type="button" @click="shift(1)"><ChevronRight :size="18" aria-hidden="true"/></button>
+              <button v-show="!navOpen" :disabled="!canNext" class="nav-edge next" aria-label="뒤 메뉴 보기" type="button" @click="shift(1)"><ChevronRight :size="18" aria-hidden="true"/></button>
             </div>
             <RouterLink to="/change" class="button primary work-link" :aria-current="isCurrent('/change') ? 'page' : undefined">계약·검수 <ChevronRight :size="16" aria-hidden="true" /></RouterLink>
             <button ref="toggler" class="nav-toggle" type="button" aria-controls="service-destinations" :aria-expanded="navOpen" :aria-label="navOpen ? '메뉴 한 줄로 보기' : '전체 메뉴 보기'" @click="navOpen = !navOpen">

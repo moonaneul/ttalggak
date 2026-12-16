@@ -37,6 +37,14 @@ public class ProfileService {
         return new SkillsView(profiles.searchSkills(pattern,limit).stream().map(this::skillView).toList());
     }
     @Transactional(readOnly=true)
+    public List<ProfileMapper.VisibleVersion> publicVersions(List<Long> ids) {
+        user(false);
+        // Up to five recommended developers plus the separately opened profile.
+        if (ids==null || ids.isEmpty() || ids.size()>6 || ids.stream().anyMatch(id -> id==null || id<=0))
+            throw invalid("조회할 프로필 번호를 확인해 주세요.");
+        return profiles.visibleVersions(ids);
+    }
+    @Transactional(readOnly=true)
     public ProfileView mine() { return view(profiles.find(user(false).id())); }
     @Transactional(readOnly=true)
     public ProfileView visible(long memberId) {

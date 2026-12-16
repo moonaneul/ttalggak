@@ -11,7 +11,7 @@ public final class DeliveryDtos {
  public record Proof(@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String revisionId,@NotNull @Min(0)Long expectedEpoch,@NotBlank @Pattern(regexp="[a-f0-9]{64}")String expectedDeliveryHash) {}
  public record ArtifactView(String artifactId,String label,String url) {}
  public record CheckView(String criterionId,String result,String evidence) {}
- public record CorrectionView(String criterionId,String workRequestId,String previousDeliveryId,String originInspectionId,int observedSequence,String observedProblem,String correctionText,String verificationText,String artifactId) {}
+ public record CorrectionView(String correctionId,String criterionId,String workRequestId,String previousDeliveryId,String originInspectionId,int observedSequence,String observedProblem,String correctionText,String verificationText,String artifactId) {}
  public record View(String deliveryId,String workspaceId,String revisionId,int deliveryNo,String status,String previousDeliveryId,String releaseRef,String notes,String deliveryHash,long evidenceEpoch,long stateEpoch,boolean basisCurrent,OffsetDateTime submittedAt,OffsetDateTime accessConfirmedAt,List<ArtifactView> artifacts,List<CheckView> checks,List<CorrectionView> corrections) {}
  public record Page(List<View> items,String nextCursor) {}
  public record Observation(@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String criterionId,@NotNull ObservationResult result,@Size(max=2000)String actualResult,@NotNull @Size(max=20)List<@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String> evidenceArtifactIds) {}

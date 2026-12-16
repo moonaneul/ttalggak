@@ -24,7 +24,11 @@ function guide(aiRunId, row) {
     execution_status: 'NOT_EXECUTED', overall_acceptance: 'NOT_DECIDED', missing_environment: [],
     guide_items: row.criteria.map(c => ({
       criterion_id: c.criterionId, steps: ['확인 단계 ' + aiRunId], expected_result: c.expectedResult,
-      source_ids: ['', '-method', '-environment'].map(s => 'agreement-12-criterion-' + c.criterionId + s),
+      source_ids: ['', '-method', '-environment'].map(s => 'agreement-12-criterion-' + c.criterionId + s)
+        .concat(row.deliveryId !== '72' ? [] : c.criterionId === '1'
+          ? ['delivery-72-correction-37-observed', 'delivery-72-correction-37-work', 'delivery-72-correction-37-verification']
+          : ['delivery-72-correction-37-verification', 'delivery-71-correction-38-verification',
+            'delivery-72-correction-991-verification', 'delivery-72-correction-2-verification']),
     })),
   } }
 }
@@ -41,6 +45,13 @@ try {
     ? route.continue() : route.abort())
   const { unexpected } = await mockTeam(page)
   const rows = [inspection('81', '71', 1), inspection('82', '72', 2)]
+  // IDs intentionally differ from criterion and work request; do not guess from the order.
+  rows[1].delivery.corrections = [
+    { criterionId: '2', correctionId: '38', workRequestId: '991', verificationText: '다른 항목 확인 결과',
+      correctionText: '다른 항목 수정', observedProblem: '다른 항목 문제' },
+    { criterionId: '1', correctionId: '37', workRequestId: '990', verificationText: '알림이 한 번만 왔습니다.',
+      correctionText: '중복 발송 경로를 제거했습니다.', observedProblem: '알림이 두 번 왔습니다.' },
+  ]
   const ids = new Map([['81', '501'], ['82', '502']])
   const keys = []
   const reads = []
@@ -123,6 +134,22 @@ try {
   assert.notEqual(keys[2], keys[1], 'A new command must use a fresh key')
   await select.selectOption('82')
   await current('502')
+  const first = page.locator('[data-review-key="502/1"]')
+  await first.locator('summary').click()
+  const allRefs = await first.locator('[data-review-source]').evaluateAll(nodes =>
+    nodes.map(node => [node.dataset.reviewSource, node.innerText]))
+  const fix = rows[1].delivery.corrections[1]
+  assert.deepEqual(allRefs.slice(3), [
+    ['delivery-72-correction-37-observed', fix.observedProblem],
+    ['delivery-72-correction-37-work', fix.correctionText],
+    ['delivery-72-correction-37-verification', fix.verificationText],
+  ])
+  assert.equal(await first.getByText(/번호만 표시/).count(), 0)
+  const second = page.locator('[data-review-key="502/2"]')
+  await second.locator('summary').click()
+  await second.getByText(/번호만 표시/).waitFor()
+  assert.equal(await second.locator('[data-review-source^="delivery-"]').count(), 0)
+  assert.equal(await second.getByText(fix.verificationText).count(), 0)
   const latePoll = page.waitForEvent('requestfinished', r => r.url().endsWith('/ai-runs/603'))
   polling.resolve()
   await latePoll

@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { onProfileReturn } from './profileUpdates'
+import { onProfileReturn, watchPublicVersions } from './profileUpdates'
 import { useAuthStore } from '../auth-store'
 import { developerProfile, type Policy, type PublicDeveloperProfile } from '../change-api'
 import { canStartTrade, isOpenForRecruitment } from '../access'
@@ -24,6 +24,12 @@ export function useRecommendations(id: string) {
   const notice = ref('')
   const sent = ref<SupportRequest[]>([])
   const manualProfile = ref<PublicDeveloperProfile | null>()
+  // Remember the ID only while the same manual lookup is open, never its content.
+  let lastPublicLookup = ''
+  let visibilityEpoch = 0
+  function openedLookup() {
+    return manualProfile.value === undefined ? '' : manualProfile.value?.memberId ?? lastPublicLookup
+  }
   const hasSent = (memberId: string) => sent.value.some(row => row.recipientId === memberId
     && (row.status === 'APPLIED' || (row.status === 'PENDING' && Date.parse(row.expiresAt) > Date.now())))
   const canManage = computed(() => {
@@ -102,7 +108,7 @@ export function useRecommendations(id: string) {
   async function recheck() {
     if (busy.value) { refreshQueued = true; return }
     if (!posting.value || disposed || pending.value) return
-    const manual = manualProfile.value?.memberId
+    const manual = openedLookup()
     checking.value = true
     manualProfile.value = undefined
     try {
@@ -118,6 +124,7 @@ export function useRecommendations(id: string) {
   let validating = false
   async function revalidateVisible() {
     if (disposed || validating || busy.value || checking.value || !posting.value) return
+    const epoch = visibilityEpoch
     const previous = result.value
     const lookup = manualProfile.value
     const candidates = !pending.value && previous?.developers.length
@@ -131,7 +138,7 @@ export function useRecommendations(id: string) {
           throw cause
         }) : undefined,
       ])
-      if (disposed || busy.value || checking.value) return
+      if (epoch !== visibilityEpoch || disposed || busy.value || checking.value) return
       if (next && result.value === previous) {
         track(next)
         if (pending.value) {
@@ -150,6 +157,26 @@ export function useRecommendations(id: string) {
       validating = false
     }
   }
+  watchPublicVersions(
+    () => [...(result.value?.developers.map(row => row.memberId) ?? []), openedLookup()].filter(Boolean),
+    visible => {
+      const lookup = openedLookup()
+      const withdrawn = result.value?.developers.some(row => !visible.has(row.memberId))
+      if (withdrawn && result.value) {
+        visibilityEpoch++
+        // Do not keep a withdrawn card or its invitation form while the GET is pending.
+        result.value = { ...result.value, developers: [] }
+        void recheck()
+      }
+      if (!lookup) return
+      if (!visible.has(lookup)) {
+        visibilityEpoch++
+        manualProfile.value = null
+      } else if (!busy.value && !checking.value && visible.get(lookup) !== manualProfile.value?.rowVersion) {
+        void findDeveloper(lookup)
+      }
+    },
+  )
   onProfileReturn(recheck, revalidateVisible)
   function reload() {
     if (busy.value) return
@@ -186,8 +213,11 @@ export function useRecommendations(id: string) {
   function findDeveloper(memberId: string) {
     return run(async () => {
       manualProfile.value = undefined
+      if (lastPublicLookup !== memberId) lastPublicLookup = ''
       try {
-        manualProfile.value = await developerProfile(memberId)
+        const person = await developerProfile(memberId)
+        manualProfile.value = person?.memberId === memberId ? person : null
+        if (manualProfile.value) lastPublicLookup = memberId
       } catch (cause) {
         if (!(cause instanceof ApiError && cause.status === 404)) throw cause
         manualProfile.value = null

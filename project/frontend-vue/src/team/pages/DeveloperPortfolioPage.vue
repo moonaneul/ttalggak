@@ -6,7 +6,7 @@ import PersonMark from '../PersonMark.vue'
 import PublicFeedback from '../PublicFeedback.vue'
 import { getRecommendation } from '../recommendations/matching-api'
 import { leavePortfolio } from '../recommendations/useCandidateReturn'
-import { onProfileReturn } from '../recommendations/profileUpdates'
+import { onProfileReturn, watchPublicVersions } from '../recommendations/profileUpdates'
 import ExperienceCard from '../ExperienceCard.vue'
 import { useAuthStore } from '../auth-store'
 import { ApiError, developerProfile, type DeveloperProfile } from '../change-api'
@@ -49,6 +49,7 @@ const back = computed<{ to: RouteLocationRaw; label: string }>(() => {
 })
 
 let validating = false
+let opened = false
 async function load(silent = false) {
   const run = ++sequence
   validating = true
@@ -82,6 +83,7 @@ async function load(silent = false) {
         ? recommendations.developers.find(row => row.memberId === memberId) : undefined
       nickname.value = preview.value ? auth.member?.nickname ?? '' : candidate?.nickname ?? ''
       profile.value = current
+      opened = true
     }
   } catch (cause) {
     if (run !== sequence) return
@@ -100,6 +102,20 @@ onMounted(() => load())
 onProfileReturn(() => load(), () => {
   if (!validating && !applicationId && profile.value) void load(true)
 })
+watchPublicVersions(
+  () => opened && !applicationId && !preview.value ? [memberId] : [],
+  visible => {
+    if (!visible.has(memberId)) {
+      // Invalidate an older read as well as the content already on screen.
+      sequence++
+      validating = loading.value = false
+      profile.value = null
+      nickname.value = ''
+    } else if (!validating && visible.get(memberId) !== profile.value?.rowVersion) {
+      void load(true)
+    }
+  },
+)
 onUnmounted(() => { sequence++ })
 </script>
 
@@ -138,7 +154,10 @@ onUnmounted(() => { sequence++ })
       </section>
       <PublicFeedback v-if="!applicationId && profile.isPublic && profile.matchingOptIn" :key="memberId" :member="memberId" label="공개 후기" />
     </template>
-    <p v-else class="panel" role="status">볼 수 있는 프로필이 없어요.</p>
+    <div v-else class="panel fields">
+      <p role="status">볼 수 있는 프로필이 없어요.</p>
+      <button v-if="!applicationId" type="button" @click="load()">공개 상태 다시 확인</button>
+    </div>
   </div>
 </template>
 

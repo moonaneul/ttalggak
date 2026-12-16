@@ -136,11 +136,25 @@ function excerpts(row: Inspection, item: Guide['guide_items'][number]) {
   const criterion = row.criteria.find(c => c.criterionId === item.criterion_id)
   if (!criterion) return []
   const id = 'agreement-' + row.revisionId + '-criterion-' + item.criterion_id
-  return [
+  const lines = [
     { source: id, label: '계약상 기대 결과', text: criterion.expectedResult },
     { source: id + '-method', label: '검수 방법', text: criterion.method },
     { source: id + '-environment', label: '검수 환경', text: criterion.environmentNote },
-  ].filter(line => line.text && item.source_ids.includes(line.source))
+  ]
+  // The correction row, the original request and the criterion have different IDs.
+  const delivery = row.delivery
+  if (delivery.deliveryId === row.deliveryId && delivery.revisionId === row.revisionId) {
+    const fix = delivery.corrections.find(c => c.criterionId === item.criterion_id)
+    if (fix && /^[1-9][0-9]{0,18}$/.test(fix.correctionId)) {
+      const source = 'delivery-' + delivery.deliveryId + '-correction-' + fix.correctionId
+      lines.push(
+        { source: source + '-observed', label: '이전 검수에서 발견한 문제', text: fix.observedProblem },
+        { source: source + '-work', label: '개발자가 수정한 내용', text: fix.correctionText },
+        { source: source + '-verification', label: '개발자가 수정 후 확인한 결과', text: fix.verificationText },
+      )
+    }
+  }
+  return lines.filter(line => line.text && item.source_ids.includes(line.source))
 }
 
 function guide() {
@@ -255,7 +269,7 @@ function guide() {
             <details v-if="item.source_ids.length">
               <summary>근거 번호 확인</summary>
               <small>{{ item.source_ids.join(', ') }}</small>
-              <p v-if="item.source_ids.length > excerpts(current, item).length" class="muted">일부 근거는 번호만 확인할 수 있어요. 수정 내용은 이번 납품의 수정 내역과 함께 확인하세요.</p>
+              <p v-if="item.source_ids.length > excerpts(current, item).length" class="muted">이번 검수 자료와 원문을 대조할 수 없는 근거는 번호만 표시해요.</p>
               <dl class="guide-basis">
                 <div v-for="line in excerpts(current, item)" :key="line.source">
                   <dt>{{ line.label }}</dt>
@@ -294,10 +308,10 @@ function guide() {
 .expectation { display: flex; gap: .75rem; background: var(--soft); border-radius: 8px; padding: .8rem 1rem; margin: 0 0 .75rem; }
 .expectation strong { flex: none; color: var(--blue-dark); }
 .review summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--blue-dark); }
-.review small { display: block; }
+.review small { display: block; overflow-wrap: anywhere; }
 .guide-basis { margin: .6rem 0 0; }
 .guide-basis dt { margin-top: .45rem; font-weight: 650; }
-.guide-basis dd { margin: .15rem 0 0; white-space: pre-wrap; }
+.guide-basis dd { margin: .15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .expectation { flex-direction: column; gap: .2rem; }
   .review-request { padding: .9rem; }

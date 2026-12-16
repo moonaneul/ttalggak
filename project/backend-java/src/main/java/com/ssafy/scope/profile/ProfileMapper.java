@@ -12,6 +12,18 @@ public interface ProfileMapper {
     record SkillRow(long id,String code,String name) {}
     record ExperienceRow(long id,long profileId,String title,String roleName,String summary,
         LocalDate startMonth,LocalDate endMonth,boolean isOngoing,String portfolioUrl,long rowVersion) {}
+    record VisibleVersion(String memberId,long rowVersion) {}
+    // Same access conditions as ProfileService.publicView. No private rows or owner override.
+    @Select("""
+        <script>
+        SELECT CAST(p.member_id AS CHAR) AS member_id, p.row_version
+        FROM developer_profiles p JOIN members m ON m.id=p.member_id
+        WHERE m.account_type='USER' AND m.status='ACTIVE' AND p.is_public=1
+          AND p.matching_opt_in=1 AND p.is_restricted=0 AND p.member_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </script>
+        """)
+    List<VisibleVersion> visibleVersions(@Param("ids") List<Long> ids);
     String PROFILE="SELECT id,member_id,headline,bio,field,is_public,matching_opt_in,available_for_new_work,is_restricted,row_version FROM developer_profiles ";
     @Select(PROFILE+"WHERE member_id=#{member}") ProfileRow find(long member);
     @Select(PROFILE+"WHERE member_id=#{member} FOR UPDATE") ProfileRow lock(long member);

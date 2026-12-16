@@ -21,6 +21,11 @@ public class ProfileController {
     public ApiResponse<ProfileView> mine(HttpServletRequest r) { return ApiResponse.of(service.mine(),r); }
     @PutMapping("/members/me/profile")
     public ApiResponse<ProfileView> save(@Valid @RequestBody SaveProfile input,@RequestHeader(value="Idempotency-Key",required=false) String key,HttpServletRequest r) { return ApiResponse.of(service.save(input,key),r); }
+    @GetMapping("/developer-profile-versions")
+    public ApiResponse<java.util.List<ProfileMapper.VisibleVersion>> versions(
+            @RequestParam java.util.List<Long> ids, HttpServletRequest r) {
+        return ApiResponse.of(service.publicVersions(ids),r);
+    }
     @GetMapping("/developer-profiles/{memberId}")
     public ApiResponse<ProfileView> visible(@PathVariable long memberId,HttpServletRequest r) { return ApiResponse.of(service.visible(memberId),r); }
     @PostMapping("/members/me/experiences")

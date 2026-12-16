@@ -61,6 +61,9 @@ const matches = computed(() => {
       .some(value => value?.toLowerCase().includes(term))))
 })
 function resetFilters() { query.value = ''; selectedItem.value = '' }
+watch(() => result.value?.developers, rows => {
+  if (recipient.value && !rows?.some(row => row.memberId === recipient.value)) message.value = recipient.value = ''
+})
 watch(() => job.value?.aiRunId, () => { resetFilters(); recipient.value = ''; message.value = '' })
 
 function openRequest(id: string) {

@@ -141,6 +141,18 @@ const run = async (width, screen, path) => {
         const box = a.parentElement.getBoundingClientRect(), r = a.getBoundingClientRect()
         return r.left >= box.left - 1 && r.right <= box.right + 1
       }), '현재 메뉴가 화면 안에 보여야 합니다')
+      const cropped = await page.locator('.service-nav').evaluate(nav => {
+        const track = nav.querySelector('.destinations').getBoundingClientRect()
+        const truncated = [...nav.querySelectorAll('.destinations a')].filter(link => {
+          const rect = link.getBoundingClientRect()
+          if (rect.right <= track.left + 1 || rect.left >= track.right - 1) return false
+          return rect.left < track.left - 1 || rect.right > track.right + 1 || link.scrollWidth > link.clientWidth + 1
+        }).map(link => link.textContent)
+        const name = nav.querySelector('.who > span:last-child')
+        if (!name || !name.clientWidth || name.scrollWidth > name.clientWidth + 1) truncated.push('계정명')
+        return truncated
+      })
+      assert.deepEqual(cropped, [], '화면에 보이는 메뉴와 계정명은 일부가 잘리면 안 됩니다')
     }
     if(screen==='recommend' && !baseline) {
       await btn('재고 조회').click()

@@ -45,7 +45,7 @@ export type Delivery = {
   basisCurrent: boolean; submittedAt: string | null; accessConfirmedAt: string | null
   artifacts: { artifactId: string; label: string; url: string }[]
   checks: DeliveryCheck[]
-  corrections: (DeliveryCorrection & { observedProblem: string; artifactId: string | null })[]
+  corrections: (DeliveryCorrection & { correctionId: string; observedProblem: string; artifactId: string | null })[]
 }
 export type DeliveryInput = {
   revisionId: string; expectedEpoch: number; previousDeliveryId: string | null; releaseRef: string; notes: string

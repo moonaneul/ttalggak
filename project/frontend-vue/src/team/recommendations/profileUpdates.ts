@@ -1,3 +1,4 @@
+import { request } from '../session-api-client'
 import { onMounted, onUnmounted } from 'vue'
 
 // A message is only an invalidation hint. All display data and permission decisions
@@ -40,5 +41,44 @@ export function onProfileReturn(update: () => void, revalidate: () => void) {
     bus?.close()
     document.removeEventListener('visibilitychange', visible)
     window.removeEventListener('pageshow', restored)
+  })
+}
+
+// Check only IDs already shown in this tab. A response cannot grant access:
+// a newly visible row must still be fetched through the normal authorized API.
+export function watchPublicVersions(ids: () => string[], apply: (visible: Map<string, number>) => void) {
+  let current: AbortController | undefined
+  let timer: ReturnType<typeof setInterval>
+  function cancel() { current?.abort(); current = undefined }
+  async function check() {
+    if (document.visibilityState !== 'visible' || current) return
+    const requested = [...new Set(ids())]
+    if (!requested.length) return
+    const snapshot = requested.join(',')
+    const controller = new AbortController()
+    current = controller
+    const unchanged = () => !controller.signal.aborted && snapshot === [...new Set(ids())].join(',')
+    try {
+      const rows = await request<{ memberId: string; rowVersion: number }[]>(
+        '/developer-profile-versions?ids=' + snapshot,
+        { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(1800)]) })
+      if (unchanged()) apply(new Map(rows.map(row => [row.memberId, row.rowVersion])))
+    } catch {
+      if (unchanged()) apply(new Map())
+    } finally {
+      if (current === controller) current = undefined
+    }
+  }
+  function visibility() { if (document.hidden) cancel(); else void check() }
+  onMounted(() => {
+    timer = setInterval(check, 800)
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('pagehide', cancel)
+  })
+  onUnmounted(() => {
+    clearInterval(timer)
+    cancel()
+    document.removeEventListener('visibilitychange', visibility)
+    window.removeEventListener('pagehide', cancel)
   })
 }

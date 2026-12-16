@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FilePenLine, Mail, Plus, Sparkles } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, FilePenLine, Mail, Plus, Sparkles } from 'lucide-vue-next'
 import DocumentPanel from './DocumentPanel.vue'
 import InvitationRequirements from './InvitationRequirements.vue'
 import { computed, onMounted, ref } from 'vue'
@@ -23,6 +23,9 @@ const blankDraft = (): DraftInput => ({
 const auth = useAuthStore()
 const member = computed(() => auth.member)
 const drafts = ref<Awaited<ReturnType<typeof listDrafts>>['items']>([])
+const previewCount = 3
+const showAllDrafts = ref(false)
+const visibleDrafts = computed(() => showAllDrafts.value ? drafts.value : drafts.value.slice(0, previewCount))
 const draftCursor = ref<string | null>(null)
 const invitations = ref<Invitation[]>([])
 const invitationCursor = ref<string | null>(null)
@@ -168,12 +171,17 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <div class="intake-title"><h2><FilePenLine :size="20" aria-hidden="true"/>의뢰 초안</h2>
       <button class="button primary" type="button" :disabled="busy || consulting" @click="newDraft"><Plus :size="16" aria-hidden="true"/>새 의뢰 작성</button></div>
       <p v-if="!editing && !drafts.length && !busy">아직 작성한 의뢰가 없어요. 새 의뢰를 작성하고 초안을 저장하세요.</p>
-      <ul v-if="drafts.length" class="saved-drafts" aria-label="저장된 의뢰 초안">
-        <li v-for="item in drafts" :key="item.draftId">
+      <button v-if="drafts.length > previewCount" class="draft-toggle text-link" type="button"
+              :aria-expanded="showAllDrafts" aria-controls="saved-drafts" @click="showAllDrafts = !showAllDrafts">
+        <component :is="showAllDrafts ? ChevronUp : ChevronDown" :size="18" aria-hidden="true"/>
+        {{ showAllDrafts ? '초안 목록 접기' : '저장한 초안 ' + (drafts.length - previewCount) + '개 더 보기' }}
+      </button>
+      <ul v-if="drafts.length" id="saved-drafts" class="saved-drafts" aria-label="저장된 의뢰 초안">
+        <li v-for="item in visibleDrafts" :key="item.draftId">
           <button class="button" type="button" :disabled="busy || consulting" @click="editDraft(item.draftId)">{{ item.title || '제목 없는 초안' }} 열기</button>
         </li>
       </ul>
-      <button v-if="draftCursor" class="button" type="button" :disabled="busy" @click="run(() => loadDrafts(true))">초안 더 보기</button>
+      <button v-if="draftCursor && (showAllDrafts || drafts.length <= previewCount)" class="button" type="button" :disabled="busy" @click="showAllDrafts = true; run(() => loadDrafts(true))">초안 더 보기</button>
       <p v-if="editing && !form.items.length">제목과 의뢰 내용을 저장하면 AI 상담을 시작할 수 있어요. 직접 의뢰 항목을 추가해도 돼요.</p>
       <button v-if="editing && draft?.editable && !dirty && !stale" type="button" class="consult-shortcut" @click="focusConsult"><Sparkles :size="16" aria-hidden="true"/>AI 상담으로 이동</button>
       <form v-if="editing" class="draft-body" @submit.prevent="save">
@@ -273,8 +281,9 @@ h2 svg { color:var(--blue); }
 .intake-side { display:grid; gap:18px; }
 .intake-side .account-panel { margin:0; }
 .intake-side .consult-prompt { background:#eff4ff; border-color:#d5e2fe; color:var(--reading); }
-.saved-drafts { display:flex; flex-wrap:wrap; gap:8px; padding:0; list-style:none; }
-.saved-drafts button { text-align:left; }
+.draft-toggle { display:inline-flex; align-items:center; justify-self:start; border:none; background:none; padding-inline:0; }
+.saved-drafts { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:0; margin:0; list-style:none; }
+.saved-drafts .button { width:100%; justify-content:flex-start; text-align:left; }
 .draft-body > fieldset { padding:0; border:none; margin:0; gap:15px; }
 .draft-body fieldset fieldset { padding:14px; background:var(--soft); border-radius:10px; }
 .draft-body legend { padding:0 5px; color:var(--blue-dark); font-weight:650; }
