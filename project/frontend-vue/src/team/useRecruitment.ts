@@ -3,7 +3,7 @@ import { useAuthStore } from './auth-store'
 import { canStartTrade, isOpenForRecruitment } from './access'
 import { api, ApiError, myProfile, post } from './change-api'
 import { allPages, answerLabels, applicationLabels, basis, getApplication, getSelectionOffer, latestOffer, threads } from './recruitment'
-import type { Answer, Application, ApplicationDraft, Offer, Posting, Thread } from './recruitment'
+import type { Answer, Application, ApplicationDraft, ApplicationSummary, Offer, Posting, Thread } from './recruitment'
 
 export type RecruitmentMode = 'browse' | 'posted' | 'applied'
 
@@ -11,12 +11,11 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   postingId?: string; applicationId?: string; invitationId?: string; offerId?: string
 }) {
   type Listing = Pick<Posting, 'postingId' | 'title' | 'status' | 'recruitDeadline' | 'budgetAmountWon'>
-  type Summary = Pick<Application, 'applicationId' | 'postingId' | 'applicantId' | 'quoteAmountWon' | 'durationDays' | 'status' | 'closeReason'> & { applicantNickname?: string | null }
   const board = ref<Listing[]>([])
   const recruitmentStatus = ref<'OPEN' | 'ENDED'>('OPEN')
   const mine = ref<Listing[]>([])
-  const sent = ref<Summary[]>([])
-  const received = ref<Summary[]>([])
+  const sent = ref<ApplicationSummary[]>([])
+  const received = ref<ApplicationSummary[]>([])
   const postingTitles = ref<Record<string,string>>({})
   const current = ref<Posting>()
   const hasProfile = ref<boolean | null>(null)
@@ -139,13 +138,13 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     }
     if (mode === 'browse') {
       const [, own, applications] = await Promise.all([loadBoard(recruitmentStatus.value),
-        allPages<Listing>('/members/me/postings'), allPages<Summary>('/members/me/applications')])
+        allPages<Listing>('/members/me/postings'), allPages<ApplicationSummary>('/members/me/applications')])
       mine.value = own
       sent.value = applications
       if (options.postingId) await open(options.postingId)
       return
     }
-    const applications = await allPages<Summary>('/members/me/applications')
+    const applications = await allPages<ApplicationSummary>('/members/me/applications')
     const titles: Record<string, string> = {}
     await Promise.all(applications.map(async ({ postingId }) => {
       try {
@@ -173,6 +172,12 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     }
     application.value = app
     offer.value = latest
+    if (!owner.value) {
+      sent.value = sent.value.map(row => row.applicationId === app.applicationId ? {
+        ...row, status: app.status, closeReason: app.closeReason,
+        pendingSelection: latest?.status === 'PENDING' && latest.basisCurrent ? latest : null,
+      } : row)
+    }
     historicalOffer.value = requested && requested.offerId !== latest?.offerId ? requested : undefined
     questions.value = list
     const due = new Date()
@@ -187,7 +192,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     historicalOffer.value = undefined
     if (mode === 'posted') {
       // Load the owner-only collection before displaying any management controls.
-      received.value = await allPages<Summary>('/postings/' + id + '/applications')
+      received.value = await allPages<ApplicationSummary>('/postings/' + id + '/applications')
     }
     const posting = await api<Posting>('/postings/' + id)
     current.value = posting
@@ -277,6 +282,9 @@ export function useRecruitment(mode: RecruitmentMode, options: {
       offer.value = await send<Offer>('/postings/' + p.postingId + '/selection-offers', {
         ...basis(a), applicationId: a.applicationId, expectedPostingVersion: p.rowVersion, expiresAt: new Date(expires.value).toISOString(),
       })
+      received.value = received.value.map(row => row.applicationId === a.applicationId
+        ? { ...row, pendingSelection: offer.value }
+        : row)
     })
   }
   function decide(o: Offer, action: 'accept' | 'decline' | 'cancel') {

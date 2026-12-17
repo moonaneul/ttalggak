@@ -46,6 +46,46 @@ class ContractDraftHttpIntegrationTest {
  String applyPath(JsonNode o){return space(o)+"/clarification-applications";}
  String draftPath(JsonNode d){return "/workspaces/"+d.path("workspaceId").asText()+"/revisions/"+d.path("revisionId").asText();}
  JsonNode applySet(Case c,JsonNode o,JsonNode d,List<Object> selected)throws Exception{var r=c.owner().call("POST",applyPath(o),applyBody(refresh(c),d,selected),key(),true);ok(r);return data(r);}
+ @Test void onlyCurrentPendingSelectionAppearsInEachPartysApplicationList() throws Exception {
+  var c = scenario();
+  var outsider = member();
+  String mine = "/members/me/applications";
+  String received = "/postings/" + c.posting().path("postingId").asText() + "/applications";
+  profile(outsider, false);
+  var other = apply(outsider, c.posting(), proposal(c.posting(), null), key());
+  assertEquals(201, other.statusCode(), other.body());
+  var initial = c.developer().call("GET", mine, null, null, false);
+  ok(initial);
+  assertTrue(data(initial).path("items").get(0).path("pendingSelection").isNull());
+
+  var pending = offer(c);
+  var developerList = c.developer().call("GET", mine, null, null, false);
+  var clientList = c.owner().call("GET", received + "?limit=1", null, null, false);
+  ok(developerList);
+  ok(clientList);
+  var developerRow = data(developerList).path("items").get(0);
+  assertEquals("SUBMITTED", developerRow.path("status").asText());
+  assertEquals(pending.path("offerId"), developerRow.path("pendingSelection").path("offerId"));
+  assertEquals(pending.path("expiresAt"), developerRow.path("pendingSelection").path("expiresAt"));
+  var otherRow = data(clientList).path("items").get(0);
+  assertEquals(data(other).path("applicationId"), otherRow.path("applicationId"));
+  assertTrue(otherRow.path("pendingSelection").isNull());
+  var next = c.owner().call("GET", received + "?cursor=" + data(clientList).path("nextCursor").asText(), null, null, false);
+  ok(next);
+  assertEquals(developerRow.path("pendingSelection"), data(next).path("items").get(0).path("pendingSelection"));
+  var otherList = outsider.call("GET", mine, null, null, false);
+  ok(otherList);
+  assertTrue(data(otherList).path("items").get(0).path("pendingSelection").isNull());
+  error(outsider.call("GET", received, null, null, false), 404, "RESOURCE_NOT_FOUND");
+
+  jdbc.update("UPDATE selection_offers SET expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?",
+          pending.path("offerId").asLong());
+  var expiredList = c.developer().call("GET", mine, null, null, false);
+  ok(expiredList);
+  assertTrue(data(expiredList).path("items").get(0).path("pendingSelection").isNull());
+  assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM selection_offers WHERE id=?",
+          String.class, pending.path("offerId").asLong()));
+ }
  @Test void selectionRequestNotifiesApplicantOnceAndKeepsRequestPending() throws Exception {
   var c = scenario();
   var requestKey = key();

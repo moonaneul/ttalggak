@@ -108,12 +108,14 @@ public class MatchingService {
     @Transactional(isolation=Isolation.READ_COMMITTED) public Application getApplication(long id){var actor=access.actor(false);var r=rows.application(id);if(r==null)throw ApiException.hidden();var p=access.posting(r.postingId(),null,false);if(actor.id()!=r.applicantId()&&actor.id()!=p.ownerId())throw ApiException.hidden();return application(r);}
     @Transactional(isolation=Isolation.READ_COMMITTED) public ApplicationPage received(long postingId,Long cursor,int limit){var actor=access.actor(false);access.posting(postingId,actor.id(),false);MatchingAccess.page(cursor,limit);return applicationPage(rows.receivedApplications(postingId,cursor,limit+1),limit);}
     @Transactional(isolation=Isolation.READ_COMMITTED) public ApplicationPage mine(Long cursor,int limit){var actor=access.actor(false);MatchingAccess.page(cursor,limit);return applicationPage(rows.myApplications(actor.id(),cursor,limit+1),limit);}
-    private ApplicationPage applicationPage(List<MatchingMapper.ApplicationRow> rows, int limit) {
+    private ApplicationPage applicationPage(List<MatchingMapper.ApplicationListRow> rows, int limit) {
         var items = rows.stream().limit(limit).map(row -> new ApplicationSummary(
                 Long.toString(row.id()), Long.toString(row.revisionId()), Long.toString(row.postingId()),
                 Long.toString(row.postingRevisionId()), Long.toString(row.applicantId()), row.entryRoute(),
                 row.status(), row.rowVersion(), row.quoteAmount(), row.durationDays(), row.availableStart(),
-                row.submittedAt().atOffset(ZoneOffset.UTC), row.applicantNickname(), row.closeReason())).toList();
+                row.submittedAt().atOffset(ZoneOffset.UTC), row.applicantNickname(), row.closeReason(),
+                row.offerId() == null ? null : new PendingSelection(row.offerId().toString(),
+                        row.offerExpiresAt().atOffset(ZoneOffset.UTC)))).toList();
         return new ApplicationPage(items, rows.size() > limit ? items.getLast().applicationId() : null);
     }
     public Application decodeSnapshot(MatchingMapper.ApplicationRow row){return application(row);}

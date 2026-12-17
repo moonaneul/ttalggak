@@ -39,7 +39,12 @@ export const applicationLabels: Record<string, string> = {
   SUBMITTED: '지원 접수', RECONFIRM: '재확인 필요', OFFERED: '선정 응답 대기', ACCEPTED: '선정 수락',
   WITHDRAWN: '지원 철회', CLOSED: '지원 종료', NOT_SELECTED: '미선정',
 }
-export function applicationState(application: { status: string; closeReason?: string | null }) {
+export type PendingSelection = Pick<Offer, 'offerId' | 'expiresAt'>
+export type ApplicationSummary = Pick<Application, 'applicationId' | 'postingId' | 'applicantId' | 'quoteAmountWon'
+  | 'durationDays' | 'status' | 'closeReason'> & { applicantNickname?: string | null; pendingSelection?: PendingSelection | null }
+
+export function applicationState(application: Pick<ApplicationSummary, 'status' | 'closeReason' | 'pendingSelection'>) {
+  if (application.status === 'SUBMITTED' && application.pendingSelection) return 'OFFERED'
   return application.status === 'CLOSED' && application.closeReason === 'NOT_SELECTED' ? 'NOT_SELECTED' : application.status
 }
 export type Offer = {

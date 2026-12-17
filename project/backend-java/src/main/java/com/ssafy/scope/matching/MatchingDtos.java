@@ -18,7 +18,11 @@ public final class MatchingDtos {
     public record Answer(@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}") String itemId,@NotNull AnswerState state,@Size(max=2000) String text) {}
     public record ApplicationSubmit(@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}") String postingRevisionId,@Pattern(regexp="[1-9][0-9]{0,18}") String invitationId,@NotNull @Min(1) @Max(999999999999999L) Long quoteAmountWon,@NotNull @Min(1) Integer durationDays,LocalDate availableStartDate,@NotNull @Size(max=50) List<@NotNull @Valid Answer> answers,@NotBlank @Size(max=4000) String workPlan,@NotBlank @Size(max=4000) String additionalCosts) {}
     public record Application(String applicationId,String applicationRevisionId,String postingId,String postingRevisionId,String applicantId,String invitationId,String route,String status,long rowVersion,long quoteAmountWon,int durationDays,LocalDate availableStartDate,List<Answer> answers,String workPlan,String additionalCosts,String snapshotHash,OffsetDateTime submittedAt,JsonNode profileSnapshot,Map<String,String> itemTitles,String closeReason) {}
-    public record ApplicationSummary(String applicationId,String applicationRevisionId,String postingId,String postingRevisionId,String applicantId,String route,String status,long rowVersion,long quoteAmountWon,int durationDays,LocalDate availableStartDate,OffsetDateTime submittedAt,String applicantNickname,String closeReason) {}
+    public record PendingSelection(String offerId, OffsetDateTime expiresAt) {}
+    public record ApplicationSummary(String applicationId, String applicationRevisionId, String postingId,
+            String postingRevisionId, String applicantId, String route, String status, long rowVersion,
+            long quoteAmountWon, int durationDays, LocalDate availableStartDate, OffsetDateTime submittedAt,
+            String applicantNickname, String closeReason, PendingSelection pendingSelection) {}
     public record ApplicationPage(List<ApplicationSummary> items,String nextCursor) {}
     public record CandidateRequest(String invitationId, String status) {}
     public record CandidateApplication(String applicationId, String status) {}

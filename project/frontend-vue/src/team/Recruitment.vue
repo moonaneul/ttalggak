@@ -141,8 +141,15 @@ onMounted(async () => {
             <GalleryCard v-for="a in sent" :key="a.applicationId" kind="posting" heading="h2"
               :title="postingTitles[a.postingId] ?? '공고 #' + a.postingId" :badge="applicationLabels[applicationState(a)] ?? a.status" :badge-state="applicationState(a)">
               <p class="gallery-meta"><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
+              <p v-if="a.pendingSelection" class="muted">응답 기한
+                <time :datetime="a.pendingSelection.expiresAt">{{ time(a.pendingSelection.expiresAt) }}</time>
+              </p>
               <template #actions>
-                <button type="button" @click="showPosting(a.postingId)">지원서 보기</button>
+                <RouterLink v-if="a.pendingSelection" class="button-link primary"
+                  :to="{ name: 'applications', query: { application: a.applicationId, offer: a.pendingSelection.offerId } }">
+                  선정 요청 확인
+                </RouterLink>
+                <button v-else type="button" @click="showPosting(a.postingId)">지원서 보기</button>
               </template>
             </GalleryCard>
           </div>
@@ -174,7 +181,9 @@ onMounted(async () => {
                     공고 보기 <ArrowRight :size="15" aria-hidden="true" />
                   </button>
                   <RouterLink v-if="p.myApplication" class="posting-application-link"
-                    :to="{ name: 'applications', query: { application: p.myApplication.applicationId } }">
+                    :to="{ name: 'applications', query: {
+                      application: p.myApplication.applicationId, offer: p.myApplication.pendingSelection?.offerId,
+                    } }">
                     <ApplicationMarker :status="applicationState(p.myApplication)" />
                     <ArrowRight :size="15" aria-hidden="true" />
                   </RouterLink>
@@ -211,9 +220,12 @@ onMounted(async () => {
             <GalleryCard v-for="a in received" :key="a.applicationId" kind="developer"
               :title="a.applicantNickname || '지원자'" :badge="applicationLabels[applicationState(a)] ?? a.status" :badge-state="applicationState(a)">
               <p class="gallery-meta"><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
+              <p v-if="a.pendingSelection" class="muted">응답 기한
+                <time :datetime="a.pendingSelection.expiresAt">{{ time(a.pendingSelection.expiresAt) }}</time>
+              </p>
               <template #actions>
                 <button type="button" :class="{ 'active-application': application?.applicationId === a.applicationId }"
-                  @click="showApplication(a.applicationId)">지원서 보기</button>
+                  @click="showApplication(a.applicationId)">{{ a.pendingSelection ? '선정 요청 보기' : '지원서 보기' }}</button>
                 <RouterLink :to="portfolio(a)" class="text-link">프로필·프로젝트</RouterLink>
               </template>
             </GalleryCard>

@@ -63,12 +63,38 @@ public interface MatchingMapper {
         """)
     List<CandidateActivity> candidateActivity(@Param("posting") long posting, @Param("owner") long owner,
             @Param("members") List<Long> members);
-    String APP_FIELDS = "SELECT a.id,a.posting_id,a.applicant_id,a.current_revision_id AS revision_id,r.posting_revision_id,a.source_invitation_id,a.entry_route,a.status,a.row_version,CAST(r.quote_amount AS SIGNED) AS quote_amount,r.duration_days,r.available_start,r.scope_json,r.profile_snapshot_json,r.snapshot_hash,r.submitted_at,";
-    String APP_FROM = ",a.close_reason FROM applications a JOIN application_revisions r ON r.application_id=a.id AND r.id=a.current_revision_id ";
-    String APP = APP_FIELDS + "NULL AS applicant_nickname" + APP_FROM;
-    String RECEIVED_APP = APP_FIELDS + """
-            (SELECT nickname FROM members WHERE id = a.applicant_id AND status != 'WITHDRAWN') AS applicant_nickname
-            """ + APP_FROM;
+    String APP = """
+            SELECT a.id,a.posting_id,a.applicant_id,a.current_revision_id AS revision_id,
+                r.posting_revision_id,a.source_invitation_id,a.entry_route,a.status,a.row_version,
+                CAST(r.quote_amount AS SIGNED) AS quote_amount,r.duration_days,r.available_start,
+                r.scope_json,r.profile_snapshot_json,r.snapshot_hash,r.submitted_at,
+                NULL AS applicant_nickname,a.close_reason
+            FROM applications a JOIN application_revisions r ON r.application_id=a.id AND r.id=a.current_revision_id
+            """;
+    record ApplicationListRow(long id, long postingId, long applicantId, long revisionId, long postingRevisionId,
+            String entryRoute, String status, long rowVersion, long quoteAmount, int durationDays, LocalDate availableStart,
+            LocalDateTime submittedAt, String applicantNickname, String closeReason, Long offerId, LocalDateTime offerExpiresAt) {}
+
+    String APP_LIST_FIELDS = """
+            SELECT a.id,a.posting_id,a.applicant_id,a.current_revision_id AS revision_id,
+                r.posting_revision_id,a.entry_route,a.status,a.row_version,
+                CAST(r.quote_amount AS SIGNED) AS quote_amount,r.duration_days,r.available_start,r.submitted_at,
+            """;
+    String APP_LIST_FROM = """
+                a.close_reason,o.id AS offer_id,o.expires_at AS offer_expires_at
+            FROM applications a
+            JOIN application_revisions r ON r.application_id=a.id AND r.id=a.current_revision_id
+            JOIN postings p ON p.id=a.posting_id
+            JOIN members developer ON developer.id=a.applicant_id
+            JOIN members owner ON owner.id=p.owner_id
+            LEFT JOIN selection_offers o ON o.active_posting_id=p.id AND o.application_id=a.id
+                AND o.status='PENDING' AND o.expires_at>UTC_TIMESTAMP(6)
+                AND a.status='SUBMITTED' AND o.application_revision_id=r.id
+                AND o.posting_revision_id=r.posting_revision_id AND o.posting_revision_id=p.current_revision_id
+                AND p.status IN ('OPEN','EXPIRED') AND p.is_restricted=0
+                AND owner.status='ACTIVE' AND developer.status='ACTIVE'
+            """;
+    String APP_LIST_PAGE = "AND a.status!='DRAFT' AND (#{cursor} IS NULL OR a.id<#{cursor}) ORDER BY a.id DESC LIMIT #{limit}";
     @Select(APP+"WHERE a.id=#{id}") ApplicationRow application(long id);
     @Select("SELECT COUNT(*) FROM applications WHERE posting_id=#{posting} AND applicant_id=#{applicant}") int applicationExists(@Param("posting")long posting,@Param("applicant")long applicant);
     @Insert("INSERT INTO applications(created_at,posting_id,applicant_id,status,source_invitation_id,entry_route,row_version) VALUES(UTC_TIMESTAMP(6),#{posting},#{applicant},'DRAFT',#{invite},#{route},0)") void insertApplication(@Param("posting")long posting,@Param("applicant")long applicant,@Param("invite")Long invite,@Param("route")String route);
@@ -76,6 +102,12 @@ public interface MatchingMapper {
     void insertApplicationRevision(@Param("posting")long posting,@Param("application")long application,@Param("postingRevision")long postingRevision,@Param("amount")long amount,@Param("days")int days,@Param("start")LocalDate start,@Param("scope")String scope,@Param("profile")String profile,@Param("hash")String hash);
     @Insert("INSERT INTO application_item_answers(posting_id,posting_revision_id,application_revision_id,posting_item_id,answer_state,answer_text) VALUES(#{posting},#{postingRevision},#{revision},#{item},#{state},#{text})") void insertAnswer(@Param("posting")long posting,@Param("postingRevision")long postingRevision,@Param("revision")long revision,@Param("item")long item,@Param("state")String state,@Param("text")String text);
     @Update("UPDATE applications a JOIN postings p ON p.id=a.posting_id JOIN members m ON m.id=p.owner_id SET a.current_revision_id=#{revision},a.status='SUBMITTED',a.row_version=1 WHERE a.id=#{id} AND a.status='DRAFT' AND a.current_revision_id IS NULL AND p.status='OPEN' AND p.is_restricted=0 AND p.recruit_deadline>UTC_TIMESTAMP(6) AND m.status='ACTIVE' AND m.account_type='USER'") int submitApplication(@Param("id")long id,@Param("revision")long revision);
-    @Select(RECEIVED_APP+"WHERE a.posting_id=#{posting} AND a.status!='DRAFT' AND (#{cursor} IS NULL OR a.id<#{cursor}) ORDER BY a.id DESC LIMIT #{limit}") List<ApplicationRow> receivedApplications(@Param("posting")long posting,@Param("cursor")Long cursor,@Param("limit")int limit);
-    @Select(APP+"WHERE a.applicant_id=#{actor} AND a.status!='DRAFT' AND (#{cursor} IS NULL OR a.id<#{cursor}) ORDER BY a.id DESC LIMIT #{limit}") List<ApplicationRow> myApplications(@Param("actor")long actor,@Param("cursor")Long cursor,@Param("limit")int limit);
+    @Select(APP_LIST_FIELDS + "IF(developer.status='WITHDRAWN',NULL,developer.nickname) AS applicant_nickname, "
+            + APP_LIST_FROM + "WHERE a.posting_id=#{posting} " + APP_LIST_PAGE)
+    List<ApplicationListRow> receivedApplications(@Param("posting") long posting, @Param("cursor") Long cursor,
+            @Param("limit") int limit);
+
+    @Select(APP_LIST_FIELDS + "NULL AS applicant_nickname, " + APP_LIST_FROM + "WHERE a.applicant_id=#{actor} " + APP_LIST_PAGE)
+    List<ApplicationListRow> myApplications(@Param("actor") long actor, @Param("cursor") Long cursor,
+            @Param("limit") int limit);
 }
