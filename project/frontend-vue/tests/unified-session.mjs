@@ -82,6 +82,23 @@ for (const [targetType, query] of [
 const changeSource = await readFile(new URL('../src/team/change-api.ts', import.meta.url), 'utf8')
 const changeJs = ts.transpileModule(changeSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const change = await import('data:text/javascript;base64,' + Buffer.from(changeJs.replaceAll('./session-api-client', clientUrl)).toString('base64'))
+const historyEvent = { eventId: 'opaque', occurredAt: '2026-12-17T04:00:00Z', sequenceNo: 2 }
+for (const [kind, version] of [['CONTRACT_CONFIRMED', 1], ['CHANGE_CONFIRMED', 2]]) {
+  assert.deepEqual(links.historyRecordLink('40', { ...historyEvent, kind, sequenceNo: version }), {
+    to: { name: 'contract-copy', params: { workspaceId: '40', version } }, text: `확정 계약 v${version} 사본 보기`,
+  })
+}
+for (const kind of ['INSPECTION_STARTED', 'CORRECTION_REQUESTED', 'INSPECTION_ACCEPTED']) {
+  const event = { ...historyEvent, kind, inspectionId: '59' }
+  assert.deepEqual(links.historyRecordLink('40', event), {
+    to: { name: 'projects', query: { workspace: '40', inspection: '59' } }, text: '이 검수 기록 보기',
+  })
+  assert.equal(links.historyRecordLink('40', { ...historyEvent, kind }), undefined)
+  assert.equal(links.historyRecordLink('40', { ...event, inspectionId: '../59' }), undefined)
+}
+assert.equal(links.historyRecordLink('40', { ...historyEvent, kind: 'REDELIVERED', inspectionId: '59' }), undefined)
+assert.equal(links.historyRecordLink('40', { ...historyEvent, kind: 'CHANGE_CONFIRMED', sequenceNo: 0 }), undefined)
+assert.equal(links.historyRecordLink('../40', { ...historyEvent, kind: 'CHANGE_CONFIRMED' }), undefined)
 const documentSource = await readFile(new URL('../src/team/document-api.ts', import.meta.url), 'utf8')
 const documentJs = ts.transpileModule(documentSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const attachments = await import('data:text/javascript;base64,' + Buffer.from(documentJs.replace('./session-api-client', clientUrl)).toString('base64'))

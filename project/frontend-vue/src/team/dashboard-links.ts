@@ -1,6 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { ContractEntry, DashboardAction, Project, TaskGroup } from './change-api'
-import { negotiationLink } from './policy-api'
+import { negotiationLink, type HistoryEvent } from './policy-api'
 
 const recordId = /^[1-9][0-9]{0,18}$/
 
@@ -39,6 +39,22 @@ export function projectLink(project: Project): { to: RouteLocationRaw; text: str
 
 export const workspaceHistoryRoute = (workspace: string): RouteLocationRaw =>
   ({ name: 'project-history', params: { workspaceId: workspace } })
+
+export function historyRecordLink(workspace: string, event: HistoryEvent): { to: RouteLocationRaw; text: string } | undefined {
+  if (!recordId.test(workspace)) return
+  if (event.kind === 'CONTRACT_CONFIRMED' || event.kind === 'CHANGE_CONFIRMED') {
+    const version = event.sequenceNo
+    if (version === null || !Number.isInteger(version) || version < 1 || version > 2147483647) return
+    return { to: { name: 'contract-copy', params: { workspaceId: workspace, version } }, text: `확정 계약 v${version} 사본 보기` }
+  }
+  if (['INSPECTION_STARTED', 'CORRECTION_REQUESTED', 'INSPECTION_ACCEPTED'].includes(event.kind)
+      && event.inspectionId && recordId.test(event.inspectionId)) {
+    return {
+      to: { name: 'projects', query: { workspace, inspection: event.inspectionId } },
+      text: '이 검수 기록 보기',
+    }
+  }
+}
 
 export function workspaceActionRoute(workspace: string, action?: DashboardAction | null): RouteLocationRaw {
   const query: Record<string, string> = { workspace }

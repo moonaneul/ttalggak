@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { errorMessage, projectHistory, type HistoryEvent } from './policy-api'
+import { historyRecordLink } from './dashboard-links'
 
 const props = defineProps<{ workspace: string; initiallyExpanded?: boolean }>()
 const expanded = ref(!!props.initiallyExpanded)
@@ -8,6 +9,7 @@ const items = ref<HistoryEvent[]>([])
 const cursor = ref<string | null>(null)
 const loading = ref(false)
 const error = ref('')
+const entries = computed(() => items.value.map(item => ({ item, link: historyRecordLink(props.workspace, item) })))
 const clock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short',
 })
@@ -66,11 +68,12 @@ onMounted(() => {
         <small class="muted">최신순 (한국 시간)</small>
         <button type="button" :disabled="loading" @click="load()">이력 새로고침</button>
       </div>
-      <ol v-if="items.length">
-        <li v-for="item in items" :key="item.eventId">
+      <ol v-if="entries.length">
+        <li v-for="{ item, link } in entries" :key="item.eventId">
           <strong>{{ labels[item.kind] ?? '프로젝트 상태 변경' }}</strong>
-          <span v-if="item.sequenceNo != null" class="badge">{{ item.sequenceNo }}차</span>
+          <span v-if="item.sequenceNo != null" class="badge">{{ ['CONTRACT_CONFIRMED', 'CHANGE_CONFIRMED'].includes(item.kind) ? `v${item.sequenceNo}` : `${item.sequenceNo}차` }}</span>
           <time class="muted" :datetime="item.occurredAt">{{ clock.format(new Date(item.occurredAt)) }}</time>
+          <RouterLink v-if="link" :to="link.to" class="text-link">{{ link.text }}</RouterLink>
         </li>
       </ol>
       <p v-if="loading" role="status">진행 이력을 불러오는 중…</p>

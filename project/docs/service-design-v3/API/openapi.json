@@ -38531,6 +38531,13 @@
               "null"
             ],
             "description": "계약 버전, 납품 차수 또는 검수 회차. 그 외에는 null"
+          },
+          "inspectionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "검수 시작, 수정 요청 및 합격 기록이 가리키는 검수 ID. 그 외에는 null"
           }
         },
         "required": [

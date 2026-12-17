@@ -370,6 +370,22 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
         "CHANGE_PROPOSED","REQUEST_CREATED","CONTRACT_CONFIRMED","CONTRACT_PROPOSED","WORKSPACE_OPENED"),
         kinds.stream().filter(k->!k.equals("ACCESS_CONFIRMED")).toList());
     assertEquals(2,expected.get(kinds.indexOf("CHANGE_CONFIRMED")).path("sequenceNo").asInt());
+    assertTrue(expected.get(kinds.indexOf("CHANGE_CONFIRMED")).path("inspectionId").isNull());
+    var accepted = expected.get(kinds.indexOf("INSPECTION_ACCEPTED"));
+    var correction = expected.get(kinds.indexOf("CORRECTION_REQUESTED"));
+    assertEquals(r.inspection().path("inspectionId"),accepted.path("inspectionId"));
+    assertNotEquals(accepted.path("inspectionId"),correction.path("inspectionId"));
+    var response = f.c().developer().call("GET","/inspections/"+correction.path("inspectionId").asText(),null,null,false);
+    ok(response);
+    var previousInspection = data(response);
+    assertEquals("CHANGES_REQUESTED",previousInspection.path("status").asText());
+    assertEquals(correction.path("sequenceNo"),previousInspection.path("attemptNo"));
+    for (var event:expected) {
+        if (event.path("kind").asText().equals("INSPECTION_STARTED")) {
+            var decision = event.path("sequenceNo").equals(accepted.path("sequenceNo")) ? accepted : correction;
+            assertEquals(decision.path("inspectionId"),event.path("inspectionId"));
+        }
+    }
     assertFalse(full.toString().contains("비공개"));
     assertFalse(full.toString().contains("실제 송금"));
     var paged=new ArrayList<JsonNode>();
