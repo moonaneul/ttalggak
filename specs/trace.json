@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "21d278ab48c8a024922d83ddab5baee133f04170ef4aa1de77f221ded88bb6f9",
-    "project/docs/service-design-v3/API/openapi.json": "f0b8748b3c83e78c376d0ff7886c7fa0501e48bc04eb5ff0afd04c93de410c96",
-    "specs/sdd3-review-index.json": "866251b259198cf3870b307312290e1bb728800433e3efe33fb089e9dc897cfd"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "5b13af1fadd49a0b728e083a2d5114adac4fd941a45a9d178ea96ca28dba2d48",
+    "project/docs/service-design-v3/API/openapi.json": "ac6162680ae6f1b4b1c43a137f5f6dd9f51bce3167db561cb528020096834971",
+    "specs/sdd3-review-index.json": "7935f0c1f92881c2605a0f30b6a8fca1ac064623c45d4f700a1c138d69c5d443"
   },
   "requirements": [
     {
@@ -4483,11 +4483,22 @@
           ]
         },
         {
+          "method": "GET",
+          "path": "/api/v1/admin/restrictions",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/report/RestrictionController.java"
+          ]
+        },
+        {
           "method": "POST",
           "path": "/api/v1/admin/restrictions",
-          "contract_level": "BASELINE_REFERENCE",
+          "contract_level": "V3_TYPED",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/report/RestrictionController.java"
+          ]
         }
       ],
       "runtime_api_candidates": [],
@@ -4506,17 +4517,28 @@
         ]
       },
       "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryAccess.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationMapper.java",
         "project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java",
         "project/backend-java/src/main/java/com/ssafy/scope/report/ReportController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/report/ReportMapper.java",
         "project/backend-java/src/main/java/com/ssafy/scope/report/ReportService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/report/RestrictionController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/report/RestrictionMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/report/RestrictionService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardService.java",
         "project/frontend-vue/src/team/PostingReport.vue",
         "project/frontend-vue/src/team/pages/AdminReportsPage.vue",
-        "project/frontend-vue/src/team/report-api.ts"
+        "project/frontend-vue/src/team/pages/AdminRestrictionsPage.vue",
+        "project/frontend-vue/src/team/report-api.ts",
+        "project/frontend-vue/src/team/restriction-api.ts"
       ],
       "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ExistingTradeAccessTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java",
         "project/frontend-vue/tests/unified-session.mjs"
       ],
       "acceptance_trace": [
@@ -4532,13 +4554,31 @@
                 "class": "com.ssafy.scope.report.ReportServiceTest",
                 "method": "guideDecisionRecordsItsReasonAndDoesNotChangeTradeState",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.report.RestrictionServiceTest",
+                "method": "memberRestrictionPausesRecruitmentAndReleaseDoesNotReopen",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.report.RestrictionServiceTest",
+                "method": "postingRestrictionsPreserveMatchingAndReleaseHonorsTheDeadline",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "adminRestrictionPreservesExistingWorkAndReleaseKeepsRecruitmentPaused",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
-            "scope": "신고 처리 사유와 기록 호출을 확인한다. 운영 제한·해제 및 실제 MySQL 트랜잭션 검증은 별도다."
+            "scope": "조치·사유 기록 호출과 모집 상태 보존을 검증했다. 실제 MySQL 원자 저장은 검증을 별도로 수행한다."
           },
           "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ExistingTradeAccessTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java",
             "project/frontend-vue/tests/unified-session.mjs"
           ]
         },
@@ -4559,13 +4599,36 @@
                 "class": "com.ssafy.scope.report.ReportServiceTest",
                 "method": "ownAndHiddenPostingsCannotBeReportedAndPendingReportsAreReused",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.report.RestrictionServiceTest",
+                "method": "staleTargetAndDeniedAdministratorDoNotRecordAnAction",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.report.RestrictionServiceTest",
+                "method": "httpExposesMinimalTargetAndRequiresAnActionReason",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.ExistingTradeAccessTest",
+                "method": "confirmedTradeKeepsParticipantChecksAndInitialTradeNeedsActiveAccount",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ExistingTradeAccessTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.ExistingTradeAccessTest",
+                "method": "confirmedDeliveryAllowsRestrictedPartiesAndChecksRevisionAndMemberStatus",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ExistingTradeAccessTest.java"
               }
             ],
-            "scope": "공개 공고 신고, 관리자 권한과 조회 범위를 확인한다. 기존 계약 접근 제어를 사용한다."
+            "scope": "운영 API의 역할, 최소 응답, 기존 작업의 참여자·계약 버전 검증을 확인했다."
           },
           "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ExistingTradeAccessTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java",
             "project/frontend-vue/tests/unified-session.mjs"
           ]
         }
@@ -6188,8 +6251,8 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 177,
-    "static_java_routes": 166,
+    "api_operations": 178,
+    "static_java_routes": 168,
     "tables": 68,
     "with_code_candidates": 48,
     "with_test_candidates": 45
@@ -6255,11 +6318,6 @@
       "requirement": "FR-31",
       "type": "NO_STATIC_JAVA_ROUTE",
       "ref": "POST /api/v1/notifications/read"
-    },
-    {
-      "requirement": "FR-32",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "POST /api/v1/admin/restrictions"
     },
     {
       "type": "MAPPER_TABLE_CANDIDATE",

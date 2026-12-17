@@ -40,8 +40,13 @@ EXTRA = {
     'FR-28': (['project/ai-preview/semantic_recommendation.py', BASE+'matching/MatchingController.java', BASE+'profile/ProfileController.java'], ['project/ai-preview/verify_followup.py', TEST+'matching/MatchingHttpIntegrationTest.java']),
     'FR-29': ([BASE+'review/ReviewController.java'], [TEST+'review/ReviewHttpIntegrationTest.java']),
     'FR-32': ([BASE+'report/ReportService.java', BASE+'report/ReportMapper.java', BASE+'auth/AccessPolicy.java',
-               UI+'src/team/PostingReport.vue', UI+'src/team/pages/AdminReportsPage.vue', UI+'src/team/report-api.ts'],
-              [TEST+'report/ReportServiceTest.java', TEST+'auth/AccessPolicyTest.java', UI+'tests/unified-session.mjs']),
+               BASE+'report/RestrictionService.java', BASE+'report/RestrictionMapper.java',
+               BASE+'agreement/DeliveryAccess.java', BASE+'agreement/NegotiationMapper.java', BASE+'workspace/DashboardService.java',
+               UI+'src/team/PostingReport.vue', UI+'src/team/pages/AdminReportsPage.vue', UI+'src/team/report-api.ts',
+               UI+'src/team/pages/AdminRestrictionsPage.vue', UI+'src/team/restriction-api.ts'],
+              [TEST+'report/ReportServiceTest.java', TEST+'report/RestrictionServiceTest.java', TEST+'auth/AccessPolicyTest.java',
+               TEST+'agreement/ExistingTradeAccessTest.java', TEST+'agreement/DashboardHttpIntegrationTest.java',
+               UI+'tests/unified-session.mjs']),
     'FR-33': ([BASE+'reference/ReferenceProjectService.java', BASE+'reference/ReferenceProjectMapper.java',
                UI+'src/team/pages/ReferenceProjectsPage.vue', UI+'src/team/reference-api.ts'],
               [TEST+'reference/ReferenceProjectServiceTest.java', UI+'tests/unified-session.mjs']),
@@ -72,7 +77,8 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'SocialLinkController':'auth/SocialLinkTest.java',
     'NegotiationController':'agreement/DashboardHttpIntegrationTest.java',
     'WorkspaceController':'auth/AuthHttpIntegrationTest.java',
-    'ReferenceProjectController':'reference/ReferenceProjectHttpIntegrationTest.java'}
+    'ReferenceProjectController':'reference/ReferenceProjectHttpIntegrationTest.java',
+    'RestrictionController':'report/RestrictionServiceTest.java'}
 RUNTIME_CANDIDATES = {
     'FR-15':[('GET','/api/v1/drafts/{draftId}/documents')],
     'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel'),

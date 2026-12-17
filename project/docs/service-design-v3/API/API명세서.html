@@ -9886,30 +9886,159 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>운영 제한/해제</h2><b>POST /api/v1/admin/restrictions</b><p>계약 대리 변경 금지</p><details><summary>입력·응답</summary><pre>{
-  &quot;parameters&quot;: [
+}</pre></details></article><article><small>IMPLEMENTED_TRADE_RESTRICTIONS</small><h2>운영 제한 대상 조회</h2><b>GET /api/v1/admin/restrictions</b><p>활성 관리자가 계정 또는 공고의 표시 이름과 운영 상태를 조회한다.</p><details><summary>입력·응답</summary><pre>{
+  &quot;operationId&quot;: &quot;get_api_v1_admin_restrictions&quot;,
+  &quot;summary&quot;: &quot;운영 제한 대상 조회&quot;,
+  &quot;tags&quot;: [
+    &quot;운영&quot;
+  ],
+  &quot;description&quot;: &quot;활성 관리자가 계정 또는 공고의 표시 이름과 운영 상태를 조회한다.&quot;,
+  &quot;x-requirements&quot;: [
+    &quot;FR-32&quot;
+  ],
+  &quot;x-contract-level&quot;: &quot;V3_TYPED&quot;,
+  &quot;x-priority&quot;: &quot;P1&quot;,
+  &quot;x-implementation-status&quot;: &quot;IMPLEMENTED_TRADE_RESTRICTIONS&quot;,
+  &quot;security&quot;: [
     {
-      &quot;name&quot;: &quot;Idempotency-Key&quot;,
-      &quot;in&quot;: &quot;header&quot;,
-      &quot;required&quot;: true,
-      &quot;schema&quot;: {
-        &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
-      },
-      &quot;description&quot;: &quot;same actor+operation+key/body returns stored result; changed body=409&quot;
+      &quot;SessionCookie&quot;: []
+    },
+    {
+      &quot;JwtBearer&quot;: []
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;운영 제한 대상 조회&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/RestrictionTarget&quot;
+              },
+              &quot;meta&quot;: {
+                &quot;type&quot;: &quot;object&quot;,
+                &quot;properties&quot;: {
+                  &quot;requestId&quot;: {
+                    &quot;type&quot;: &quot;string&quot;,
+                    &quot;minLength&quot;: 1,
+                    &quot;maxLength&quot;: 120
+                  }
+                },
+                &quot;required&quot;: [
+                  &quot;requestId&quot;
+                ],
+                &quot;additionalProperties&quot;: false
+              }
+            },
+            &quot;required&quot;: [
+              &quot;data&quot;,
+              &quot;meta&quot;
+            ],
+            &quot;additionalProperties&quot;: false
+          }
+        }
+      }
+    },
+    &quot;400&quot;: {
+      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;401&quot;: {
+      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;403&quot;: {
+      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    },
+    &quot;404&quot;: {
+      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+          }
+        }
+      }
+    }
+  },
+  &quot;parameters&quot;: [
+    {
+      &quot;name&quot;: &quot;targetKind&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;required&quot;: true,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;enum&quot;: [
+          &quot;MEMBER&quot;,
+          &quot;POSTING&quot;
+        ]
+      }
+    },
+    {
+      &quot;name&quot;: &quot;targetId&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;required&quot;: true,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]{0,18}$&quot;
+      }
+    }
+  ]
+}</pre></details></article>
+<article><small>IMPLEMENTED_TRADE_RESTRICTIONS</small><h2>계정·공고 제한 및 해제</h2><b>POST /api/v1/admin/restrictions</b><p>활성 관리자가 운영 제한 또는 해제 사유를 기록한다. 신규 거래를 제한하며, 해제 후 모집을 자동으로 재개하지 않는다.</p><details><summary>입력·응답</summary><pre>{
+  &quot;operationId&quot;: &quot;post_api_v1_admin_restrictions&quot;,
+  &quot;summary&quot;: &quot;계정·공고 제한 및 해제&quot;,
+  &quot;tags&quot;: [
+    &quot;운영&quot;
+  ],
+  &quot;description&quot;: &quot;활성 관리자가 운영 제한 또는 해제 사유를 기록한다. 신규 거래를 제한하며, 해제 후 모집을 자동으로 재개하지 않는다.&quot;,
+  &quot;x-requirements&quot;: [
+    &quot;FR-32&quot;
+  ],
+  &quot;x-contract-level&quot;: &quot;V3_TYPED&quot;,
+  &quot;x-priority&quot;: &quot;P1&quot;,
+  &quot;x-implementation-status&quot;: &quot;IMPLEMENTED_TRADE_RESTRICTIONS&quot;,
+  &quot;security&quot;: [
+    {
+      &quot;SessionCookie&quot;: [],
+      &quot;CsrfHeader&quot;: []
+    },
+    {
+      &quot;JwtBearer&quot;: []
+    }
+  ],
+  &quot;responses&quot;: {
+    &quot;200&quot;: {
+      &quot;description&quot;: &quot;계정·공고 제한 및 해제&quot;,
+      &quot;content&quot;: {
+        &quot;application/json&quot;: {
+          &quot;schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+              &quot;data&quot;: {
+                &quot;$ref&quot;: &quot;#/components/schemas/RestrictionChangeResult&quot;
               },
               &quot;meta&quot;: {
                 &quot;type&quot;: &quot;object&quot;,
@@ -9976,7 +10105,7 @@
       }
     },
     &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
+      &quot;description&quot;: &quot;STATE_CONFLICT / IDEMPOTENCY_CONFLICT / IDEMPOTENCY_EXPIRED / CONCURRENT_CHANGE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -9984,34 +10113,25 @@
           }
         }
       }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
+    }
+  },
+  &quot;parameters&quot;: [
+    {
+      &quot;name&quot;: &quot;Idempotency-Key&quot;,
+      &quot;in&quot;: &quot;header&quot;,
+      &quot;required&quot;: true,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[A-Za-z0-9._:-]{1,100}$&quot;
       }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
+    }
+  ],
+  &quot;requestBody&quot;: {
+    &quot;required&quot;: true,
+    &quot;content&quot;: {
+      &quot;application/json&quot;: {
+        &quot;schema&quot;: {
+          &quot;$ref&quot;: &quot;#/components/schemas/RestrictionChangeIn&quot;
         }
       }
     }

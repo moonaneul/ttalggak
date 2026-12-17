@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 154,
+  "total": 155,
   "endpoints": [
     {
       "method": "POST",
@@ -1654,34 +1654,57 @@
       "implementation_status": "IMPLEMENTED_POSTING_REPORT_REVIEW"
     },
     {
-      "method": "POST",
+      "method": "GET",
       "path": "/api/v1/admin/restrictions",
-      "summary": "운영 제한/해제",
+      "summary": "운영 제한 대상 조회",
       "actor": "관리자",
-      "preconditions": "계약 대리 변경 금지",
+      "preconditions": "활성 관리자가 계정 또는 공고의 표시 이름과 운영 상태를 조회한다.",
       "request": {
         "targetKind": "MEMBER",
-        "targetId": 2,
-        "newStatus": "RESTRICTED",
-        "reason": ""
+        "targetId": "31"
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "data": "RestrictionTarget"
+      },
+      "transaction": false,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-32"
+      ],
+      "body_schema": null,
+      "response_schema": "RestrictionTarget",
+      "source": "v2 baseline",
+      "contract_level": "V3_TYPED",
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED_TRADE_RESTRICTIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/restrictions",
+      "summary": "계정·공고 제한 및 해제",
+      "actor": "관리자",
+      "preconditions": "활성 관리자가 운영 제한 또는 해제 사유를 기록한다. 신규 거래를 제한하며, 해제 후 모집을 자동으로 재개하지 않는다.",
+      "request": {
+        "targetKind": "MEMBER",
+        "targetId": "31",
+        "expectedStatus": "ACTIVE",
+        "newStatus": "RESTRICTED",
+        "reason": "운영 검토 결과"
+      },
+      "response": {
+        "data": "RestrictionChangeResult"
       },
       "transaction": true,
       "idempotency_required": true,
       "requirements": [
         "FR-32"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "RestrictionChangeIn",
+      "response_schema": "RestrictionChangeResult",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "contract_level": "V3_TYPED",
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED_TRADE_RESTRICTIONS"
     },
     {
       "method": "GET",

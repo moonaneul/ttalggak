@@ -100,6 +100,7 @@ onMounted(() => load())
         </div>
       </form>
       <button v-else-if="item.status !== 'RESOLVED'" type="button" :disabled="busy" @click="open(item)">안내 조치 기록</button>
+      <RouterLink :to="{ name: 'admin-restrictions', query: { kind: 'POSTING', id: item.targetId } }" class="text-link">공고 제한 상태 확인</RouterLink>
     </li>
   </ul>
   <button v-if="cursor" type="button" :disabled="busy" @click="load(true)">신고 더 보기</button>

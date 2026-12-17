@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useRouter, useRoute, type RouteLocationRaw } from 'vue-router'
-import { Bell, BookOpen, ChevronDown, ClipboardList, FileText, Flag, FolderOpen, House, LogOut, MousePointer2, Search, Send, UserRound, UsersRound } from 'lucide-vue-next'
+import { Bell, BookOpen, ChevronDown, ClipboardList, FileText, Flag, FolderOpen, House, LogOut, MousePointer2, Search, Send, Shield, UserRound, UsersRound } from 'lucide-vue-next'
 import { useAuthStore } from './auth-store'
 import { publicGet } from './session-api-client'
 
@@ -31,7 +31,10 @@ const navigation: { label: string; links: Link[] }[] = [
     { to: '/applications', text: '내 지원', icon: Send, keys: ['applications', 'received-invitations', 'received-requests'] },
   ] },
 ]
-const adminNavigation = [{ label: '운영', links: [{ to: '/admin/reports', text: '공고 신고 관리', icon: Flag, keys: ['admin-reports'] }] }]
+const adminNavigation = [{ label: '운영', links: [
+  { to: '/admin/reports', text: '공고 신고 관리', icon: Flag, keys: ['admin-reports'] },
+  { to: '/admin/restrictions', text: '계정·공고 제한 관리', icon: Shield, keys: ['admin-restrictions'] },
+] }]
 
 const activeLink = computed(() => {
   const name = String(route.name)

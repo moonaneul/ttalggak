@@ -41,10 +41,11 @@ public class SettlementService {
     }
 
     public View create(long space,Create in,String key) {
-        var l=access.lock(space,"CLIENT",true);
+        var l=deliveryAccess.lockExistingWork(space,"CLIENT");
         return commands.run(l.basis().actor().id(),"SETTLEMENT_CREATE",key,List.of(space,in),View.class,()->{
             VersionGuard.matches(l.space().stateEpoch(),in.expectedEpoch());
             writable(l);var b=basis(l);
+            deliveryAccess.currentForExistingWork(l,b.delivery().revisionId());
             if(!b.agreement().revisionId().equals(in.revisionId())||!str(b.delivery().id()).equals(in.deliveryId())
                 ||!str(b.inspection().id()).equals(in.inspectionId())||!b.agreement().snapshotHash().equals(in.expectedAgreementHash())
                 ||!b.delivery().basisHash().equals(in.expectedDeliveryHash())||b.inspection().rowVersion()!=in.expectedInspectionVersion())throw stale();
@@ -63,7 +64,7 @@ public class SettlementService {
     }
 
     public View recordPayment(long id,Payment in,String key) {
-        var peek=required(id);var l=access.lock(peek.workspaceId(),"CLIENT",true);
+        var peek=required(id);var l=deliveryAccess.lockExistingWork(peek.workspaceId(),"CLIENT");
         return commands.run(l.basis().actor().id(),"PAYMENT_RECORD",key,List.of(id,in),View.class,()->{
             var s=rows.forSpace(l.space().id());var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),true);
             var payments=rows.payments(id);var totals=totals(l,s,b,payments);
@@ -85,7 +86,7 @@ public class SettlementService {
     }
 
     public View receipt(long payment,Receipt in,String key) {
-        var peek=rows.payment(payment);if(peek==null)throw ApiException.hidden();var l=access.lock(peek.workspaceId(),"DEVELOPER",true);
+        var peek=rows.payment(payment);if(peek==null)throw ApiException.hidden();var l=deliveryAccess.lockExistingWork(peek.workspaceId(),"DEVELOPER");
         return commands.run(l.basis().actor().id(),"PAYMENT_RECEIPT",key,List.of(payment,in),View.class,()->{
             var s=rows.forSpace(peek.workspaceId());var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),true);
             var p=rows.payment(payment);totals(l,s,b,rows.payments(s.id()));
@@ -105,7 +106,7 @@ public class SettlementService {
     }
 
     public View completeSettlement(long id,Finish in,String key) {
-        var peek=required(id);var l=access.lock(peek.workspaceId(),"CLIENT",true);
+        var peek=required(id);var l=deliveryAccess.lockExistingWork(peek.workspaceId(),"CLIENT");
         return commands.run(l.basis().actor().id(),"SETTLEMENT_COMPLETE",key,List.of(id,in),View.class,()->{
             var s=rows.forSpace(peek.workspaceId());var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),true);
             fullyReceived(l,s,b);
@@ -115,7 +116,7 @@ public class SettlementService {
     }
 
     public Completion completeProject(long space,Finish in,String key) {
-        var l=access.lock(space,"CLIENT",true);
+        var l=deliveryAccess.lockExistingWork(space,"CLIENT");
         return commands.run(l.basis().actor().id(),"PROJECT_COMPLETE",key,List.of(space,in),Completion.class,()->{
             var s=rows.forSpace(space);if(s==null)throw conflict("정산을 먼저 완료해 주세요.");
             var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),false);
@@ -157,7 +158,7 @@ public class SettlementService {
     }
     private Basis guard(ContractDraftService.Locked l,SettlementMapper.Row s,long version,long epoch,String hash,boolean open) {
         writable(l);VersionGuard.matches(l.space().stateEpoch(),epoch);VersionGuard.matches(s.rowVersion(),version);
-        var b=basis(l);matches(s,b);deliveryAccess.current(l,s.revisionId());
+        var b=basis(l);matches(s,b);deliveryAccess.currentForExistingWork(l,s.revisionId());
         if(!s.basisHash().equals(hash))throw stale();if(open&&!s.status().equals("OPEN"))throw conflict("완료된 정산의 지급 기록을 바꿀 수 없습니다.");return b;
     }
     private void matches(SettlementMapper.Row s,Basis b) {

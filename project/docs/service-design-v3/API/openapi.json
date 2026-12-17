@@ -12423,19 +12423,140 @@
       }
     },
     "/api/v1/admin/restrictions": {
-      "post": {
-        "operationId": "post_api_v1_admin_restrictions",
-        "summary": "운영 제한/해제",
+      "get": {
+        "operationId": "get_api_v1_admin_restrictions",
+        "summary": "운영 제한 대상 조회",
         "tags": [
-          "기존 유지"
+          "운영"
         ],
-        "description": "계약 대리 변경 금지",
+        "description": "활성 관리자가 계정 또는 공고의 표시 이름과 운영 상태를 조회한다.",
         "x-requirements": [
           "FR-32"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P1",
+        "x-implementation-status": "IMPLEMENTED_TRADE_RESTRICTIONS",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "운영 제한 대상 조회",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RestrictionTarget"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "targetKind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MEMBER",
+                "POSTING"
+              ]
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "post_api_v1_admin_restrictions",
+        "summary": "계정·공고 제한 및 해제",
+        "tags": [
+          "운영"
+        ],
+        "description": "활성 관리자가 운영 제한 또는 해제 사유를 기록한다. 신규 거래를 제한하며, 해제 후 모집을 자동으로 재개하지 않는다.",
+        "x-requirements": [
+          "FR-32"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P1",
+        "x-implementation-status": "IMPLEMENTED_TRADE_RESTRICTIONS",
         "security": [
           {
             "SessionCookie": [],
@@ -12445,29 +12566,16 @@
             "JwtBearer": []
           }
         ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "description": "same actor+operation+key/body returns stored result; changed body=409"
-          }
-        ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "계정·공고 제한 및 해제",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/RestrictionChangeResult"
                     },
                     "meta": {
                       "type": "object",
@@ -12534,37 +12642,7 @@
             }
           },
           "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "AI_UNAVAILABLE",
+            "description": "STATE_CONFLICT / IDEMPOTENCY_CONFLICT / IDEMPOTENCY_EXPIRED / CONCURRENT_CHANGE",
             "content": {
               "application/json": {
                 "schema": {
@@ -12574,12 +12652,23 @@
             }
           }
         },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LegacyInput66"
+                "$ref": "#/components/schemas/RestrictionChangeIn"
               }
             }
           }
@@ -30317,6 +30406,113 @@
         "required": [
           "items",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "RestrictionTarget": {
+        "type": "object",
+        "properties": {
+          "targetKind": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "POSTING"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "RESTRICTED"
+            ]
+          },
+          "postingStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "OPEN",
+              "PAUSED",
+              "EXPIRED",
+              "MATCHED",
+              "CANCELED",
+              null
+            ]
+          }
+        },
+        "required": [
+          "targetKind",
+          "targetId",
+          "label",
+          "status",
+          "postingStatus"
+        ],
+        "additionalProperties": false
+      },
+      "RestrictionChangeIn": {
+        "type": "object",
+        "properties": {
+          "targetKind": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "POSTING"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "expectedStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "RESTRICTED"
+            ]
+          },
+          "newStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "RESTRICTED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "targetKind",
+          "targetId",
+          "newStatus",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "RestrictionChangeResult": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/RestrictionTarget"
+          },
+          "pausedOrExpiredPostingCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "target",
+          "pausedOrExpiredPostingCount"
         ],
         "additionalProperties": false
       },

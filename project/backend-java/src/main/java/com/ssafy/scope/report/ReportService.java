@@ -92,12 +92,12 @@ public class ReportService {
                 row.resolutionReason());
     }
 
-    private static long identifier(String value) {
+    static long identifier(String value) {
         try {
             long id = Long.parseLong(value);
             if (id > 0) return id;
         } catch (NumberFormatException ignored) { }
-        throw invalid("신고할 공고를 확인해 주세요.");
+        throw invalid("대상 번호를 확인해 주세요.");
     }
 
     private static ApiException invalid(String detail) {

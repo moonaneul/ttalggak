@@ -109,6 +109,10 @@ const referenceItem = { referenceProjectId: 'REF:24', recordKind: 'HISTORICAL_RE
 const reportSource = await readFile(new URL('../src/team/report-api.ts', import.meta.url), 'utf8')
 const reportJs = ts.transpileModule(reportSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const reports = await import('data:text/javascript;base64,' + Buffer.from(reportJs.replace('./session-api-client', clientUrl)).toString('base64'))
+const restrictionSource = await readFile(new URL('../src/team/restriction-api.ts', import.meta.url), 'utf8')
+const restrictionJs = ts.transpileModule(restrictionSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const restrictions = await import('data:text/javascript;base64,' + Buffer.from(restrictionJs.replace('./session-api-client', clientUrl)).toString('base64'))
+const postingTarget = { targetKind: 'POSTING', targetId: '30', label: '합성 공고', status: 'ACTIVE', postingStatus: 'OPEN' }
 let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
@@ -133,6 +137,22 @@ globalThis.fetch = async (url, init) => {
     assert.equal(init.method ?? 'GET', 'GET')
     if (!cookie) assert.equal(headers.get('Authorization'), 'Bearer synthetic')
     return ok({ items: [{ reportId: '62', status: 'RECEIVED' }], nextCursor: null })
+  }
+  if (path === '/admin/restrictions?targetKind=POSTING&targetId=30') {
+    assert.equal(init.method ?? 'GET', 'GET')
+    if (!cookie) assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    return ok(postingTarget)
+  }
+  if (path === '/admin/restrictions') {
+    assert.equal(init.method, 'POST')
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    const releasing = headers.get('Idempotency-Key') === 'release-30'
+    assert.equal(headers.get('Idempotency-Key'), releasing ? 'release-30' : 'restrict-30')
+    const next = releasing ? 'ACTIVE' : 'RESTRICTED'
+    assert.deepEqual(JSON.parse(init.body), { targetKind: 'POSTING', targetId: '30',
+      expectedStatus: releasing ? 'RESTRICTED' : 'ACTIVE', newStatus: next, reason: releasing ? '확인 완료' : '합성 검토' })
+    return ok({ target: { ...postingTarget, status: next, postingStatus: 'PAUSED' }, pausedOrExpiredPostingCount: 0 })
   }
   if (path.startsWith('/reference-projects?')) {
     const query = new URL(url, 'http://localhost').searchParams
@@ -281,6 +301,13 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal((await reports.reportPosting('30', '5', 'SPAM', '공고 설명', 'report-30')).reportId, '62')
   assert.equal((await reports.adminReports('RECEIVED', '63')).items[0].status, 'RECEIVED')
   assert.equal((await reports.recordReportGuidance('62', '합성 검토', 'resolve-62')).status, 'RESOLVED')
+  const target = await restrictions.restrictionTarget('POSTING', '30')
+  assert.deepEqual(target, postingTarget)
+  const { target: limited } = await restrictions.changeRestriction(target, '합성 검토', 'restrict-30')
+  assert.equal(limited.status, 'RESTRICTED')
+  const { target: released } = await restrictions.changeRestriction(limited, '확인 완료', 'release-30')
+  assert.equal(released.status, 'ACTIVE')
+  assert.equal(released.postingStatus, 'PAUSED')
   assert.equal(history.includes('/token-sessions/refresh'), mode === 'jwt')
   assert.equal(await client.mutate('/members/me/experiences/22', 'DELETE', undefined, 'request-1', 3), true)
   assert.equal(await client.mutate('/social/links/start', 'POST', { provider: 'naver' }), true)
@@ -321,4 +348,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback, reference catalog and posting reports')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback, reference catalog, posting reports and trade restrictions')
