@@ -552,9 +552,14 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "safeLinksAndCompleteDeveloperChecksAreRequired",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.InspectionReadinessTest",
+          "method": "reviewNeedsPassingRequiredChecksAndAtLeastOneArtifact",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/InspectionReadinessTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
     },
     "FR-17-AC02": {
       "target": "PARTIAL",
@@ -564,9 +569,14 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "historicalInspectionDeadlineStaysWithItsOwnDeliveryAfterReinspection",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "incompleteDeveloperChecksLeaveTheDeliverySubmittedWithoutOpeningInspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
     },
     "FR-18-AC01": {
       "target": "PARTIAL",
@@ -600,9 +610,14 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.InspectionReadinessTest",
+          "method": "acceptanceNeedsAccessAndAResponseToEveryOpenHelpRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/InspectionReadinessTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
     },
     "FR-19-AC02": {
       "target": "PARTIAL",
@@ -617,9 +632,14 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "reviewTimingWaitsForAccessConfirmationThenMatchesForBothParties",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
     },
     "FR-20-AC01": {
       "target": "PARTIAL",
@@ -634,9 +654,24 @@
           "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
           "method": "unpaidPendingAndUnresolvedCannotComplete",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "completionWaitsUntilTheOutstandingWorkRequestIsCanceled",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "earlyClosureKeepsTheConfirmedRevisionAndRecordsBothDecisions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.EarlyClosureServiceTest",
+          "method": "twoPartiesConfirmSameBasisAndClosureDoesNotReplaceContractOrPayments",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/EarlyClosureServiceTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
     },
     "FR-20-AC02": {
       "target": "PARTIAL",
@@ -651,9 +686,14 @@
           "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
           "method": "currentContractDeliveryInspectionAndHashesAreMandatory",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.EarlyClosureServiceTest",
+          "method": "changesToOpenRequestsInvalidateAnEarlierClosureProposalEvenAtSameEpoch",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/EarlyClosureServiceTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
     },
     "FR-21-AC01": {
       "target": "PARTIAL",

@@ -26,6 +26,9 @@ export function projectLink(project: Project): { to: RouteLocationRaw; text: str
   if (project.phase === 'NEGOTIATION_CLOSED' && recordId.test(project.workspaceId)) {
     return { to: workspaceHistoryRoute(project.workspaceId), text: '협의 이력 보기' }
   }
+  if (project.phase === 'CLOSED_EARLY' && recordId.test(project.workspaceId)) {
+    return { to: { name: 'projects', query: { workspace: project.workspaceId, section: 'closure' } }, text: '중도 종료 기록 보기' }
+  }
   if (project.archived) return
   if (project.phase === 'NEGOTIATING') return negotiatingProjectLink(project)
   if (project.currentRevisionId) {
@@ -42,6 +45,9 @@ export const workspaceHistoryRoute = (workspace: string): RouteLocationRaw =>
 
 export function historyRecordLink(workspace: string, event: HistoryEvent): { to: RouteLocationRaw; text: string } | undefined {
   if (!recordId.test(workspace)) return
+  if (event.kind === 'PROJECT_CLOSED_EARLY') {
+    return { to: { name: 'projects', query: { workspace, section: 'closure' } }, text: '중도 종료 기록 보기' }
+  }
   if (event.kind === 'CONTRACT_CONFIRMED' || event.kind === 'CHANGE_CONFIRMED') {
     const version = event.sequenceNo
     if (version === null || !Number.isInteger(version) || version < 1 || version > 2147483647) return

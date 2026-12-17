@@ -168,6 +168,10 @@ public class NotificationService {
         rows.enqueue(developer, "PROJECT_COMPLETED:" + workspace, "WORKSPACE", workspace);
     }
 
+    public void earlyClosure(long recipient, long workspace, long proposal, String status) {
+        rows.enqueue(recipient, "EARLY_CLOSURE_" + status + ":" + proposal, "WORKSPACE", workspace);
+    }
+
     public void feedbackAvailable(long firstAuthor, long workspace) {
         rows.enqueue(firstAuthor, "FEEDBACK_AVAILABLE:" + workspace, "WORKSPACE", workspace);
     }

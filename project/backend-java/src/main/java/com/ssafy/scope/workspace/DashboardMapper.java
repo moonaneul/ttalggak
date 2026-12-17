@@ -26,7 +26,7 @@ public interface DashboardMapper {
                 Long revisionId,Integer contractVersion,Long amount,Integer durationDays,String agreementHash,
                 Long deliveryId,Long latestDeliveryId,String latestDeliveryStatus,Long inspectionId,String inspectionStatus,
                 LocalDateTime reviewDeadline,LocalDateTime deliveryDue,boolean needsAccess,
-                boolean reviewFailed,boolean reviewPassed,Long latestRevisionId,String latestRevisionStatus,
+                boolean reviewFailed,boolean reviewPassed,boolean reviewReady,Long latestRevisionId,String latestRevisionStatus,
                 Long contractSourceId) {}
     String HEAD = """
         SELECT w.id,COALESCE(pr.title,JSON_UNQUOTE(JSON_EXTRACT(b.snapshot_json,'$.title')),'프로젝트') AS title,
@@ -38,12 +38,21 @@ public interface DashboardMapper {
           r.duration_days,r.snapshot_hash AS agreement_hash,w.current_delivery_id AS delivery_id,
           ld.id AS latest_delivery_id,ld.status AS latest_delivery_status,ins.id AS inspection_id,
           ins.status AS inspection_status,w.review_deadline_at AS review_deadline,TIMESTAMP(r.delivery_due_date,'23:59:59')-INTERVAL 9 HOUR AS delivery_due,
-          (d.id IS NOT NULL AND d.status='SUBMITTED' AND r.review_start_rule='ACCESS_CONFIRMED' AND d.access_confirmed_at IS NULL) AS needs_access,
+          (d.id IS NOT NULL AND d.status='SUBMITTED' AND d.access_confirmed_at IS NULL
+            AND (w.phase='REVIEWING' OR r.review_start_rule='ACCESS_CONFIRMED')) AS needs_access,
           EXISTS(SELECT 1 FROM inspection_results ob WHERE ob.inspection_id=ins.id AND ob.result IN ('FAIL','RECHECK')
             AND ob.sequence_no=(SELECT MAX(x.sequence_no) FROM inspection_results x WHERE x.inspection_id=ob.inspection_id AND x.criterion_id=ob.criterion_id)) AS review_failed,
-          (ins.id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM acceptance_criteria c WHERE c.revision_id=w.current_revision_id AND c.is_required=1
+          (ins.id IS NOT NULL
+            AND NOT EXISTS(SELECT 1 FROM inspection_results ob WHERE ob.inspection_id=ins.id AND ob.result IN ('BLOCKED','EVIDENCE_PENDING')
+              AND ob.sequence_no=(SELECT MAX(x.sequence_no) FROM inspection_results x WHERE x.inspection_id=ob.inspection_id AND x.criterion_id=ob.criterion_id))
+            AND NOT EXISTS(SELECT 1 FROM acceptance_criteria c WHERE c.revision_id=w.current_revision_id AND c.is_required=1
             AND NOT EXISTS(SELECT 1 FROM inspection_results ob WHERE ob.inspection_id=ins.id AND ob.criterion_id=c.id AND ob.result='PASS'
               AND ob.sequence_no=(SELECT MAX(x.sequence_no) FROM inspection_results x WHERE x.inspection_id=ob.inspection_id AND x.criterion_id=ob.criterion_id)))) AS review_passed,
+          (d.id IS NOT NULL AND EXISTS(SELECT 1 FROM delivery_artifacts da WHERE da.delivery_id=d.id)
+            AND EXISTS(SELECT 1 FROM acceptance_criteria c WHERE c.revision_id=r.id AND c.is_required=1)
+            AND NOT EXISTS(SELECT 1 FROM acceptance_criteria c WHERE c.revision_id=r.id AND c.is_required=1
+              AND NOT EXISTS(SELECT 1 FROM developer_checks dc WHERE dc.delivery_id=d.id AND dc.criterion_id=c.id
+                AND dc.result='PASS' AND LENGTH(TRIM(dc.evidence))>0))) AS review_ready,
           lr.id AS latest_revision_id,lr.status AS latest_revision_status,
           COALESCE(i.id,a.id) AS contract_source_id
         FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id AND m.member_id=#{actor}

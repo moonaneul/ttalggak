@@ -13,9 +13,26 @@ public class InspectionService {
  public Inspection correction(long id,CorrectionsRequested in,String key){var peek=access.inspection(id);var l=access.lockExistingWork(peek.workspaceId(),"CLIENT");return commands.run(l.basis().actor().id(),"INSPECTION_CORRECTIONS",key,List.of(id,in),Inspection.class,()->{var i=rows.lockInspection(id);access.openForExistingWork(l,i,in.expectedVersion(),in.expectedEpoch());deliveries.integrity(access.delivery(i.deliveryId()));var failed=new HashMap<Long,DeliveryMapper.Observation>();rows.observations(id).stream().filter(o->Set.of("FAIL","RECHECK").contains(o.result())).forEach(o->failed.put(o.criterionId(),o));var chosen=new HashSet<Long>();in.criterionIds().forEach(x->chosen.add(MatchingAccess.id(x)));if(chosen.size()!=in.criterionIds().size()||failed.isEmpty()||!chosen.equals(failed.keySet()))throw invalid("실패·재확인으로 기록한 모든 항목을 수정 요청으로 연결해 주세요.");var criteria=new HashMap<Long,AgreementMapper.Criterion>();agreements.criteria(i.revisionId()).forEach(c->criteria.put(c.id(),c));for(long criterion:chosen){var o=failed.get(criterion);rows.fix(i.workspaceId(),i.revisionId(),l.basis().actor().id(),in.message(),id,i.deliveryId(),criterion,o.sequenceNo());changes.target(i.workspaceId(),rows.lastId(),criteria.get(criterion).requirementId());}if(rows.decide(id,in.expectedVersion(),"CHANGES_REQUESTED")!=1||rows.phase(i.workspaceId(),i.revisionId(),i.deliveryId(),l.space().stateEpoch(),"DEVELOPING",null)!=1)throw DeliveryAccess.stale();rows.closeHelps(id);deliveries.invalidate(i.workspaceId());deliveries.audit(l,i.deliveryId(),"INSPECTION_CHANGES_REQUESTED",Map.of("inspectionId",id,"criterionIds",in.criterionIds(),"automaticAmountDeltaWon",0));
   notifications.inspectionCorrectionsRequested(l.basis().developerId(), id, i.workspaceId());
   return deliveries.inspection(id);});}
- public Inspection accept(long id,Decide in,String key){var peek=access.inspection(id);var l=access.lockExistingWork(peek.workspaceId(),"CLIENT");return commands.run(l.basis().actor().id(),"INSPECTION_ACCEPT",key,List.of(id,in),Inspection.class,()->{var i=rows.lockInspection(id);access.openForExistingWork(l,i,in.expectedVersion(),in.expectedEpoch());deliveries.integrity(access.delivery(i.deliveryId()));var observed=new HashMap<Long,DeliveryMapper.Observation>();rows.observations(id).forEach(o->observed.put(o.criterionId(),o));if(observed.values().stream().anyMatch(o->Set.of("FAIL","RECHECK").contains(o.result()))||agreements.criteria(i.revisionId()).stream().anyMatch(c->c.isRequired()&&(!observed.containsKey(c.id())||!observed.get(c.id()).result().equals("PASS"))))throw state("필수 항목을 직접 확인하고 문제 항목을 해결한 뒤 완료해 주세요.");if(rows.decide(id,in.expectedVersion(),"ACCEPTED")!=1||rows.phase(i.workspaceId(),i.revisionId(),i.deliveryId(),l.space().stateEpoch(),"REVIEW_ACCEPTED",rows.deadline(i.workspaceId()))!=1)throw DeliveryAccess.stale();rows.closeHelps(id);var delivery=access.delivery(i.deliveryId());var visited=new HashSet<Long>();while(delivery.previousDeliveryId()!=null){if(!visited.add(delivery.id()))throw DeliveryAccess.stale();delivery=access.delivery(delivery.previousDeliveryId());var old=rows.forDelivery(delivery.id());if(old!=null)rows.doneFixes(old.id());}deliveries.invalidate(i.workspaceId());deliveries.audit(l,i.deliveryId(),"INSPECTION_ACCEPTED",Map.of("inspectionId",id,"automaticAmountDeltaWon",0));
+ public Inspection accept(long id,Decide in,String key){var peek=access.inspection(id);var l=access.lockExistingWork(peek.workspaceId(),"CLIENT");return commands.run(l.basis().actor().id(),"INSPECTION_ACCEPT",key,List.of(id,in),Inspection.class,()->{var i=rows.lockInspection(id);access.openForExistingWork(l,i,in.expectedVersion(),in.expectedEpoch());var delivery=access.delivery(i.deliveryId());deliveries.integrity(delivery);
+  var observed=new HashMap<Long,DeliveryMapper.Observation>();
+  rows.observations(id).forEach(o->observed.put(o.criterionId(),o));
+  var block=acceptanceBlock(delivery,agreements.criteria(i.revisionId()),observed,unresolvedHelp(rows,rows.helps(id),observed));
+  if(block!=null)throw new ApiException(409,"INSPECTION_NOT_READY",block);
+  if(rows.decide(id,in.expectedVersion(),"ACCEPTED")!=1||rows.phase(i.workspaceId(),i.revisionId(),i.deliveryId(),l.space().stateEpoch(),"REVIEW_ACCEPTED",rows.deadline(i.workspaceId()))!=1)throw DeliveryAccess.stale();rows.closeHelps(id);var visited=new HashSet<Long>();while(delivery.previousDeliveryId()!=null){if(!visited.add(delivery.id()))throw DeliveryAccess.stale();delivery=access.delivery(delivery.previousDeliveryId());var old=rows.forDelivery(delivery.id());if(old!=null)rows.doneFixes(old.id());}deliveries.invalidate(i.workspaceId());deliveries.audit(l,i.deliveryId(),"INSPECTION_ACCEPTED",Map.of("inspectionId",id,"automaticAmountDeltaWon",0));
   notifications.inspectionAccepted(l.basis().developerId(), id, i.workspaceId());
   return deliveries.inspection(id);});}
+ static String acceptanceBlock(DeliveryMapper.Row delivery, List<AgreementMapper.Criterion> criteria,
+                               Map<Long,DeliveryMapper.Observation> observed, boolean unresolvedHelp) {
+  if (delivery.accessConfirmedAt() == null) return "납품 자료에 접근할 수 있는지 먼저 확인해 주세요.";
+  if (unresolvedHelp) return "답변을 기다리는 도움 요청이 있어요.";
+  if (criteria.stream().noneMatch(AgreementMapper.Criterion::isRequired)
+          || observed.values().stream().anyMatch(o -> Set.of("FAIL", "RECHECK", "BLOCKED", "EVIDENCE_PENDING").contains(o.result()))
+          || criteria.stream().filter(AgreementMapper.Criterion::isRequired)
+                     .anyMatch(c -> !observed.containsKey(c.id()) || !"PASS".equals(observed.get(c.id()).result()))) {
+   return "필수 항목을 직접 확인하고 문제 및 확인이 어려운 항목을 해결한 뒤 완료해 주세요.";
+  }
+  return null;
+ }
  public Help help(long inspection,HelpInput in,String key) {
      var peek=access.inspection(inspection);
      var l=access.lockExistingWork(peek.workspaceId(),"CLIENT");
@@ -98,11 +115,17 @@ public class InspectionService {
      return observed;
  }
 
- private boolean needsHelp(DeliveryMapper.Observation o) {
+ static boolean unresolvedHelp(DeliveryMapper rows, List<DeliveryMapper.Help> helps,
+                               Map<Long,DeliveryMapper.Observation> observed) {
+     return helps.stream().anyMatch(help -> "OPEN".equals(help.status())
+             && matchesObservations(rows.helpItems(help.id()), observed));
+ }
+
+ private static boolean needsHelp(DeliveryMapper.Observation o) {
      return o!=null && ("BLOCKED".equals(o.result()) || "EVIDENCE_PENDING".equals(o.result()));
  }
 
- private boolean matchesObservations(List<DeliveryMapper.HelpItem> items,Map<Long,DeliveryMapper.Observation> observed) {
+ private static boolean matchesObservations(List<DeliveryMapper.HelpItem> items,Map<Long,DeliveryMapper.Observation> observed) {
      return !items.isEmpty() && items.stream().allMatch(item -> {
          var result=observed.get(item.criterionId());
          return needsHelp(result) && result.sequenceNo()==item.observedSequence();

@@ -26,7 +26,18 @@ const developing = computed(() => ready.value && !props.archived && state.value?
   && state.value.currentRevisionId === props.agreement.revisionId)
 const canCreate = computed(() => developing.value && props.side === 'DEVELOPER' && !!props.agreement.contract.criteria.length
   && (!active.value || (active.value.basisCurrent && (!inspection.value || inspection.value.status === 'CHANGES_REQUESTED'))))
-const canRequest = computed(() => developing.value && props.side === 'DEVELOPER' && active.value?.basisCurrent && !inspection.value)
+const canOpenReview = computed(() => developing.value && props.side === 'DEVELOPER' && active.value?.basisCurrent && !inspection.value)
+const reviewBlock = computed(() => {
+  const delivery = active.value
+  if (!delivery) return ''
+  if (!delivery.artifacts.length) return '납품 증빙을 등록해 주세요.'
+  const required = props.agreement.contract.criteria.filter(criterion => criterion.isRequired)
+  if (!required.length || required.some(criterion => !delivery.checks.some(
+    check => check.criterionId === criterion.id && check.result === 'PASS' && check.evidence.trim(),
+  ))) return '필수 항목을 모두 정상으로 확인한 납품본으로 검수를 요청해 주세요.'
+  return ''
+})
+const canRequest = computed(() => canOpenReview.value && !reviewBlock.value)
 const canConfirm = computed(() => ready.value && !props.archived && props.side === 'CLIENT' && active.value?.basisCurrent
   && !active.value.accessConfirmedAt && ['DEVELOPING', 'REVIEWING'].includes(state.value?.phase ?? ''))
 
@@ -76,6 +87,7 @@ async function run(operation: () => Promise<void>) {
     }
     error.value = ({
       STALE_REVISION: '계약 또는 납품 상태가 바뀌었어요. 최신 상태를 확인한 뒤 다시 진행해 주세요.',
+      REVIEW_NOT_READY: '필수 자체 확인과 납품 증빙을 확인한 뒤 검수를 요청해 주세요.',
       DELIVERY_BASIS_INVALID: '저장된 납품본과 증빙 정보를 확인할 수 없어요.',
       IDEMPOTENCY_EXPIRED: '저장된 요청 결과를 확인하려면 납품 정보를 다시 조회해 주세요.',
       VALIDATION_FAILED: '증빙 링크와 검수 기준별 확인 내용을 확인해 주세요.',
@@ -195,6 +207,7 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
         <p class="muted">납품 링크가 열리는지 확인한 뒤 기록해 주세요.</p>
         <button class="primary" type="button" :disabled="busy" @click="deliver('access-confirmation', active)">납품본 접근 확인 기록</button>
       </template>
+      <p v-if="canOpenReview && reviewBlock" class="muted">{{ reviewBlock }}</p>
       <button v-if="canRequest" class="primary" type="button" :disabled="busy || !!form || !!draft"
               @click="deliver('request-review', active)">의뢰인에게 검수 요청</button>
     </section>

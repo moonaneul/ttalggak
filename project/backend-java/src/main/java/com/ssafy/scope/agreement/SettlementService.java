@@ -121,7 +121,11 @@ public class SettlementService {
             var s=rows.forSpace(space);if(s==null)throw conflict("정산을 먼저 완료해 주세요.");
             var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),false);
             if(!s.status().equals("COMPLETE")||rows.snapshot(space)!=null)throw conflict("정산 완료 후 프로젝트를 한 번 완료할 수 있습니다.");
-            fullyReceived(l,s,b);rows.completeApprovedChanges(space);var summary=summary(l,s,b);String encoded=json.writeValueAsString(summary);
+            fullyReceived(l,s,b);
+            rows.completeApprovedChanges(space);
+            if(rows.unfinishedRequests(space)>0)
+                throw new ApiException(409,"UNFINISHED_WORK_REQUESTS","변경 요청 탭에서 미처리 요청을 해결하거나 취소한 뒤 프로젝트를 완료해 주세요.");
+            var summary=summary(l,s,b);String encoded=json.writeValueAsString(summary);
             if(encoded.getBytes(StandardCharsets.UTF_8).length>2*1024*1024)throw new ApiException(413,"SUMMARY_TOO_LARGE","완료 이력이 큽니다. 전체 이력을 보존한 상태로 확인이 필요합니다.");
             rows.snapshotCreate(space,s.revisionId(),s.deliveryId(),s.inspectionId(),s.id(),hashes.canonical(summary),encoded,l.basis().actor().id());
             if(rows.close(space,l.space().stateEpoch())!=1)throw stale();

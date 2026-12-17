@@ -24,6 +24,9 @@ public class DeliveryService {
          proof(locked, delivery, in);
          if (!delivery.status().equals("SUBMITTED") || !locked.space().phase().equals("DEVELOPING") || rows.forDelivery(id) != null)
              throw state("새로 제출한 납품본으로 검수를 요청해 주세요.");
+         var check = reviewRequestBlock(agreements.criteria(delivery.revisionId()), rows.checks(id),
+                 rows.artifacts(id));
+         if (check != null) throw new ApiException(409, "REVIEW_NOT_READY", check);
          long workspace = delivery.workspaceId();
          long client = locked.basis().clientId();
          rows.inspectionCreate(workspace, delivery.revisionId(), id, client, rows.nextAttempt(workspace));
@@ -46,9 +49,28 @@ public class DeliveryService {
  Inspection inspectionView(ContractDraftService.Locked l,DeliveryMapper.Inspection i){var observations=new HashMap<Long,DeliveryMapper.Observation>();rows.observations(i.id()).forEach(o->observations.put(o.criterionId(),o));var checks=new HashMap<Long,DeliveryMapper.Check>();rows.checks(i.deliveryId()).forEach(c->checks.put(c.criterionId(),c));var names=new HashMap<Long,String>();contracts.items(i.workspaceId(),i.revisionId()).forEach(r->names.put(r.requirementId(),r.name()));var criteria=agreements.criteria(i.revisionId()).stream().map(c->{var o=observations.get(c.id());var self=checks.get(c.id());return new CriterionView(str(c.id()),str(c.requirementId()),names.get(c.requirementId()),c.inspectorType(),c.method(),c.expectedResult(),json.readTree(c.environmentJson()).path("note").asText(),c.isRequired(),o==null?"UNCHECKED":o.result(),o==null?"":o.actualResult(),o==null?0:o.sequenceNo(),o==null||o.evidenceJson()==null?List.of():json.readTree(o.evidenceJson()).valueStream().map(JsonNode::asText).toList(),self==null?"NOT_RUN":self.result(),self==null?"":self.evidence());}).toList();
   var delivery = rows.find(i.deliveryId());
   var timing = reviewTiming(delivery);
-  return new Inspection(str(i.id()),str(i.workspaceId()),str(i.revisionId()),str(i.deliveryId()),i.attemptNo(),i.status(),i.rowVersion(),l.space().stateEpoch(),access.inspectionCurrentForExistingWork(l,i),reviewDeadline(timing),view(l,delivery),criteria,rows.fixes(i.id()).stream().map(f->str(f.id())).toList(),rows.helps(i.id()).stream().map(h->str(h.id())).toList(),rows.fixes(i.id()).stream().map(f->new FixView(str(f.id()),str(f.originCriterionId()),f.originObservedSequence(),f.status())).toList(), timing);
+  var helps = rows.helps(i.id());
+  var block = i.status().equals("OPEN") ? InspectionService.acceptanceBlock(
+          delivery, agreements.criteria(i.revisionId()), observations,
+          InspectionService.unresolvedHelp(rows, helps, observations)) : null;
+  return new Inspection(str(i.id()),str(i.workspaceId()),str(i.revisionId()),str(i.deliveryId()),i.attemptNo(),i.status(),i.rowVersion(),l.space().stateEpoch(),access.inspectionCurrentForExistingWork(l,i),reviewDeadline(timing),view(l,delivery),criteria,rows.fixes(i.id()).stream().map(f->str(f.id())).toList(),helps.stream().map(h->str(h.id())).toList(),rows.fixes(i.id()).stream().map(f->new FixView(str(f.id()),str(f.originCriterionId()),f.originObservedSequence(),f.status())).toList(), timing, block);
  }
  View view(ContractDraftService.Locked l,DeliveryMapper.Row d){return new View(str(d.id()),str(d.workspaceId()),str(d.revisionId()),d.deliveryNo(),d.status(),d.previousDeliveryId()==null?null:str(d.previousDeliveryId()),d.releaseRef(),d.notes(),d.basisHash(),d.evidenceEpoch(),l.space().stateEpoch(),access.deliveryCurrentForExistingWork(l,d),time(d.submittedAt()),time(d.accessConfirmedAt()),rows.artifacts(d.id()).stream().map(a->new ArtifactView(str(a.id()),a.label(),a.url())).toList(),rows.checks(d.id()).stream().map(c->new CheckView(str(c.criterionId()),c.result(),c.evidence())).toList(),rows.corrections(d.id()).stream().map(c->new CorrectionView(str(c.criterionId()),str(c.workRequestId()),str(c.previousDeliveryId()),str(c.originInspectionId()),c.observedSequence(),c.observedProblem(),c.correctionText(),c.verificationText(),c.artifactId()==null?null:str(c.artifactId()))).toList());}
+ static String reviewRequestBlock(List<AgreementMapper.Criterion> criteria, List<DeliveryMapper.Check> checks,
+                                  List<DeliveryMapper.Artifact> artifacts) {
+  if (artifacts.isEmpty()) return "납품 증빙을 등록한 뒤 검수를 요청해 주세요.";
+  var passed = new HashSet<Long>();
+  for (var check : checks) {
+   if ("PASS".equals(check.result()) && check.evidence() != null && !check.evidence().isBlank()) {
+    passed.add(check.criterionId());
+   }
+  }
+  if (criteria.stream().noneMatch(AgreementMapper.Criterion::isRequired)
+          || criteria.stream().anyMatch(c -> c.isRequired() && !passed.contains(c.id()))) {
+   return "필수 항목의 자체 확인을 모두 정상으로 기록한 납품본으로 검수를 요청해 주세요.";
+  }
+  return null;
+ }
  private LocalDateTime deadline(DeliveryMapper.Row delivery) {
   var result = reviewDeadline(reviewTiming(delivery));
   return result == null ? null : result.toLocalDateTime();

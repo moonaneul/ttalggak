@@ -35,7 +35,10 @@ const deliveryArtifacts = computed(() => {
   return props.row.delivery.artifacts.filter(artifact => !correctionIds.has(artifact.artifactId))
 })
 const failed = computed(() => props.row.criteria.filter(item => ['FAIL', 'RECHECK'].includes(item.result)))
-const canAccept = computed(() => !failed.value.length && props.row.criteria.every(item => !item.required || item.result === 'PASS'))
+const acceptanceBlock = computed(() => props.row.acceptanceBlockReason
+  || (!props.row.delivery.accessConfirmedAt ? '납품 탭에서 자료 접근 확인을 기록해 주세요.' : ''))
+const canAccept = computed(() => !acceptanceBlock.value && !failed.value.length
+  && props.row.criteria.every(item => !item.required || item.result === 'PASS'))
 
 function edit(item: InspectionObservation) {
   const { criterionId, result, actualResult, evidenceArtifactIds } = item
@@ -66,6 +69,7 @@ async function save(action: Parameters<typeof submitInspection>[1], details: Par
     error.value = ({
       STALE_REVISION: '다른 작업으로 검수 기준이 바뀌었어요. 최신 검수 내용을 불러와 주세요.',
       IDEMPOTENCY_EXPIRED: '이전 요청 결과를 확인하려면 최신 검수 내용을 불러와 주세요.',
+      INSPECTION_NOT_READY: cause instanceof ApiError ? cause.message : '현재 납품본의 확인 조건을 확인해 주세요.',
       STATE_CONFLICT: '현재 검수 상태에서는 이 작업을 할 수 없어요.',
       VALIDATION_FAILED: '확인 내용과 선택한 항목을 다시 확인해 주세요.',
     } as Record<string, string>)[code] ?? '검수 내용을 저장하지 못했어요. 다시 시도해 주세요.'
@@ -169,7 +173,7 @@ function record() {
         <label class="inline"><input v-model="confirmAcceptance" type="checkbox" :disabled="busy || stale || !!editor"> 계약의 필수 항목을 직접 확인했어요.</label>
         <button type="submit" :disabled="busy || stale || !!editor || !confirmAcceptance">검수 합격 처리</button>
       </form>
-      <p v-else>필수 항목을 모두 정상으로 저장하면 검수를 합격 처리할 수 있어요.</p>
+      <p v-else>{{ acceptanceBlock || '필수 항목을 모두 정상으로 저장하면 검수를 합격 처리할 수 있어요.' }}</p>
     </template>
   </div>
 </template>

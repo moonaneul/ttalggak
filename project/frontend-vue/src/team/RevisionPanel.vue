@@ -11,7 +11,7 @@ import RevisionComparison from './RevisionComparison.vue'
 import RevisionDraftForm from './RevisionDraftForm.vue'
 
 const props = defineProps<{
-  workspace: string; client: boolean; agreement: Agreement; archived: boolean
+  workspace: string; client: boolean; agreement: Agreement; archived: boolean; phase?: string
   initialRequest?: string; initialProposal?: string
 }>()
 const emit = defineEmits<{ refresh: []; analyze: [request: ChangeRequest] }>()
@@ -32,6 +32,7 @@ const consent = ref(false)
 const expiry = ref('')
 const editing = ref(false)
 const requestEdit = ref<{ description: string; desiredBy: string } | null>(null)
+const closed = computed(() => ['CLOSED_EARLY', 'CLOSED_NORMAL', 'NEGOTIATION_CLOSED'].includes(props.phase ?? ''))
 const active = computed(() => !props.archived && request.value?.basisCurrent &&
   request.value.baseRevisionId === props.agreement.revisionId)
 const canEditRequest = computed(() => props.client && active.value && !pending.value
@@ -178,8 +179,9 @@ onMounted(() => act(load))
           <div v-else-if="canEditRequest" class="actions">
             <button type="button" @click="requestEdit = { description: request.description, desiredBy: request.desiredBy ?? '' }">요청 수정</button>
             <button type="button" @click="emit('analyze',request)">AI 비교 보기</button>
-            <button type="button" class="danger-outline" @click="cancel(request)">변경 요청 취소</button>
           </div>
+          <button v-if="client && !archived && !closed && request.kind === 'UNKNOWN' && ['WAITING', 'DISCUSSING'].includes(request.status)"
+            type="button" class="danger-outline" @click="cancel(request)">변경 요청 취소</button>
         </template>
         <template v-if="active && !client && !pending">
           <button v-if="!editing" type="button" @click="editing = true; consent = false">개정안 작성</button>

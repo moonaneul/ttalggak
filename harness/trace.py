@@ -13,6 +13,15 @@ TEST = 'project/backend-java/src/test/java/com/ssafy/scope/'
 PY = 'project/ai-service/'
 UI = 'project/frontend-vue/'
 EXTRA = {
+    'FR-17': ([BASE+'agreement/DeliveryService.java', BASE+'workspace/DashboardMapper.java', UI+'src/team/DeliveryPanel.vue'],
+              [TEST+'agreement/InspectionReadinessTest.java', TEST+'agreement/DeliveryHttpIntegrationTest.java']),
+    'FR-19': ([BASE+'agreement/InspectionService.java', BASE+'agreement/DeliveryService.java', UI+'src/team/ManualInspection.vue'],
+              [TEST+'agreement/InspectionReadinessTest.java', TEST+'agreement/DeliveryHttpIntegrationTest.java']),
+    'FR-20': ([BASE+'agreement/SettlementService.java', BASE+'agreement/SettlementMapper.java',
+               BASE+'agreement/EarlyClosureService.java', BASE+'agreement/EarlyClosureMapper.java',
+               UI+'src/team/SettlementPanel.vue', UI+'src/team/EarlyClosurePanel.vue', UI+'src/team/early-closure-api.ts'],
+              [TEST+'agreement/EarlyClosureServiceTest.java', TEST+'agreement/SettlementHttpIntegrationTest.java',
+               UI+'tests/unified-session.mjs']),
     'FR-15': ([BASE+'document/DocumentService.java', BASE+'document/DocumentMapper.java',
                BASE+'document/DocumentStorage.java', BASE+'document/DocumentFormat.java',
                UI+'src/team/DocumentPanel.vue', UI+'src/team/document-api.ts'],
@@ -78,7 +87,8 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'NegotiationController':'agreement/DashboardHttpIntegrationTest.java',
     'WorkspaceController':'auth/AuthHttpIntegrationTest.java',
     'ReferenceProjectController':'reference/ReferenceProjectHttpIntegrationTest.java',
-    'RestrictionController':'report/RestrictionServiceTest.java'}
+    'RestrictionController':'report/RestrictionServiceTest.java',
+    'EarlyClosureController':'agreement/SettlementHttpIntegrationTest.java'}
 RUNTIME_CANDIDATES = {
     'FR-15':[('GET','/api/v1/drafts/{draftId}/documents')],
     'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel'),

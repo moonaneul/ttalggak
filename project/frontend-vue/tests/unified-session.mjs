@@ -113,6 +113,11 @@ const restrictionSource = await readFile(new URL('../src/team/restriction-api.ts
 const restrictionJs = ts.transpileModule(restrictionSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const restrictions = await import('data:text/javascript;base64,' + Buffer.from(restrictionJs.replace('./session-api-client', clientUrl)).toString('base64'))
 const postingTarget = { targetKind: 'POSTING', targetId: '30', label: '합성 공고', status: 'ACTIVE', postingStatus: 'OPEN' }
+const closureSource = await readFile(new URL('../src/team/early-closure-api.ts', import.meta.url), 'utf8')
+const closureJs = ts.transpileModule(closureSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const closure = await import('data:text/javascript;base64,' + Buffer.from(closureJs.replace('./session-api-client', clientUrl)).toString('base64'))
+const closureTerms = { reason: '일정 변경', remainingIssues: '', issueAgreement: '', paymentAgreement: '잔액 지급 합의' }
+const closingProposal = { id: '80', status: 'PENDING', snapshotHash: 'a'.repeat(64) }
 let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
@@ -153,6 +158,23 @@ globalThis.fetch = async (url, init) => {
     assert.deepEqual(JSON.parse(init.body), { targetKind: 'POSTING', targetId: '30',
       expectedStatus: releasing ? 'RESTRICTED' : 'ACTIVE', newStatus: next, reason: releasing ? '확인 완료' : '합성 검토' })
     return ok({ target: { ...postingTarget, status: next, postingStatus: 'PAUSED' }, pausedOrExpiredPostingCount: 0 })
+  }
+  if (path.startsWith('/workspaces/14/early-closure')) {
+    if (init.method !== 'POST') {
+      assert.equal(path, '/workspaces/14/early-closure?proposalId=80')
+      return ok({ phase: 'DEVELOPING', proposal: closingProposal })
+    }
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    if (path === '/workspaces/14/early-closure') {
+      assert.equal(headers.get('Idempotency-Key'), 'close-proposal')
+      assert.deepEqual(JSON.parse(init.body), { ...closureTerms, expectedEpoch: 3, expectedBasisHash: 'b'.repeat(64), confirm: true })
+      return ok(closingProposal)
+    }
+    assert.equal(path, '/workspaces/14/early-closure/80/decision')
+    assert.equal(headers.get('Idempotency-Key'), 'close-response')
+    assert.deepEqual(JSON.parse(init.body), { decision: 'ACCEPT', snapshotHash: 'a'.repeat(64), confirm: true })
+    return ok({ ...closingProposal, status: 'APPROVED' })
   }
   if (path.startsWith('/reference-projects?')) {
     const query = new URL(url, 'http://localhost').searchParams
@@ -308,6 +330,9 @@ for (const mode of ['cookie', 'jwt']) {
   const { target: released } = await restrictions.changeRestriction(limited, '확인 완료', 'release-30')
   assert.equal(released.status, 'ACTIVE')
   assert.equal(released.postingStatus, 'PAUSED')
+  assert.deepEqual((await closure.earlyClosure('14', '80')).proposal, closingProposal)
+  const closureOffer = await closure.proposeClosure('14', { ...closureTerms, expectedEpoch: 3, expectedBasisHash: 'b'.repeat(64) }, 'close-proposal')
+  assert.equal((await closure.decideClosure('14', closureOffer, 'ACCEPT', 'close-response')).status, 'APPROVED')
   assert.equal(history.includes('/token-sessions/refresh'), mode === 'jwt')
   assert.equal(await client.mutate('/members/me/experiences/22', 'DELETE', undefined, 'request-1', 3), true)
   assert.equal(await client.mutate('/social/links/start', 'POST', { provider: 'naver' }), true)
@@ -348,4 +373,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback, reference catalog, posting reports and trade restrictions')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback, reference catalog, posting reports, trade restrictions and early closure')

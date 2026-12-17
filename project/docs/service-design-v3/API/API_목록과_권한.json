@@ -1,7 +1,7 @@
 {
   "version": "3.0.0",
   "base_endpoint_count": 89,
-  "total": 155,
+  "total": 158,
   "endpoints": [
     {
       "method": "POST",
@@ -2771,6 +2771,69 @@
       "response": {
         "schema": "SettlementCurrentView"
       }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/early-closure",
+      "summary": "중도 종료 기준과 제안 조회",
+      "actor": "프로젝트 당사자",
+      "preconditions": "계약 당사자에게 현재 계약·납품·검수·지급·미처리 요청 기준과 중도 종료안을 표시한다.",
+      "body_schema": null,
+      "response_schema": "EarlyClosureState",
+      "response": {
+        "data": "EarlyClosureState"
+      },
+      "transaction": true,
+      "idempotency_required": false,
+      "requirements": [
+        "FR-20"
+      ],
+      "source": "v19 FR-20",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_EARLY_CLOSURE"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/early-closure",
+      "summary": "중도 종료안 제출",
+      "actor": "프로젝트 당사자",
+      "preconditions": "제안자가 종료 사유, 쟁점 및 지급 처리 합의와 현재 기준을 확인한다.",
+      "body_schema": "EarlyClosureProposeIn",
+      "response_schema": "EarlyClosureProposal",
+      "response": {
+        "data": "EarlyClosureProposal"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-20"
+      ],
+      "source": "v19 FR-20",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_EARLY_CLOSURE"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/early-closure/{proposalId}/decision",
+      "summary": "중도 종료안 결정",
+      "actor": "프로젝트 당사자",
+      "preconditions": "상대방이 동일한 종료안에 동의하거나 거절하고 제안자는 철회한다. 현재 기준과 일치하는 동의가 저장되면 중도 종료한다.",
+      "body_schema": "EarlyClosureDecisionIn",
+      "response_schema": "EarlyClosureProposal",
+      "response": {
+        "data": "EarlyClosureProposal"
+      },
+      "transaction": true,
+      "idempotency_required": true,
+      "requirements": [
+        "FR-20"
+      ],
+      "source": "v19 FR-20",
+      "contract_level": "V3_TYPED",
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED_EARLY_CLOSURE"
     },
     {
       "method": "GET",

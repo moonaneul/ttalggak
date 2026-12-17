@@ -81,7 +81,12 @@ abstract class AgreementFlowFixture {
  JsonNode delivery(Active a,JsonNode previous,List<Object> corrections)throws Exception{var x=a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(current(a),previous,corrections),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
  Map<String,Object> proof(JsonNode d){return Map.of("revisionId",d.path("revisionId").asText(),"expectedEpoch",d.path("stateEpoch").asLong(),"expectedDeliveryHash",d.path("deliveryHash").asText());}
  JsonNode submitDelivery(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/submit",proof(d),key(),true);ok(x);return data(x);}
- JsonNode review(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/request-review",proof(d),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
+ JsonNode review(Active a,JsonNode d)throws Exception{
+  var confirmed=a.flow().c().owner().call("POST",dp(d)+"/access-confirmation",proof(d),key(),true);
+  ok(confirmed);
+  return reviewWithoutAccess(a,data(confirmed));
+ }
+ JsonNode reviewWithoutAccess(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/request-review",proof(d),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
  JsonNode reviewing(Active a)throws Exception{return review(a,submitDelivery(a,delivery(a,null,List.of())));}
  Map<String,Object> guideBody(JsonNode i){return Map.of("expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),"revisionId",i.path("revisionId").asText(),"deliveryId",i.path("deliveryId").asText(),"expectedEvidenceEpoch",i.path("delivery").path("evidenceEpoch").asLong(),"allowAiUse",true,"consentVersion","review-guide-dev-v1");}
  long guide(Active a,JsonNode i)throws Exception{var x=a.flow().c().owner().call("POST",ip(i)+"/guides",guideBody(i),key(),true);assertEquals(202,x.statusCode(),x.body());return data(x).path("aiRunId").asLong();}

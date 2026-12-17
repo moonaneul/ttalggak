@@ -16,6 +16,7 @@ import RevisionPanel from './RevisionPanel.vue'
 import ReviewPanel from './ReviewPanel.vue'
 import DeliveryPanel from './DeliveryPanel.vue'
 import SettlementPanel from './SettlementPanel.vue'
+import EarlyClosurePanel from './EarlyClosurePanel.vue'
 
 const route = useRoute()
 const routeId = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) ? value : undefined
@@ -27,6 +28,7 @@ const sections = [
   { id: 'review', label: '검수', icon: FileCheck2 },
   { id: 'settlement', label: '정산', icon: Receipt },
   { id: 'documents', label: '자료', icon: Paperclip },
+  { id: 'closure', label: '중도 종료', icon: FileCheck2 },
 ] as const
 type Section = typeof sections[number]['id']
 const section = ref<Section>('contract')
@@ -39,6 +41,7 @@ function linkedSection(): Section | undefined {
 }
 
 function phaseSection(phase?: string): Section {
+  if (phase === 'CLOSED_EARLY') return 'closure'
   if (phase === 'DEVELOPING') return 'delivery'
   if (phase === 'REVIEWING') return 'review'
   if (phase === 'REVIEW_ACCEPTED' || phase === 'CLOSED_NORMAL') return 'settlement'
@@ -70,6 +73,10 @@ function reviewRefreshAfterDecision() {
   void refreshPhase()
   deliveryRefresh.value++
   settlementRefresh.value++
+}
+function projectClosedEarly(workspaceId: string) {
+  if (selected.value?.workspaceId === workspaceId) selected.value.phase = 'CLOSED_EARLY'
+  void refreshPhase()
 }
 function projectCompleted(workspaceId: string) {
   if (selected.value?.workspaceId === workspaceId) selected.value.phase = 'CLOSED_NORMAL'
@@ -308,7 +315,7 @@ function analyze() {
           </div>
         </section>
         <RevisionPanel :key="selectedId + ':' + agreement.revisionId + ':' + request?.workRequestId"
-          :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived"
+          :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived" :phase="selected.phase"
           :initial-request="linkedProject ? routeId(route.query.request) : undefined"
           :initial-proposal="linkedProject ? routeId(route.query.proposal) : undefined"
           @refresh="openProject" @analyze="showAnalysis" />
@@ -322,6 +329,9 @@ function analyze() {
         </button>
       </template>
       <template v-else-if="section === 'review'">
+        <button v-if="selected.mySide === 'CLIENT' && selected.phase === 'REVIEWING'" type="button" @click="section = 'delivery'">
+          납품 자료 접근 확인 <ArrowRight :size="15" aria-hidden="true" />
+        </button>
         <ReviewPanel :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
                      :client="selected.mySide === 'CLIENT'" :archived="selected.archived" :initial-inspection="openedInspection"
                      :initial-help="linkedProject ? routeId(route.query.help) : undefined"
@@ -331,6 +341,9 @@ function analyze() {
           정산으로 이동 <ArrowRight :size="15" aria-hidden="true" />
         </button>
       </template>
+      <EarlyClosurePanel v-else-if="section === 'closure'" :key="selectedId"
+        :workspace-id="selectedId" :archived="selected.archived"
+        :initial-proposal="linkedProject ? routeId(route.query.closure) : undefined" @closed="projectClosedEarly" />
       <SettlementPanel v-else :key="selectedId + ':' + settlementRefresh"
                        :workspace-id="selectedId" :agreement="agreement" :side="selected.mySide" :archived="selected.archived"
                        :initial-payment="linkedProject ? routeId(route.query.payment) : undefined"

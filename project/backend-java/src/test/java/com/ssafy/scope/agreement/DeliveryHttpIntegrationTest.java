@@ -85,7 +85,12 @@ class DeliveryHttpIntegrationTest {
  JsonNode delivery(Active a,JsonNode previous,List<Object> corrections)throws Exception{var x=a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(current(a),previous,corrections),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
  Map<String,Object> proof(JsonNode d){return Map.of("revisionId",d.path("revisionId").asText(),"expectedEpoch",d.path("stateEpoch").asLong(),"expectedDeliveryHash",d.path("deliveryHash").asText());}
  JsonNode submitDelivery(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/submit",proof(d),key(),true);ok(x);return data(x);}
- JsonNode review(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/request-review",proof(d),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
+ JsonNode review(Active a,JsonNode d)throws Exception{
+  var confirmed=a.flow().c().owner().call("POST",dp(d)+"/access-confirmation",proof(d),key(),true);
+  ok(confirmed);
+  return reviewWithoutAccess(a,data(confirmed));
+ }
+ JsonNode reviewWithoutAccess(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/request-review",proof(d),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
  JsonNode reviewing(Active a)throws Exception{return review(a,submitDelivery(a,delivery(a,null,List.of())));}
  Map<String,Object> guideBody(JsonNode i){return Map.of("expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),"revisionId",i.path("revisionId").asText(),"deliveryId",i.path("deliveryId").asText(),"expectedEvidenceEpoch",i.path("delivery").path("evidenceEpoch").asLong(),"allowAiUse",true,"consentVersion","review-guide-dev-v1");}
  long guide(Active a,JsonNode i)throws Exception{var x=a.flow().c().owner().call("POST",ip(i)+"/guides",guideBody(i),key(),true);assertEquals(202,x.statusCode(),x.body());return data(x).path("aiRunId").asLong();}
@@ -167,7 +172,7 @@ class DeliveryHttpIntegrationTest {
   var after=parties.owner().call("GET",history+"?limit=1",null,null,false);ok(after);
   assertEquals(submitted.path("deliveryId"),data(after).path("items").get(0).path("deliveryId"));
  }
- @Test void deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient()throws Exception{var a=changed();var i=reviewing(a);assertEquals(2,a.agreement().path("versionNo").asInt());assertEquals(a.agreement().path("revisionId"),i.path("revisionId"));assertEquals(3,i.path("criteria").size());assertTrue(i.path("criteria").valueStream().allMatch(c->c.path("result").asText().equals("UNCHECKED")&&c.path("developerResult").asText().equals("PASS")));error(a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(i),key(),true),409,"STATE_CONFLICT");}
+ @Test void deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient()throws Exception{var a=changed();var i=reviewing(a);assertEquals(2,a.agreement().path("versionNo").asInt());assertEquals(a.agreement().path("revisionId"),i.path("revisionId"));assertEquals(3,i.path("criteria").size());assertTrue(i.path("criteria").valueStream().allMatch(c->c.path("result").asText().equals("UNCHECKED")&&c.path("developerResult").asText().equals("PASS")));error(a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(i),key(),true),409,"INSPECTION_NOT_READY");}
  @Test void guideHasExactContractCriteriaCurrentDeliveryAndNoAutomaticVerdict()throws Exception{var a=changed();var i=reviewing(a);long run=guide(a,i);var r=guideResult(a,run,"SUCCEEDED");assertEquals("NOT_EXECUTED",r.path("result").path("execution_status").asText());assertEquals("NOT_DECIDED",r.path("result").path("overall_acceptance").asText());assertEquals("OPEN",data(a.flow().c().owner().call("GET",ip(i),null,null,false)).path("status").asText());String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,run);var q=json.readTree(REQUESTS.get(request));assertEquals(3210000,q.path("payload").path("agreement").path("total_amount_won").asLong());assertEquals(i.path("deliveryId").asText(),q.path("context").path("delivery_id").asText());var out=Path.of("target/delivery-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("REVIEW_GUIDE_request.json"),REQUESTS.get(request));Files.write(out.resolve("REVIEW_GUIDE_response.json"),RESPONSES.get(request));}
  @Test void malformedGuideCannotChangeExpectedResultCriterionOrAcceptance()throws Exception{for(String mode:List.of("BAD_EXPECTED","BAD_REQUIREMENT","MISSING","DUPLICATE","MISSING_CRITERION_SOURCE","AUTO_ACCEPT","AUTO_EXECUTE","BAD_CONTEXT","UNKNOWN_SOURCE")){var a=changed();var i=reviewing(a);MODES.put(i.path("deliveryId").asLong(),mode);assertEquals("AI_OUTPUT_INVALID",guideResult(a,guide(a,i),"FAILED").path("error").path("code").asText());}}
  @Test void failedOrSlowAiDoesNotStopManualContractInspection()throws Exception{for(String mode:List.of("FAIL","TIMEOUT")){var a=changed();var i=reviewing(a);MODES.put(i.path("deliveryId").asLong(),mode);var r=guideResult(a,guide(a,i),"FAILED");assertEquals(mode.equals("FAIL")?"MODEL_NOT_CONFIGURED":"MODEL_TIMEOUT",r.path("error").path("code").asText());assertFalse(r.toString().contains("private-provider-detail"));var observed=observe(a,i,"PASS");ok(a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(observed),key(),true));}}
@@ -296,17 +301,35 @@ class DeliveryHttpIntegrationTest {
     var next = review(a, submitDelivery(a, delivery(a, corrected.path("delivery"), fixEntries(corrected))));
     assertReviewTiming(next, "SUBMISSION", next.path("delivery").path("submittedAt").asText(), 2, true);
  }
+ @Test void incompleteDeveloperChecksLeaveTheDeliverySubmittedWithoutOpeningInspection() throws Exception {
+    var a = changed();
+    var body = deliveryBody(a, null, List.of());
+    var checks = a.agreement().path("contract").path("criteria").valueStream()
+            .map(criterion -> Map.of("criterionId", criterion.path("id").asText(), "result", "NOT_RUN", "evidence", "확인 대기")).toList();
+    body.put("checks", checks);
+    var developer = a.flow().c().developer();
+    var created = developer.call("POST", space(a.flow().offer()) + "/deliveries", body, key(), true);
+    assertEquals(201, created.statusCode(), created.body());
+    var delivery = submitDelivery(a, data(created));
+    error(developer.call("POST", dp(delivery) + "/request-review", proof(delivery), key(), true), 409, "REVIEW_NOT_READY");
+    assertEquals("SUBMITTED", data(developer.call("GET", dp(delivery), null, null, false)).path("status").asText());
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM inspections WHERE delivery_id=?", Integer.class,
+            delivery.path("deliveryId").asLong()));
+ }
  @Test void reviewTimingWaitsForAccessConfirmationThenMatchesForBothParties() throws Exception {
     var flow = flow();
     var input = supplementBody(flow);
     input.put("reviewStartRule", "ACCESS_CONFIRMED");
     var a = active(complete(flow, input));
-    var requested = reviewing(a);
+    var requested = reviewWithoutAccess(a,submitDelivery(a,delivery(a,null,List.of())));
     assertEquals("ACCESS_CONFIRMED", requested.at("/reviewTiming/startRule").asText());
     assertEquals(3, requested.at("/reviewTiming/durationDays").asInt());
     assertTrue(requested.at("/reviewTiming/startsAt").isNull());
     assertTrue(requested.path("reviewDeadlineAt").isNull());
-    var delivery = requested.path("delivery");
+    var passed = observe(a, requested, "PASS");
+    var owner = a.flow().c().owner();
+    error(owner.call("POST", ip(passed) + "/accept", acceptBody(passed), key(), true), 409, "INSPECTION_NOT_READY");
+    var delivery = passed.path("delivery");
     var confirmed = a.flow().c().owner().call("POST", dp(delivery)+"/access-confirmation", proof(delivery), key(), true);
     ok(confirmed);
     var expectedStart = data(confirmed).path("accessConfirmedAt").asText();

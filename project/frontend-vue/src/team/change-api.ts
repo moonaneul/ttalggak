@@ -73,6 +73,7 @@ export type InspectionObservation = {
   criterionId: string; result: InspectionResult; actualResult: string; evidenceArtifactIds: string[]
 }
 export type Inspection = {
+  acceptanceBlockReason?: string | null
   inspectionId: string; workspaceId: string; deliveryId: string; revisionId: string; attemptNo: number;
   rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean
   criteria: (InspectionObservation & { title: string; expectedResult: string; method: string; required: boolean;

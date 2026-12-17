@@ -42,4 +42,6 @@ public interface SettlementMapper {
     void audit(@Param("actor")long actor,@Param("space")long space,@Param("event")String event,@Param("type")String type,@Param("id")long id,@Param("details")String details);
     @Update("UPDATE work_requests r SET r.status='DONE',r.completed_at=UTC_TIMESTAMP(6),r.row_version=r.row_version+1 WHERE r.workspace_id=#{space} AND r.kind='CHANGE' AND r.status='IN_PROGRESS' AND EXISTS(SELECT 1 FROM proposals p JOIN agreement_revisions a ON a.workspace_id=p.workspace_id AND a.id=p.candidate_revision_id WHERE p.workspace_id=r.workspace_id AND p.work_request_id=r.id AND p.kind='CHANGE' AND p.status='APPROVED' AND a.status='CONFIRMED')")
     int completeApprovedChanges(long space);
+    @Select("SELECT COUNT(*) FROM work_requests WHERE workspace_id=#{space} AND is_post_closure=0 AND status NOT IN ('DONE','CANCELED')")
+    int unfinishedRequests(long space);
 }

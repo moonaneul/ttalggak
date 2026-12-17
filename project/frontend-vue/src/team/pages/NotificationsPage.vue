@@ -45,6 +45,10 @@ const noticeTitles: Record<string, string> = {
   PAYMENT_RECEIPT_CONFIRMED: '개발자가 지급액 수령을 확인했어요',
   PAYMENT_RECHECK_REQUESTED: '개발자가 지급 기록의 재확인을 요청했어요',
   PROJECT_COMPLETED: '의뢰인이 프로젝트를 완료했어요',
+  EARLY_CLOSURE_PROPOSED: '상대가 중도 종료안을 보냈어요',
+  EARLY_CLOSURE_APPROVED: '양측 합의로 프로젝트를 중도 종료했어요',
+  EARLY_CLOSURE_REJECTED: '상대가 중도 종료안을 거절했어요',
+  EARLY_CLOSURE_WITHDRAWN: '상대가 중도 종료안을 철회했어요',
   FEEDBACK_AVAILABLE: '서로의 거래 후기를 확인할 수 있어요',
 }
 const paymentLinks: Record<string, string> = {
@@ -117,6 +121,8 @@ function noticeLink(row: Notice): { to: RouteLocationRaw; label: string } | unde
     }
     if (paymentLinks[type])
       return { to: { name: 'projects', query: { workspace, payment: referenceId } }, label: paymentLinks[type] }
+    if (['EARLY_CLOSURE_PROPOSED', 'EARLY_CLOSURE_APPROVED', 'EARLY_CLOSURE_REJECTED', 'EARLY_CLOSURE_WITHDRAWN'].includes(type))
+      return { to: { name: 'projects', query: { workspace, section: 'closure', closure: referenceId } }, label: '중도 종료안 보기' }
     if (type === 'PROJECT_COMPLETED' && referenceId === workspace)
       return { to: { name: 'projects', query: { workspace, section: 'completion' } }, label: '프로젝트 완료 이력 보기' }
     if (type === 'NEGOTIATION_CLOSED' && referenceId === workspace)

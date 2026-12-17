@@ -123,8 +123,11 @@ public class DashboardService {
             }
             if(!proposalOwnsNext || (blocked!=null && canContinue)){
                 boolean correction=requests.stream().anyMatch(r->r.originInspectionId()!=null&&r.status().equals("WAITING"));
-                String code=h.latestDeliveryId()!=null&&"DRAFT".equals(h.latestDeliveryStatus())?"FINISH_DELIVERY":h.deliveryId()!=null&&"SUBMITTED".equals(h.latestDeliveryStatus())&&h.inspectionId()==null?"REQUEST_REVIEW":correction?"REDELIVER":"DEVELOP_AND_DELIVER";
-                String label=switch(code){case "FINISH_DELIVERY"->"작성 중인 납품본을 마무리하고 제출하기";case "REQUEST_REVIEW"->"제출한 납품본으로 검수 요청하기";case "REDELIVER"->"수정 요청을 반영해 다시 납품하기";default->"최종 계약에 맞게 개발하고 납품하기";};
+                boolean submitted = h.deliveryId()!=null && "SUBMITTED".equals(h.latestDeliveryStatus()) && h.inspectionId()==null;
+                String code = h.latestDeliveryId()!=null && "DRAFT".equals(h.latestDeliveryStatus()) ? "FINISH_DELIVERY"
+                        : submitted ? (h.reviewReady() ? "REQUEST_REVIEW" : "FINISH_DELIVERY")
+                        : correction ? "REDELIVER" : "DEVELOP_AND_DELIVER";
+                String label=switch(code){case "FINISH_DELIVERY"->submitted?"필수 자체 확인을 보완해 새 납품본 제출하기":"작성 중인 납품본을 마무리하고 제출하기";case "REQUEST_REVIEW"->"제출한 납품본으로 검수 요청하기";case "REDELIVER"->"수정 요청을 반영해 다시 납품하기";default->"최종 계약에 맞게 개발하고 납품하기";};
                 boolean deliveryTarget=h.latestDeliveryId()!=null&&!code.equals("REDELIVER");long id=deliveryTarget?h.latestDeliveryId():h.id();
                 add(h,now,workBlocked,mine,waiting,code,label,"DEVELOPER",deliveryTarget?"DELIVERY":"WORKSPACE",id,deliveryTarget?"/api/v1/deliveries/"+id:workspace(id),h.deliveryDue());
             }
@@ -135,8 +138,9 @@ public class DashboardService {
             var helps=rows.helps(h.id(),h.inspectionId());
             for(var help:helps)add(h,now,workBlocked,mine,waiting,help.status().equals("OPEN")?"PROVIDE_REVIEW_HELP":"RECHECK_AFTER_HELP",help.status().equals("OPEN")?"확인 어려움에 대한 설명·증빙 보완하기":"개발자가 보완한 안내로 다시 확인하기",help.status().equals("OPEN")?"DEVELOPER":"CLIENT","INSPECTION_HELP",help.id(),"/api/v1/inspection-help/"+help.id(),h.reviewDeadline());
             if(helps.isEmpty()||helps.stream().anyMatch(x->x.status().equals("ANSWERED"))){
-                String code=h.reviewFailed()?"REQUEST_CORRECTION":h.reviewPassed()?"ACCEPT_INSPECTION":"INSPECT_DELIVERY";
-                String label=h.reviewFailed()?"문제 항목을 확인하고 수정 요청하기":h.reviewPassed()?"확인한 결과를 검토하고 검수 완료하기":"확인 방법·예상 결과를 따라 검수하기";
+                boolean ready = h.reviewPassed() && !h.needsAccess() && helps.stream().noneMatch(x -> x.status().equals("OPEN"));
+                String code=h.reviewFailed()?"REQUEST_CORRECTION":ready?"ACCEPT_INSPECTION":"INSPECT_DELIVERY";
+                String label=h.reviewFailed()?"문제 항목을 확인하고 수정 요청하기":ready?"확인한 결과를 검토하고 검수 완료하기":"확인 방법·예상 결과를 따라 검수하기";
                 add(h,now,workBlocked,mine,waiting,code,label,"CLIENT","INSPECTION",h.inspectionId(),"/api/v1/inspections/"+h.inspectionId(),h.reviewDeadline());
             }
         }
