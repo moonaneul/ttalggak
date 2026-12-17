@@ -68,6 +68,31 @@ class LifecycleHttpIntegrationTest {
  long recommend(Case c,JsonNode p)throws Exception{TARGET.put(p.path("postingRevisionId").asLong(),c.dev().id);var x=c.owner().call("POST",pp(p)+"/recommendations",Map.of("expectedVersion",p.path("rowVersion").asLong(),"allowAiUse",true,"consentVersion","recommend-dev-v1"),key(),true);assertEquals(202,x.statusCode(),x.body());long id=data(x).path("aiRunId").asLong();await(c.owner(),id,"SUCCEEDED");return id;}
  long compare(Case c,JsonNode a)throws Exception{var x=c.owner().call("POST",ap(a)+"/analyses",Map.of("postingRevisionId",a.path("postingRevisionId").asText(),"applicationRevisionId",a.path("applicationRevisionId").asText(),"expectedVersion",a.path("rowVersion").asLong(),"allowAiUse",true,"consentVersion","compare-dev-v1"),key(),true);assertEquals(202,x.statusCode(),x.body());long id=data(x).path("aiRunId").asLong();await(c.owner(),id,"SUCCEEDED");return id;}
  void export(String prefix,long run)throws Exception{var out=Path.of("target/lifecycle-contract-fixtures");Files.createDirectories(out);String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,run);Files.write(out.resolve(prefix+"_request.json"),REQUESTS.get(request));Files.write(out.resolve(prefix+"_response.json"),RESPONSES.get(request));}
+ @Test void savingIdenticalPostingKeepsApplicationsAndPendingInvitations() throws Exception {
+  var c = scenario(true);
+  var posting = c.posting();
+  var otherDeveloper = member();
+  profile(otherDeveloper, true);
+  var invitation = invite(c.owner(), otherDeveloper, posting, null);
+  long comparison = compare(c, c.application());
+  var body = editBody(posting);
+  body.put("title", posting.path("title").asText());
+  body.put("brief", posting.path("brief").asText());
+  String requestKey = key();
+  String revisionPath = pp(posting) + "/revisions";
+
+  var response = c.owner().call("POST", revisionPath, body, requestKey, true);
+  ok(response);
+  assertEquals(posting, data(response));
+  var replay = c.owner().call("POST", revisionPath, body, requestKey, true);
+  ok(replay);
+  assertEquals(posting, data(replay));
+  assertEquals(1, data(c.owner().call("GET", revisionPath, null, null, false)).path("items").size());
+  assertEquals(c.application(), currentApp(c));
+  assertEquals("PENDING", data(c.owner().call("GET", "/support-invitations/" + invitation.path("invitationId").asText(),
+          null, null, false)).path("status").asText());
+  assertEquals("SUCCEEDED", data(c.owner().call("GET", "/ai-runs/" + comparison, null, null, false)).path("status").asText());
+ }
  @Test void postingRevisionRequiresReconfirmationAndPreservesBothImmutableVersions()throws Exception{var c=scenario(true);String old=c.posting().path("postingRevisionId").asText();var p=edit(c,c.posting());assertEquals(2,p.path("revisionNo").asInt());assertNotEquals(old,p.path("postingRevisionId").asText());assertEquals("RECONFIRM",currentApp(c).path("status").asText());assertEquals(old,currentApp(c).path("postingRevisionId").asText());var h=data(c.owner().call("GET",pp(p)+"/revisions",null,null,false));assertEquals(2,h.path("items").size());assertFalse(h.path("items").get(1).path("current").asBoolean());assertEquals(c.posting().path("snapshotHash"),h.path("items").get(1).path("snapshotHash"));error(c.owner().call("POST",pp(p)+"/selection-offers",offerBody(p,currentApp(c)),key(),true),409,"STALE_REVISION");}
  @Test void changedPostingCancelsOldInvitationsAndStalesBothAiTasks()throws Exception{var c=scenario(false);long run=recommend(c,c.posting());var invitation=invite(c.owner(),c.dev(),c.posting(),run);var x=apply(c.dev(),c.posting(),proposal(c.posting(),invitation),key());assertEquals(201,x.statusCode(),x.body());c=new Case(c.owner(),c.dev(),c.posting(),data(x));long analysis=compare(c,c.application());export("COMPARE_invalidated_by_posting",analysis);var other=member();profile(other,true);var pending=invite(c.owner(),other,c.posting(),null);var p=edit(c,c.posting());assertTrue(await(c.owner(),run,"STALE").path("result").isNull());assertTrue(await(c.owner(),analysis,"STALE").path("result").isNull());assertEquals("CANCELED",data(c.owner().call("GET","/support-invitations/"+pending.path("invitationId").asText(),null,null,false)).path("status").asText());error(c.owner().call("POST",pp(p)+"/support-invitations",inviteBody(p,other,run),key(),true),409,"STALE_REVISION");}
  @Test void newApplicationRevisionUsesNewPostingItemsAndNewCompareContext()throws Exception{var c=scenario(true);long first=compare(c,c.application());export("COMPARE_before",first);var p=edit(c,c.posting());var a=revise(c,currentApp(c),p);assertEquals("SUBMITTED",a.path("status").asText());assertNotEquals(c.application().path("applicationRevisionId"),a.path("applicationRevisionId"));assertEquals(p.path("postingRevisionId"),a.path("postingRevisionId"));assertEquals(3100000,a.path("quoteAmountWon").asLong());assertEquals(p.path("items").get(0).path("itemId"),a.path("answers").get(0).path("itemId"));long latest=compare(c,a);export("COMPARE_after",latest);assertTrue(await(c.owner(),first,"STALE").path("result").isNull());assertEquals(a,data(c.owner().call("GET",ap(a),null,null,false)));var h=data(c.dev().call("GET",ap(a)+"/revisions",null,null,false));assertEquals(2,h.path("items").size());assertEquals(3000000,h.path("items").get(1).path("quoteAmountWon").asLong());}

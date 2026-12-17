@@ -371,7 +371,7 @@
       "path": "/api/v1/postings/{postingId}/revisions",
       "summary": "공고 조건 수정·지원 재확인",
       "actor": "공고주",
-      "preconditions": "사장님·현재 공고 버전/기준. 선정 대기·작업 공간 없음. 새 조건본·항목 저장, 활성 지원 RECONFIRM, 이전 추천/분석 STALE·대기 초대 취소. 모집 마감/중지/취소 상태는 유지하고 자동 재모집하지 않음. sourceDraftVersion/sourceScopeHash는 최초 초안 출처이고 현재 공고 내용은 snapshotHash로 확인.",
+      "preconditions": "사장님·현재 공고 버전/기준. 선정 대기·작업 공간 없음. 동일한 내용을 저장하면 현재 버전을 200으로 반환한다. 실제 변경 시 새 버전을 201로 반환하며 활성 지원을 RECONFIRM, 이전 추천과 분석을 STALE, 대기 초대를 취소 상태로 바꾼다. 모집 마감/중지/취소 상태는 유지하고 자동 재모집하지 않음. sourceDraftVersion/sourceScopeHash는 최초 초안 출처이고 현재 공고 내용은 snapshotHash로 확인.",
       "request": {
         "schema": "PostingRevisionInput"
       },

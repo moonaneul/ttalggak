@@ -18,6 +18,7 @@ public class LifecycleService {
   if(in.budgetMode()==DraftDtos.BudgetMode.AMOUNT?in.budgetAmountWon()==null:in.budgetAmountWon()!=null)throw invalid("예산 금액 또는 협의 중 하나를 선택해 주세요.");
   if(in.deadlineMode()==DraftDtos.DeadlineMode.DATE?in.desiredCompletionDate()==null:in.desiredCompletionDate()!=null)throw invalid("희망 완료일 또는 협의 중 하나를 선택해 주세요.");date(in.desiredCompletionDate());
   var content=new PostingDtos.Snapshot("posting-public-v1",old.sourceDraftVersion(),old.sourceScopeHash(),in.title(),in.brief(),List.copyOf(items),in.budgetMode(),in.budgetAmountWon(),in.deadlineMode(),in.desiredCompletionDate());
+  if (old.equals(content)) return postingViewOwned(p);
   boolean coreChanged=!old.items().equals(content.items())||old.budgetMode()!=content.budgetMode()||!Objects.equals(old.budgetAmountWon(),content.budgetAmountWon())||old.deadlineMode()!=content.deadlineMode()||!Objects.equals(old.desiredCompletionDate(),content.desiredCompletionDate());
   long revision=store(id,content);String state=p.status().equals("OPEN")&&!p.recruitDeadline().isAfter(p.dbNow())?"EXPIRED":p.status();
   advance(p,revision,state,p.recruitDeadline());int affected=rows.reconfirm(id,false);invalidate(id);if(coreChanged)notifications.applicants(id,"POSTING_REVISED:"+id+":"+revision);audit(actor.id(),"POSTING_REVISED","POSTING",id,Map.of("oldRevisionId",str(p.revisionId()),"revisionId",str(revision),"applicationsRequireReconfirmation",affected));return postingService.get(id);
