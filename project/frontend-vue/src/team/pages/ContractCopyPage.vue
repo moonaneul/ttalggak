@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { Printer } from 'lucide-vue-next'
 import ContractPreview from '../ContractPreview.vue'
+import RevisionComparison from '../RevisionComparison.vue'
 import { getVersion, type ConfirmedVersion } from '../intake-api'
 import { ApiError } from '../session-api-client'
 
@@ -9,11 +10,13 @@ const props = defineProps<{ workspaceId: string; version: string }>()
 const contract = ref<ConfirmedVersion>()
 const error = ref('')
 const loading = ref(false)
+const comparisonOpen = ref(false)
 const versionNo = Number(props.version)
 
 async function load() {
   if (loading.value) return
   contract.value = undefined
+  comparisonOpen.value = false
   error.value = ''
   if (!Number.isInteger(versionNo) || versionNo < 1 || versionNo > 2147483647) {
     error.value = '계약 버전을 확인해 주세요.'
@@ -62,6 +65,10 @@ onMounted(load)
     </div>
     <article v-if="contract" class="panel fields">
       <p class="muted">프로젝트 #{{ contract.workspaceId }} · 딸깍에 기록된 확정 내용과 계정별 동의 기록</p>
+      <details v-if="contract.contract.terms.change" class="copy-comparison" @toggle="comparisonOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>이 버전에서 바뀐 내용 보기</summary>
+        <RevisionComparison v-if="comparisonOpen" :revision="contract" />
+      </details>
       <ContractPreview :proposal="contract" copy />
     </article>
   </div>
@@ -70,12 +77,14 @@ onMounted(load)
 <style scoped>
 .contract-copy { max-width: 900px; margin-inline: auto; overflow-wrap: anywhere; }
 .copy-controls button { display: inline-flex; align-items: center; gap: 7px; }
+.copy-comparison { padding: .75rem; border: 1px solid var(--border); border-radius: 8px; }
+.copy-comparison[open] > summary { margin-bottom: .75rem; }
 
 @media print {
   :global(.team-app:has(.contract-copy) :is(.skip, .environment-note, .app-header, .app-nav)) { display: none; }
   :global(.team-app:has(.contract-copy) .app-layout) { display: block; }
   :global(.team-app:has(.contract-copy) .app-content) { min-height: 0; padding: 0; }
-  .contract-copy :deep(.contract-source), .copy-controls { display: none; }
+  .contract-copy :deep(.contract-source), .copy-controls, .copy-comparison { display: none; }
   .contract-copy .panel { border: 0; padding: 0; background: white; color: black; }
   .contract-copy :deep(:is(h2, h3, dt)) { break-after: avoid; }
 }

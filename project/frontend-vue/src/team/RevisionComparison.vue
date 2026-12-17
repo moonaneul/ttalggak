@@ -4,14 +4,16 @@ import { environmentNote, labels, won } from './contract-format'
 import { getVersion, listVersions, type Proposal } from './intake-api'
 import type { ConfirmedVersion, ContractSnapshot } from './contract-types'
 
-const props = defineProps<{ proposal: Proposal; agreement: ConfirmedVersion }>()
+const props = defineProps<{ revision: Proposal | ConfirmedVersion; agreement?: ConfirmedVersion }>()
 const before = ref<ConfirmedVersion>()
 const loading = ref(false)
 const error = ref(false)
 let active = true
 onBeforeUnmount(() => { active = false })
 
-const change = computed(() => props.proposal.contract.terms.change)
+const change = computed(() => props.revision.contract.terms.change)
+const confirmedVersion = computed(() => 'versionNo' in props.revision ? props.revision.versionNo : undefined)
+const revisionLabel = computed(() => confirmedVersion.value ? `확정 계약 v${confirmedVersion.value}` : '개정안')
 const kinds: Record<string, string> = { FUNCTION: '기능', QUALITY: '품질', DELIVERABLE: '납품물' }
 const scheduleFields = {
   reviewStartRule: '검수 시작 조건', explicitReviewDate: '검수 시작일', reviewDays: '검수 기간 (일)', recheckDays: '재검수 기간 (일)',
@@ -32,7 +34,7 @@ function scheduleConditions(contract: ContractSnapshot) {
 const conditionChanges = computed(() => {
   if (!before.value) return []
   const previous = scheduleConditions(before.value.contract)
-  return scheduleConditions(props.proposal.contract).flatMap(({ label, value }, index) => {
+  return scheduleConditions(props.revision.contract).flatMap(({ label, value }, index) => {
     const oldValue = previous[index].value
     return oldValue === value ? [] : [{ label, previous: oldValue, next: value }]
   })
@@ -59,7 +61,7 @@ function scopeByRequirement(contract: ContractSnapshot) {
 const changes = computed(() => {
   if (!before.value) return []
   const oldItems = scopeByRequirement(before.value.contract)
-  const newItems = scopeByRequirement(props.proposal.contract)
+  const newItems = scopeByRequirement(props.revision.contract)
   const ids = new Set([...newItems.keys(), ...oldItems.keys()])
   return [...ids].flatMap(id => {
     const previous = oldItems.get(id)
@@ -72,20 +74,22 @@ const changes = computed(() => {
 async function load() {
   const basis = change.value
   if (!basis || loading.value) return
-  const workspace = props.proposal.workspaceId
+  const workspace = props.revision.workspaceId
   const { baseRevisionId, baseSnapshotHash } = basis
   function matches(version: ConfirmedVersion) {
     return version.workspaceId === workspace && version.revisionId === baseRevisionId
       && version.snapshotHash === baseSnapshotHash
+      && (confirmedVersion.value === undefined || version.versionNo < confirmedVersion.value)
   }
   error.value = false
-  if (matches(props.agreement)) {
+  if (props.agreement && matches(props.agreement)) {
     before.value = props.agreement
     return
   }
   loading.value = true
   try {
     let cursor: string | null = null
+    const seenCursors = new Set<string>()
     do {
       const page = await listVersions(workspace, cursor)
       if (!active) return
@@ -98,8 +102,11 @@ async function load() {
         before.value = version
         return
       }
-      if (page.nextCursor && page.nextCursor === cursor) throw new Error('Repeated version cursor')
       cursor = page.nextCursor
+      if (cursor) {
+        if (seenCursors.has(cursor)) throw new Error('Repeated version cursor')
+        seenCursors.add(cursor)
+      }
     } while (cursor)
     error.value = true
   } catch {
@@ -113,26 +120,30 @@ onMounted(load)
 </script>
 
 <template>
-  <section v-if="change" class="comparison fields" aria-label="개정안 변경 내용">
-    <h3>{{ change.requestKind === 'CORRECTION' ? '오류 수정' : '계약 범위 변경' }}</h3>
+  <section v-if="change" class="comparison fields" :aria-label="revisionLabel + ' 변경 내용'">
+    <h3>{{ confirmedVersion ? revisionLabel + '에 반영된 변경' : (change.requestKind === 'CORRECTION' ? '오류 수정' : '변경 제안') }}</h3>
     <p>{{ change.classificationReason }}</p>
-    <dl class="facts">
-      <div><dt>계약 금액</dt><dd>{{ won(change.baseAmountWon) }} → {{ won(proposal.contract.amountWon) }}</dd></div>
-      <div><dt>작업 기간</dt><dd>{{ change.baseDurationDays }}일 → {{ proposal.contract.durationDays }}일</dd></div>
-    </dl>
     <p v-if="loading" class="muted" role="status">기준 계약을 불러오는 중이에요.</p>
     <div v-else-if="error" class="fields">
-      <p role="alert">이 개정안의 기준 계약을 확인할 수 없어요.</p>
+      <p role="alert">비교에 필요한 기준 계약을 확인할 수 없어요.</p>
       <button type="button" @click="load">기준 계약 다시 불러오기</button>
     </div>
     <template v-else-if="before">
+      <dl class="facts">
+        <div><dt>계약 금액</dt><dd>{{ won(before.contract.amountWon) }} → {{ won(revision.contract.amountWon) }}</dd></div>
+        <div><dt>작업 기간</dt><dd>{{ before.contract.durationDays }}일 → {{ revision.contract.durationDays }}일</dd></div>
+      </dl>
+      <RouterLink v-if="confirmedVersion" class="text-link"
+        :to="{ name: 'contract-copy', params: { workspaceId: revision.workspaceId, version: before.versionNo } }">
+        비교 기준인 확정 계약 v{{ before.versionNo }} 보기
+      </RouterLink>
       <template v-if="conditionChanges.length">
         <h4>확정 계약 v{{ before.versionNo }} 기준 검수·지급 변경</h4>
         <article v-for="item in conditionChanges" :key="item.label" class="change-item fields">
           <strong>{{ item.label }}</strong>
           <div class="change-columns">
             <div class="change-side fields"><small>기존 계약</small><p class="scope-description">{{ item.previous ?? '미지정' }}</p></div>
-            <div class="change-side fields"><small>개정안</small><p class="scope-description">{{ item.next ?? '미지정' }}</p></div>
+            <div class="change-side fields"><small>{{ revisionLabel }}</small><p class="scope-description">{{ item.next ?? '미지정' }}</p></div>
           </div>
         </article>
       </template>
@@ -141,7 +152,7 @@ onMounted(load)
       <article v-for="item in changes" :key="item.id" class="change-item fields">
         <strong>{{ item.next?.title ?? item.previous?.title }} <span class="badge">{{ item.label }}</span></strong>
         <div class="change-columns">
-          <div v-for="[heading, side] in [['기존 계약', item.previous], ['개정안', item.next]] as const"
+          <div v-for="[heading, side] in [['기존 계약', item.previous], [revisionLabel, item.next]] as const"
                v-show="side" :key="heading" class="change-side fields">
             <template v-if="side">
               <small>{{ heading }}</small>

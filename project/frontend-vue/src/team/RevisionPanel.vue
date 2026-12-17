@@ -158,7 +158,7 @@ onMounted(() => act(load))
         </select>
       </label>
       <article v-if="historical" class="fields">
-        <RevisionComparison :key="historical.proposalId + ':' + historical.snapshotHash" :proposal="historical" :agreement="agreement" />
+        <RevisionComparison :key="historical.proposalId + ':' + historical.snapshotHash" :revision="historical" :agreement="agreement" />
         <ContractPreview :proposal="historical" />
         <button type="button" @click="openedProposal = ''">최근 개정안 보기</button>
       </article>
@@ -186,7 +186,7 @@ onMounted(() => act(load))
           <RevisionDraftForm v-else :agreement="agreement" @save="create(request, $event)" @cancel="reset" />
         </template>
         <article v-if="current && current.contract.terms.change && !editing" class="fields">
-          <RevisionComparison :key="current.proposalId + ':' + current.snapshotHash" :proposal="current" :agreement="agreement" />
+          <RevisionComparison :key="current.proposalId + ':' + current.snapshotHash" :revision="current" :agreement="agreement" />
           <ContractPreview :proposal="current" />
           <template v-if="active && current.basisCurrent && current.contract.terms.change.baseSnapshotHash === agreement.snapshotHash">
             <form v-if="!client && current.status === 'DRAFT' && !pending" class="fields" @submit.prevent="respond(current,'submit')">

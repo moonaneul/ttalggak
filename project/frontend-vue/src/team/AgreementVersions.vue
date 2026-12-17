@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { getVersion, listVersions, type ConfirmedVersion, type VersionSummary } from './intake-api'
 import { won } from './contract-format'
 import ContractPreview from './ContractPreview.vue'
+import RevisionComparison from './RevisionComparison.vue'
 
 const props = defineProps<{ workspace: string; currentId: string; busy: boolean }>()
 defineEmits<{ refresh: [] }>()
@@ -86,6 +87,7 @@ function toggle() {
             <button type="button" :disabled="loading || busy" :aria-expanded="detail?.revisionId === item.revisionId"
               @click="inspect(item)">v{{ item.versionNo }} {{ detail?.revisionId === item.revisionId ? '닫기' : '원문과 동의 기록 보기' }}</button>
             <article v-if="detail?.revisionId === item.revisionId">
+              <RevisionComparison v-if="detail.contract.terms.change" :key="detail.snapshotHash" :revision="detail" />
               <ContractPreview :proposal="detail" />
               <RouterLink :to="{ name: 'contract-copy', params: { workspaceId: workspace, version: item.versionNo } }" class="text-link">
                 v{{ item.versionNo }} 계약 사본 보기
