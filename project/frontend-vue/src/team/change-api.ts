@@ -29,9 +29,16 @@ export type ChangeScopeInput = {
   requirementId: string | null; title: string; text: string; kind: 'FUNCTION' | 'QUALITY' | 'DELIVERABLE'
   scopeType: 'INCLUDED' | 'EXCLUDED'; criteria: ChangeCriterionInput[]
 }
+export type ChangeConditionsInput = {
+  taxType: string; startMode: string; startDate: string | null
+  reviewDays: number; recheckDays: number; reviewStartRule: string; explicitReviewDate: string | null
+  paymentClause: string; paymentDueDate: string | null; additionalCosts: string
+  sourceCodeClause: string; defectSupportClause: string; cancellationClause: string
+}
 export type ChangeDraftInput = {
   requestKind: 'CHANGE' | 'CORRECTION'; classificationReason: string; amountDeltaWon: number; durationDeltaDays: number
   patches: ChangeScopeInput[]
+  conditions?: ChangeConditionsInput
 }
 export type Policy = { version: string; content: string }
 export type DraftResult = {

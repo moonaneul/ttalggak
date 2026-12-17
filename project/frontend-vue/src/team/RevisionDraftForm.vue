@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
-import type { Agreement, ChangeCriterionInput, ChangeDraftInput, ChangeScopeInput } from './change-api'
+import { computed, reactive, ref } from 'vue'
+import type { Agreement, ChangeConditionsInput, ChangeCriterionInput, ChangeDraftInput, ChangeScopeInput } from './change-api'
 import { environmentNote } from './contract-format'
 
 const props = defineProps<{ agreement: Agreement }>()
@@ -20,11 +20,37 @@ function newScope(): ScopeForm {
     kind: 'FUNCTION', scopeType: 'INCLUDED', criteria: [newCriterion()] }
 }
 
-const form = reactive<Omit<ChangeDraftInput, 'patches'> & { scopes: ScopeForm[] }>({
+const form = reactive<Omit<ChangeDraftInput, 'patches' | 'conditions'> & { scopes: ScopeForm[] }>({
   requestKind: 'CHANGE', classificationReason: '', amountDeltaWon: 0, durationDeltaDays: 0, scopes: [newScope()],
+})
+const { scheduleAndReview: schedule, terms, payments } = props.agreement.contract
+const previousConditions: ChangeConditionsInput = {
+  taxType: String(schedule.taxType ?? ''), startMode: String(schedule.startMode ?? ''),
+  startDate: schedule.startDate ? String(schedule.startDate) : null,
+  reviewDays: Number(schedule.reviewDays), recheckDays: Number(schedule.recheckDays),
+  reviewStartRule: String(schedule.reviewStartRule ?? ''),
+  explicitReviewDate: schedule.explicitReviewDate ? String(schedule.explicitReviewDate) : null,
+  paymentClause: terms.supplement?.paymentClause ?? payments[0]?.conditionText ?? '',
+  paymentDueDate: payments[0]?.dueDate ?? null,
+  additionalCosts: terms.supplement?.additionalCosts ?? '', sourceCodeClause: terms.supplement?.sourceCodeClause ?? '',
+  defectSupportClause: terms.supplement?.defectSupportClause ?? '', cancellationClause: terms.supplement?.cancellationClause ?? '',
+}
+const conditions = reactive({ ...previousConditions })
+const editConditions = ref(false)
+const showConditions = computed(() => form.requestKind === 'CHANGE' && editConditions.value)
+const newConditions = computed(() => {
+  if (!showConditions.value) return undefined
+  const input = {
+    ...conditions,
+    explicitReviewDate: conditions.reviewStartRule === 'EXPLICIT_DATE' ? conditions.explicitReviewDate || null : null,
+    paymentDueDate: conditions.paymentDueDate || null,
+  }
+  return JSON.stringify(input) === JSON.stringify(previousConditions) ? undefined : input
 })
 const usedTargets = computed(() => new Set(form.scopes.map(scope => scope.requirementId)))
 const tooManyCriteria = computed(() => form.scopes.some(scope => scope.scopeType === 'INCLUDED' && scope.criteria.length > maxCriteria))
+const canSave = computed(() => !tooManyCriteria.value && (form.scopes.length > 0 || !!newConditions.value
+  || (form.requestKind === 'CHANGE' && form.amountDeltaWon !== 0) || form.durationDeltaDays !== 0))
 
 function chooseItem(scope: ScopeForm) {
   const { items, criteria } = props.agreement.contract
@@ -42,10 +68,11 @@ function chooseItem(scope: ScopeForm) {
 }
 
 function save() {
-  if (tooManyCriteria.value) return
+  if (!canSave.value) return
   const { requestKind, classificationReason, amountDeltaWon, durationDeltaDays } = form
   emit('save', {
     requestKind, classificationReason, amountDeltaWon: requestKind === 'CORRECTION' ? 0 : amountDeltaWon, durationDeltaDays,
+    conditions: newConditions.value,
     patches: form.scopes.map(scope => ({
       requirementId: scope.requirementId, title: scope.title, text: scope.text, kind: scope.kind, scopeType: scope.scopeType,
       criteria: scope.scopeType === 'EXCLUDED' ? [] : scope.criteria.map(({ key, ...criterion }) => criterion),
@@ -62,6 +89,21 @@ function save() {
     <label>판단 사유<textarea v-model.trim="form.classificationReason" required maxlength="2000"></textarea></label>
     <label v-if="form.requestKind === 'CHANGE'">금액 증감 (원, 감액은 음수)<input v-model.number="form.amountDeltaWon" type="number" required></label>
     <label>기간 증감 (일, 단축은 음수)<input v-model.number="form.durationDeltaDays" type="number" required></label>
+    <label v-if="form.requestKind === 'CHANGE'" class="inline">
+      <input v-model="editConditions" type="checkbox"> 검수 일정이나 지급 조건도 변경
+    </label>
+    <fieldset v-if="showConditions" class="fields">
+      <legend>검수 일정과 지급 조건</legend>
+      <label>검수 시작 조건<select v-model="conditions.reviewStartRule" required>
+        <option value="SUBMISSION">납품 제출일</option><option value="ACCESS_CONFIRMED">접근 확인일</option>
+        <option value="EXPLICIT_DATE">시작일 지정</option>
+      </select></label>
+      <label v-if="conditions.reviewStartRule === 'EXPLICIT_DATE'">검수 시작일<input v-model="conditions.explicitReviewDate" type="date" required></label>
+      <label>검수 기간 (일)<input v-model.number="conditions.reviewDays" type="number" min="1" max="3650" required></label>
+      <label>재검수 기간 (일)<input v-model.number="conditions.recheckDays" type="number" min="1" max="3650" required></label>
+      <label>약정 지급일 (선택)<input v-model="conditions.paymentDueDate" type="date"></label>
+      <label>지급 조건<textarea v-model.trim="conditions.paymentClause" required maxlength="2000" rows="2"></textarea></label>
+    </fieldset>
     <fieldset v-for="(scope, index) in form.scopes" :key="scope.key" class="scope fields">
       <legend>변경 항목 {{ index + 1 }}</legend>
       <label>변경 대상<select v-model="scope.requirementId" :required="form.requestKind === 'CORRECTION'" @change="chooseItem(scope)">
@@ -87,11 +129,11 @@ function save() {
         <p v-if="scope.criteria.length > maxCriteria" class="error">이 항목의 검수 기준을 {{ maxCriteria }}개 이내로 조정해 주세요.</p>
         <button type="button" :disabled="scope.criteria.length >= maxCriteria" @click="scope.criteria.push(newCriterion())">검수 기준 추가</button>
       </template>
-      <button v-if="form.scopes.length > 1" type="button" @click="form.scopes.splice(index, 1)">이 변경 항목 제거</button>
+      <button v-if="form.scopes.length > 1 || showConditions" type="button" @click="form.scopes.splice(index, 1)">이 변경 항목 제거</button>
     </fieldset>
     <button type="button" :disabled="form.scopes.length >= maxScopes" @click="form.scopes.push(newScope())">변경 항목 추가</button>
     <div class="actions">
-      <button class="primary" type="submit" :disabled="tooManyCriteria">개정안 저장하고 전체 확인</button>
+      <button class="primary" type="submit" :disabled="!canSave">개정안 저장하고 전체 확인</button>
       <button type="button" @click="emit('cancel')">작성 취소</button>
     </div>
   </form>
@@ -101,7 +143,8 @@ function save() {
 fieldset { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: .8rem; }
 legend { font-weight: 650; }
 label { display: grid; gap: .4rem; }
-select, input, textarea { width: 100%; min-width: 0; padding: .6rem; font: inherit; }
+label.inline { display: flex; align-items: center; }
+select, input:not([type=checkbox]), textarea { width: 100%; min-width: 0; padding: .6rem; font: inherit; }
 .check { background: var(--soft); }
 button { justify-self: start; }
 </style>

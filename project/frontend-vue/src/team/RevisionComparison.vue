@@ -13,7 +13,30 @@ onBeforeUnmount(() => { active = false })
 
 const change = computed(() => props.proposal.contract.terms.change)
 const kinds: Record<string, string> = { FUNCTION: '기능', QUALITY: '품질', DELIVERABLE: '납품물' }
+const scheduleFields = {
+  reviewStartRule: '검수 시작 조건', explicitReviewDate: '검수 시작일', reviewDays: '검수 기간 (일)', recheckDays: '재검수 기간 (일)',
+} as const
 type ReviewCheck = { inspector: string; required: boolean; method: string; expected: string; environment: string }
+
+function scheduleConditions(contract: ContractSnapshot) {
+  const dates = Object.entries(scheduleFields).map(([key, label]) => {
+    const value = contract.scheduleAndReview[key]
+    return { label, value: value == null ? null : labels[value] ?? String(value) }
+  })
+  return [...dates,
+    { label: '약정 지급일', value: contract.payments[0]?.dueDate ?? null },
+    { label: '지급 조건', value: contract.terms.supplement?.paymentClause ?? contract.payments[0]?.conditionText ?? null },
+  ]
+}
+
+const conditionChanges = computed(() => {
+  if (!before.value) return []
+  const previous = scheduleConditions(before.value.contract)
+  return scheduleConditions(props.proposal.contract).flatMap(({ label, value }, index) => {
+    const oldValue = previous[index].value
+    return oldValue === value ? [] : [{ label, previous: oldValue, next: value }]
+  })
+})
 
 function scopeByRequirement(contract: ContractSnapshot) {
   const checks = new Map<string, ReviewCheck[]>()
@@ -103,8 +126,18 @@ onMounted(load)
       <button type="button" @click="load">기준 계약 다시 불러오기</button>
     </div>
     <template v-else-if="before">
+      <template v-if="conditionChanges.length">
+        <h4>확정 계약 v{{ before.versionNo }} 기준 검수·지급 변경</h4>
+        <article v-for="item in conditionChanges" :key="item.label" class="change-item fields">
+          <strong>{{ item.label }}</strong>
+          <div class="change-columns">
+            <div class="change-side fields"><small>기존 계약</small><p class="scope-description">{{ item.previous ?? '미지정' }}</p></div>
+            <div class="change-side fields"><small>개정안</small><p class="scope-description">{{ item.next ?? '미지정' }}</p></div>
+          </div>
+        </article>
+      </template>
       <h4>확정 계약 v{{ before.versionNo }} 기준 작업·검수 변경</h4>
-      <p v-if="!changes.length" class="muted">작업 범위와 검수 기준은 기존 계약과 같아요.</p>
+      <p v-if="!changes.length" class="muted">작업 범위와 항목별 검수 기준은 기존 계약과 같아요.</p>
       <article v-for="item in changes" :key="item.id" class="change-item fields">
         <strong>{{ item.next?.title ?? item.previous?.title }} <span class="badge">{{ item.label }}</span></strong>
         <div class="change-columns">
