@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { ApiError, getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
 import type { Guide, Inspection, Job, Policy } from './change-api'
+import { labels } from './contract-format'
 import ManualInspection from './ManualInspection.vue'
 
 const props = defineProps<{
@@ -16,6 +17,9 @@ const cursor = ref<string | null>(null)
 const manualBusy = ref(false)
 const manualRevision = ref(0)
 const current = ref<Inspection | null>(null)
+const accessPending = computed(() => current.value?.reviewTiming?.startRule === 'ACCESS_CONFIRMED'
+  && !current.value.reviewTiming.startsAt)
+const reviewTime = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
 const linkedHelpInspection = ref<string>()
 const choices = computed(() => {
   const opened = current.value
@@ -151,10 +155,25 @@ function guide() {
     <template v-if="current">
       <dl class="facts">
         <div><dt>검수 대상</dt><dd>납품 {{ current.delivery.deliveryNo }}차</dd></div>
-        <div v-if="current.reviewDeadlineAt"><dt>검수 기한 (한국 시간)</dt>
-          <dd>{{ new Date(current.reviewDeadlineAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</dd>
+        <div v-if="current.reviewTiming"><dt>계약상 {{ current.reviewTiming.recheck ? '재검수' : '검수' }} 기간</dt>
+          <dd>{{ labels[current.reviewTiming.startRule] }}부터 {{ current.reviewTiming.durationDays }}일</dd>
+        </div>
+        <div v-if="current.reviewTiming?.startsAt"><dt>검수 시작 기준 시각</dt>
+          <dd><time :datetime="current.reviewTiming.startsAt">{{ reviewTime.format(new Date(current.reviewTiming.startsAt)) }}</time> (한국 시간)</dd>
+        </div>
+        <div><dt>계약상 {{ current.reviewTiming?.recheck ? '재검수' : '검수' }} 기한</dt>
+          <dd v-if="current.reviewDeadlineAt"><time :datetime="current.reviewDeadlineAt">{{ reviewTime.format(new Date(current.reviewDeadlineAt)) }}</time> (한국 시간)</dd>
+          <dd v-else>{{ accessPending ? '납품본 접근 확인 대기' : '기한 미산정' }}</dd>
         </div>
       </dl>
+      <RouterLink v-if="accessPending && current.basisCurrent && current.status === 'OPEN' && client && !archived"
+                  :to="{ name: 'projects', query: { workspace: workspaceId, section: 'delivery' } }"
+                  class="button-link access-link">납품본 접근 확인하기</RouterLink>
+      <details v-if="current.basisCurrent && current.status === 'OPEN' && !archived" class="deadline-help">
+        <summary>법정 검사 통지 기한 확인</summary>
+        <p>거래에 적용되는 법정 기한은 위탁 유형, 목적물 수령일 및 예외를 확인해 별도로 판단해 주세요.</p>
+        <a href="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1033916807" target="_blank" rel="noopener noreferrer">국가법령정보센터 하도급법 제9조</a>
+      </details>
       <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
                         :initial-help="current.inspectionId === linkedHelpInspection ? initialHelp : undefined"
                         @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
@@ -191,6 +210,9 @@ function guide() {
   background: var(--paper); border: 1px solid var(--border); border-radius: 16px; overflow-wrap: anywhere; }
 label { display: grid; gap: .5rem; }
 select { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: 6px; }
+.access-link { justify-self: start; }
+.deadline-help { font-size: .9rem; }
+.deadline-help a { text-decoration: underline; }
 .consent { display: flex; }
 button { justify-self: start; background: var(--blue); color: white; border: 0; border-radius: 7px; padding: .7rem 1rem; }
 button:disabled { opacity: .65; }

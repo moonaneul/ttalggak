@@ -30679,6 +30679,7 @@
             "type": "boolean"
           },
           "reviewDeadlineAt": {
+            "description": "확정 계약 기준으로 계산한 검수 또는 재검수 기한. 시작 조건을 충족하기 전에는 null.",
             "anyOf": [
               {
                 "type": "string",
@@ -30687,6 +30688,35 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "reviewTiming": {
+            "description": "해당 납품본의 확정 계약에 따른 기한 산정 근거. 이전 서버와 저장된 요청 응답에서는 생략되거나 null일 수 있다.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "startRule": {
+                    "type": "string",
+                    "enum": ["SUBMISSION", "ACCESS_CONFIRMED", "EXPLICIT_DATE"]
+                  },
+                  "startsAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "durationDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "recheck": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["startRule", "startsAt", "durationDays", "recheck"],
+                "additionalProperties": false
+              },
+              { "type": "null" }
             ]
           },
           "delivery": {

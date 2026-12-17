@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowRight, ClipboardCheck, Clock3 } from 'lucide-vue-next'
 import { ApiError, taskList, type TaskGroup } from './change-api'
 import { taskRoute, waitingTaskRoute } from './dashboard-links'
+import TaskDeadline from './TaskDeadline.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -12,11 +13,16 @@ const tasks = ref<TaskGroup[]>([])
 const cursor = ref<string | null>(null)
 const busy = ref(true)
 const error = ref('')
-const dueFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
 const waitingLabels: Record<string, string> = {
   RESPOND_DIRECT_INVITATION: '직접 초대에 대한 응답을 기다리고 있어요',
   SUBMIT_APPLICATION: '보낸 지원 요청에 대한 응답을 기다리고 있어요',
   RESPOND_SELECTION_OFFER: '선정 요청에 대한 응답을 기다리고 있어요',
+  CONFIRM_DELIVERY_ACCESS: '의뢰인의 납품본 접근 확인을 기다리고 있어요',
+  INSPECT_DELIVERY: '의뢰인의 납품 검수를 기다리고 있어요',
+  ACCEPT_INSPECTION: '의뢰인의 검수 완료를 기다리고 있어요',
+  REQUEST_CORRECTION: '의뢰인의 검수 결과를 기다리고 있어요',
+  PROVIDE_REVIEW_HELP: '개발자의 설명이나 증빙을 기다리고 있어요',
+  RECHECK_AFTER_HELP: '의뢰인의 보완 자료 재확인을 기다리고 있어요',
 }
 
 const sections = computed(() => [
@@ -80,9 +86,7 @@ onMounted(async () => {
                 <span>{{ group.title }}</span>
               </span>
               <strong>{{ section.id === 'waiting' ? (waitingLabels[task.code] ?? task.label) : task.label }}</strong>
-              <small v-if="task.dueAt" class="task-due">
-                {{ task.overdue ? '기한 지남' : '기한' }} <time :datetime="task.dueAt">{{ dueFormat.format(new Date(task.dueAt)) }}</time>
-              </small>
+              <TaskDeadline :task="task" />
               <small v-if="task.blockedReason">{{ task.blockedReason }}</small>
             </span>
             <ArrowRight v-if="to" :size="18" aria-hidden="true" />
@@ -106,6 +110,5 @@ onMounted(async () => {
 .task-link svg { flex: none; }
 .task-copy { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .task-context { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
-.task-due { color: var(--muted); }
 @media (max-width: 760px) { .task-columns { grid-template-columns: 1fr; gap: 0; } }
 </style>

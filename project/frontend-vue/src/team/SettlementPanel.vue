@@ -38,7 +38,8 @@ const endAcknowledged = ref(false)
 let attempt: { signature: string; key: string } | undefined
 
 const won = (amount: number) => new Intl.NumberFormat('ko-KR').format(amount) + '원'
-const today = computed(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()))
+const seoulDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
+const today = ref(seoulDate.format(new Date()))
 const client = computed(() => props.side === 'CLIENT')
 const open = computed(() => fresh.value && !props.archived && phase.value === 'REVIEW_ACCEPTED')
 const mutable = computed(() => open.value && row.value?.basisCurrent && row.value.agreementHash === props.agreement.snapshotHash)
@@ -51,6 +52,18 @@ const disputes = computed(() => {
 const canPay = computed(() => mutable.value && client.value && row.value?.status === 'OPEN' && !pending.value && row.value.remainingWon > 0)
 const completeReady = computed(() => mutable.value && client.value && row.value?.status === 'OPEN'
   && row.value.remainingWon === 0 && row.value.pendingTotalWon === 0 && row.value.unresolvedDisputes === 0)
+const dueNotice = computed(() => {
+  const schedule = props.agreement.contract.payments
+  if (schedule?.length !== 1 || !schedule[0].dueDate) return null
+  const awaitingPayment = row.value
+    ? mutable.value && row.value.status === 'OPEN' && row.value.remainingWon > 0 && !pending.value && !disputes.value.length
+    : open.value && !!basis.value
+  if (!awaitingPayment) return null
+  const dueDate = schedule[0].dueDate
+  if (dueDate < today.value) return { text: '약정 지급일 지남', state: 'EXPIRED' }
+  if (dueDate === today.value) return { text: '오늘이 약정 지급일', state: 'PENDING' }
+  return null
+})
 const labels: Record<PaymentRecord['status'], string> = { PENDING: '수령 확인 대기', CONFIRMED: '수령 확인', DISPUTED: '재확인 요청' }
 
 function commandKey(action: string, data: unknown) {
@@ -80,6 +93,7 @@ async function run(work: () => Promise<void>, success?: string) {
 
 async function load() {
   fresh.value = false
+  today.value = seoulDate.format(new Date())
   replacement.value = reason.value = ''
   receiptAcknowledged.value = finishAcknowledged.value = endAcknowledged.value = false
   const workspace = await currentProject(props.workspaceId)
@@ -188,13 +202,20 @@ function closeProject() {
     <p v-if="message" class="message" role="status">{{ message }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template v-if="agreement.contract.payments?.length">
-      <h3>확정 계약의 지급 조건</h3>
-      <ul>
+      <h3>계약상 지급 일정</h3>
+      <ul class="payment-schedule">
         <li v-for="item in agreement.contract.payments" :key="item.sequenceNo">
-          {{ item.conditionText }} · {{ won(item.amount) }}<template v-if="item.dueDate"> · 약정 지급일 {{ item.dueDate }}</template>
+          <span><strong>{{ won(item.amount) }}</strong> · {{ item.conditionText }}</span>
+          <span v-if="item.dueDate">약정 지급일 <time :datetime="item.dueDate">{{ item.dueDate }}</time></span>
+          <span v-if="dueNotice" class="badge" :data-state="dueNotice.state">{{ dueNotice.text }}</span>
         </li>
       </ul>
     </template>
+    <details v-if="open" class="deadline-help">
+      <summary>법정 지급기일 확인</summary>
+      <p>거래에 적용되는 법정 지급기일은 거래 유형, 지급기일의 시작 기준 및 예외를 확인해 별도로 판단해 주세요.</p>
+      <a href="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1033564333" target="_blank" rel="noopener noreferrer">국가법령정보센터 하도급법 제13조</a>
+    </details>
     <template v-if="row">
       <p v-if="row.status === 'COMPLETE'">정산 완료</p>
       <dl class="facts">
@@ -203,6 +224,7 @@ function closeProject() {
         <div><dt>수령 확인 대기</dt><dd>{{ won(row.pendingTotalWon) }}</dd></div>
         <div><dt>수령 미확인 잔액</dt><dd>{{ won(row.remainingWon) }}</dd></div>
       </dl>
+      <p v-if="row.pendingTotalWon > 0" class="muted">수령 확인을 기다리는 금액은 수령 미확인 잔액에 포함돼요.</p>
       <article v-for="payment in row.payments" :key="payment.paymentRecordId"
                :id="'settlement-payment-' + payment.paymentRecordId" class="fields" tabindex="-1">
         <strong>지급 기록 #{{ payment.paymentRecordId }} · {{ won(payment.amountWon) }} · {{ labels[payment.status] }}</strong>
@@ -259,6 +281,10 @@ function closeProject() {
 .fields, label { display: grid; gap: .65rem; }
 .inline { display: flex; align-items: center; gap: .45rem; }
 input:not([type=checkbox]), textarea, select { width: 100%; font: inherit; padding: .5rem; border-radius: .4rem; border: 1px solid var(--border); }
+.payment-schedule { display: grid; gap: .45rem; padding: 0; list-style: none; }
+.payment-schedule li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; }
+.deadline-help { font-size: .9rem; }
+.deadline-help a { text-decoration: underline; }
 button { justify-self: start; border: 0; border-radius: .45rem; padding: .6rem .85rem; background: var(--blue); color: white; }
 button:disabled { opacity: .55; }
 p, h2, h3, ul { margin: 0; }

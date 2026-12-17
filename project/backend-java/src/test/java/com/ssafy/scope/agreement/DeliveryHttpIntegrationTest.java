@@ -52,7 +52,8 @@ class DeliveryHttpIntegrationTest {
  record Flow(Case c,JsonNode offer,JsonNode draft) {}
  Flow flow()throws Exception{var c=scenario();var a=answered(c,ask(c,null),10000,2);var o=accepted(refresh(c));return new Flow(c,o,applySet(c,o,draft(c,o),List.of(selection(a))));}
  Map<String,Object> supplementBody(Flow f){var c=f.c();var d=f.draft();var b=new LinkedHashMap<String,Object>(createBody(c,d.path("stateEpoch").asLong()));b.put("expectedApplicationVersion",d.path("applicationVersion").asLong());b.put("expectedDraftVersion",d.path("rowVersion").asLong());b.put("taxType","INCLUDED");b.put("startMode","AGREED_START");b.put("startDate",null);b.put("reviewDays",3);b.put("recheckDays",2);b.put("reviewStartRule","SUBMISSION");b.put("explicitReviewDate",null);b.put("paymentClause","검수 완료 후 계약 총액을 외부 이체하고 지급 기록을 남깁니다.");b.put("paymentDueDate",null);b.put("additionalCosts","문자 발송·서버 사용료는 별도 협의합니다.");b.put("sourceCodeClause","소스코드와 설치·운영 안내를 전달합니다.");b.put("defectSupportClause","납품 기능 오류를30일간 수정합니다.");b.put("cancellationClause","중도 종료는 진행 범위와 지급액을 양측이 별도 합의합니다.");var criteria=new ArrayList<Object>();for(var i:d.path("items"))criteria.add(Map.of("requirementId",i.path("requirementId").asText(),"inspectorType","CLIENT","method","검수용 사이트에서 해당 기능을 실행합니다.","expectedResult",i.path("text").asText(),"environmentNote","PC와 휴대폰의 테스트 사이트"));b.put("criteria",criteria);return b;}
- Flow complete(Flow f)throws Exception{var r=f.c().owner().call("PATCH",draftPath(f.draft()),supplementBody(f),key(),true);ok(r);return new Flow(f.c(),f.offer(),data(r));}
+ Flow complete(Flow f)throws Exception{return complete(f,supplementBody(f));}
+ Flow complete(Flow f,Map<String,Object> terms)throws Exception{var r=f.c().owner().call("PATCH",draftPath(f.draft()),terms,key(),true);ok(r);return new Flow(f.c(),f.offer(),data(r));}
  JsonNode proposal(Flow f)throws Exception{var d=f.draft();var r=f.c().owner().call("POST",space(f.offer())+"/proposals",Map.of("candidateRevisionId",d.path("revisionId").asText(),"expectedDraftVersion",d.path("rowVersion").asLong(),"expectedEpoch",d.path("stateEpoch").asLong(),"expectedPreviewHash",d.path("snapshotHash").asText()),key(),true);assertEquals(201,r.statusCode(),r.body());return data(r);}
  Map<String,Object> submitBody(JsonNode p){return new LinkedHashMap<>(Map.of("expectedCandidateRevisionId",p.path("revisionId").asText(),"expectedCandidateRowVersion",p.path("candidateRowVersion").asLong(),"expectedEpoch",p.path("stateEpoch").asLong(),"expectedPreviewHash",p.path("snapshotHash").asText(),"confirmAgreement",true,"expiresAt",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(2).toString()));}
  String pp(JsonNode p){return "/proposals/"+p.path("proposalId").asText();}
@@ -61,7 +62,8 @@ class DeliveryHttpIntegrationTest {
  JsonNode currentDraft(Flow f)throws Exception{var r=f.c().owner().call("GET",draftPath(f.draft()),null,null,false);ok(r);return data(r);}
 
  record Active(Flow flow,JsonNode agreement,long epoch) {}
- Active active()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));ok(f.c().developer().call("POST",pp(p)+"/accept",decision(p),key(),true));return current(new Active(f,data(f.c().owner().call("GET",space(f.offer())+"/agreement",null,null,false)),0));}
+ Active active()throws Exception{return active(complete(flow()));}
+ Active active(Flow f)throws Exception{var p=submit(f,proposal(f));ok(f.c().developer().call("POST",pp(p)+"/accept",decision(p),key(),true));return current(new Active(f,data(f.c().owner().call("GET",space(f.offer())+"/agreement",null,null,false)),0));}
  Active current(Active a)throws Exception{return new Active(a.flow(),data(a.flow().c().owner().call("GET",space(a.flow().offer())+"/agreement",null,null,false)),data(a.flow().c().owner().call("GET",space(a.flow().offer()),null,null,false)).path("stateEpoch").asLong());}
  Map<String,Object> requestBody(Active a){return Map.of("baseRevisionId",a.agreement().path("revisionId").asText(),"expectedEpoch",a.epoch(),"description","예약 전날 손님에게 자동 알림을 보내 주세요. 😀","targetRequirementIds",List.of(a.agreement().path("contract").path("items").get(0).path("requirementId").asText()));}
  JsonNode request(Active a)throws Exception{var r=a.flow().c().owner().call("POST",space(a.flow().offer())+"/work-requests",requestBody(a),key(),true);assertEquals(201,r.statusCode(),r.body());return data(r);}
@@ -283,7 +285,57 @@ class DeliveryHttpIntegrationTest {
  @Test void missingCorrectionOrWrongWorkRequestCannotBeRedelivered()throws Exception{var a=changed();var i=corrections(a,observe(a,reviewing(a),"FAIL"));error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(current(a),i.path("delivery"),List.of()),key(),true),400,"VALIDATION_FAILED");var list=new ArrayList<Object>(fixEntries(i));var wrong=new LinkedHashMap<String,Object>((Map<String,Object>)list.get(0));wrong.put("workRequestId","99999999");error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(current(a),i.path("delivery"),List.of(wrong)),key(),true),400,"VALIDATION_FAILED");}
  @Test void duplicateSubmitObservationAndAcceptSaveOnce()throws Exception{var a=changed();var d=delivery(a,null,List.of());String k=key();var r=a.flow().c().developer().call("POST",dp(d)+"/submit",proof(d),k,true);ok(r);assertEquals(data(r),data(a.flow().c().developer().call("POST",dp(d)+"/submit",proof(d),k,true)));var i=review(a,data(r));k=key();var body=observationBody(i,"PASS");var o=a.flow().c().owner().call("POST",ip(i)+"/observations",body,k,true);ok(o);assertEquals(data(o),data(a.flow().c().owner().call("POST",ip(i)+"/observations",body,k,true)));k=key();var accepted=a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(data(o)),k,true);ok(accepted);assertEquals(data(accepted),data(a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(data(o)),k,true)));}
  @Test void staleVersionAndConcurrentObservationOnlySaveOneBatch()throws Exception{var a=changed();var i=reviewing(a);var pool=Executors.newFixedThreadPool(2);try{var x=pool.submit(()->a.flow().c().owner().call("POST",ip(i)+"/observations",observationBody(i,"PASS"),key(),true));var y=pool.submit(()->a.flow().c().owner().call("POST",ip(i)+"/observations",observationBody(i,"PASS"),key(),true));var codes=List.of(x.get().statusCode(),y.get().statusCode());assertTrue(codes.contains(200)&&codes.contains(409));assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM inspection_results WHERE inspection_id=?",Integer.class,i.path("inspectionId").asLong()));}finally{pool.shutdownNow();}}
- @Test void deadlinesUseContractReviewAndRecheckDaysAndNeverAutoAccept()throws Exception{var a=changed();var i=reviewing(a);assertEquals(3,java.time.Duration.between(java.time.OffsetDateTime.parse(i.path("delivery").path("submittedAt").asText()),java.time.OffsetDateTime.parse(i.path("reviewDeadlineAt").asText())).toDays());jdbc.update("UPDATE workspaces SET review_deadline_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY) WHERE id=?",a.flow().offer().path("workspaceId").asLong());assertEquals("OPEN",data(a.flow().c().owner().call("GET",ip(i),null,null,false)).path("status").asText());var corrected=corrections(a,observe(a,i,"FAIL"));var next=review(a,submitDelivery(a,delivery(a,corrected.path("delivery"),fixEntries(corrected))));assertEquals(2,java.time.Duration.between(java.time.OffsetDateTime.parse(next.path("delivery").path("submittedAt").asText()),java.time.OffsetDateTime.parse(next.path("reviewDeadlineAt").asText())).toDays());}
+ @Test void deadlinesUseContractReviewAndRecheckDaysAndNeverAutoAccept() throws Exception {
+    var a = changed();
+    var first = reviewing(a);
+    assertReviewTiming(first, "SUBMISSION", first.path("delivery").path("submittedAt").asText(), 3, false);
+    jdbc.update("UPDATE workspaces SET review_deadline_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY) WHERE id=?",
+        a.flow().offer().path("workspaceId").asLong());
+    assertEquals("OPEN", data(a.flow().c().owner().call("GET", ip(first), null, null, false)).path("status").asText());
+    var corrected = corrections(a, observe(a, first, "FAIL"));
+    var next = review(a, submitDelivery(a, delivery(a, corrected.path("delivery"), fixEntries(corrected))));
+    assertReviewTiming(next, "SUBMISSION", next.path("delivery").path("submittedAt").asText(), 2, true);
+ }
+ @Test void reviewTimingWaitsForAccessConfirmationThenMatchesForBothParties() throws Exception {
+    var flow = flow();
+    var input = supplementBody(flow);
+    input.put("reviewStartRule", "ACCESS_CONFIRMED");
+    var a = active(complete(flow, input));
+    var requested = reviewing(a);
+    assertEquals("ACCESS_CONFIRMED", requested.at("/reviewTiming/startRule").asText());
+    assertEquals(3, requested.at("/reviewTiming/durationDays").asInt());
+    assertTrue(requested.at("/reviewTiming/startsAt").isNull());
+    assertTrue(requested.path("reviewDeadlineAt").isNull());
+    var delivery = requested.path("delivery");
+    var confirmed = a.flow().c().owner().call("POST", dp(delivery)+"/access-confirmation", proof(delivery), key(), true);
+    ok(confirmed);
+    var expectedStart = data(confirmed).path("accessConfirmedAt").asText();
+    var client = data(a.flow().c().owner().call("GET", ip(requested), null, null, false));
+    var developer = data(a.flow().c().developer().call("GET", ip(requested), null, null, false));
+    assertReviewTiming(client, "ACCESS_CONFIRMED", expectedStart, 3, false);
+    assertEquals(client.path("reviewTiming"), developer.path("reviewTiming"));
+    assertEquals(client.path("reviewDeadlineAt"), developer.path("reviewDeadlineAt"));
+ }
+ @Test void explicitReviewDateStartsAtMidnightInSeoul() throws Exception {
+    var flow = flow();
+    var input = supplementBody(flow);
+    var seoul = java.time.ZoneId.of("Asia/Seoul");
+    var date = java.time.LocalDate.now(seoul).plusDays(2);
+    input.put("reviewStartRule", "EXPLICIT_DATE");
+    input.put("explicitReviewDate", date.toString());
+    var a = active(complete(flow, input));
+    assertReviewTiming(reviewing(a), "EXPLICIT_DATE", date.atStartOfDay(seoul).toOffsetDateTime().toString(), 3, false);
+ }
+ private void assertReviewTiming(JsonNode inspection, String rule, String start, int days, boolean recheck) {
+    var timing = inspection.path("reviewTiming");
+    assertEquals(rule, timing.path("startRule").asText());
+    assertEquals(days, timing.path("durationDays").asInt());
+    assertEquals(recheck, timing.path("recheck").asBoolean());
+    var startsAt = java.time.OffsetDateTime.parse(start).toInstant();
+    assertEquals(startsAt, java.time.OffsetDateTime.parse(timing.path("startsAt").asText()).toInstant());
+    assertEquals(startsAt.plus(java.time.Duration.ofDays(days)),
+        java.time.OffsetDateTime.parse(inspection.path("reviewDeadlineAt").asText()).toInstant());
+ }
  @Test void safeLinksAndCompleteDeveloperChecksAreRequired()throws Exception{var a=changed();var bad=deliveryBody(a,null,List.of());bad.put("artifacts",List.of(Map.of("label","잘못된 링크","url","javascript:alert(1)")));error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",bad,key(),true),400,"VALIDATION_FAILED");bad=deliveryBody(a,null,List.of());bad.put("checks",List.of());error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",bad,key(),true),400,"VALIDATION_FAILED");}
  @Test void guideConsentIsPrivateAndRevocationMakesResultUnavailable()throws Exception{var a=changed();var i=reviewing(a);long run=guide(a,i);guideResult(a,run,"SUCCEEDED");ok(a.flow().c().developer().call("GET","/ai-runs/"+run,null,null,false));error(a.flow().c().developer().call("DELETE","/ai-runs/"+run+"/consent",null,key(),true),403,"ACTION_NOT_ALLOWED");ok(a.flow().c().owner().call("DELETE","/ai-runs/"+run+"/consent",null,key(),true));assertTrue(guideResult(a,run,"STALE").path("result").isNull());}
  @Test void redeliveryCanBeReplacedBeforeReviewWithoutLosingRequiredCorrections()throws Exception{var a=changed();var corrected=corrections(a,observe(a,reviewing(a),"FAIL"));var d=submitDelivery(a,delivery(a,corrected.path("delivery"),fixEntries(corrected)));var replacement=delivery(a,d,fixEntries(corrected));var latest=review(a,submitDelivery(a,replacement));assertEquals(1,latest.path("delivery").path("corrections").size());assertEquals(2,java.time.Duration.between(java.time.OffsetDateTime.parse(latest.path("delivery").path("submittedAt").asText()),java.time.OffsetDateTime.parse(latest.path("reviewDeadlineAt").asText())).toDays());}

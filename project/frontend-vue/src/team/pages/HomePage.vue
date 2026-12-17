@@ -4,14 +4,15 @@ import type { RouteLocationRaw } from 'vue-router'
 import { ArrowRight, ClipboardCheck, CodeXml, FilePlus2 } from 'lucide-vue-next'
 import { useAuthStore } from '../auth-store'
 import { canStartTrade } from '../access'
-import { taskList } from '../change-api'
+import { taskList, type DashboardAction } from '../change-api'
 import { taskRoute } from '../dashboard-links'
+import TaskDeadline from '../TaskDeadline.vue'
 
 const auth = useAuthStore()
 const pending = ref(true)
 const error = ref(false)
 const hasMore = ref(false)
-const actions = ref<{ key: string; title: string; label: string; to: RouteLocationRaw }[]>([])
+const actions = ref<{ key: string; title: string; task: DashboardAction; to: RouteLocationRaw }[]>([])
 
 async function loadActions() {
   pending.value = true
@@ -23,7 +24,7 @@ async function loadActions() {
       return to ? [{
         key: [group.scopeKind, group.scopeId, task.code, task.targetId].join(':'),
         title: group.title,
-        label: task.label,
+        task,
         to,
       }] : []
     })).slice(0, 3)
@@ -81,7 +82,10 @@ onMounted(loadActions)
     <ul v-else-if="actions.length" class="home-task-list">
       <li v-for="action in actions" :key="action.key">
         <RouterLink :to="action.to">
-          <span><strong>{{ action.label }}</strong><small>{{ action.title }}</small></span>
+          <span>
+            <strong>{{ action.task.label }}</strong><small>{{ action.title }}</small>
+            <TaskDeadline :task="action.task" review-only />
+          </span>
           <ArrowRight :size="16" aria-hidden="true" />
         </RouterLink>
       </li>

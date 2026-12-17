@@ -69,6 +69,7 @@ export type Inspection = {
     environmentNote: string; developerResult: string | null; developerEvidence: string | null })[]
   delivery: Delivery
   reviewDeadlineAt: string | null
+  reviewTiming?: { startRule: string; startsAt: string | null; durationDays: number; recheck: boolean } | null
   helpRequestIds: string[]
   correctionRequests: { workRequestId: string; criterionId: string; status: string }[]
 }
