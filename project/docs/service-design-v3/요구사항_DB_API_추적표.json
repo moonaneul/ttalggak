@@ -1876,12 +1876,12 @@
       {
         "method": "GET",
         "path": "/api/v1/reference-projects",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/reference-projects/{referenceProjectId}",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       }
     ]
   },

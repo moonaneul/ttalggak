@@ -11932,7 +11932,19 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>검증/허용된 과거 참고 공고 목록</h2><b>GET /api/v1/reference-projects</b><p>참고공고검증·공개허용필드·객체종류·문서권한재검사</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_REFERENCE_READ</small><h2>공개 승인된 과거 사업 참고 사례 목록</h2><b>GET /api/v1/reference-projects</b><p>검증 및 공개 허용을 확인한 사례의 승인 필드만 제공한다.</p><details><summary>입력·응답</summary><pre>{
+  &quot;operationId&quot;: &quot;get_api_v1_reference_projects&quot;,
+  &quot;summary&quot;: &quot;공개 승인된 과거 사업 참고 사례 목록&quot;,
+  &quot;tags&quot;: [
+    &quot;기존 유지&quot;
+  ],
+  &quot;description&quot;: &quot;검증 및 공개 허용을 확인한 사례의 승인 필드만 제공한다.&quot;,
+  &quot;x-requirements&quot;: [
+    &quot;FR-33&quot;
+  ],
+  &quot;x-contract-level&quot;: &quot;V3_TYPED&quot;,
+  &quot;x-implementation-status&quot;: &quot;IMPLEMENTED_REFERENCE_READ&quot;,
+  &quot;security&quot;: [],
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;q&quot;,
@@ -11943,47 +11955,42 @@
       }
     },
     {
+      &quot;name&quot;: &quot;cursor&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[1-9][0-9]*$&quot;
+      }
+    },
+    {
       &quot;name&quot;: &quot;limit&quot;,
       &quot;in&quot;: &quot;query&quot;,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;integer&quot;,
+        &quot;default&quot;: 20,
         &quot;minimum&quot;: 1,
-        &quot;maximum&quot;: 50,
-        &quot;default&quot;: 20
+        &quot;maximum&quot;: 50
       }
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;공개 승인된 과거 사업 참고 사례 목록&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [
+              &quot;data&quot;
+            ],
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/ReferenceProjectPage&quot;
               },
               &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
+                &quot;type&quot;: &quot;object&quot;
               }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
+            }
           }
         }
       }
@@ -11998,68 +12005,8 @@
         }
       }
     },
-    &quot;401&quot;: {
-      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;403&quot;: {
-      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;404&quot;: {
-      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+      &quot;description&quot;: &quot;REFERENCE_CATALOG_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
@@ -12069,7 +12016,19 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>출처·예산/세금·기간 기준 포함 참고 공고 상세</h2><b>GET /api/v1/reference-projects/{referenceProjectId}</b><p>참고공고검증·공개허용필드·객체종류·문서권한재검사</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_REFERENCE_READ</small><h2>과거 사업 참고 사례 상세와 공개 출처</h2><b>GET /api/v1/reference-projects/{referenceProjectId}</b><p>검증 및 공개 허용을 확인한 사례의 승인 필드만 제공한다.</p><details><summary>입력·응답</summary><pre>{
+  &quot;operationId&quot;: &quot;get_api_v1_reference_projects_referenceProjectId&quot;,
+  &quot;summary&quot;: &quot;과거 사업 참고 사례 상세와 공개 출처&quot;,
+  &quot;tags&quot;: [
+    &quot;기존 유지&quot;
+  ],
+  &quot;description&quot;: &quot;검증 및 공개 허용을 확인한 사례의 승인 필드만 제공한다.&quot;,
+  &quot;x-requirements&quot;: [
+    &quot;FR-33&quot;
+  ],
+  &quot;x-contract-level&quot;: &quot;V3_TYPED&quot;,
+  &quot;x-implementation-status&quot;: &quot;IMPLEMENTED_REFERENCE_READ&quot;,
+  &quot;security&quot;: [],
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;referenceProjectId&quot;,
@@ -12077,72 +12036,28 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;pattern&quot;: &quot;^REF:[1-9][0-9]{0,18}$&quot;
       }
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;과거 사업 참고 사례 상세와 공개 출처&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [
+              &quot;data&quot;
+            ],
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/ReferenceProject&quot;
               },
               &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
+                &quot;type&quot;: &quot;object&quot;
               }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
-          }
-        }
-      }
-    },
-    &quot;400&quot;: {
-      &quot;description&quot;: &quot;VALIDATION_FAILED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;401&quot;: {
-      &quot;description&quot;: &quot;AUTHENTICATION_REQUIRED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;403&quot;: {
-      &quot;description&quot;: &quot;ACTION_NOT_ALLOWED / CSRF_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
+            }
           }
         }
       }
@@ -12157,38 +12072,8 @@
         }
       }
     },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
-      &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
+      &quot;description&quot;: &quot;REFERENCE_CATALOG_UNAVAILABLE&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {

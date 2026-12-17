@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useRouter, useRoute, type RouteLocationRaw } from 'vue-router'
-import { Bell, ChevronDown, ClipboardList, FileText, FolderOpen, House, LogOut, MousePointer2, Search, Send, UserRound, UsersRound } from 'lucide-vue-next'
+import { Bell, BookOpen, ChevronDown, ClipboardList, FileText, FolderOpen, House, LogOut, MousePointer2, Search, Send, UserRound, UsersRound } from 'lucide-vue-next'
 import { useAuthStore } from './auth-store'
 import { publicGet } from './session-api-client'
 
@@ -23,6 +23,7 @@ const navigation: { label: string; links: Link[] }[] = [
   { label: '찾아보기', links: [
     { to: '/recruitment', text: '공고 탐색', icon: Search, keys: ['recruitment'] },
     { to: '/developers', text: '개발자 탐색', icon: UsersRound, keys: ['developers'] },
+    { to: '/reference-projects', text: '과거 사업 참고 사례', icon: BookOpen, keys: ['reference-projects', 'reference-project'] },
   ] },
   { label: '모집과 지원', links: [
     { to: '/postings', text: '내 공고', icon: FileText, keys: ['postings', 'drafts', 'sent-invitations', 'sent-requests'] },
@@ -51,7 +52,7 @@ const activeLink = computed(() => {
 })
 
 watch(() => auth.member, member => {
-  if (!member && !route.meta.public) void router.replace('/login')
+  if (!member && !route.meta.access) void router.replace('/login')
 })
 watch(() => route.fullPath, () => { if (accountMenu.value) accountMenu.value.open = false })
 onMounted(async () => {
@@ -85,7 +86,10 @@ onMounted(async () => {
           </div>
         </details>
       </div>
-      <RouterLink v-else-if="route.name !== 'login'" to="/login" class="header-link">로그인</RouterLink>
+      <nav v-else class="header-actions" aria-label="비회원 메뉴">
+        <RouterLink v-if="route.name !== 'reference-projects'" :to="{ name: 'reference-projects' }" class="header-link">과거 사업 참고 사례</RouterLink>
+        <RouterLink v-if="route.name !== 'login'" to="/login" class="header-link">로그인</RouterLink>
+      </nav>
     </header>
     <div class="app-layout" :class="{ anonymous: !auth.member }">
       <nav v-if="auth.member" class="app-nav" aria-label="주요 메뉴">

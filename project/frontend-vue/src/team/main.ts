@@ -17,8 +17,8 @@ if (callback) {
 }
 const pinia = createPinia()
 const router = createRouter({ history: createWebHashHistory(), scrollBehavior: () => ({ top: 0 }), routes: [
-  { path: '/login', name: 'login', component: () => import('./pages/LoginPage.vue'), meta: { public: true } },
-  { path: '/signup', name: 'signup', component: () => import('./TeamSignup.vue'), props: { local: false }, meta: { public: true } },
+  { path: '/login', name: 'login', component: () => import('./pages/LoginPage.vue'), meta: { access: 'guest' } },
+  { path: '/signup', name: 'signup', component: () => import('./TeamSignup.vue'), props: { local: false }, meta: { access: 'guest' } },
   { path: '/mypage', name: 'mypage', component: () => import('./MyPage.vue') },
   { path: '/intake', name: 'intake', component: () => import('./TeamIntake.vue') },
   {
@@ -32,6 +32,8 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
     },
   },
   { path: '/applications', name: 'applications', component: () => import('./Recruitment.vue'), props: { mode: 'applied' } },
+  { path: '/reference-projects', name: 'reference-projects', component: () => import('./pages/ReferenceProjectsPage.vue'), meta: { access: 'public' } },
+  { path: '/reference-projects/:id', name: 'reference-project', component: () => import('./pages/ReferenceProjectsPage.vue'), props: true, meta: { access: 'public' } },
   { path: '/applications/:applicationId(\\d+)/history', name: 'application-history', component: () => import('./pages/ApplicationHistoryPage.vue'), props: true },
   { path: '/requests', name: 'support-requests', component: () => import('./pages/SupportRequestsPage.vue') },
   { path: '/profile', name: 'profile', component: () => import('./TeamProfile.vue') },
@@ -39,7 +41,7 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
   { path: '/developers/:memberId(\\d+)', name: 'developer-portfolio', component: () => import('./pages/DeveloperPortfolioPage.vue') },
   { path: '/selected-contract/:id', name: 'selected-contract', component: () => import('./InitialContract.vue') },
   { path: '/initial-contract/:id', name: 'initial-contract', component: () => import('./InitialContract.vue') },
-  { path: '/register', name: 'local-signup', alias: '/signup/local', component: () => import('./pages/RegisterPage.vue'), meta: { public: true } },
+  { path: '/register', name: 'local-signup', alias: '/signup/local', component: () => import('./pages/RegisterPage.vue'), meta: { access: 'guest' } },
   { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
   { path: '/my-projects', name: 'my-projects', alias: '/home', component: () => import('./pages/MyProjectsPage.vue') },
   { path: '/postings', name: 'postings', component: () => import('./pages/PostingsPage.vue') },
@@ -57,8 +59,8 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
 router.beforeEach(async to => {
   const auth = useAuthStore(pinia)
   await auth.bootstrap()
-  if (!to.meta.public && !auth.member) return { name: 'login', query: { next: to.fullPath } }
-  if (to.meta.public && auth.member) return '/'
+  if (!to.meta.access && !auth.member) return { name: 'login', query: { next: to.fullPath } }
+  if (to.meta.access === 'guest' && auth.member) return '/'
   if (to.name === 'home' && (to.query.archive === 'only' || typeof to.query.phase === 'string')) {
     return { name: 'my-projects', query: to.query }
   }
@@ -70,6 +72,7 @@ const pageTitles: Record<string, string> = {
   '/notifications': '알림', '/change': '프로젝트 작업 공간', '/projects': '프로젝트 작업 공간',
   '/intake': '의뢰 초안', '/profile': '개발자 프로필', '/mypage': '내 할 일',
   '/recruitment': '공고 탐색', '/applications': '내 지원', '/requests': '받은 지원 요청',
+  '/reference-projects': '과거 사업 참고 사례', '/reference-projects/:id': '참고 사례 상세',
   '/developers': '개발자 탐색', '/developers/:memberId(\\d+)': '개발자 프로필', '/postings/:id(\\d+)?/applications': '지원자 확인',
   '/postings/:id/recommendations': '공고별 개발자 추천', '/initial-contract/:id': '최초 계약 협의',
   '/selected-contract/:id': '선정 후 계약 협의',

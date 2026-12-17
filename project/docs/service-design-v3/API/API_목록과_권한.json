@@ -2303,10 +2303,7 @@
       "preconditions": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
       "request": {},
       "response": {
-        "data": "허용된참고공고DTO",
-        "meta": {
-          "source": "승인된출처근거"
-        }
+        "data": "ReferenceProjectPage"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -2314,11 +2311,11 @@
         "FR-33"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "ReferenceProjectPage",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_REFERENCE_READ"
     },
     {
       "method": "GET",
@@ -2328,10 +2325,7 @@
       "preconditions": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
       "request": {},
       "response": {
-        "data": "허용된참고공고DTO",
-        "meta": {
-          "source": "승인된출처근거"
-        }
+        "data": "ReferenceProject"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -2339,11 +2333,11 @@
         "FR-33"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "ReferenceProject",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_REFERENCE_READ"
     },
     {
       "method": "GET",

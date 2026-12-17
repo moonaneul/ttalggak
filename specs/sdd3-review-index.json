@@ -1335,16 +1335,28 @@
       "scope": "평가 코드 및 과거 보고서는 확인. 실측·모형 출력 비교는 이 AC의 별도 증거가 필요하다."
     },
     "FR-33-AC01": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.reference.ReferenceProjectServiceTest",
+          "method": "detailRetainsConfirmedTermsAndRejectsInvalidSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectServiceTest.java"
+        }
+      ],
+      "scope": "단위 테스트는 금액·세금·기간과 출처 위치 응답을 검증한다. 실제 공개 표본은 대상 실행 환경에서 확인한다."
     },
     "FR-33-AC02": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.reference.ReferenceProjectHttpIntegrationTest",
+          "method": "publicCatalogProjectsOnlyApprovedFieldsAndRevokesVisibility",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "격리 MySQL의 합성 사례에서 공개 필드, 참고 사례 ID 구분, 권한 철회 후 비노출을 확인한다."
     },
     "DR-04-AC01": {
       "target": "UNKNOWN",
@@ -1585,20 +1597,6 @@
       "category": "B",
       "runtime": null,
       "finding": "신고 및 운영 제한 설정 API 미확인. 계정 상태 검사와 별개."
-    },
-    {
-      "requirement": "FR-33",
-      "planned": "GET /api/v1/reference-projects",
-      "category": "B",
-      "runtime": null,
-      "finding": "정본 공개 및 이용 승인 전 실제 참조 사업 조회 API 미확인."
-    },
-    {
-      "requirement": "FR-33",
-      "planned": "GET /api/v1/reference-projects/{referenceProjectId}",
-      "category": "B",
-      "runtime": null,
-      "finding": "정본 공개 및 이용 승인 전 실제 참조 사업 조회 API 미확인."
     }
   ],
   "runtime_not_in_openapi": []

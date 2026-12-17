@@ -39,6 +39,9 @@ EXTRA = {
     'FR-27': (['project/ai-preview/intake.py', BASE+'consultation/ConsultationController.java'], ['project/ai-preview/verify_followup.py', TEST+'consultation/ConsultationHttpIntegrationTest.java']),
     'FR-28': (['project/ai-preview/semantic_recommendation.py', BASE+'matching/MatchingController.java', BASE+'profile/ProfileController.java'], ['project/ai-preview/verify_followup.py', TEST+'matching/MatchingHttpIntegrationTest.java']),
     'FR-29': ([BASE+'review/ReviewController.java'], [TEST+'review/ReviewHttpIntegrationTest.java']),
+    'FR-33': ([BASE+'reference/ReferenceProjectService.java', BASE+'reference/ReferenceProjectMapper.java',
+               UI+'src/team/pages/ReferenceProjectsPage.vue', UI+'src/team/reference-api.ts'],
+              [TEST+'reference/ReferenceProjectServiceTest.java', UI+'tests/unified-session.mjs']),
     'FR-23': ([BASE+'auth/AuthController.java', BASE+'profile/ProfileController.java'], [TEST+'auth/AuthHttpIntegrationTest.java', TEST+'profile/ProfileHttpIntegrationTest.java']),
     'NFR-01': ([BASE+'auth/AccessPolicy.java'], [TEST+'auth/AccessPolicyTest.java']),
     'NFR-02': ([BASE+'agreement/ChangeWorker.java', BASE+'agreement/ReviewGuideWorker.java'], [TEST+'agreement/ChangeHttpIntegrationTest.java', TEST+'agreement/DeliveryHttpIntegrationTest.java']),
@@ -65,7 +68,8 @@ TEST_BY_CONTROLLER = {'AuthController':'auth/AuthHttpIntegrationTest.java', 'Csr
     'NotificationController':'matching/LifecycleHttpIntegrationTest.java',
     'SocialLinkController':'auth/SocialLinkTest.java',
     'NegotiationController':'agreement/DashboardHttpIntegrationTest.java',
-    'WorkspaceController':'auth/AuthHttpIntegrationTest.java'}
+    'WorkspaceController':'auth/AuthHttpIntegrationTest.java',
+    'ReferenceProjectController':'reference/ReferenceProjectHttpIntegrationTest.java'}
 RUNTIME_CANDIDATES = {
     'FR-15':[('GET','/api/v1/drafts/{draftId}/documents')],
     'FR-01':[('GET','/api/v1/social/status'),('POST','/api/v1/social/signup'),('POST','/api/v1/social/cancel'),

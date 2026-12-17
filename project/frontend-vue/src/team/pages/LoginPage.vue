@@ -11,7 +11,7 @@ function destination() {
   const next = route.query.next
   if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/'
   const target = router.resolve(next)
-  return target.name && !target.meta.public ? target.fullPath : '/'
+  return target.name && target.meta.access !== 'guest' ? target.fullPath : '/'
 }
 
 async function submit() {

@@ -102,6 +102,10 @@ assert.equal(links.historyRecordLink('../40', { ...historyEvent, kind: 'CHANGE_C
 const documentSource = await readFile(new URL('../src/team/document-api.ts', import.meta.url), 'utf8')
 const documentJs = ts.transpileModule(documentSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const attachments = await import('data:text/javascript;base64,' + Buffer.from(documentJs.replace('./session-api-client', clientUrl)).toString('base64'))
+const referenceSource = await readFile(new URL('../src/team/reference-api.ts', import.meta.url), 'utf8')
+const referenceJs = ts.transpileModule(referenceSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const reference = await import('data:text/javascript;base64,' + Buffer.from(referenceJs.replace('./session-api-client', clientUrl)).toString('base64'))
+const referenceItem = { referenceProjectId: 'REF:24', recordKind: 'HISTORICAL_REFERENCE', budgetAmountWon: '9007199254740993' }
 let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
@@ -111,6 +115,20 @@ globalThis.fetch = async (url, init) => {
   const headers = new Headers(init.headers)
   history.push(path)
   const ok = data => Response.json({ data })
+  if (path.startsWith('/reference-projects?')) {
+    const query = new URL(url, 'http://localhost').searchParams
+    assert.equal(init.method ?? 'GET', 'GET')
+    assert.equal(headers.has('Authorization'), false)
+    assert.equal(headers.has('X-CSRF-TOKEN'), false)
+    assert.equal(query.get('q'), '홈페이지 100%')
+    assert.equal(query.get('cursor'), '25')
+    assert.equal(query.get('limit'), '12')
+    return ok({ items: [referenceItem], nextCursor: null })
+  }
+  if (path === '/reference-projects/REF%3A24') {
+    assert.equal(headers.has('Authorization'), false)
+    return ok(referenceItem)
+  }
   if (path === '/auth-capabilities') return ok({ jwtAvailable: true })
   if (path === '/csrf') return ok({ headerName: 'X-CSRF-TOKEN', token: 'csrf' })
   if (path === '/members/me') return cookie || headers.has('Authorization') ? ok(member)
@@ -239,6 +257,8 @@ globalThis.fetch = async (url, init) => {
 }
 for (const mode of ['cookie', 'jwt']) {
   assert.deepEqual(await client.restoreSession(), member)
+  assert.deepEqual(await reference.referenceProjects('홈페이지 100%', '25'), { items: [referenceItem], nextCursor: null })
+  assert.deepEqual(await reference.referenceProject('REF:24'), referenceItem)
   assert.equal(history.includes('/token-sessions/refresh'), mode === 'jwt')
   assert.equal(await client.mutate('/members/me/experiences/22', 'DELETE', undefined, 'request-1', 3), true)
   assert.equal(await client.mutate('/social/links/start', 'POST', { provider: 'naver' }), true)
@@ -279,4 +299,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download and feedback')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback and public reference catalog')

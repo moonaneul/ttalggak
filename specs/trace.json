@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "2526135e2d29be53b00a67f0ec17534e7f296847b76d883737e21096f9dc54c8",
-    "project/docs/service-design-v3/API/openapi.json": "ee63d620f8ee525b752ea47f7fe1c00d6f59b81cf2bb28764f7e52d5922e1888",
-    "specs/sdd3-review-index.json": "9bc501bfced74006c01c8bd0ebdbf228c99ec91fcae37b30cfaadf25e595f3ae"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "45647ab8b968290127f334929246730c7195aaf0e0ce8f1b2eaed60e640feaf9",
+    "project/docs/service-design-v3/API/openapi.json": "4d6a53ae907c02bf355b13e3e5e091f995a2ea4ae8c85e3e4ecebd57223f7c01",
+    "specs/sdd3-review-index.json": "aa5e6bff2321ea0e7ad2d9cbbbd9a2dfc3e010212c233ba7203f4ee835aa5e66"
   },
   "requirements": [
     {
@@ -5521,16 +5521,20 @@
         {
           "method": "GET",
           "path": "/api/v1/reference-projects",
-          "contract_level": "BASELINE_REFERENCE",
+          "contract_level": "V3_TYPED",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/reference/ReferenceProjectController.java"
+          ]
         },
         {
           "method": "GET",
           "path": "/api/v1/reference-projects/{referenceProjectId}",
-          "contract_level": "BASELINE_REFERENCE",
+          "contract_level": "V3_TYPED",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/reference/ReferenceProjectController.java"
+          ]
         }
       ],
       "runtime_api_candidates": [],
@@ -5551,35 +5555,65 @@
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ]
       },
-      "implementation_candidates": [],
-      "test_candidates": [],
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/reference/ReferenceProjectController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/reference/ReferenceProjectMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/reference/ReferenceProjectService.java",
+        "project/frontend-vue/src/team/pages/ReferenceProjectsPage.vue",
+        "project/frontend-vue/src/team/reference-api.ts"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectServiceTest.java",
+        "project/frontend-vue/tests/unified-session.mjs"
+      ],
       "acceptance_trace": [
         {
           "id": "FR-33-AC01",
           "expected": "허용된 실제 표본 한 건 이상을 출처까지 확인하고 금액·세금·기간 기준이 보존되어야 합니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "class": "com.ssafy.scope.reference.ReferenceProjectServiceTest",
+                "method": "detailRetainsConfirmedTermsAndRejectsInvalidSources",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectServiceTest.java"
+              }
+            ],
+            "scope": "단위 테스트는 금액·세금·기간과 출처 위치 응답을 검증한다. 실제 공개 표본은 대상 실행 환경에서 확인한다."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectServiceTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
+          ]
         },
         {
           "id": "FR-33-AC02",
           "expected": "참고 사례에는 지원·선정·수정 동작을 제공하지 않습니다. 미검증·권한 불명·예시 자료는 실제 공개 자료로 올리지 않습니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "class": "com.ssafy.scope.reference.ReferenceProjectHttpIntegrationTest",
+                "method": "publicCatalogProjectsOnlyApprovedFieldsAndRevokesVisibility",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectHttpIntegrationTest.java"
+              }
+            ],
+            "scope": "격리 MySQL의 합성 사례에서 공개 필드, 참고 사례 ID 구분, 권한 철회 후 비노출을 확인한다."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectServiceTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
+          ]
         }
       ],
-      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
       "evidence": null
     },
     {
@@ -6111,11 +6145,11 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 176,
-    "static_java_routes": 160,
+    "api_operations": 177,
+    "static_java_routes": 163,
     "tables": 68,
-    "with_code_candidates": 46,
-    "with_test_candidates": 43
+    "with_code_candidates": 47,
+    "with_test_candidates": 44
   },
   "errors": [],
   "findings": [
@@ -6198,16 +6232,6 @@
       "requirement": "FR-32",
       "type": "NO_STATIC_JAVA_ROUTE",
       "ref": "POST /api/v1/admin/restrictions"
-    },
-    {
-      "requirement": "FR-33",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "GET /api/v1/reference-projects"
-    },
-    {
-      "requirement": "FR-33",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "GET /api/v1/reference-projects/{referenceProjectId}"
     },
     {
       "type": "MAPPER_TABLE_CANDIDATE",

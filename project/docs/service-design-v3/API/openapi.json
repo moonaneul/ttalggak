@@ -14928,17 +14928,16 @@
     "/api/v1/reference-projects": {
       "get": {
         "operationId": "get_api_v1_reference_projects",
-        "summary": "검증/허용된 과거 참고 공고 목록",
+        "summary": "공개 승인된 과거 사업 참고 사례 목록",
         "tags": [
           "기존 유지"
         ],
-        "description": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
+        "description": "검증 및 공개 허용을 확인한 사례의 승인 필드만 제공한다.",
         "x-requirements": [
           "FR-33"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-contract-level": "V3_TYPED",
+        "x-implementation-status": "IMPLEMENTED_REFERENCE_READ",
         "security": [],
         "parameters": [
           {
@@ -14950,47 +14949,42 @@
             }
           },
           {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
               "type": "integer",
+              "default": 20,
               "minimum": 1,
-              "maximum": 50,
-              "default": 20
+              "maximum": 50
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "공개 승인된 과거 사업 참고 사례 목록",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data"
+                  ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/ReferenceProjectPage"
                     },
                     "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
+                  }
                 }
               }
             }
@@ -15005,68 +14999,8 @@
               }
             }
           },
-          "401": {
-            "description": "AUTHENTICATION_REQUIRED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "RESOURCE_NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "503": {
-            "description": "AI_UNAVAILABLE",
+            "description": "REFERENCE_CATALOG_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -15081,17 +15015,16 @@
     "/api/v1/reference-projects/{referenceProjectId}": {
       "get": {
         "operationId": "get_api_v1_reference_projects_referenceProjectId",
-        "summary": "출처·예산/세금·기간 기준 포함 참고 공고 상세",
+        "summary": "과거 사업 참고 사례 상세와 공개 출처",
         "tags": [
           "기존 유지"
         ],
-        "description": "참고공고검증·공개허용필드·객체종류·문서권한재검사",
+        "description": "검증 및 공개 허용을 확인한 사례의 승인 필드만 제공한다.",
         "x-requirements": [
           "FR-33"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-contract-level": "V3_TYPED",
+        "x-implementation-status": "IMPLEMENTED_REFERENCE_READ",
         "security": [],
         "parameters": [
           {
@@ -15100,72 +15033,28 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "pattern": "^REF:[1-9][0-9]{0,18}$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "과거 사업 참고 사례 상세와 공개 출처",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data"
+                  ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/ReferenceProject"
                     },
                     "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AUTHENTICATION_REQUIRED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
+                  }
                 }
               }
             }
@@ -15180,38 +15069,8 @@
               }
             }
           },
-          "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "503": {
-            "description": "AI_UNAVAILABLE",
+            "description": "REFERENCE_CATALOG_UNAVAILABLE",
             "content": {
               "application/json": {
                 "schema": {
@@ -30231,6 +30090,135 @@
           "schemaVersion"
         ],
         "additionalProperties": false
+      },
+      "ReferenceProject": {
+        "type": "object",
+        "required": [
+          "referenceProjectId",
+          "recordKind",
+          "title",
+          "sourceName",
+          "sourceUrl",
+          "locator",
+          "agencyName",
+          "noticeNumber",
+          "budgetAmountWon",
+          "taxTreatment",
+          "periodDays",
+          "periodStartBasis",
+          "actualStartDate",
+          "actualEndDate"
+        ],
+        "properties": {
+          "referenceProjectId": {
+            "type": "string",
+            "pattern": "^REF:[1-9][0-9]{0,18}$"
+          },
+          "recordKind": {
+            "type": "string",
+            "enum": [
+              "HISTORICAL_REFERENCE"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "agencyName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "noticeNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "budgetAmountWon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]+$"
+          },
+          "taxTreatment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "INCLUDED",
+              "EXCLUDED",
+              "UNKNOWN",
+              null
+            ]
+          },
+          "periodDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "periodStartBasis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CONTRACT_DATE",
+              "START_NOTICE",
+              "FIXED_DATE",
+              "UNKNOWN",
+              null
+            ]
+          },
+          "actualStartDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "actualEndDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ReferenceProjectPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceProject"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "ResourceView": {
         "type": "object",
