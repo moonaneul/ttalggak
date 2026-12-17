@@ -44,6 +44,9 @@ const mayApply = computed(() => props.mode === 'browse' && current.value
   && !owner.value && canWrite.value && !submitted.value && isOpenForRecruitment(current.value))
 
 const canApply = computed(() => mayApply.value && hasProfile.value !== false)
+const responsePriority: Partial<Record<string, number>> = { OFFERED: 0, RECONFIRM: 1 }
+const orderedApplications = computed(() => [...sent.value].sort((a, b) =>
+  (responsePriority[applicationState(a)] ?? 2) - (responsePriority[applicationState(b)] ?? 2)))
 
 watch(() => current.value?.postingRevisionId, () => {
   formOpen.value = false
@@ -138,7 +141,7 @@ onMounted(async () => {
           </nav>
           <p v-if="!busy && !sent.length">제출한 지원서가 없어요.</p>
           <div v-else class="gallery-grid">
-            <GalleryCard v-for="a in sent" :key="a.applicationId" kind="posting" heading="h2"
+            <GalleryCard v-for="a in orderedApplications" :key="a.applicationId" kind="posting" heading="h2"
               :title="postingTitles[a.postingId] ?? '공고 #' + a.postingId" :badge="applicationLabels[applicationState(a)] ?? a.status" :badge-state="applicationState(a)">
               <p class="gallery-meta"><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
               <p v-if="a.pendingSelection" class="muted">응답 기한
@@ -149,7 +152,9 @@ onMounted(async () => {
                   :to="{ name: 'applications', query: { application: a.applicationId, offer: a.pendingSelection.offerId } }">
                   선정 요청 확인
                 </RouterLink>
-                <button v-else type="button" @click="showPosting(a.postingId)">지원서 보기</button>
+                <button v-else type="button" :class="{ primary: a.status === 'RECONFIRM' && canWrite }" @click="showPosting(a.postingId)">
+                  {{ a.status === 'RECONFIRM' ? '변경된 공고 확인' : '지원서 보기' }}
+                </button>
               </template>
             </GalleryCard>
           </div>
