@@ -106,6 +106,9 @@ const referenceSource = await readFile(new URL('../src/team/reference-api.ts', i
 const referenceJs = ts.transpileModule(referenceSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const reference = await import('data:text/javascript;base64,' + Buffer.from(referenceJs.replace('./session-api-client', clientUrl)).toString('base64'))
 const referenceItem = { referenceProjectId: 'REF:24', recordKind: 'HISTORICAL_REFERENCE', budgetAmountWon: '9007199254740993' }
+const reportSource = await readFile(new URL('../src/team/report-api.ts', import.meta.url), 'utf8')
+const reportJs = ts.transpileModule(reportSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const reports = await import('data:text/javascript;base64,' + Buffer.from(reportJs.replace('./session-api-client', clientUrl)).toString('base64'))
 let archived = false
 const member = { memberId: '14', loginId: 'demo', nickname: 'test', accountType: 'USER', status: 'ACTIVE' }
 const history = []
@@ -115,6 +118,22 @@ globalThis.fetch = async (url, init) => {
   const headers = new Headers(init.headers)
   history.push(path)
   const ok = data => Response.json({ data })
+  if (path === '/reports' || path === '/admin/reports/62/resolve') {
+    const intake = path === '/reports'
+    assert.equal(init.method, 'POST')
+    assert.equal(headers.get('Idempotency-Key'), intake ? 'report-30' : 'resolve-62')
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    assert.deepEqual(JSON.parse(init.body), intake
+      ? { targetKind: 'POSTING', targetId: '30', expectedPostingRevisionId: '5', reasonCode: 'SPAM', description: '공고 설명' }
+      : { resolution: 'GUIDANCE', reason: '합성 검토' })
+    return ok({ reportId: '62', status: intake ? 'RECEIVED' : 'RESOLVED' })
+  }
+  if (path === '/admin/reports?limit=20&status=RECEIVED&cursor=63') {
+    assert.equal(init.method ?? 'GET', 'GET')
+    if (!cookie) assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    return ok({ items: [{ reportId: '62', status: 'RECEIVED' }], nextCursor: null })
+  }
   if (path.startsWith('/reference-projects?')) {
     const query = new URL(url, 'http://localhost').searchParams
     assert.equal(init.method ?? 'GET', 'GET')
@@ -259,6 +278,9 @@ for (const mode of ['cookie', 'jwt']) {
   assert.deepEqual(await client.restoreSession(), member)
   assert.deepEqual(await reference.referenceProjects('홈페이지 100%', '25'), { items: [referenceItem], nextCursor: null })
   assert.deepEqual(await reference.referenceProject('REF:24'), referenceItem)
+  assert.equal((await reports.reportPosting('30', '5', 'SPAM', '공고 설명', 'report-30')).reportId, '62')
+  assert.equal((await reports.adminReports('RECEIVED', '63')).items[0].status, 'RECEIVED')
+  assert.equal((await reports.recordReportGuidance('62', '합성 검토', 'resolve-62')).status, 'RESOLVED')
   assert.equal(history.includes('/token-sessions/refresh'), mode === 'jwt')
   assert.equal(await client.mutate('/members/me/experiences/22', 'DELETE', undefined, 'request-1', 3), true)
   assert.equal(await client.mutate('/social/links/start', 'POST', { provider: 'naver' }), true)
@@ -299,4 +321,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback and public reference catalog')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback, reference catalog and posting reports')

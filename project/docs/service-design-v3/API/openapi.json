@@ -12037,17 +12037,17 @@
     "/api/v1/reports": {
       "post": {
         "operationId": "post_api_v1_reports",
-        "summary": "신고 접수",
+        "summary": "공개 공고 신고 접수",
         "tags": [
           "기존 유지"
         ],
-        "description": "대상별 인가·최소 증거",
+        "description": "공개 공고의 버전과 신고 사유를 기록한다. 같은 회원의 미처리 신고가 있으면 기존 접수 번호를 반환한다.",
         "x-requirements": [
           "FR-32"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P1",
+        "x-implementation-status": "IMPLEMENTED_POSTING_REPORT_REVIEW",
         "security": [
           {
             "SessionCookie": [],
@@ -12057,38 +12057,35 @@
             "JwtBearer": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
+          }
+        ],
         "responses": {
-          "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+          "201": {
+            "description": "공개 공고 신고 접수",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data"
+                  ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/PostingReportReceipt"
                     },
                     "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
+                  }
                 }
               }
             }
@@ -12135,26 +12132,6 @@
           },
           "409": {
             "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -12179,7 +12156,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LegacyInput63"
+                "$ref": "#/components/schemas/PostingReportIn"
               }
             }
           }
@@ -12189,17 +12166,17 @@
     "/api/v1/admin/reports": {
       "get": {
         "operationId": "get_api_v1_admin_reports",
-        "summary": "신고 목록",
+        "summary": "관리자 공고 신고 목록",
         "tags": [
           "기존 유지"
         ],
-        "description": "공동 계약 원문/개인견적 기본 조회 불가",
+        "description": "활성 관리자에게 공고 신고 내용과 처리 사유를 최신 접수순으로 반환한다.",
         "x-requirements": [
           "FR-32"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P1",
+        "x-implementation-status": "IMPLEMENTED_POSTING_REPORT_REVIEW",
         "security": [
           {
             "SessionCookie": []
@@ -12208,38 +12185,57 @@
             "JwtBearer": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "RECEIVED",
+                "REVIEWING",
+                "RESOLVED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "관리자 공고 신고 목록",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data"
+                  ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/AdminPostingReportPage"
                     },
                     "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
+                  }
                 }
               }
             }
@@ -12266,46 +12262,6 @@
           },
           "403": {
             "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "RESOURCE_NOT_FOUND",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
             "content": {
               "application/json": {
                 "schema": {
@@ -12330,17 +12286,17 @@
     "/api/v1/admin/reports/{reportId}/resolve": {
       "post": {
         "operationId": "post_api_v1_admin_reports_reportId_resolve",
-        "summary": "신고 처리",
+        "summary": "관리자 공고 신고 처리 기록",
         "tags": [
           "기존 유지"
         ],
-        "description": "사유·운영 상태·조치로그 원자 저장",
+        "description": "활성 관리자가 안내 조치 사유를 기록한다. 신고 상태와 조치 기록은 같은 트랜잭션에서 저장한다.",
         "x-requirements": [
           "FR-32"
         ],
-        "x-contract-level": "BASELINE_REFERENCE",
-        "x-priority": "P0",
-        "x-implementation-status": "DESIGN_PENDING_IMPLEMENTATION",
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P1",
+        "x-implementation-status": "IMPLEMENTED_POSTING_REPORT_REVIEW",
         "security": [
           {
             "SessionCookie": [],
@@ -12356,9 +12312,9 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
             }
           },
           {
@@ -12367,43 +12323,28 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "description": "same actor+operation+key/body returns stored result; changed body=409"
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "요청 처리 또는 비동기 AI 작업 접수",
+            "description": "관리자 공고 신고 처리 기록",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data"
+                  ],
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/ResourceView"
+                      "$ref": "#/components/schemas/PostingReportReceipt"
                     },
                     "meta": {
-                      "type": "object",
-                      "properties": {
-                        "requestId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        }
-                      },
-                      "required": [
-                        "requestId"
-                      ],
-                      "additionalProperties": false
+                      "type": "object"
                     }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
+                  }
                 }
               }
             }
@@ -12458,26 +12399,6 @@
               }
             }
           },
-          "422": {
-            "description": "AI_OUTPUT_INVALID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
           "503": {
             "description": "AI_UNAVAILABLE",
             "content": {
@@ -12494,7 +12415,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LegacyInput65"
+                "$ref": "#/components/schemas/PostingReportDecisionIn"
               }
             }
           }
@@ -30219,6 +30140,185 @@
             ]
           }
         }
+      },
+      "PostingReportIn": {
+        "type": "object",
+        "properties": {
+          "targetKind": {
+            "type": "string",
+            "const": "POSTING"
+          },
+          "targetId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "SPAM",
+              "ABUSE",
+              "PRIVACY",
+              "OTHER"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "expectedPostingRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          }
+        },
+        "required": [
+          "targetKind",
+          "targetId",
+          "reasonCode"
+        ],
+        "additionalProperties": false
+      },
+      "PostingReportDecisionIn": {
+        "type": "object",
+        "properties": {
+          "resolution": {
+            "type": "string",
+            "const": "GUIDANCE"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "resolution",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "PostingReportReceipt": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "RESOLVED"
+            ]
+          }
+        },
+        "required": [
+          "reportId",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "AdminPostingReport": {
+        "type": "object",
+        "properties": {
+          "reportId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "targetId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "postingTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postingRevisionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "SPAM",
+              "ABUSE",
+              "PRIVACY",
+              "OTHER"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "REVIEWING",
+              "RESOLVED"
+            ]
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "GUIDANCE",
+              null
+            ]
+          },
+          "resolutionReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "reportId",
+          "createdAt",
+          "targetId",
+          "postingTitle",
+          "postingRevisionId",
+          "reasonCode",
+          "description",
+          "status",
+          "resolution",
+          "resolutionReason"
+        ],
+        "additionalProperties": false
+      },
+      "AdminPostingReportPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPostingReport"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
       },
       "ResourceView": {
         "type": "object",

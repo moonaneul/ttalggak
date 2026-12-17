@@ -1581,46 +1581,40 @@
     {
       "method": "POST",
       "path": "/api/v1/reports",
-      "summary": "신고 접수",
+      "summary": "공개 공고 신고 접수",
       "actor": "로그인 회원",
-      "preconditions": "대상별 인가·최소 증거",
+      "preconditions": "공개 공고의 버전과 신고 사유를 기록한다. 같은 회원의 미처리 신고가 있으면 기존 접수 번호를 반환한다.",
       "request": {
         "targetKind": "POSTING",
-        "targetId": 1,
+        "targetId": "30",
+        "expectedPostingRevisionId": "5",
         "reasonCode": "SPAM",
-        "description": "",
-        "minimalEvidence": {}
+        "description": ""
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "data": "PostingReportReceipt"
       },
       "transaction": true,
-      "idempotency_required": false,
+      "idempotency_required": true,
       "requirements": [
         "FR-32"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "PostingReportIn",
+      "response_schema": "PostingReportReceipt",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "contract_level": "V3_TYPED",
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED_POSTING_REPORT_REVIEW"
     },
     {
       "method": "GET",
       "path": "/api/v1/admin/reports",
-      "summary": "신고 목록",
+      "summary": "관리자 공고 신고 목록",
       "actor": "관리자",
-      "preconditions": "공동 계약 원문/개인견적 기본 조회 불가",
+      "preconditions": "활성 관리자에게 공고 신고 내용과 처리 사유를 최신 접수순으로 반환한다.",
       "request": {},
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "data": "AdminPostingReportPage"
       },
       "transaction": false,
       "idempotency_required": false,
@@ -1628,39 +1622,36 @@
         "FR-32"
       ],
       "body_schema": null,
-      "response_schema": "ResourceView",
+      "response_schema": "AdminPostingReportPage",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "contract_level": "V3_TYPED",
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED_POSTING_REPORT_REVIEW"
     },
     {
       "method": "POST",
       "path": "/api/v1/admin/reports/{reportId}/resolve",
-      "summary": "신고 처리",
+      "summary": "관리자 공고 신고 처리 기록",
       "actor": "관리자",
-      "preconditions": "사유·운영 상태·조치로그 원자 저장",
+      "preconditions": "활성 관리자가 안내 조치 사유를 기록한다. 신고 상태와 조치 기록은 같은 트랜잭션에서 저장한다.",
       "request": {
         "resolution": "GUIDANCE",
         "reason": ""
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "data": "PostingReportReceipt"
       },
       "transaction": true,
       "idempotency_required": true,
       "requirements": [
         "FR-32"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "PostingReportDecisionIn",
+      "response_schema": "PostingReportReceipt",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
-      "priority": "P0",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "contract_level": "V3_TYPED",
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED_POSTING_REPORT_REVIEW"
     },
     {
       "method": "POST",

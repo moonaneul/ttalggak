@@ -7,6 +7,8 @@ import ApplicationMarker from './ApplicationMarker.vue'
 import GalleryCard from './GalleryCard.vue'
 import ComparisonPanel from './ComparisonPanel.vue'
 import PublicFeedback from './PublicFeedback.vue'
+import PostingReport from './PostingReport.vue'
+import { useAuthStore } from './auth-store'
 import RecruitmentApplicationForm from './RecruitmentApplicationForm.vue'
 import RecruitmentPosting from './RecruitmentPosting.vue'
 import { applicationState, type Posting } from './recruitment'
@@ -16,6 +18,7 @@ import { useRecruitment, type RecruitmentMode } from './useRecruitment'
 const props = defineProps<{ mode: RecruitmentMode }>()
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const id = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]*$/.test(value) ? value : undefined
 const headings: Record<RecruitmentMode, string> = { browse: '공고 탐색', applied: '내 지원', posted: '지원자 확인' }
 const {
@@ -215,6 +218,8 @@ onMounted(async () => {
                 @click="setFormOpen(!formOpen)">{{ formOpen ? '지원서 접기' : canResubmit ? '지원서 다시 제출' : canRevise ? '지원서 수정' : '지원하기' }}</button>
             </template>
           </RecruitmentPosting>
+          <PostingReport v-if="mode === 'browse' && !owner && auth.member?.accountType === 'USER'"
+            :key="current.postingId + ':' + current.postingRevisionId" :posting-id="current.postingId" :revision-id="current.postingRevisionId" />
         </div>
         <section v-if="mode === 'posted'" class="recruitment-gallery">
           <h2>받은 지원서 <span class="badge">{{ received.length }}건</span></h2>

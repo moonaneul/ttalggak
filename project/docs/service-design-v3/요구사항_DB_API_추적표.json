@@ -1541,17 +1541,17 @@
       {
         "method": "POST",
         "path": "/api/v1/reports",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/admin/reports",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/admin/reports/{reportId}/resolve",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",

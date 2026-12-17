@@ -1013,16 +1013,33 @@
       "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다."
     },
     "FR-32-AC01": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.report.ReportServiceTest",
+          "method": "guideDecisionRecordsItsReasonAndDoesNotChangeTradeState",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+        }
+      ],
+      "scope": "신고 처리 사유와 기록 호출을 확인한다. 운영 제한·해제 및 실제 MySQL 트랜잭션 검증은 별도다."
     },
     "FR-32-AC02": {
-      "target": "NOT_IMPLEMENTED",
-      "if_unexecuted": "NOT_IMPLEMENTED",
-      "tests": [],
-      "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.report.ReportServiceTest",
+          "method": "onlyAdminCanReadPagedReportDataIncludingStoredReason",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.ReportServiceTest",
+          "method": "ownAndHiddenPostingsCannotBeReportedAndPendingReportsAreReused",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+        }
+      ],
+      "scope": "공개 공고 신고, 관리자 권한과 조회 범위를 확인한다. 기존 계약 접근 제어를 사용한다."
     },
     "NFR-01-AC01": {
       "target": "PARTIAL",
@@ -1569,27 +1586,6 @@
       "category": "A",
       "runtime": "POST /api/v1/notifications/{id}/read",
       "finding": "로그인 회원이 소유한 알림 한 건에 한해 읽음 처리를 지원한다."
-    },
-    {
-      "requirement": "FR-32",
-      "planned": "POST /api/v1/reports",
-      "category": "B",
-      "runtime": null,
-      "finding": "신고 및 운영 제한 설정 API 미확인. 계정 상태 검사와 별개."
-    },
-    {
-      "requirement": "FR-32",
-      "planned": "GET /api/v1/admin/reports",
-      "category": "B",
-      "runtime": null,
-      "finding": "신고 및 운영 제한 설정 API 미확인. 계정 상태 검사와 별개."
-    },
-    {
-      "requirement": "FR-32",
-      "planned": "POST /api/v1/admin/reports/{reportId}/resolve",
-      "category": "B",
-      "runtime": null,
-      "finding": "신고 및 운영 제한 설정 API 미확인. 계정 상태 검사와 별개."
     },
     {
       "requirement": "FR-32",

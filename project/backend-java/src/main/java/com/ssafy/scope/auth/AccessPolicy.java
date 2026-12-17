@@ -7,9 +7,34 @@ import org.springframework.stereotype.Service;
 public class AccessPolicy {
  private final MemberMapper members;private final WorkspaceMapper spaces;
  public AccessPolicy(MemberMapper members,WorkspaceMapper spaces){this.members=members;this.spaces=spaces;}
- private Member current(){SessionActor a=SessionActor.current();Member m=members.findPublic(a.memberId());if(m==null||m.authVersion()!=a.authVersion()||!m.accountType().equals(a.accountType())||!("ACTIVE".equals(m.status())||"RESTRICTED".equals(m.status())))throw ApiException.unauthorized();return m;}
- public void requireNewTrade(){Member m=current();if(!"USER".equals(m.accountType())||!"ACTIVE".equals(m.status()))throw new ApiException(403,"NEW_TRADE_NOT_ALLOWED","현재 계정은 새 거래를 시작할 수 없습니다.");}
- public Member requireUser(){Member m=current();if(!"USER".equals(m.accountType()))throw ApiException.hidden();return m;}
+ private Member current(boolean lock){
+  var session = SessionActor.current();
+  var member = lock ? members.lock(session.memberId()) : members.findPublic(session.memberId());
+  if (member == null || member.authVersion() != session.authVersion() || !member.accountType().equals(session.accountType())
+          || !("ACTIVE".equals(member.status()) || "RESTRICTED".equals(member.status()))) {
+   throw ApiException.unauthorized();
+  }
+  return member;
+ }
+ public void requireNewTrade(){
+  var member = current(false);
+  if (!"USER".equals(member.accountType()) || !"ACTIVE".equals(member.status())) {
+   throw new ApiException(403,"NEW_TRADE_NOT_ALLOWED","현재 계정은 새 거래를 시작할 수 없습니다.");
+  }
+ }
+ private Member user(Member member){
+  if (!"USER".equals(member.accountType())) throw ApiException.hidden();
+  return member;
+ }
+ public Member requireUser(){return user(current(false));}
+ public Member lockUser(){return user(current(true));}
+ public Member requireAdmin(boolean lock){
+  var member = current(lock);
+  if (!"ADMIN".equals(member.accountType()) || !"ACTIVE".equals(member.status())) {
+   throw new ApiException(403,"ACTION_NOT_ALLOWED","활성 관리자 계정이 필요합니다.");
+  }
+  return member;
+ }
  public WorkspaceMapper.Row requireWorkspace(long id,String side){
   Member m=requireUser();
   WorkspaceMapper.Row row=spaces.findForMember(id,m.id());if(row==null)throw ApiException.hidden();

@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "45647ab8b968290127f334929246730c7195aaf0e0ce8f1b2eaed60e640feaf9",
-    "project/docs/service-design-v3/API/openapi.json": "4d6a53ae907c02bf355b13e3e5e091f995a2ea4ae8c85e3e4ecebd57223f7c01",
-    "specs/sdd3-review-index.json": "aa5e6bff2321ea0e7ad2d9cbbbd9a2dfc3e010212c233ba7203f4ee835aa5e66"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "21d278ab48c8a024922d83ddab5baee133f04170ef4aa1de77f221ded88bb6f9",
+    "project/docs/service-design-v3/API/openapi.json": "f0b8748b3c83e78c376d0ff7886c7fa0501e48bc04eb5ff0afd04c93de410c96",
+    "specs/sdd3-review-index.json": "866251b259198cf3870b307312290e1bb728800433e3efe33fb089e9dc897cfd"
   },
   "requirements": [
     {
@@ -4458,23 +4458,29 @@
         {
           "method": "POST",
           "path": "/api/v1/reports",
-          "contract_level": "BASELINE_REFERENCE",
+          "contract_level": "V3_TYPED",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/report/ReportController.java"
+          ]
         },
         {
           "method": "GET",
           "path": "/api/v1/admin/reports",
-          "contract_level": "BASELINE_REFERENCE",
+          "contract_level": "V3_TYPED",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/report/ReportController.java"
+          ]
         },
         {
           "method": "POST",
           "path": "/api/v1/admin/reports/{reportId}/resolve",
-          "contract_level": "BASELINE_REFERENCE",
+          "contract_level": "V3_TYPED",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/report/ReportController.java"
+          ]
         },
         {
           "method": "POST",
@@ -4499,35 +4505,72 @@
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ]
       },
-      "implementation_candidates": [],
-      "test_candidates": [],
+      "implementation_candidates": [
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/report/ReportController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/report/ReportMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/report/ReportService.java",
+        "project/frontend-vue/src/team/PostingReport.vue",
+        "project/frontend-vue/src/team/pages/AdminReportsPage.vue",
+        "project/frontend-vue/src/team/report-api.ts"
+      ],
+      "test_candidates": [
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java",
+        "project/frontend-vue/tests/unified-session.mjs"
+      ],
       "acceptance_trace": [
         {
           "id": "FR-32-AC01",
           "expected": "조치와 사유가 함께 저장되고 해제 후에도 기한·모집 상태를 다시 확인해야 합니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "class": "com.ssafy.scope.report.ReportServiceTest",
+                "method": "guideDecisionRecordsItsReasonAndDoesNotChangeTradeState",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+              }
+            ],
+            "scope": "신고 처리 사유와 기록 호출을 확인한다. 운영 제한·해제 및 실제 MySQL 트랜잭션 검증은 별도다."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
+          ]
         },
         {
           "id": "FR-32-AC02",
           "expected": "관리자에게 계약 열람·대리 동의·검수 권한을 확대하지 않습니다. 신고 횟수만으로 자동 제재하지 않습니다.",
-          "status_before_execution": "NOT_IMPLEMENTED",
+          "status_before_execution": "NOT_RUN",
           "review": {
-            "target": "NOT_IMPLEMENTED",
-            "if_unexecuted": "NOT_IMPLEMENTED",
-            "tests": [],
-            "scope": "현행 Java에서 해당 사용자 API 및 연결된 화면을 확인하지 못했다."
+            "target": "PARTIAL",
+            "if_unexecuted": "NOT_RUN",
+            "tests": [
+              {
+                "class": "com.ssafy.scope.report.ReportServiceTest",
+                "method": "onlyAdminCanReadPagedReportDataIncludingStoredReason",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.report.ReportServiceTest",
+                "method": "ownAndHiddenPostingsCannotBeReportedAndPendingReportsAreReused",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+              }
+            ],
+            "scope": "공개 공고 신고, 관리자 권한과 조회 범위를 확인한다. 기존 계약 접근 제어를 사용한다."
           },
-          "test_candidates": []
+          "test_candidates": [
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java",
+            "project/frontend-vue/tests/unified-session.mjs"
+          ]
         }
       ],
-      "verification_scope": "UNVERIFIED_OR_PENDING",
+      "verification_scope": "CODE_CANDIDATES_NOT_AC_VERIFIED",
       "evidence": null
     },
     {
@@ -6146,10 +6189,10 @@
     "use_cases": 35,
     "screens": 36,
     "api_operations": 177,
-    "static_java_routes": 163,
+    "static_java_routes": 166,
     "tables": 68,
-    "with_code_candidates": 47,
-    "with_test_candidates": 44
+    "with_code_candidates": 48,
+    "with_test_candidates": 45
   },
   "errors": [],
   "findings": [
@@ -6212,21 +6255,6 @@
       "requirement": "FR-31",
       "type": "NO_STATIC_JAVA_ROUTE",
       "ref": "POST /api/v1/notifications/read"
-    },
-    {
-      "requirement": "FR-32",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "POST /api/v1/reports"
-    },
-    {
-      "requirement": "FR-32",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "GET /api/v1/admin/reports"
-    },
-    {
-      "requirement": "FR-32",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "POST /api/v1/admin/reports/{reportId}/resolve"
     },
     {
       "requirement": "FR-32",

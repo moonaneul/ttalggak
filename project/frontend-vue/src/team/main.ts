@@ -50,6 +50,7 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
   { path: '/postings/:id(\\d+)?/applications', name: 'posting-applicants', component: () => import('./Recruitment.vue'), props: { mode: 'posted' } },
   { path: '/postings/:id/recommendations', name: 'posting-recommendations', component: () => import('./recommendations/PostingRecommendationsPage.vue') },
   { path: '/notifications', component: () => import('./pages/NotificationsPage.vue') },
+  { path: '/admin/reports', name: 'admin-reports', component: () => import('./pages/AdminReportsPage.vue'), meta: { access: 'admin' } },
   { path: '/account', component: () => import('./pages/AccountPage.vue') },
   { path: '/projects/:workspaceId(\\d+)/history', name: 'project-history', component: () => import('./pages/ProjectHistoryPage.vue'), props: true },
   { path: '/projects/:workspaceId(\\d+)/contracts/:version(\\d+)', name: 'contract-copy', component: () => import('./pages/ContractCopyPage.vue'), props: true },
@@ -59,8 +60,11 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
 router.beforeEach(async to => {
   const auth = useAuthStore(pinia)
   await auth.bootstrap()
-  if (!to.meta.access && !auth.member) return { name: 'login', query: { next: to.fullPath } }
+  if (to.meta.access !== 'guest' && to.meta.access !== 'public' && !auth.member) return { name: 'login', query: { next: to.fullPath } }
   if (to.meta.access === 'guest' && auth.member) return '/'
+  const admin = auth.member?.accountType === 'ADMIN' && auth.member.status === 'ACTIVE'
+  if (to.meta.access === 'admin' && !admin) return '/'
+  if (admin && to.name === 'home') return { name: 'admin-reports' }
   if (to.name === 'home' && (to.query.archive === 'only' || typeof to.query.phase === 'string')) {
     return { name: 'my-projects', query: to.query }
   }
@@ -70,6 +74,7 @@ const pageTitles: Record<string, string> = {
   '/signup/local': '회원가입', '/signup': '테스트 회원가입', '/account': '회원정보',
   '/postings': '내 공고', '/postings/new': '공고 작성', '/postings/:id(\\d+)': '공고 상세',
   '/notifications': '알림', '/change': '프로젝트 작업 공간', '/projects': '프로젝트 작업 공간',
+  '/admin/reports': '공고 신고 관리',
   '/intake': '의뢰 초안', '/profile': '개발자 프로필', '/mypage': '내 할 일',
   '/recruitment': '공고 탐색', '/applications': '내 지원', '/requests': '받은 지원 요청',
   '/reference-projects': '과거 사업 참고 사례', '/reference-projects/:id': '참고 사례 상세',

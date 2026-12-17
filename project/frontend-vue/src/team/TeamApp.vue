@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useRouter, useRoute, type RouteLocationRaw } from 'vue-router'
-import { Bell, BookOpen, ChevronDown, ClipboardList, FileText, FolderOpen, House, LogOut, MousePointer2, Search, Send, UserRound, UsersRound } from 'lucide-vue-next'
+import { Bell, BookOpen, ChevronDown, ClipboardList, FileText, Flag, FolderOpen, House, LogOut, MousePointer2, Search, Send, UserRound, UsersRound } from 'lucide-vue-next'
 import { useAuthStore } from './auth-store'
 import { publicGet } from './session-api-client'
 
@@ -11,6 +11,7 @@ const route = useRoute()
 const testEnvironment = ref(false)
 const content = ref<HTMLElement>()
 const accountMenu = ref<HTMLDetailsElement>()
+const admin = computed(() => auth.member?.accountType === 'ADMIN' && auth.member.status === 'ACTIVE')
 provide('testEnvironment', testEnvironment)
 
 type Link = { to: RouteLocationRaw; text: string; icon: typeof UserRound; keys: string[] }
@@ -30,6 +31,7 @@ const navigation: { label: string; links: Link[] }[] = [
     { to: '/applications', text: '내 지원', icon: Send, keys: ['applications', 'received-invitations', 'received-requests'] },
   ] },
 ]
+const adminNavigation = [{ label: '운영', links: [{ to: '/admin/reports', text: '공고 신고 관리', icon: Flag, keys: ['admin-reports'] }] }]
 
 const activeLink = computed(() => {
   const name = String(route.name)
@@ -52,7 +54,7 @@ const activeLink = computed(() => {
 })
 
 watch(() => auth.member, member => {
-  if (!member && !route.meta.access) void router.replace('/login')
+  if (!member && route.meta.access !== 'guest' && route.meta.access !== 'public') void router.replace('/login')
 })
 watch(() => route.fullPath, () => { if (accountMenu.value) accountMenu.value.open = false })
 onMounted(async () => {
@@ -70,7 +72,7 @@ onMounted(async () => {
         <span class="brand-symbol"><MousePointer2 :size="19" aria-hidden="true" /></span>딸깍
       </RouterLink>
       <div v-if="auth.member" class="header-actions">
-        <RouterLink to="/notifications" class="header-link">
+        <RouterLink v-if="!admin" to="/notifications" class="header-link">
           <Bell :size="18" aria-hidden="true" /> 알림
         </RouterLink>
         <details ref="accountMenu" class="account-menu" @keydown.esc="accountMenu?.removeAttribute('open')">
@@ -78,7 +80,7 @@ onMounted(async () => {
             <span class="member-name">{{ auth.member.nickname }}</span><ChevronDown :size="14" aria-hidden="true" />
           </summary>
           <div class="account-menu-links">
-            <RouterLink to="/profile">개발자 프로필</RouterLink>
+            <RouterLink v-if="!admin" to="/profile">개발자 프로필</RouterLink>
             <RouterLink to="/account">회원정보</RouterLink>
             <button type="button" :disabled="auth.logoutPending" @click="auth.logout('CURRENT')">
               <LogOut :size="16" aria-hidden="true" /> 로그아웃
@@ -93,7 +95,7 @@ onMounted(async () => {
     </header>
     <div class="app-layout" :class="{ anonymous: !auth.member }">
       <nav v-if="auth.member" class="app-nav" aria-label="주요 메뉴">
-        <div v-for="group in navigation" :key="group.label" class="nav-group">
+        <div v-for="group in admin ? adminNavigation : navigation" :key="group.label" class="nav-group">
           <p class="nav-label">{{ group.label }}</p>
           <RouterLink v-for="link in group.links" :key="link.text" :to="link.to" custom v-slot="{ href, navigate }">
             <a :href="href" :class="{ current: link.keys.includes(activeLink) }"

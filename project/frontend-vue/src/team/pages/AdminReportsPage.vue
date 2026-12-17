@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { errorMessage } from '../policy-api'
+import { adminReports, recordReportGuidance, reportReasons, reportStatuses, type AdminReport, type ReportStatus } from '../report-api'
+
+const items = ref<AdminReport[]>([])
+const status = ref<ReportStatus | ''>('RECEIVED')
+const cursor = ref<string | null>(null)
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+const openReport = ref('')
+const reason = ref('')
+const clock = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+let attempt: { body: string; key: string } | undefined
+
+async function fetchPage(more = false) {
+  const page = await adminReports(status.value, more ? cursor.value ?? undefined : undefined)
+  items.value = more ? [...items.value, ...page.items] : page.items
+  cursor.value = page.nextCursor
+}
+
+async function load(more = false) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  if (!more) {
+    items.value = []
+    cursor.value = null
+    openReport.value = ''
+  }
+  try { await fetchPage(more) }
+  catch (cause) { error.value = errorMessage(cause) }
+  finally { busy.value = false }
+}
+
+function open(item: AdminReport) {
+  openReport.value = item.reportId
+  reason.value = ''
+  notice.value = ''
+  error.value = ''
+}
+
+async function resolve(item: AdminReport) {
+  const detail = reason.value.trim()
+  if (busy.value || item.status === 'RESOLVED' || !detail) return
+  const body = JSON.stringify([item.reportId, detail])
+  if (attempt?.body !== body) attempt = { body, key: crypto.randomUUID() }
+  busy.value = true
+  notice.value = ''
+  error.value = ''
+  try {
+    await recordReportGuidance(item.reportId, detail, attempt.key)
+    openReport.value = ''
+    attempt = undefined
+    notice.value = `신고 #${item.reportId}의 처리 기록을 저장했어요.`
+    if (status.value && status.value !== 'RESOLVED') items.value = items.value.filter(row => row.reportId !== item.reportId)
+    else Object.assign(item, { status: 'RESOLVED', resolution: 'GUIDANCE', resolutionReason: detail })
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(() => load())
+</script>
+
+<template>
+  <header class="page-head"><h1>공고 신고 관리</h1><button type="button" :disabled="busy" @click="load()">새로고침</button></header>
+  <label class="report-filter">처리 상태
+    <select v-model="status" :disabled="busy" @change="load()">
+      <option value="">전체</option>
+      <option v-for="(label, code) in reportStatuses" :key="code" :value="code">{{ label }}</option>
+    </select>
+  </label>
+  <p v-if="notice" role="status">{{ notice }}</p>
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <p v-if="busy" role="status">신고를 확인하는 중…</p>
+  <p v-else-if="!error && !items.length" class="panel">해당 상태의 신고가 없어요.</p>
+  <ul v-if="items.length" class="report-list">
+    <li v-for="item in items" :key="item.reportId" class="panel fields">
+      <div class="actions">
+        <h2>{{ item.postingTitle ?? '공고 #' + item.targetId }}</h2>
+        <span class="badge">{{ reportStatuses[item.status] }}</span>
+      </div>
+      <p class="muted">신고 #{{ item.reportId }} · 공고 #{{ item.targetId }}<template v-if="item.postingRevisionId"> · 접수 당시 공고 기록 #{{ item.postingRevisionId }}</template></p>
+      <time :datetime="item.createdAt">{{ clock.format(new Date(item.createdAt)) }}</time>
+      <p>{{ reportReasons[item.reasonCode] ?? item.reasonCode }}</p>
+      <p v-if="item.description" class="preserve">{{ item.description }}</p>
+      <template v-if="item.resolution === 'GUIDANCE'">
+        <p>안내 조치 기록됨</p>
+        <p v-if="item.resolutionReason" class="preserve">{{ item.resolutionReason }}</p>
+      </template>
+      <form v-else-if="openReport === item.reportId" class="fields" @submit.prevent="resolve(item)">
+        <label>안내 조치 사유<textarea v-model="reason" rows="3" maxlength="500" required :disabled="busy" /></label>
+        <div class="actions">
+          <button type="submit" :disabled="busy || !reason.trim()">처리 기록 저장</button>
+          <button type="button" :disabled="busy" @click="openReport = ''">취소</button>
+        </div>
+      </form>
+      <button v-else-if="item.status !== 'RESOLVED'" type="button" :disabled="busy" @click="open(item)">안내 조치 기록</button>
+    </li>
+  </ul>
+  <button v-if="cursor" type="button" :disabled="busy" @click="load(true)">신고 더 보기</button>
+</template>
+
+<style scoped>
+.report-filter { display: grid; gap: 6px; max-width: 16rem; margin-bottom: 16px; }
+.report-list { display: grid; gap: 12px; list-style: none; padding: 0; }
+.report-list h2, .report-list p { margin: 0; }
+.report-list li > button { justify-self: start; }
+form { max-width: 36rem; }
+</style>

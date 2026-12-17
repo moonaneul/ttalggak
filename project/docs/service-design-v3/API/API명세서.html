@@ -9507,39 +9507,57 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>신고 접수</h2><b>POST /api/v1/reports</b><p>대상별 인가·최소 증거</p><details><summary>입력·응답</summary><pre>{
-  &quot;parameters&quot;: [],
+}</pre></details></article><article><small>IMPLEMENTED_POSTING_REPORT_REVIEW</small><h2>공개 공고 신고 접수</h2><b>POST /api/v1/reports</b><p>공개 공고의 버전과 신고 사유를 기록한다. 같은 회원의 미처리 신고가 있으면 기존 접수 번호를 반환한다.</p><details><summary>입력·응답</summary><pre>{
+  &quot;operationId&quot;: &quot;post_api_v1_reports&quot;,
+  &quot;summary&quot;: &quot;공개 공고 신고 접수&quot;,
+  &quot;tags&quot;: [
+    &quot;기존 유지&quot;
+  ],
+  &quot;description&quot;: &quot;공개 공고의 버전과 신고 사유를 기록한다. 같은 회원의 미처리 신고가 있으면 기존 접수 번호를 반환한다.&quot;,
+  &quot;x-requirements&quot;: [
+    &quot;FR-32&quot;
+  ],
+  &quot;x-contract-level&quot;: &quot;V3_TYPED&quot;,
+  &quot;x-priority&quot;: &quot;P1&quot;,
+  &quot;x-implementation-status&quot;: &quot;IMPLEMENTED_POSTING_REPORT_REVIEW&quot;,
+  &quot;security&quot;: [
+    {
+      &quot;SessionCookie&quot;: [],
+      &quot;CsrfHeader&quot;: []
+    },
+    {
+      &quot;JwtBearer&quot;: []
+    }
+  ],
+  &quot;parameters&quot;: [
+    {
+      &quot;name&quot;: &quot;Idempotency-Key&quot;,
+      &quot;in&quot;: &quot;header&quot;,
+      &quot;required&quot;: true,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;pattern&quot;: &quot;^[A-Za-z0-9._:-]{1,100}$&quot;
+      }
+    }
+  ],
   &quot;responses&quot;: {
-    &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+    &quot;201&quot;: {
+      &quot;description&quot;: &quot;공개 공고 신고 접수&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [
+              &quot;data&quot;
+            ],
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/PostingReportReceipt&quot;
               },
               &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
+                &quot;type&quot;: &quot;object&quot;
               }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
+            }
           }
         }
       }
@@ -9594,26 +9612,6 @@
         }
       }
     },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
       &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
@@ -9624,40 +9622,89 @@
         }
       }
     }
+  },
+  &quot;requestBody&quot;: {
+    &quot;required&quot;: true,
+    &quot;content&quot;: {
+      &quot;application/json&quot;: {
+        &quot;schema&quot;: {
+          &quot;$ref&quot;: &quot;#/components/schemas/PostingReportIn&quot;
+        }
+      }
+    }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>신고 목록</h2><b>GET /api/v1/admin/reports</b><p>공동 계약 원문/개인견적 기본 조회 불가</p><details><summary>입력·응답</summary><pre>{
-  &quot;parameters&quot;: [],
+}</pre></details></article><article><small>IMPLEMENTED_POSTING_REPORT_REVIEW</small><h2>관리자 공고 신고 목록</h2><b>GET /api/v1/admin/reports</b><p>활성 관리자에게 공고 신고 내용과 처리 사유를 최신 접수순으로 반환한다.</p><details><summary>입력·응답</summary><pre>{
+  &quot;operationId&quot;: &quot;get_api_v1_admin_reports&quot;,
+  &quot;summary&quot;: &quot;관리자 공고 신고 목록&quot;,
+  &quot;tags&quot;: [
+    &quot;기존 유지&quot;
+  ],
+  &quot;description&quot;: &quot;활성 관리자에게 공고 신고 내용과 처리 사유를 최신 접수순으로 반환한다.&quot;,
+  &quot;x-requirements&quot;: [
+    &quot;FR-32&quot;
+  ],
+  &quot;x-contract-level&quot;: &quot;V3_TYPED&quot;,
+  &quot;x-priority&quot;: &quot;P1&quot;,
+  &quot;x-implementation-status&quot;: &quot;IMPLEMENTED_POSTING_REPORT_REVIEW&quot;,
+  &quot;security&quot;: [
+    {
+      &quot;SessionCookie&quot;: []
+    },
+    {
+      &quot;JwtBearer&quot;: []
+    }
+  ],
+  &quot;parameters&quot;: [
+    {
+      &quot;name&quot;: &quot;status&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;string&quot;,
+        &quot;enum&quot;: [
+          &quot;RECEIVED&quot;,
+          &quot;REVIEWING&quot;,
+          &quot;RESOLVED&quot;
+        ]
+      }
+    },
+    {
+      &quot;name&quot;: &quot;cursor&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;format&quot;: &quot;int64&quot;,
+        &quot;minimum&quot;: 1
+      }
+    },
+    {
+      &quot;name&quot;: &quot;limit&quot;,
+      &quot;in&quot;: &quot;query&quot;,
+      &quot;schema&quot;: {
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;minimum&quot;: 1,
+        &quot;maximum&quot;: 50,
+        &quot;default&quot;: 20
+      }
+    }
+  ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;관리자 공고 신고 목록&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [
+              &quot;data&quot;
+            ],
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/AdminPostingReportPage&quot;
               },
               &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
+                &quot;type&quot;: &quot;object&quot;
               }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
+            }
           }
         }
       }
@@ -9692,46 +9739,6 @@
         }
       }
     },
-    &quot;404&quot;: {
-      &quot;description&quot;: &quot;RESOURCE_NOT_FOUND&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;409&quot;: {
-      &quot;description&quot;: &quot;STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
       &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
@@ -9743,16 +9750,37 @@
       }
     }
   }
-}</pre></details></article><article><small>DESIGN_PENDING_IMPLEMENTATION</small><h2>신고 처리</h2><b>POST /api/v1/admin/reports/{reportId}/resolve</b><p>사유·운영 상태·조치로그 원자 저장</p><details><summary>입력·응답</summary><pre>{
+}</pre></details></article><article><small>IMPLEMENTED_POSTING_REPORT_REVIEW</small><h2>관리자 공고 신고 처리 기록</h2><b>POST /api/v1/admin/reports/{reportId}/resolve</b><p>활성 관리자가 안내 조치 사유를 기록한다. 신고 상태와 조치 기록은 같은 트랜잭션에서 저장한다.</p><details><summary>입력·응답</summary><pre>{
+  &quot;operationId&quot;: &quot;post_api_v1_admin_reports_reportId_resolve&quot;,
+  &quot;summary&quot;: &quot;관리자 공고 신고 처리 기록&quot;,
+  &quot;tags&quot;: [
+    &quot;기존 유지&quot;
+  ],
+  &quot;description&quot;: &quot;활성 관리자가 안내 조치 사유를 기록한다. 신고 상태와 조치 기록은 같은 트랜잭션에서 저장한다.&quot;,
+  &quot;x-requirements&quot;: [
+    &quot;FR-32&quot;
+  ],
+  &quot;x-contract-level&quot;: &quot;V3_TYPED&quot;,
+  &quot;x-priority&quot;: &quot;P1&quot;,
+  &quot;x-implementation-status&quot;: &quot;IMPLEMENTED_POSTING_REPORT_REVIEW&quot;,
+  &quot;security&quot;: [
+    {
+      &quot;SessionCookie&quot;: [],
+      &quot;CsrfHeader&quot;: []
+    },
+    {
+      &quot;JwtBearer&quot;: []
+    }
+  ],
   &quot;parameters&quot;: [
     {
       &quot;name&quot;: &quot;reportId&quot;,
       &quot;in&quot;: &quot;path&quot;,
       &quot;required&quot;: true,
       &quot;schema&quot;: {
-        &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
+        &quot;type&quot;: &quot;integer&quot;,
+        &quot;format&quot;: &quot;int64&quot;,
+        &quot;minimum&quot;: 1
       }
     },
     {
@@ -9761,43 +9789,28 @@
       &quot;required&quot;: true,
       &quot;schema&quot;: {
         &quot;type&quot;: &quot;string&quot;,
-        &quot;minLength&quot;: 1,
-        &quot;maxLength&quot;: 120
-      },
-      &quot;description&quot;: &quot;same actor+operation+key/body returns stored result; changed body=409&quot;
+        &quot;pattern&quot;: &quot;^[A-Za-z0-9._:-]{1,100}$&quot;
+      }
     }
   ],
   &quot;responses&quot;: {
     &quot;200&quot;: {
-      &quot;description&quot;: &quot;요청 처리 또는 비동기 AI 작업 접수&quot;,
+      &quot;description&quot;: &quot;관리자 공고 신고 처리 기록&quot;,
       &quot;content&quot;: {
         &quot;application/json&quot;: {
           &quot;schema&quot;: {
             &quot;type&quot;: &quot;object&quot;,
+            &quot;required&quot;: [
+              &quot;data&quot;
+            ],
             &quot;properties&quot;: {
               &quot;data&quot;: {
-                &quot;$ref&quot;: &quot;#/components/schemas/ResourceView&quot;
+                &quot;$ref&quot;: &quot;#/components/schemas/PostingReportReceipt&quot;
               },
               &quot;meta&quot;: {
-                &quot;type&quot;: &quot;object&quot;,
-                &quot;properties&quot;: {
-                  &quot;requestId&quot;: {
-                    &quot;type&quot;: &quot;string&quot;,
-                    &quot;minLength&quot;: 1,
-                    &quot;maxLength&quot;: 120
-                  }
-                },
-                &quot;required&quot;: [
-                  &quot;requestId&quot;
-                ],
-                &quot;additionalProperties&quot;: false
+                &quot;type&quot;: &quot;object&quot;
               }
-            },
-            &quot;required&quot;: [
-              &quot;data&quot;,
-              &quot;meta&quot;
-            ],
-            &quot;additionalProperties&quot;: false
+            }
           }
         }
       }
@@ -9852,26 +9865,6 @@
         }
       }
     },
-    &quot;422&quot;: {
-      &quot;description&quot;: &quot;AI_OUTPUT_INVALID&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
-    &quot;429&quot;: {
-      &quot;description&quot;: &quot;RATE_LIMITED&quot;,
-      &quot;content&quot;: {
-        &quot;application/json&quot;: {
-          &quot;schema&quot;: {
-            &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
-          }
-        }
-      }
-    },
     &quot;503&quot;: {
       &quot;description&quot;: &quot;AI_UNAVAILABLE&quot;,
       &quot;content&quot;: {
@@ -9879,6 +9872,16 @@
           &quot;schema&quot;: {
             &quot;$ref&quot;: &quot;#/components/schemas/ErrorEnvelope&quot;
           }
+        }
+      }
+    }
+  },
+  &quot;requestBody&quot;: {
+    &quot;required&quot;: true,
+    &quot;content&quot;: {
+      &quot;application/json&quot;: {
+        &quot;schema&quot;: {
+          &quot;$ref&quot;: &quot;#/components/schemas/PostingReportDecisionIn&quot;
         }
       }
     }

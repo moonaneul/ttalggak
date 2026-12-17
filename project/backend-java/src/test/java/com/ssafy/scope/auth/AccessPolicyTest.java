@@ -15,5 +15,13 @@ class AccessPolicyTest {
  @Test void restrictedAccountCanContinueExistingWorkButCannotStartNewTrade(){actor("USER","RESTRICTED");when(spaces.findForMember(1,10)).thenReturn(new WorkspaceMapper.Row(1,"DEVELOPING",2L,null,3,"CLIENT"));assertEquals("CLIENT",access.requireWorkspace(1,null).side());assertEquals(403,assertThrows(ApiException.class,access::requireNewTrade).status);}
  @Test void clientCannotUseDeveloperActionAndUnknownSpaceIsHidden(){actor("USER","ACTIVE");when(spaces.findForMember(1,10)).thenReturn(new WorkspaceMapper.Row(1,"DEVELOPING",2L,null,3,"CLIENT"));assertEquals(403,assertThrows(ApiException.class,()->access.requireWorkspace(1,"DEVELOPER")).status);assertEquals(404,assertThrows(ApiException.class,()->access.requireWorkspace(2,null)).status);assertDoesNotThrow(access::requireNewTrade);}
  @Test void adminDoesNotInheritParticipantOrNewTradePowers(){actor("ADMIN","ACTIVE");assertEquals(404,assertThrows(ApiException.class,()->access.requireWorkspace(1,null)).status);verifyNoInteractions(spaces);assertEquals(403,assertThrows(ApiException.class,access::requireNewTrade).status);}
+ @Test void reportAdministrationRequiresAnActiveAdminInTheCurrentSession(){
+  actor("USER","ACTIVE");assertEquals(403,assertThrows(ApiException.class,()->access.requireAdmin(false)).status);
+  actor("ADMIN","RESTRICTED");assertEquals(403,assertThrows(ApiException.class,()->access.requireAdmin(false)).status);
+  actor("ADMIN","ACTIVE");assertEquals(10,access.requireAdmin(false).id());
+  when(members.lock(10)).thenReturn(new Member(10,"owner","owner",null,"ADMIN","ACTIVE",2));
+  assertEquals(401,assertThrows(ApiException.class,()->access.requireAdmin(true)).status);
+  verifyNoInteractions(spaces);
+ }
  @Test void revokedAuthVersionAndLockedAccountFailClosed(){actor("USER","LOCKED");assertEquals(401,assertThrows(ApiException.class,access::requireNewTrade).status);actor("USER","ACTIVE");when(members.findPublic(10)).thenReturn(new Member(10,"owner","owner",null,"USER","ACTIVE",2));assertEquals(401,assertThrows(ApiException.class,access::requireNewTrade).status);}
 }
