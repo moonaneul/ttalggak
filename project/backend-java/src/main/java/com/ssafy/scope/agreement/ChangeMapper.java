@@ -2,14 +2,43 @@ package com.ssafy.scope.agreement;
 import java.time.*;import java.util.List;import org.apache.ibatis.annotations.*;import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
 public interface ChangeMapper {
- record Request(long id,long workspaceId,long baseRevisionId,long requesterId,String kind,String status,String description,LocalDate desiredBy,long rowVersion) {}
- String REQUEST="SELECT id,workspace_id,base_revision_id,requester_id,kind,status,description,desired_by,row_version FROM work_requests ";
+ record Request(long id,long workspaceId,long baseRevisionId,long requesterId,String kind,String status,String description,LocalDate desiredBy,long rowVersion,Long originInspectionId) {}
+ String REQUEST="SELECT id,workspace_id,base_revision_id,requester_id,kind,status,description,desired_by,row_version,origin_inspection_id FROM work_requests ";
  @Select(REQUEST+"WHERE id=#{id}") Request request(long id);
  @Select(REQUEST+"WHERE id=#{id} FOR UPDATE") Request lockRequest(long id);
  @Select(REQUEST+"WHERE workspace_id=#{space} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Request> requests(@Param("space")long space,@Param("cursor")Long cursor,@Param("limit")int limit);
  @Insert("INSERT INTO work_requests(created_at,workspace_id,base_revision_id,requester_id,kind,status,description,desired_by,row_version) VALUES(UTC_TIMESTAMP(6),#{space},#{base},#{actor},'UNKNOWN','WAITING',#{text},#{date},1)") void create(@Param("space")long space,@Param("base")long base,@Param("actor")long actor,@Param("text")String text,@Param("date")LocalDate date);
  @Update("UPDATE work_requests SET description=#{text},desired_by=#{date},row_version=row_version+1 WHERE id=#{id} AND row_version=#{version} AND status IN ('WAITING','DISCUSSING')") int edit(@Param("id")long id,@Param("version")long version,@Param("text")String text,@Param("date")LocalDate date);
- @Update("UPDATE work_requests SET status='CANCELED',row_version=row_version+1 WHERE id=#{id} AND row_version=#{version} AND status IN ('WAITING','DISCUSSING')") int cancel(@Param("id")long id,@Param("version")long version);
+ @Update("""
+     UPDATE work_requests SET status='CANCELED',row_version=row_version+1 WHERE id=#{id} AND row_version=#{version}
+       AND (status IN ('WAITING','DISCUSSING') OR (kind='CORRECTION' AND status='AWAITING_CHECK'
+            AND origin_inspection_id IS NULL AND base_revision_id<>(SELECT current_revision_id FROM workspaces WHERE id=work_requests.workspace_id)))
+     """) int cancel(@Param("id")long id,@Param("version")long version);
+ @Update("""
+     UPDATE work_requests SET kind=#{kind},row_version=row_version+1
+      WHERE id=#{id} AND row_version=#{version} AND origin_inspection_id IS NULL AND status IN ('WAITING','DISCUSSING')
+     """)
+ int classify(@Param("id")long id,@Param("version")long version,@Param("kind")String kind);
+ @Update("""
+     UPDATE work_requests SET status=#{next},row_version=row_version+1,
+          completed_at=CASE WHEN #{next}='DONE' THEN UTC_TIMESTAMP(6) ELSE NULL END
+      WHERE id=#{id} AND row_version=#{version} AND status=#{previous} AND kind='CORRECTION' AND origin_inspection_id IS NULL
+     """)
+ int correction(@Param("id")long id,@Param("version")long version,@Param("previous")String previous,@Param("next")String next);
+ record Event(long id,long actorId,String eventType,LocalDateTime createdAt,String detailsJson) {}
+ @Select("""
+     SELECT id,actor_id,event_type,created_at,details_json FROM audit_events
+      WHERE workspace_id=#{space} AND target_kind='WORK_REQUEST' AND target_id=#{request}
+        AND event_type IN ('CLASSIFIED','SUBMIT_RESULT','CONFIRM','REQUEST_REWORK') AND (#{cursor} IS NULL OR id<#{cursor})
+      ORDER BY id DESC LIMIT #{limit}
+     """)
+ List<Event> events(@Param("space")long space,@Param("request")long request,@Param("cursor")Long cursor,@Param("limit")int limit);
+ @Insert("""
+     INSERT INTO audit_events(created_at,actor_id,workspace_id,event_key,event_type,target_kind,target_id,details_json,request_id)
+     VALUES(UTC_TIMESTAMP(6),#{actor},#{space},#{event},#{type},'WORK_REQUEST',#{request},#{detail},#{event})
+     """)
+ void event(@Param("actor")long actor,@Param("space")long space,@Param("event")String event,@Param("type")String type,
+            @Param("request")long request,@Param("detail")String detail);
  @Update("UPDATE work_requests SET status='DISCUSSING' WHERE id=#{id} AND status IN ('WAITING','DISCUSSING')") int discussing(long id);
  @Update("UPDATE work_requests SET status='IN_PROGRESS',kind=#{kind},row_version=row_version+1 WHERE id=#{id} AND row_version=#{version} AND status='DISCUSSING'") int accepted(@Param("id")long id,@Param("version")long version,@Param("kind")String kind);
  @Select("SELECT requirement_id FROM request_targets WHERE work_request_id=#{id} ORDER BY requirement_id") List<Long> targets(long id);

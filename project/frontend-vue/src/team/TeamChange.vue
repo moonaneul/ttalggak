@@ -53,6 +53,7 @@ const selectedId = ref('')
 const linkedProject = computed(() => linkedWorkspace === selectedId.value)
 const agreement = ref<Agreement | null>(null)
 const description = ref('')
+const requestTargets = ref<string[]>([])
 const consent = ref(false)
 const policy = ref<Policy | null>(null)
 const request = ref<ChangeRequest | null>(null)
@@ -166,6 +167,7 @@ function openProject() {
   request.value = null
   consent.value = false
   description.value = ''
+  requestTargets.value = []
   registerAttempt = null
   analysisKey = null
   if (!selectedId.value) return
@@ -182,6 +184,7 @@ function openProject() {
 function clearRequest() {
   request.value = job.value = null
   description.value = ''
+  requestTargets.value = []
   consent.value = false
   registerAttempt = null
   analysisKey = null
@@ -192,10 +195,11 @@ function register() {
     const basis = await currentAgreement(selectedId.value)
     const workspace = await currentProject(selectedId.value)
     if (basis.snapshotHash !== agreement.value?.snapshotHash) throw new ApiError(409, 'STALE_REVISION')
-    const body = JSON.stringify([basis.revisionId, workspace.stateEpoch, description.value.trim()])
+    const targets = [...requestTargets.value]
+    const body = JSON.stringify([basis.revisionId, workspace.stateEpoch, description.value.trim(), targets])
     if (registerAttempt?.body !== body) registerAttempt = { body, key: crypto.randomUUID() }
     request.value = await registerRequest(selectedId.value, basis.revisionId, workspace.stateEpoch,
-      description.value.trim(), registerAttempt.key)
+      description.value.trim(), registerAttempt.key, targets)
   })
 }
 
@@ -287,6 +291,13 @@ function analyze() {
           <h2>{{ request ? '변경 요청 검토' : '새 변경 요청' }}</h2>
           <form v-if="canRequest && !request" class="fields" @submit.prevent="register">
             <label>요청 내용<textarea v-model="description" required maxlength="4000" rows="4"></textarea></label>
+            <p class="muted">질문, 보완, 변경이 섞여 있으면 요청을 나눠 작성해 주세요.</p>
+            <fieldset v-if="agreement.contract.items.length" class="fields">
+              <legend>관련 계약 항목 (선택)</legend>
+              <label v-for="item in agreement.contract.items" :key="item.requirementId" class="inline">
+                <input v-model="requestTargets" type="checkbox" :value="item.requirementId"> {{ item.name }}
+              </label>
+            </fieldset>
             <button class="primary" type="submit" :disabled="busy || !description.trim()">변경 요청 등록</button>
           </form>
           <template v-else-if="request">

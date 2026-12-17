@@ -23,6 +23,13 @@ export type ChangeRequest = {
   description: string; basisCurrent: boolean; status: string; kind: string
   workRequestId: string; baseRevisionId: string; rowVersion: number; stateEpoch: number
   desiredBy: string | null; targetRequirementIds: string[]
+  originInspectionId?: string | null
+}
+export type ManualRequestKind = 'QUESTION' | 'CORRECTION' | 'CHANGE' | 'UNKNOWN'
+export type CorrectionAction = 'SUBMIT_RESULT' | 'CONFIRM' | 'REQUEST_REWORK'
+export type WorkRequestEvent = {
+  id: string; type: 'CLASSIFIED' | CorrectionAction; actorId: string; createdAt: string
+  detail: { kind?: ManualRequestKind; note?: string; evidenceUrl?: string }
 }
 export type ChangeCriterionInput = { inspectorType: Inspector; method: string; expectedResult: string; environmentNote: string }
 export type ChangeScopeInput = {
@@ -164,14 +171,23 @@ export const currentProject = (id: string) => api<Workspace>('/workspaces/' + id
 export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement')
 export const getPolicy = () => api<Policy>('/ai-change-policy')
 export const registerRequest = (id: string, baseRevisionId: string, expectedEpoch: number,
-  description: string, key: string) =>
+  description: string, key: string, targetRequirementIds: string[] = []) =>
   post<ChangeRequest>('/workspaces/' + id + '/work-requests', {
-    baseRevisionId, expectedEpoch, description, desiredBy: null, targetRequirementIds: [],
+    baseRevisionId, expectedEpoch, description, desiredBy: null, targetRequirementIds,
   }, key)
-export const editWorkRequest = (request: ChangeRequest, description: string, desiredBy: string | null, key: string) =>
+export const editWorkRequest = (request: ChangeRequest, description: string, desiredBy: string | null, key: string,
+  targetRequirementIds = request.targetRequirementIds) =>
   write<ChangeRequest>('PATCH', '/work-requests/' + encodeURIComponent(request.workRequestId), {
     expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, baseRevisionId: request.baseRevisionId,
-    description, desiredBy, targetRequirementIds: request.targetRequirementIds,
+    description, desiredBy, targetRequirementIds,
+  }, key)
+export const classifyWorkRequest = (request: ChangeRequest, kind: ManualRequestKind, key: string) =>
+  write<ChangeRequest>('PATCH', '/work-requests/' + request.workRequestId + '/classification', {
+    expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, kind,
+  }, key)
+export const recordCorrection = (request: ChangeRequest, action: CorrectionAction, note: string, evidenceUrl: string, key: string) =>
+  post<ChangeRequest>('/work-requests/' + request.workRequestId + '/events', {
+    expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, action, note, evidenceUrl,
   }, key)
 export const createChangeDraft = (request: ChangeRequest, input: ChangeDraftInput, key: string) =>
   post('/work-requests/' + encodeURIComponent(request.workRequestId) + '/change-drafts', {

@@ -13,6 +13,12 @@ TEST = 'project/backend-java/src/test/java/com/ssafy/scope/'
 PY = 'project/ai-service/'
 UI = 'project/frontend-vue/'
 EXTRA = {
+    'FR-12': ([BASE+'agreement/ChangeService.java', BASE+'agreement/ChangeMapper.java',
+               UI+'src/team/TeamChange.vue', UI+'src/team/WorkRequestWorkflow.vue'],
+              [TEST+'agreement/WorkRequestWorkflowTest.java', TEST+'agreement/DashboardHttpIntegrationTest.java']),
+    'FR-14': ([BASE+'agreement/ChangeService.java', BASE+'agreement/ChangeMapper.java',
+               UI+'src/team/RevisionPanel.vue', UI+'src/team/WorkRequestWorkflow.vue'],
+              [TEST+'agreement/WorkRequestWorkflowTest.java', TEST+'agreement/DashboardHttpIntegrationTest.java']),
     'FR-17': ([BASE+'agreement/DeliveryService.java', BASE+'workspace/DashboardMapper.java', UI+'src/team/DeliveryPanel.vue'],
               [TEST+'agreement/InspectionReadinessTest.java', TEST+'agreement/DeliveryHttpIntegrationTest.java']),
     'FR-19': ([BASE+'agreement/InspectionService.java', BASE+'agreement/DeliveryService.java', UI+'src/team/ManualInspection.vue'],

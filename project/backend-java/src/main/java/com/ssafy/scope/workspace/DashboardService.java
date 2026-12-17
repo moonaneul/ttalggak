@@ -115,12 +115,23 @@ public class DashboardService {
             String detail=h.latestRevisionId()==null?workspace(h.id()):workspace(h.id())+"/revisions/"+h.latestRevisionId();
             add(h,now,blocked,mine,waiting,"PREPARE_CONTRACT",h.latestRevisionId()==null?"계약 초안 작성하기":"계약 조건을 보완하고 다시 제출하기","CLIENT",h.latestRevisionId()==null?"WORKSPACE":"CONTRACT_DRAFT",h.latestRevisionId()==null?h.id():h.latestRevisionId(),detail,null);
         }
-        if(h.phase().equals("DEVELOPING")){
-            var requests=rows.requests(h.id(),h.revisionId());
-            for(var r:requests){
-                if(r.originInspectionId()==null&&Set.of("WAITING","DISCUSSING").contains(r.status())&&!proposalOwnsNext)
-                    add(h,now,blocked,mine,waiting,"DISCUSS_REQUEST","추가 요청을 확인하고 조건 제안하기","DEVELOPER","WORK_REQUEST",r.id(),"/api/v1/work-requests/"+r.id(),null);
+        var requests = Set.of("DEVELOPING","REVIEWING","REVIEW_ACCEPTED").contains(h.phase())
+                ? rows.requests(h.id(),h.revisionId()) : List.<DashboardMapper.Request>of();
+        for(var r:requests){
+            if(r.originInspectionId()!=null)continue;
+            String detail="/api/v1/work-requests/"+r.id();
+            if("CORRECTION".equals(r.kind())){
+                boolean waitingForClient="AWAITING_CHECK".equals(r.status());
+                add(h,now,workBlocked,mine,waiting,"DISCUSS_REQUEST",
+                        waitingForClient?"보완 결과 확인하기":"보완 결과 등록하기",waitingForClient?"CLIENT":"DEVELOPER",
+                        "WORK_REQUEST",r.id(),detail,null);
+            }else if(h.phase().equals("DEVELOPING")&&!proposalOwnsNext&&Set.of("WAITING","DISCUSSING").contains(r.status())){
+                add(h,now,blocked,mine,waiting,"DISCUSS_REQUEST",
+                        "QUESTION".equals(r.kind())?"질문 확인하기":"추가 요청을 확인하고 조건 제안하기",
+                        "DEVELOPER","WORK_REQUEST",r.id(),detail,null);
             }
+        }
+        if(h.phase().equals("DEVELOPING")){
             if(!proposalOwnsNext || (blocked!=null && canContinue)){
                 boolean correction=requests.stream().anyMatch(r->r.originInspectionId()!=null&&r.status().equals("WAITING"));
                 boolean submitted = h.deliveryId()!=null && "SUBMITTED".equals(h.latestDeliveryStatus()) && h.inspectionId()==null;

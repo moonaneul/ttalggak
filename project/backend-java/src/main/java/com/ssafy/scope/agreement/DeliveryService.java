@@ -103,5 +103,5 @@ public class DeliveryService {
  void invalidate(long space){rows.invalidate(space);changes.staleSpace(space);changes.staleAiSpace(space);}
  void audit(ContractDraftService.Locked l,long delivery,String type,Object details){rows.audit(l.basis().actor().id(),l.space().id(),UUID.randomUUID().toString(),type,delivery,json.writeValueAsString(details));}
  static OffsetDateTime time(LocalDateTime t){return t==null?null:t.atOffset(ZoneOffset.UTC);}static String str(long id){return Long.toString(id);}static ApiException state(String m){return new ApiException(409,"STATE_CONFLICT",m);}static ApiException invalid(String m){return MatchingAccess.invalid(m);}
- private void url(String text){try{URI u=URI.create(text);if(!Set.of("https","http").contains(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)throw new IllegalArgumentException();}catch(RuntimeException ex){throw invalid("계정 정보가 포함되지 않은 http/https 증빙 링크를 입력해 주세요.");}}
+ static void url(String text){try{URI u=URI.create(text);if(!Set.of("https","http").contains(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)throw new IllegalArgumentException();}catch(RuntimeException ex){throw invalid("계정 정보가 포함되지 않은 http/https 증빙 링크를 입력해 주세요.");}}
 }

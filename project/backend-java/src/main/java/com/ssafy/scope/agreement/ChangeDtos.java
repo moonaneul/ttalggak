@@ -6,8 +6,17 @@ public final class ChangeDtos {
  public record RequestInput(@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String baseRevisionId,@NotNull @Min(0)Long expectedEpoch,@NotBlank @Size(max=4000)String description,LocalDate desiredBy,@NotNull @Size(max=100)List<@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String> targetRequirementIds) {}
  public record EditRequest(@NotNull @Min(0)Long expectedVersion,@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String baseRevisionId,@NotNull @Min(0)Long expectedEpoch,@NotBlank @Size(max=4000)String description,LocalDate desiredBy,@NotNull @Size(max=100)List<@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String> targetRequirementIds) {}
  public record Cancel(@NotNull @Min(0)Long expectedVersion) {}
- public record WorkRequest(String workRequestId,String workspaceId,String baseRevisionId,String requesterId,String kind,String status,String description,LocalDate desiredBy,long rowVersion,long stateEpoch,boolean basisCurrent,List<String> targetRequirementIds) {}
+ public record WorkRequest(String workRequestId,String workspaceId,String baseRevisionId,String requesterId,String kind,String status,String description,LocalDate desiredBy,long rowVersion,long stateEpoch,boolean basisCurrent,List<String> targetRequirementIds,String originInspectionId) {}
  public record RequestPage(List<WorkRequest> items,String nextCursor) {}
+ public enum ManualKind { QUESTION, CORRECTION, CHANGE, UNKNOWN }
+ public enum CorrectionAction { SUBMIT_RESULT, CONFIRM, REQUEST_REWORK }
+ public record Classification(@NotNull @Min(0) Long expectedVersion, @NotNull @Min(0) Long expectedEpoch,
+                              @NotNull ManualKind kind) {}
+ public record CorrectionCommand(@NotNull @Min(0) Long expectedVersion, @NotNull @Min(0) Long expectedEpoch,
+                                 @NotNull CorrectionAction action, @Size(max=2000) String note,
+                                 @Size(max=1000) String evidenceUrl) {}
+ public record RequestEvent(String id, String type, String actorId, OffsetDateTime createdAt, JsonNode detail) {}
+ public record RequestEvents(List<RequestEvent> items, String nextCursor) {}
  public record AnalysisStart(@NotNull @Min(0)Long expectedVersion,@NotNull @Min(0)Long expectedEpoch,@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String baseRevisionId,@NotNull @AssertTrue Boolean allowAiUse,@NotBlank @Size(max=40)String consentVersion) {}
  public enum RequestKind { CHANGE,CORRECTION }
  public enum Kind { FUNCTION,QUALITY,DELIVERABLE }

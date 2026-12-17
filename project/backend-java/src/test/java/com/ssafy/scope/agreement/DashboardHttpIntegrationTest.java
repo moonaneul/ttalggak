@@ -112,6 +112,39 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void newContractCopyRemovesOldConsentTask()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));var x=f.c().owner().call("POST",draftPath(f.draft())+"/copy",Map.of("expectedEpoch",p.path("stateEpoch").asLong()),key(),true);assertEquals(201,x.statusCode());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");assertFalse(codes(group(f.c().developer(),f),"myTasks").contains("REVIEW_CONTRACT"));}
  @Test void changedContractUpdatesAmountAndResponsibility()throws Exception{var a=active();var r=request(a);has(a.flow().c().developer(),a.flow(),"myTasks","DISCUSS_REQUEST");var p=sendChange(a,changeDraft(a,r,200000,3));has(a.flow().c().owner(),a.flow(),"myTasks","REVIEW_CHANGE");has(a.flow().c().developer(),a.flow(),"waitingForOther","REVIEW_CHANGE");approve(a,p);var head=projects(a.flow().c().owner(),"").path("items").get(0);assertEquals(3210000,head.path("agreedAmountWon").asLong());assertEquals(2,head.path("contractVersion").asInt());}
  @Test void submittedDeliveryAsksDeveloperToRequestReview()throws Exception{var a=active();submitDelivery(a,delivery(a,null,List.of()));has(a.flow().c().developer(),a.flow(),"myTasks","REQUEST_REVIEW");}
+
+ @Test void manualCorrectionKeepsTheSameContractAndNeedsClientConfirmation() throws Exception {
+    var a = active();
+    var client = a.flow().c().owner();
+    var developer = a.flow().c().developer();
+    var request = request(a);
+    String path = rp(request);
+    var classified = developer.call("PATCH", path + "/classification", Map.of(
+            "expectedEpoch", request.path("stateEpoch").asLong(), "expectedVersion", request.path("rowVersion").asLong(),
+            "kind", "CORRECTION"), key(), true);
+    ok(classified);
+    var correction = data(classified);
+    var submitted = developer.call("POST", path + "/events", Map.of(
+            "expectedEpoch", correction.path("stateEpoch").asLong(), "expectedVersion", correction.path("rowVersion").asLong(),
+            "action", "SUBMIT_RESULT", "note", "원래 조건대로 보완", "evidenceUrl", "https://example.com/synthetic"), key(), true);
+    ok(submitted);
+    var waiting = data(submitted);
+    assertEquals("AWAITING_CHECK", waiting.path("status").asText());
+    var confirm = Map.of("expectedEpoch", waiting.path("stateEpoch").asLong(), "expectedVersion", waiting.path("rowVersion").asLong(),
+            "action", "CONFIRM");
+    error(developer.call("POST", path + "/events", confirm, key(), true), 403, "ACTION_NOT_ALLOWED");
+    var completed = client.call("POST", path + "/events", confirm, key(), true);
+    ok(completed);
+    assertEquals("DONE", data(completed).path("status").asText());
+    assertEquals(request.path("workRequestId"), data(completed).path("workRequestId"));
+    assertEquals(a.agreement(), current(a).agreement());
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM inspections WHERE workspace_id=?", Integer.class,
+            a.flow().offer().path("workspaceId").asLong()));
+    var history = client.call("GET", path + "/events", null, null, false);
+    ok(history);
+    assertEquals(List.of("CONFIRM", "SUBMIT_RESULT", "CLASSIFIED"),
+            data(history).path("items").valueStream().map(event -> event.path("type").asText()).toList());
+ }
  @Test void inspectionAndCorrectionThenRedeliveryGuideTheRightSide()throws Exception{var a=changed();var i=reviewing(a);has(a.flow().c().owner(),a.flow(),"myTasks","INSPECT_DELIVERY");var failed=observe(a,i,"FAIL");has(a.flow().c().owner(),a.flow(),"myTasks","REQUEST_CORRECTION");var fixed=corrections(a,failed);has(a.flow().c().developer(),a.flow(),"myTasks","REDELIVER");var d=delivery(a,fixed.path("delivery"),fixEntries(fixed));has(a.flow().c().developer(),a.flow(),"myTasks","FINISH_DELIVERY");review(a,submitDelivery(a,d));has(a.flow().c().owner(),a.flow(),"myTasks","INSPECT_DELIVERY");}
  @Test void allPassedInspectionShowsAcceptanceAsNextAction()throws Exception{var a=active();observe(a,reviewing(a),"PASS");has(a.flow().c().owner(),a.flow(),"myTasks","ACCEPT_INSPECTION");}
  @Test void settlementPaymentAndCompletionAdvanceWithoutOldTasks()throws Exception{var r=ready(true);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","START_SETTLEMENT");var s=open(r);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","RECORD_PAYMENT");s=pay(r,s,3210000,null);has(r.a().flow().c().developer(),r.a().flow(),"myTasks","CONFIRM_RECEIPT");has(r.a().flow().c().owner(),r.a().flow(),"waitingForOther","CONFIRM_RECEIPT");s=received(r,s,"CONFIRM",null);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","COMPLETE_SETTLEMENT");s=settled(r,s);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","COMPLETE_PROJECT");closed(r,s);assertEquals(0,tasks(r.a().flow().c().owner(),"").path("items").size());assertEquals("VIEW_HISTORY",projects(r.a().flow().c().owner(),"?phase=CLOSED_NORMAL").path("items").get(0).path("nextAction").path("code").asText());}

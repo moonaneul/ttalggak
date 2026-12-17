@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "119657b68f63dce3c12e077466d7ba49234cbb0520de1f79885cdee7d8a0fde3",
-    "project/docs/service-design-v3/API/openapi.json": "24208e03dc0e0d0abb52ca31612d9f4474431d0a1380db368f0526953c11e20b",
-    "specs/sdd3-review-index.json": "92337c9d8382d27c135049135bf7d6244451f5174076ed5216d4f8b329b1a124"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "319e331716764a7cb106bee0ddc2b6911b16bb49ef2dc976bcd4235f778319f5",
+    "project/docs/service-design-v3/API/openapi.json": "20865c3d9c497073bb187c166d47e401095e76e0c69c8682e7fb7f249e709e1f",
+    "specs/sdd3-review-index.json": "4f2595964895b54bdbd06212b4735118bf70544985989a77c11f5bb40cbad70c"
   },
   "requirements": [
     {
@@ -1767,6 +1767,15 @@
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
           "java_controllers": []
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/work-requests/{requestId}/classification",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ]
         }
       ],
       "runtime_api_candidates": [
@@ -1816,13 +1825,22 @@
         ],
         "work_requests": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ]
       },
       "implementation_candidates": [
-        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeService.java",
+        "project/frontend-vue/src/team/TeamChange.vue",
+        "project/frontend-vue/src/team/WorkRequestWorkflow.vue"
       ],
       "test_candidates": [
-        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
       ],
       "acceptance_trace": [
         {
@@ -1842,12 +1860,19 @@
                 "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
                 "method": "correctionsHaveNoAdditionalChargeAndCannotAddNewScope",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+                "method": "manualClassificationChangesOnlyTheRequest",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
               }
             ],
-            "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+            "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
           ]
         },
         {
@@ -1867,7 +1892,9 @@
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
           ]
         }
       ],
@@ -2084,6 +2111,24 @@
           "java_controllers": [
             "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
           ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/work-requests/{requestId}/events",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/work-requests/{requestId}/events",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java"
+          ]
         }
       ],
       "runtime_api_candidates": [],
@@ -2096,13 +2141,24 @@
         ],
         "work_requests": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ]
       },
       "implementation_candidates": [
-        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java",
+        "project/frontend-vue/src/team/RevisionPanel.vue",
+        "project/frontend-vue/src/team/WorkRequestWorkflow.vue"
       ],
       "test_candidates": [
-        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
       ],
       "acceptance_trace": [
         {
@@ -2117,12 +2173,25 @@
                 "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
                 "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+                "method": "resultNeedsClientConfirmationAndReworkUsesTheSameRequest",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "manualCorrectionKeepsTheSameContractAndNeedsClientConfirmation",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
-            "scope": "검수에서 요청한 보완의 합성 MySQL HTTP 흐름. 납품 초안은 WAITING, 재납품과 검수 관찰 후 AWAITING_CHECK, 의뢰인이 명시 승인하면 DONE을 검증한다."
+            "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
           ]
         },
         {
@@ -2137,12 +2206,20 @@
                 "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
                 "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+                "method": "oldVersionsAndInspectionCorrectionsCannotUseTheGeneralWorkflow",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
               }
             ],
-            "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+            "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
           ]
         }
       ],
@@ -6344,8 +6421,8 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 181,
-    "static_java_routes": 171,
+    "api_operations": 184,
+    "static_java_routes": 174,
     "tables": 68,
     "with_code_candidates": 48,
     "with_test_candidates": 45

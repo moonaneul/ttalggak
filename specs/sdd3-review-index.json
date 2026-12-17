@@ -397,9 +397,14 @@
           "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
           "method": "correctionsHaveNoAdditionalChargeAndCannotAddNewScope",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "manualClassificationChangesOnlyTheRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
     },
     "FR-12-AC02": {
       "target": "PARTIAL",
@@ -455,9 +460,19 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "resultNeedsClientConfirmationAndReworkUsesTheSameRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "manualCorrectionKeepsTheSameContractAndNeedsClientConfirmation",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
-      "scope": "검수에서 요청한 보완의 합성 MySQL HTTP 흐름. 납품 초안은 WAITING, 재납품과 검수 관찰 후 AWAITING_CHECK, 의뢰인이 명시 승인하면 DONE을 검증한다."
+      "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
     },
     "FR-14-AC02": {
       "target": "PARTIAL",
@@ -467,9 +482,14 @@
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "oldVersionsAndInspectionCorrectionsCannotUseTheGeneralWorkflow",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
     },
     "FR-15-AC01": {
       "target": "PARTIAL",
@@ -1596,8 +1616,8 @@
       "requirement": "FR-12",
       "planned": "PATCH /api/v1/requests/{requestId}/classification",
       "category": "A",
-      "runtime": "PATCH /api/v1/work-requests/{requestId}",
-      "finding": "ChangeController의 WorkRequest DTO와 현행 work-requests 경로. Java가 판단 및 상태를 관리."
+      "runtime": "PATCH /api/v1/work-requests/{requestId}/classification",
+      "finding": "현행 work-requests 경로에서 수동 분류 및 보완 진행을 처리한다."
     },
     {
       "requirement": "FR-12",
@@ -1609,9 +1629,9 @@
     {
       "requirement": "FR-14",
       "planned": "POST /api/v1/requests/{requestId}/events",
-      "category": "B",
-      "runtime": null,
-      "finding": "일반 요청 events API 미확인. 납품/재검수 보완은 별도 업무 경로."
+      "category": "A",
+      "runtime": "POST /api/v1/work-requests/{requestId}/events",
+      "finding": "현행 work-requests 경로에서 수동 분류 및 보완 진행을 처리한다."
     },
     {
       "requirement": "FR-22",

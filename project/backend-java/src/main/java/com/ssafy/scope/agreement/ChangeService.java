@@ -8,7 +8,10 @@ import static com.ssafy.scope.agreement.ChangeDtos.*;
 public class ChangeService {
  private final ChangeMapper changes;private final ChangeAccess access;private final ContractDraftMapper rows;private final AgreementMapper agreements;private final AgreementService contracts;private final ChangeAnalysisService analyses;private final IdempotentCommands commands;private final DraftHash hashes;private final JsonMapper json;
  private final NotificationService notifications;
- public ChangeService(ChangeMapper changes,ChangeAccess access,ContractDraftMapper rows,AgreementMapper agreements,AgreementService contracts,ChangeAnalysisService analyses,IdempotentCommands commands,DraftHash hashes,JsonMapper json,NotificationService notifications){this.changes=changes;this.access=access;this.rows=rows;this.agreements=agreements;this.contracts=contracts;this.analyses=analyses;this.commands=commands;this.hashes=hashes;this.json=json;this.notifications=notifications;}
+ private final DeliveryAccess existingWork;
+ private static final Set<String> ACTIVE_PHASES = Set.of("DEVELOPING", "REVIEWING", "REVIEW_ACCEPTED");
+ private static final Set<String> DISCUSSION = Set.of("WAITING", "DISCUSSING");
+ public ChangeService(ChangeMapper changes,ChangeAccess access,ContractDraftMapper rows,AgreementMapper agreements,AgreementService contracts,ChangeAnalysisService analyses,IdempotentCommands commands,DraftHash hashes,JsonMapper json,NotificationService notifications,DeliveryAccess existingWork){this.changes=changes;this.access=access;this.rows=rows;this.agreements=agreements;this.contracts=contracts;this.analyses=analyses;this.commands=commands;this.hashes=hashes;this.json=json;this.notifications=notifications;this.existingWork=existingWork;}
  public WorkRequest create(long space, RequestInput in, String key) {
      var locked = access.lock(space, "CLIENT", true);
      long actor = locked.basis().actor().id();
@@ -27,16 +30,83 @@ public class ChangeService {
  }
  public WorkRequest get(long id){var r=access.request(id);return view(access.lock(r.workspaceId(),null,false),r);}
  public RequestPage list(long space,Long cursor,int limit){var l=access.lock(space,null,false);MatchingAccess.page(cursor,limit);var found=changes.requests(space,cursor,limit+1);var list=found.stream().limit(limit).map(r->view(l,r)).toList();return new RequestPage(list,found.size()>limit?list.getLast().workRequestId():null);}
+
+ public WorkRequest classify(long id, Classification input, String key) {
+     var source = access.request(id);
+     var locked = existingWork.lockExistingWork(source.workspaceId(), null);
+     return commands.run(locked.basis().actor().id(), "WORK_REQUEST_CLASSIFY", key, List.of(id, input), WorkRequest.class, () -> {
+         var request = editableWorkflow(locked, id, input.expectedVersion(), input.expectedEpoch());
+         if (!DISCUSSION.contains(request.status())) throw conflict("등록 또는 협의 중인 요청만 유형을 바꿀 수 있습니다.");
+         String kind = input.kind().name();
+         if (kind.equals(request.kind())) return view(locked, request);
+         if (changes.classify(id, request.rowVersion(), kind) != 1) throw ChangeAccess.stale();
+         invalidate(id);
+         recordEvent(locked, id, "CLASSIFIED", Map.of("previousKind", request.kind(), "kind", kind));
+         return view(locked, changes.request(id));
+     });
+ }
+
+ public WorkRequest correction(long id, CorrectionCommand input, String key) {
+     var source = access.request(id);
+     boolean submitting = input.action() == CorrectionAction.SUBMIT_RESULT;
+     var locked = existingWork.lockExistingWork(source.workspaceId(), submitting ? "DEVELOPER" : "CLIENT");
+     return commands.run(locked.basis().actor().id(), "WORK_REQUEST_CORRECTION", key, List.of(id, input), WorkRequest.class, () -> {
+         var request = editableWorkflow(locked, id, input.expectedVersion(), input.expectedEpoch());
+         if (!"CORRECTION".equals(request.kind()) || !(submitting ? DISCUSSION.contains(request.status()) : "AWAITING_CHECK".equals(request.status())))
+             throw conflict("현재 보완 요청에서 처리할 수 있는 작업을 확인해 주세요.");
+         String note = input.note() == null ? "" : input.note().strip();
+         if (input.action() != CorrectionAction.CONFIRM && note.isEmpty()) throw invalid("보완 결과 또는 추가 보완 내용을 입력해 주세요.");
+         String url = input.evidenceUrl() == null ? "" : input.evidenceUrl().strip();
+         if (!url.isEmpty()) {
+             if (!submitting) throw invalid("증빙 링크는 보완 결과에만 연결할 수 있습니다.");
+             DeliveryService.url(url);
+         }
+         String next = switch (input.action()) {
+             case SUBMIT_RESULT -> "AWAITING_CHECK";
+             case CONFIRM -> "DONE";
+             case REQUEST_REWORK -> "DISCUSSING";
+         };
+         if (changes.correction(id, request.rowVersion(), request.status(), next) != 1) throw ChangeAccess.stale();
+         invalidate(id);
+         recordEvent(locked, id, input.action().name(), Map.of("note", note, "evidenceUrl", url));
+         return view(locked, changes.request(id));
+     });
+ }
+
+ public RequestEvents events(long id, Long cursor, int limit) {
+     var request = access.request(id);
+     access.lock(request.workspaceId(), null, false);
+     MatchingAccess.page(cursor, limit);
+     var found = changes.events(request.workspaceId(), id, cursor, limit + 1);
+     var items = found.stream().limit(limit).map(event -> new RequestEvent(str(event.id()), event.eventType(),
+             str(event.actorId()), event.createdAt().atOffset(ZoneOffset.UTC), json.readTree(event.detailsJson()))).toList();
+     return new RequestEvents(items, found.size() > limit ? items.getLast().id() : null);
+ }
+
+ private ChangeMapper.Request editableWorkflow(ContractDraftService.Locked locked, long id, long version, long epoch) {
+     if (!ACTIVE_PHASES.contains(locked.space().phase())) throw conflict("진행 중인 프로젝트의 요청만 처리할 수 있습니다.");
+     VersionGuard.matches(locked.space().stateEpoch(), epoch);
+     var request = changes.lockRequest(id);
+     if (request == null || request.workspaceId() != locked.space().id()) throw ApiException.hidden();
+     VersionGuard.matches(request.rowVersion(), version);
+     if (request.originInspectionId() != null) throw conflict("검수 수정 요청은 납품·재검수 흐름에서 처리해 주세요.");
+     existingWork.currentForExistingWork(locked, request.baseRevisionId());
+     return request;
+ }
+
+ private void recordEvent(ContractDraftService.Locked locked, long id, String type, Object detail) {
+     changes.event(locked.basis().actor().id(), locked.space().id(), UUID.randomUUID().toString(), type, id, json.writeValueAsString(detail));
+ }
  public WorkRequest edit(long id,EditRequest in,String key){var r=access.request(id);var l=access.lock(r.workspaceId(),"CLIENT",true);return commands.run(l.basis().actor().id(),"WORK_REQUEST_EDIT",key,List.of(id,in),WorkRequest.class,()->{rerequester(l,r);if(changes.inspectionCorrection(id)>0)throw conflict("검수 수정 요청은 납품·재검수 흐름에서 처리해 주세요.");var current=changes.lockRequest(id);access.require(l,current,in.expectedVersion(),in.expectedEpoch(),in.baseRevisionId());date(in.desiredBy());targets(access.current(l,current.baseRevisionId()).agreement(),in.targetRequirementIds());if(changes.edit(id,in.expectedVersion(),in.description(),in.desiredBy())!=1)throw ChangeAccess.stale();changes.clearTargets(id);saveTargets(r.workspaceId(),id,in.targetRequirementIds());invalidate(id);return view(l,changes.request(id));});}
  public WorkRequest cancel(long id,Cancel in,String key){var r=access.request(id);var l=access.lock(r.workspaceId(),"CLIENT",false);
-  if(!Set.of("DEVELOPING","REVIEWING","REVIEW_ACCEPTED").contains(l.space().phase()))throw conflict("종료된 프로젝트의 요청은 취소할 수 없습니다.");
+  if(!ACTIVE_PHASES.contains(l.space().phase()))throw conflict("종료된 프로젝트의 요청은 취소할 수 없습니다.");
   return commands.run(l.basis().actor().id(),"WORK_REQUEST_CANCEL",key,List.of(id,in),WorkRequest.class,()->{rerequester(l,r);if(changes.inspectionCorrection(id)>0)throw conflict("검수 수정 요청은 납품·재검수 흐름에서 처리해 주세요.");if(changes.cancel(id,in.expectedVersion())!=1)throw ChangeAccess.stale();invalidate(id);return view(l,changes.request(id));});}
  private void invalidate(long request){changes.staleAiRequest(request);changes.staleRequest(request);}
  private void rerequester(ContractDraftService.Locked l,ChangeMapper.Request r){if(l.basis().actor().id()!=r.requesterId())throw ApiException.hidden();}
  private void targets(AgreementDtos.Confirmed a,List<String> ids){var allowed=new HashSet<String>();a.contract().path("items").forEach(i->allowed.add(i.path("requirementId").asText()));if(new HashSet<>(ids).size()!=ids.size()||!allowed.containsAll(ids))throw invalid("현재 확정 계약의 항목을 중복 없이 선택해 주세요.");}
  private void saveTargets(long space,long request,List<String> ids){for(String id:ids)changes.target(space,request,MatchingAccess.id(id));}
- private WorkRequest view(ContractDraftService.Locked l,ChangeMapper.Request r){return new WorkRequest(str(r.id()),str(r.workspaceId()),str(r.baseRevisionId()),str(r.requesterId()),r.kind(),r.status(),r.description(),r.desiredBy(),r.rowVersion(),l.space().stateEpoch(),access.basisCurrent(l,r),changes.targets(r.id()).stream().map(String::valueOf).toList());}
- public AgreementDtos.View draft(long request,DraftInput in,String key){var r=access.request(request);var l=access.lock(r.workspaceId(),"DEVELOPER",true);return commands.run(l.basis().actor().id(),"CHANGE_DRAFT_CREATE",key,List.of(request,in),AgreementDtos.View.class,()->{if(changes.inspectionCorrection(request)>0)throw conflict("검수 수정은 기존 계약의 재납품으로 처리합니다. 추가 비용을 붙이지 않습니다.");var current=changes.lockRequest(request);access.require(l,current,in.expectedRequestVersion(),in.expectedEpoch(),in.baseRevisionId());var confirmed=access.current(l,current.baseRevisionId()).agreement();if(in.aiRunId()!=null)analyses.requireResult(MatchingAccess.id(in.aiRunId()),request);if(in.requestKind()==RequestKind.CORRECTION&&(in.amountDeltaWon()!=0||in.patches().stream().anyMatch(p->p.requirementId()==null)))throw invalid("기존 계약의 오류 수정에는 추가 비용이나 새 계약 항목을 붙일 수 없습니다.");long amount=Math.addExact(confirmed.contract().path("amountWon").asLong(),in.amountDeltaWon());long duration=(long)confirmed.contract().path("durationDays").asInt()+in.durationDeltaDays();if(amount<=0||amount>999999999999999L||duration<=0||duration>Integer.MAX_VALUE)throw invalid("변경 후 금액·기간이 저장 범위를 벗어났습니다.");
+ private WorkRequest view(ContractDraftService.Locked l,ChangeMapper.Request r){return new WorkRequest(str(r.id()),str(r.workspaceId()),str(r.baseRevisionId()),str(r.requesterId()),r.kind(),r.status(),r.description(),r.desiredBy(),r.rowVersion(),l.space().stateEpoch(),access.basisCurrent(l,r),changes.targets(r.id()).stream().map(String::valueOf).toList(),r.originInspectionId()==null?null:str(r.originInspectionId()));}
+ public AgreementDtos.View draft(long request,DraftInput in,String key){var r=access.request(request);var l=access.lock(r.workspaceId(),"DEVELOPER",true);return commands.run(l.basis().actor().id(),"CHANGE_DRAFT_CREATE",key,List.of(request,in),AgreementDtos.View.class,()->{if(changes.inspectionCorrection(request)>0)throw conflict("검수 수정은 기존 계약의 재납품으로 처리합니다. 추가 비용을 붙이지 않습니다.");var current=changes.lockRequest(request);access.require(l,current,in.expectedRequestVersion(),in.expectedEpoch(),in.baseRevisionId());if(!Set.of("UNKNOWN","CHANGE").contains(current.kind()))throw conflict("업무 요청의 유형에 맞게 처리해 주세요.");var confirmed=access.current(l,current.baseRevisionId()).agreement();if(in.aiRunId()!=null)analyses.requireResult(MatchingAccess.id(in.aiRunId()),request);if(in.requestKind()==RequestKind.CORRECTION&&(in.amountDeltaWon()!=0||in.patches().stream().anyMatch(p->p.requirementId()==null)))throw invalid("기존 계약의 오류 수정에는 추가 비용이나 새 계약 항목을 붙일 수 없습니다.");long amount=Math.addExact(confirmed.contract().path("amountWon").asLong(),in.amountDeltaWon());long duration=(long)confirmed.contract().path("durationDays").asInt()+in.durationDeltaDays();if(amount<=0||amount>999999999999999L||duration<=0||duration>Integer.MAX_VALUE)throw invalid("변경 후 금액·기간이 저장 범위를 벗어났습니다.");
   long base=current.baseRevisionId();var baseRow=rows.revision(r.workspaceId(),base);var original=rows.items(r.workspaceId(),base);var allowed=new HashMap<Long,ContractDraftMapper.ItemRow>();original.forEach(i->allowed.put(i.requirementId(),i));var patchMap=new HashMap<Long,Patch>();int newCount=0;for(var p:in.patches()){if(p.scopeType()==ContractDraftDtos.Scope.DEFERRED||p.scopeType()==ContractDraftDtos.Scope.INCLUDED&&p.criteria().isEmpty()||p.scopeType()==ContractDraftDtos.Scope.EXCLUDED&&!p.criteria().isEmpty())throw invalid("포함 항목은 검수 기준이 필요하고 제외 항목은 검수 기준을 비워 주세요.");if(p.requirementId()==null)newCount++;else{long id=MatchingAccess.id(p.requirementId());if(!allowed.containsKey(id)||patchMap.put(id,p)!=null)throw invalid("기존 확정 항목은 중복 없이 지정해 주세요.");}}if(original.size()+newCount>100)throw invalid("계약 항목 수가 연동 한도를 넘었습니다.");
   var terms=json.readTree(baseRow.termsJson()).deepCopy();var meta=new LinkedHashMap<String,Object>();meta.put("workRequestId",str(request));meta.put("requestVersion",current.rowVersion());meta.put("requestHash",requestHash(current));meta.put("baseRevisionId",str(base));meta.put("baseSnapshotHash",confirmed.snapshotHash());meta.put("baseAmountWon",confirmed.contract().path("amountWon").asLong());meta.put("baseDurationDays",confirmed.contract().path("durationDays").asInt());meta.put("amountDeltaWon",in.amountDeltaWon());meta.put("durationDeltaDays",in.durationDeltaDays());meta.put("requestKind",in.requestKind().name());meta.put("classificationReason",in.classificationReason());meta.put("aiRunId",in.aiRunId());((tools.jackson.databind.node.ObjectNode)terms).set("change",json.valueToTree(meta));if(in.conditions()!=null)((tools.jackson.databind.node.ObjectNode)terms).set("supplement",supplement(in.conditions()));
   int number=rows.latest(r.workspaceId()).revisionNo()+1;changes.candidate(r.workspaceId(),number,base,amount,(int)duration,json.writeValueAsString(terms));long revision=changes.lastId();for(var item:original){var patch=patchMap.get(item.requirementId());String text=patch==null?item.description():patch.text();String title=patch==null?item.name():patch.title();String kind=patch==null?item.kind():patch.kind().name();String scope=patch==null?item.scopeType():patch.scopeType().name();rows.item(r.workspaceId(),revision,item.requirementId(),title,text,kind,scope,item.detailsJson());rows.origin(r.workspaceId(),revision,item.requirementId(),item.postingItemId(),item.threadId(),item.replyId(),l.basis().actor().id(),text);if(patch==null){for(var c:agreements.criteria(base))if(c.requirementId()==item.requirementId())addCriterion(r.workspaceId(),revision,item.requirementId(),c.inspectorType(),c.method(),c.expectedResult(),c.environmentJson());}else for(var c:patch.criteria())addCriterion(r.workspaceId(),revision,item.requirementId(),c.inspectorType().name(),c.method(),c.expectedResult(),json.writeValueAsString(Map.of("note",c.environmentNote())));}
