@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { ApiError, api, currentAgreement, editWorkRequest, post } from './change-api'
-import type { Agreement, ChangeRequest } from './change-api'
+import { ApiError, createChangeDraft, currentAgreement, editWorkRequest, post } from './change-api'
+import type { Agreement, ChangeDraftInput, ChangeRequest } from './change-api'
 import { decideProposal, submitProposal } from './intake-api'
 import type { Proposal } from './intake-api'
 import { allPages } from './recruitment'
 import { labels } from './contract-format'
 import ContractPreview from './ContractPreview.vue'
 import RevisionComparison from './RevisionComparison.vue'
+import RevisionDraftForm from './RevisionDraftForm.vue'
 
 const props = defineProps<{
   workspace: string; client: boolean; agreement: Agreement; archived: boolean
@@ -31,12 +32,6 @@ const consent = ref(false)
 const expiry = ref('')
 const editing = ref(false)
 const requestEdit = ref<{ description: string; desiredBy: string } | null>(null)
-const blank = () => ({
-  requestKind: 'CHANGE', classificationReason: '', amountDeltaWon: 0, durationDeltaDays: 0,
-  requirementId: '', title: '', text: '', kind: 'FUNCTION', scopeType: 'INCLUDED',
-  method: '', expectedResult: '', environmentNote: '',
-})
-const form = ref(blank())
 const active = computed(() => !props.archived && request.value?.basisCurrent &&
   request.value.baseRevisionId === props.agreement.revisionId)
 const canEditRequest = computed(() => props.client && active.value && !pending.value
@@ -54,7 +49,6 @@ function reset() {
   consent.value = editing.value = false
   requestEdit.value = null
   expiry.value = ''
-  form.value = blank()
   attempt = undefined
 }
 function chooseRequest() {
@@ -103,26 +97,10 @@ async function act(task: () => Promise<void>) {
     } as Record<string, string>)[code] ?? '최신 변경 상태를 확인해 주세요. 제출된 내용이나 응답 기한이 바뀌었을 수 있어요.'
   } finally { busy.value = false }
 }
-function chooseItem() {
-  const item = props.agreement.contract.items.find(i => i.requirementId === form.value.requirementId)
-  form.value.title = item?.name ?? ''
-  form.value.text = item?.description ?? ''
-  form.value.method = form.value.expectedResult = form.value.environmentNote = ''
-}
-function create(r: ChangeRequest) {
+function create(r: ChangeRequest, input: ChangeDraftInput) {
   if (!active.value || props.client || pending.value) return
-  const f = form.value
-  const body = {
-    expectedRequestVersion: r.rowVersion, expectedEpoch: r.stateEpoch, baseRevisionId: r.baseRevisionId,
-    requestKind: f.requestKind, classificationReason: f.classificationReason,
-    amountDeltaWon: f.requestKind === 'CORRECTION' ? 0 : f.amountDeltaWon, durationDeltaDays: f.durationDeltaDays,
-    patches: [{ requirementId: f.requirementId || null, title: f.title, text: f.text, kind: f.kind,
-      scopeType: f.scopeType, criteria: f.scopeType === 'EXCLUDED' ? [] : [{
-        inspectorType: 'CLIENT', method: f.method, expectedResult: f.expectedResult, environmentNote: f.environmentNote,
-      }] }],
-  }
   return act(async () => {
-    await post('/work-requests/' + r.workRequestId + '/change-drafts', body, key(r.workRequestId,body))
+    await createChangeDraft(r, input, key('create', r.workRequestId, r.rowVersion, r.stateEpoch, input))
     await load()
   })
 }
@@ -205,30 +183,7 @@ onMounted(() => act(load))
         </template>
         <template v-if="active && !client && !pending">
           <button v-if="!editing" type="button" @click="editing = true; consent = false">개정안 작성</button>
-          <form v-else class="fields" @submit.prevent="create(request)">
-            <label>변경 유형<select v-model="form.requestKind">
-              <option value="CHANGE">계약 범위 변경</option><option value="CORRECTION">기존 범위 오류 수정 (무상)</option>
-            </select></label>
-            <label>판단 사유<textarea v-model.trim="form.classificationReason" required maxlength="2000"></textarea></label>
-            <label v-if="form.requestKind === 'CHANGE'">금액 증감 (원, 감액은 음수)<input v-model.number="form.amountDeltaWon" type="number" required></label>
-            <label>기간 증감 (일, 단축은 음수)<input v-model.number="form.durationDeltaDays" type="number" required></label>
-            <label>변경 대상<select v-model="form.requirementId" :required="form.requestKind === 'CORRECTION'" @change="chooseItem">
-              <option value="">{{ form.requestKind === 'CHANGE' ? '새 항목 추가' : '기존 항목 선택' }}</option>
-              <option v-for="i in agreement.contract.items" :key="i.requirementId" :value="i.requirementId">{{ i.name }}</option>
-            </select></label>
-            <label>항목명<input v-model.trim="form.title" required maxlength="160"></label>
-            <label>구분<select v-model="form.kind"><option value="FUNCTION">기능</option><option value="QUALITY">품질</option><option value="DELIVERABLE">납품물</option></select></label>
-            <label>범위<select v-model="form.scopeType"><option value="INCLUDED">포함</option><option value="EXCLUDED">제외</option></select></label>
-            <label>변경 후 내용<textarea v-model.trim="form.text" required maxlength="2000"></textarea></label>
-            <p v-if="form.requirementId">선택한 항목의 기존 검수 기준을 교체합니다.</p>
-            <template v-if="form.scopeType === 'INCLUDED'">
-              <label>의뢰인 확인 방법<textarea v-model.trim="form.method" required maxlength="2000"></textarea></label>
-              <label>예상 결과<textarea v-model.trim="form.expectedResult" required maxlength="2000"></textarea></label>
-              <label>검수 환경<textarea v-model.trim="form.environmentNote" required maxlength="2000"></textarea></label>
-            </template>
-            <button>개정안 저장하고 전체 확인</button>
-            <button type="button" @click="reset">작성 취소</button>
-          </form>
+          <RevisionDraftForm v-else :agreement="agreement" @save="create(request, $event)" @cancel="reset" />
         </template>
         <article v-if="current && current.contract.terms.change && !editing" class="fields">
           <RevisionComparison :key="current.proposalId + ':' + current.snapshotHash" :proposal="current" :agreement="agreement" />

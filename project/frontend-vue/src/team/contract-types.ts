@@ -1,4 +1,5 @@
 export type Scope = 'INCLUDED' | 'EXCLUDED' | 'DEFERRED'
+export type Inspector = 'CLIENT' | 'DEVELOPER' | 'EXTERNAL_REPORT'
 
 export type ContractSnapshot = {
   amountWon: number; durationDays: number
@@ -9,7 +10,7 @@ export type ContractSnapshot = {
   } }
   scheduleAndReview: Record<string, string | number | null>
   items: { title?: string; name?: string; description: string; kind?: string; scopeType: Scope; requirementId: string }[]
-  criteria: { id: string; method: string; expectedResult: string; environmentJson: string; requirementId: string; inspectorType: string; isRequired: boolean }[]
+  criteria: { id: string; method: string; expectedResult: string; environmentJson: string; requirementId: string; inspectorType: Inspector; isRequired: boolean }[]
   payments: { sequenceNo: number; amount: number; conditionText: string; dueDate: string | null }[]
 }
 

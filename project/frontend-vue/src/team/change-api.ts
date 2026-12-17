@@ -1,5 +1,5 @@
 import { request, mutate, publicGet, publicPost } from './session-api-client'
-import type { ConfirmedVersion } from './contract-types'
+import type { ConfirmedVersion, Inspector } from './contract-types'
 export { ApiError } from './session-api-client'
 export type ContractEntry = { route: 'DIRECT_INVITATION' | 'POSTING'; sourceId: string }
 export type Project = {
@@ -23,6 +23,15 @@ export type ChangeRequest = {
   description: string; basisCurrent: boolean; status: string; kind: string
   workRequestId: string; baseRevisionId: string; rowVersion: number; stateEpoch: number
   desiredBy: string | null; targetRequirementIds: string[]
+}
+export type ChangeCriterionInput = { inspectorType: Inspector; method: string; expectedResult: string; environmentNote: string }
+export type ChangeScopeInput = {
+  requirementId: string | null; title: string; text: string; kind: 'FUNCTION' | 'QUALITY' | 'DELIVERABLE'
+  scopeType: 'INCLUDED' | 'EXCLUDED'; criteria: ChangeCriterionInput[]
+}
+export type ChangeDraftInput = {
+  requestKind: 'CHANGE' | 'CORRECTION'; classificationReason: string; amountDeltaWon: number; durationDeltaDays: number
+  patches: ChangeScopeInput[]
 }
 export type Policy = { version: string; content: string }
 export type DraftResult = {
@@ -155,6 +164,11 @@ export const editWorkRequest = (request: ChangeRequest, description: string, des
   write<ChangeRequest>('PATCH', '/work-requests/' + encodeURIComponent(request.workRequestId), {
     expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, baseRevisionId: request.baseRevisionId,
     description, desiredBy, targetRequirementIds: request.targetRequirementIds,
+  }, key)
+export const createChangeDraft = (request: ChangeRequest, input: ChangeDraftInput, key: string) =>
+  post('/work-requests/' + encodeURIComponent(request.workRequestId) + '/change-drafts', {
+    ...input, expectedRequestVersion: request.rowVersion, expectedEpoch: request.stateEpoch,
+    baseRevisionId: request.baseRevisionId,
   }, key)
 export const startAnalysis = (request: ChangeRequest, consentVersion: string, key: string) =>
   post<Job>('/work-requests/' + request.workRequestId + '/analyses', {
