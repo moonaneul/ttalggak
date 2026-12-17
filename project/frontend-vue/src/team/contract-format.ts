@@ -12,6 +12,10 @@ export const labels: Record<string, string> = {
   SUBMIT: '제출 확인', ACCEPT: '수락', REJECT: '거절', WITHDRAW: '철회',
 }
 export const won = (value: number) => new Intl.NumberFormat('ko-KR').format(value) + '원'
+export const inspectionStatusLabels: Record<string, string> = {
+  OPEN: '검수 중', CHANGES_REQUESTED: '수정 요청됨', ACCEPTED: '검수 합격', STALE: '이전 검수',
+}
+export const developerCheckLabels = { PASS: '정상', FAIL: '문제 발견', NOT_RUN: '미실행' }
 export function environmentNote(source: string) {
   try { return String(JSON.parse(source).note ?? '') }
   catch { return source }

@@ -36,6 +36,11 @@ onMounted(load)
   <section v-else-if="project" class="panel">
     <h2>{{ project.title }}</h2>
     <span class="badge" :data-state="project.phase">{{ phaseName(project.phase) }}</span>
+    <div v-if="project.phase === 'CLOSED_NORMAL'" class="actions">
+      <RouterLink class="button-link" :to="{ name: 'projects', query: { workspace: project.workspaceId, section: 'completion' } }">
+        프로젝트 완료 요약 보기
+      </RouterLink>
+    </div>
     <WorkspaceHistory :workspace="project.workspaceId" initially-expanded />
   </section>
   <p v-else class="panel" role="status">열 수 있는 프로젝트가 없어요.</p>

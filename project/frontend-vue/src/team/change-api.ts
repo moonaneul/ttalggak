@@ -1,4 +1,5 @@
 import { request, mutate, publicGet, publicPost } from './session-api-client'
+import type { ConfirmedVersion } from './contract-types'
 export { ApiError } from './session-api-client'
 export type ContractEntry = { route: 'DIRECT_INVITATION' | 'POSTING'; sourceId: string }
 export type Project = {
@@ -17,14 +18,7 @@ export type TaskGroup = {
   myTasks: DashboardAction[]; waitingForOther: DashboardAction[]; notices: string[]
   contractEntry?: ContractEntry | null
 }
-export type Agreement = {
-  revisionId: string; versionNo: number; snapshotHash: string;
-  contract: {
-    items: { requirementId: string; name: string; description: string }[];
-    criteria: { id: string; requirementId: string; expectedResult: string }[];
-    payments?: { sequenceNo: number; amount: number; conditionText: string; dueDate: string | null }[];
-  }
-}
+export type Agreement = ConfirmedVersion
 export type ChangeRequest = {
   description: string; basisCurrent: boolean; status: string; kind: string
   workRequestId: string; baseRevisionId: string; rowVersion: number; stateEpoch: number
@@ -66,7 +60,7 @@ export type Inspection = {
   inspectionId: string; workspaceId: string; deliveryId: string; revisionId: string; attemptNo: number;
   rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean
   criteria: (InspectionObservation & { title: string; expectedResult: string; method: string; required: boolean;
-    environmentNote: string; developerResult: string | null; developerEvidence: string | null })[]
+    environmentNote: string; developerResult: DeliveryCheck['result'] | null; developerEvidence: string | null })[]
   delivery: Delivery
   reviewDeadlineAt: string | null
   reviewTiming?: { startRule: string; startsAt: string | null; durationDays: number; recheck: boolean } | null
@@ -229,7 +223,15 @@ export type Settlement = {
   status: 'OPEN' | 'COMPLETE'; agreedTotalWon: number; receivedTotalWon: number; pendingTotalWon: number
   remainingWon: number; unresolvedDisputes: number; payments: PaymentRecord[]
 }
-export type Completion = { workspaceId: string; snapshotHash: string; completedAt: string }
+export type Completion = {
+  workspaceId: string; snapshotHash: string; completedAt: string
+  summary: {
+    finalAgreement: Agreement; settlement: Settlement
+    finalDeliveryId: string; acceptedInspectionId: string
+    deliveries: Pick<Delivery, 'deliveryId' | 'deliveryNo'>[]
+    inspections: Pick<Inspection, 'inspectionId' | 'attemptNo'>[]
+  }
+}
 const settlementBasis = (row: Settlement) => ({
   expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, basisHash: row.basisHash,
 })

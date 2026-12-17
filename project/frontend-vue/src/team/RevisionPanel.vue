@@ -5,8 +5,9 @@ import type { Agreement, ChangeRequest } from './change-api'
 import { decideProposal, submitProposal } from './intake-api'
 import type { Proposal } from './intake-api'
 import { allPages } from './recruitment'
-import { labels, won } from './contract-format'
+import { labels } from './contract-format'
 import ContractPreview from './ContractPreview.vue'
+import RevisionComparison from './RevisionComparison.vue'
 
 const props = defineProps<{
   workspace: string; client: boolean; agreement: Agreement; archived: boolean
@@ -179,6 +180,7 @@ onMounted(() => act(load))
         </select>
       </label>
       <article v-if="historical" class="fields">
+        <RevisionComparison :key="historical.proposalId + ':' + historical.snapshotHash" :proposal="historical" :agreement="agreement" />
         <ContractPreview :proposal="historical" />
         <button type="button" @click="openedProposal = ''">최근 개정안 보기</button>
       </article>
@@ -229,10 +231,7 @@ onMounted(() => act(load))
           </form>
         </template>
         <article v-if="current && current.contract.terms.change && !editing" class="fields">
-          <h3>{{ current.contract.terms.change.requestKind === 'CORRECTION' ? '오류 수정' : '계약 범위 변경' }}</h3>
-          <p>{{ current.contract.terms.change.classificationReason }}</p>
-          <p>금액 {{ won(current.contract.terms.change.baseAmountWon) }} → {{ won(current.contract.amountWon) }}</p>
-          <p>기간 {{ current.contract.terms.change.baseDurationDays }}일 → {{ current.contract.durationDays }}일</p>
+          <RevisionComparison :key="current.proposalId + ':' + current.snapshotHash" :proposal="current" :agreement="agreement" />
           <ContractPreview :proposal="current" />
           <template v-if="active && current.basisCurrent && current.contract.terms.change.baseSnapshotHash === agreement.snapshotHash">
             <form v-if="!client && current.status === 'DRAFT' && !pending" class="fields" @submit.prevent="respond(current,'submit')">

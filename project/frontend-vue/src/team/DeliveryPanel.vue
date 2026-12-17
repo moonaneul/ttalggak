@@ -2,7 +2,8 @@
 import { ExternalLink, PackageCheck } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { advanceDelivery, ApiError, createDelivery, currentProject, getDelivery, listDeliveries, listInspections } from './change-api'
-import type { Agreement, Delivery, DeliveryCheck, DeliveryInput, Inspection } from './change-api'
+import type { Agreement, Delivery, DeliveryInput, Inspection } from './change-api'
+import { developerCheckLabels as checkLabels } from './contract-format'
 
 const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean; showDelivery?: boolean }>()
 const emit = defineEmits<{ reviewChanged: [inspectionId: string | null] }>()
@@ -28,7 +29,6 @@ const canCreate = computed(() => developing.value && props.side === 'DEVELOPER' 
 const canRequest = computed(() => developing.value && props.side === 'DEVELOPER' && active.value?.basisCurrent && !inspection.value)
 const canConfirm = computed(() => ready.value && !props.archived && props.side === 'CLIENT' && active.value?.basisCurrent
   && !active.value.accessConfirmedAt && ['DEVELOPING', 'REVIEWING'].includes(state.value?.phase ?? ''))
-const checkLabels: Record<DeliveryCheck['result'], string> = { PASS: '정상', FAIL: '문제 발견', NOT_RUN: '미실행' }
 
 function criterionName(id: string) {
   const criterion = props.agreement.contract.criteria.find(item => item.id === id)

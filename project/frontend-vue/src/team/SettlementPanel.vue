@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import FeedbackPanel from './FeedbackPanel.vue'
+import ProjectCompletionSummary from './ProjectCompletionSummary.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import {
   ApiError, completeProject, completeSettlement, currentProject, getCompletion, getSettlement, listInspections,
   recordExternalPayment, recordReceipt, startSettlement,
 } from './change-api'
 import type { Agreement, Completion, Inspection, PaymentRecord, Settlement } from './change-api'
+import { won } from './contract-format'
 
 const props = defineProps<{
   workspaceId: string
@@ -17,6 +19,7 @@ const props = defineProps<{
   showCompletion: boolean
   showFeedback: boolean
 }>()
+const emit = defineEmits<{ completed: [workspaceId: string] }>()
 const panel = ref<HTMLElement>()
 const completionHeading = ref<HTMLElement>()
 const phase = ref('')
@@ -37,7 +40,6 @@ const finishAcknowledged = ref(false)
 const endAcknowledged = ref(false)
 let attempt: { signature: string; key: string } | undefined
 
-const won = (amount: number) => new Intl.NumberFormat('ko-KR').format(amount) + '원'
 const seoulDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
 const today = ref(seoulDate.format(new Date()))
 const client = computed(() => props.side === 'CLIENT')
@@ -91,6 +93,13 @@ async function run(work: () => Promise<void>, success?: string) {
   } finally { busy.value = false }
 }
 
+function showCompleted(result: Completion) {
+  completed.value = result
+  row.value = result.summary.settlement
+  phase.value = 'CLOSED_NORMAL'
+  emit('completed', result.workspaceId)
+}
+
 async function load() {
   fresh.value = false
   today.value = seoulDate.format(new Date())
@@ -99,17 +108,21 @@ async function load() {
   const workspace = await currentProject(props.workspaceId)
   phase.value = workspace.phase
   basis.value = null
-  if (!['REVIEW_ACCEPTED', 'CLOSED_NORMAL'].includes(workspace.phase)) {
+  if (workspace.phase === 'CLOSED_NORMAL') {
+    showCompleted(await getCompletion(props.workspaceId))
+    fresh.value = true
+    return
+  }
+  completed.value = null
+  if (workspace.phase !== 'REVIEW_ACCEPTED') {
     row.value = null
-    completed.value = null
     fresh.value = true
     return
   }
   row.value = await getSettlement(props.workspaceId).catch(error => {
-    if (workspace.phase === 'REVIEW_ACCEPTED' && error instanceof ApiError && error.status === 404) return null
+    if (error instanceof ApiError && error.status === 404) return null
     throw error
   })
-  if (workspace.phase === 'CLOSED_NORMAL') completed.value = await getCompletion(props.workspaceId)
   if (!row.value && workspace.currentRevisionId === props.agreement.revisionId) {
     const { items } = await listInspections(props.workspaceId)
     basis.value = items.find(item => item.basisCurrent && item.status === 'ACCEPTED' &&
@@ -186,9 +199,10 @@ function closeProject() {
   const current = row.value
   if (!current || !mutable.value || !client.value || current.status !== 'COMPLETE' || !endAcknowledged.value) return
   return run(async () => {
-    completed.value = await completeProject(props.workspaceId, current, commandKey('project', current.stateEpoch))
-    phase.value = 'CLOSED_NORMAL'
+    showCompleted(await completeProject(props.workspaceId, current, commandKey('project', current.stateEpoch)))
     endAcknowledged.value = false
+    await nextTick()
+    completionHeading.value?.focus()
   }, '프로젝트 완료 이력을 저장했어요.')
 }
 </script>
@@ -201,6 +215,12 @@ function closeProject() {
     </div>
     <p v-if="message" class="message" role="status">{{ message }}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <div v-if="completed" class="fields">
+      <h3 ref="completionHeading" tabindex="-1">프로젝트 완료 이력</h3>
+      <ProjectCompletionSummary :completion="completed" />
+      <FeedbackPanel v-if="!archived || showFeedback" :key="workspaceId" :workspace="workspaceId"
+                     :auto-open="showFeedback" :read-only="archived" />
+    </div>
     <template v-if="agreement.contract.payments?.length">
       <h3>계약상 지급 일정</h3>
       <ul class="payment-schedule">
@@ -217,8 +237,8 @@ function closeProject() {
       <a href="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1033564333" target="_blank" rel="noopener noreferrer">국가법령정보센터 하도급법 제13조</a>
     </details>
     <template v-if="row">
-      <p v-if="row.status === 'COMPLETE'">정산 완료</p>
-      <dl class="facts">
+      <p v-if="row.status === 'COMPLETE' && !completed">정산 완료</p>
+      <dl v-if="!completed" class="facts">
         <div><dt>계약 총액</dt><dd>{{ won(row.agreedTotalWon) }}</dd></div>
         <div><dt>수령 확인 합계</dt><dd>{{ won(row.receivedTotalWon) }}</dd></div>
         <div><dt>수령 확인 대기</dt><dd>{{ won(row.pendingTotalWon) }}</dd></div>
@@ -261,14 +281,6 @@ function closeProject() {
       <div v-if="mutable && client && row.status === 'COMPLETE'" class="fields">
         <label class="inline"><input v-model="endAcknowledged" type="checkbox"> 현재 계약, 검수 결과와 정산 완료 기록을 확인했어요.</label>
         <button class="primary" type="button" :disabled="busy || !endAcknowledged" @click="closeProject">프로젝트 완료 기록</button>
-      </div>
-      <div v-if="completed" class="fields">
-        <h3 ref="completionHeading" tabindex="-1">프로젝트 완료 이력</h3>
-        <FeedbackPanel v-if="!archived || showFeedback" :key="workspaceId" :workspace="workspaceId"
-                       :auto-open="showFeedback" :read-only="archived" />
-        <p>{{ new Date(completed.completedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
-        <p>계약 리비전 {{ row.revisionId }} · 납품 #{{ row.deliveryId }} · 검수 #{{ row.inspectionId }}</p>
-        <p>완료 이력 해시 <code>{{ completed.snapshotHash }}</code></p>
       </div>
     </template>
     <button v-else-if="client && open && basis" type="button" :disabled="busy" @click="start">검수 완료 건 정산 시작</button>

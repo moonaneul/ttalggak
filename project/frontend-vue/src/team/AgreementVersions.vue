@@ -87,6 +87,9 @@ function toggle() {
               @click="inspect(item)">v{{ item.versionNo }} {{ detail?.revisionId === item.revisionId ? '닫기' : '원문과 동의 기록 보기' }}</button>
             <article v-if="detail?.revisionId === item.revisionId">
               <ContractPreview :proposal="detail" />
+              <RouterLink :to="{ name: 'contract-copy', params: { workspaceId: workspace, version: item.versionNo } }" class="text-link">
+                v{{ item.versionNo }} 계약 사본 보기
+              </RouterLink>
             </article>
           </li>
         </ol>

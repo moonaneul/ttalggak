@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { ApiError, getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
 import type { Guide, Inspection, Job, Policy } from './change-api'
-import { labels } from './contract-format'
+import { inspectionStatusLabels, labels } from './contract-format'
 import ManualInspection from './ManualInspection.vue'
 
 const props = defineProps<{
@@ -60,7 +60,7 @@ async function load(append = false) {
 onMounted(async () => {
   await act(load)
   const initial = props.initialInspection ?? (props.showCurrent
-    ? inspections.value.find(item => item.basisCurrent && item.status === 'OPEN')?.inspectionId
+    ? (inspections.value.find(item => item.basisCurrent) ?? inspections.value[0])?.inspectionId
     : undefined)
   if (initial) {
     if (props.initialHelp) linkedHelpInspection.value = initial
@@ -142,14 +142,15 @@ function guide() {
     <p v-if="info" role="alert">{{ info }}</p>
     <p v-if="!inspections.length && !busy && !info">등록된 검수 기록이 없습니다.</p>
     <button v-if="!inspections.length && info" type="button" :disabled="busy" @click="act(load)">검수 목록 다시 불러오기</button>
-    <label v-if="choices.length">검수 납품본
-      <select v-model="selected" :disabled="busy || manualBusy" @change="openInspection">
+    <div v-if="choices.length" class="inspection-select">
+      <label for="review-delivery">검수 납품본</label>
+      <select id="review-delivery" v-model="selected" :disabled="busy || manualBusy" @change="openInspection">
         <option value="">납품본 선택</option>
         <option v-for="row in choices" :key="row.inspectionId" :value="row.inspectionId">
-          납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차
+          납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차 · {{ inspectionStatusLabels[row.status] ?? row.status }}
         </option>
       </select>
-    </label>
+    </div>
     <button v-if="cursor" type="button" :disabled="busy || manualBusy" @click="act(() => load(true))">이전 검수 더 보기</button>
     <button v-if="selected && !current && info" type="button" :disabled="busy" @click="openInspection">검수 다시 불러오기</button>
     <template v-if="current">
@@ -208,7 +209,7 @@ function guide() {
 <style scoped>
 .review { display: grid; gap: .75rem; padding: clamp(1rem, 3vw, 1.6rem); margin-top: 1rem;
   background: var(--paper); border: 1px solid var(--border); border-radius: 16px; overflow-wrap: anywhere; }
-label { display: grid; gap: .5rem; }
+.inspection-select { display: grid; gap: .5rem; }
 select { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: 6px; }
 .access-link { justify-self: start; }
 .deadline-help { font-size: .9rem; }

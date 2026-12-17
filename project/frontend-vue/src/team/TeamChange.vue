@@ -2,7 +2,7 @@
 import DocumentPanel from './DocumentPanel.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ArrowRight, FileCheck2, FileText, PackageCheck, Receipt, Workflow } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, FileCheck2, FileText, PackageCheck, Paperclip, Receipt, Workflow } from 'lucide-vue-next'
 import { phaseName } from './policy-api'
 import {
   api, ApiError, currentAgreement, currentProject, getPolicy, projectList,
@@ -11,6 +11,7 @@ import {
 import type { Agreement, ChangeRequest, Job, Policy, Project } from './change-api'
 import WorkspaceHistory from './WorkspaceHistory.vue'
 import AgreementVersions from './AgreementVersions.vue'
+import ContractPreview from './ContractPreview.vue'
 import RevisionPanel from './RevisionPanel.vue'
 import ReviewPanel from './ReviewPanel.vue'
 import DeliveryPanel from './DeliveryPanel.vue'
@@ -25,6 +26,7 @@ const sections = [
   { id: 'delivery', label: '납품', icon: PackageCheck },
   { id: 'review', label: '검수', icon: FileCheck2 },
   { id: 'settlement', label: '정산', icon: Receipt },
+  { id: 'documents', label: '자료', icon: Paperclip },
 ] as const
 type Section = typeof sections[number]['id']
 const section = ref<Section>('contract')
@@ -68,6 +70,9 @@ function reviewRefreshAfterDecision() {
   void refreshPhase()
   deliveryRefresh.value++
   settlementRefresh.value++
+}
+function projectCompleted(workspaceId: string) {
+  if (selected.value?.workspaceId === workspaceId) selected.value.phase = 'CLOSED_NORMAL'
 }
 const openedInspection = ref<string | null>(null)
 function refreshReview(id: string | null) {
@@ -246,7 +251,9 @@ function analyze() {
       <button v-if="cursor" type="button" :disabled="busy" @click="act(() => loadProjects(true))">프로젝트 더 보기</button>
     </div>
     <p v-if="selected?.archived" class="message">
-      <RouterLink :to="{ name: 'my-projects', query: { archive: 'only' } }" class="text-link">보관함</RouterLink>에서 복구하면 작업을 이어갈 수 있어요.
+      <RouterLink :to="{ name: 'my-projects', query: { archive: 'only' } }" class="text-link">보관함</RouterLink>{{
+        selected.phase === 'CLOSED_NORMAL' ? '에 보관된 프로젝트예요.' : '에서 복구하면 작업을 이어갈 수 있어요.'
+      }}
     </p>
     <template v-if="agreement && selected">
       <nav class="section-switch workspace-switch" aria-label="프로젝트 단계">
@@ -255,19 +262,19 @@ function analyze() {
       </nav>
       <template v-if="section === 'contract'">
         <section class="panel fields">
-          <h2>현행 계약 v{{ agreement.versionNo }}</h2>
-          <ul class="contract-items">
-            <li v-for="item in agreement.contract.items" :key="item.requirementId">
-              <strong>{{ item.name }}</strong><p class="muted">{{ item.description }}</p>
-            </li>
-          </ul>
+          <ContractPreview :proposal="agreement" current />
+          <div class="actions">
+            <RouterLink :to="{ name: 'contract-copy', params: { workspaceId: selectedId, version: agreement.versionNo } }" class="button-link">
+              계약 사본 보기
+            </RouterLink>
+          </div>
           <AgreementVersions :key="selectedId + ':' + agreement.revisionId" :workspace="selectedId"
             :current-id="agreement.revisionId" :busy="busy" @refresh="openProject" />
           <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId" />
         </section>
-        <DocumentPanel :key="selectedId" scope="workspace" :target-id="selectedId"
-          :upload-disabled="selected.archived || ['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(selected.phase)" />
       </template>
+      <DocumentPanel v-else-if="section === 'documents'" :key="selectedId" scope="workspace" :target-id="selectedId" standalone
+        :upload-disabled="selected.archived || ['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(selected.phase)" />
       <template v-else-if="section === 'change'">
         <section v-if="canRequest || request" class="panel fields change-request">
           <h2>{{ request ? '변경 요청 검토' : '새 변경 요청' }}</h2>
@@ -329,7 +336,7 @@ function analyze() {
                        :initial-payment="linkedProject ? routeId(route.query.payment) : undefined"
                        :show-settlement="linkedProject && route.query.section === 'settlement'"
                        :show-completion="linkedProject && route.query.section === 'completion'"
-                       :show-feedback="linkedProject && route.query.section === 'feedback'" />
+                       :show-feedback="linkedProject && route.query.section === 'feedback'" @completed="projectCompleted" />
     </template>
   </div>
 </template>
@@ -340,6 +347,4 @@ function analyze() {
 .workspace-back:hover { color: var(--blue-dark); }
 .workspace-picker { max-width: 580px; }
 .workspace-picker button, .change-request button { justify-self: start; }
-.contract-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.contract-items > li { padding: 11px 13px; border: 1px solid var(--border); border-radius: 8px; }
 </style>

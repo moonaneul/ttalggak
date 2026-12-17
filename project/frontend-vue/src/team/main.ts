@@ -50,6 +50,7 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
   { path: '/notifications', component: () => import('./pages/NotificationsPage.vue') },
   { path: '/account', component: () => import('./pages/AccountPage.vue') },
   { path: '/projects/:workspaceId(\\d+)/history', name: 'project-history', component: () => import('./pages/ProjectHistoryPage.vue'), props: true },
+  { path: '/projects/:workspaceId(\\d+)/contracts/:version(\\d+)', name: 'contract-copy', component: () => import('./pages/ContractCopyPage.vue'), props: true },
   { path: '/change', alias: '/projects', name: 'projects', component: () => import('./TeamChange.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ] })
@@ -74,6 +75,7 @@ const pageTitles: Record<string, string> = {
   '/selected-contract/:id': '선정 후 계약 협의',
   '/applications/:applicationId(\\d+)/history': '지원서 제출 이력',
   '/projects/:workspaceId(\\d+)/history': '프로젝트 진행 이력',
+  '/projects/:workspaceId(\\d+)/contracts/:version(\\d+)': '확정 계약 사본',
 }
 router.afterEach(to => {
   let title = pageTitles[to.matched.at(-1)?.path ?? '/']

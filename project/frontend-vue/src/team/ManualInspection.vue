@@ -3,15 +3,13 @@ import { computed, ref } from 'vue'
 import InspectionHelpPanel from './InspectionHelpPanel.vue'
 import { ApiError, submitInspection } from './change-api'
 import type { Inspection, InspectionObservation, InspectionResult } from './change-api'
+import { developerCheckLabels, inspectionStatusLabels } from './contract-format'
 
 const props = defineProps<{ row: Inspection; client: boolean; archived: boolean; initialHelp?: string }>()
 const emit = defineEmits<{ updated: [row: Inspection]; refresh: []; busy: [value: boolean] }>()
 const results: Record<InspectionResult, string> = {
   UNCHECKED: '미확인', PASS: '정상', FAIL: '문제 발견', BLOCKED: '확인 어려움',
   EVIDENCE_PENDING: '증빙 대기', RECHECK: '재확인 필요',
-}
-const states: Record<string, string> = {
-  OPEN: '검수 중', CHANGES_REQUESTED: '수정 요청됨', ACCEPTED: '검수 합격', STALE: '이전 검수',
 }
 const editor = ref<InspectionObservation | null>(null)
 const correction = ref('')
@@ -24,6 +22,18 @@ const selectedHelp = ref(props.initialHelp)
 let attempt: { signature: string; key: string } | undefined
 
 const writable = computed(() => props.client && !props.archived && props.row.basisCurrent && props.row.status === 'OPEN')
+const criteria = computed(() => {
+  const corrections = new Map(props.row.delivery.corrections.map(item => [item.criterionId, item]))
+  return props.row.criteria.map(item => {
+    const correction = corrections.get(item.criterionId)
+    const correctionArtifact = props.row.delivery.artifacts.find(artifact => artifact.artifactId === correction?.artifactId)
+    return { ...item, correction, correctionArtifact }
+  })
+})
+const deliveryArtifacts = computed(() => {
+  const correctionIds = new Set(criteria.value.map(item => item.correctionArtifact?.artifactId))
+  return props.row.delivery.artifacts.filter(artifact => !correctionIds.has(artifact.artifactId))
+})
 const failed = computed(() => props.row.criteria.filter(item => ['FAIL', 'RECHECK'].includes(item.result)))
 const canAccept = computed(() => !failed.value.length && props.row.criteria.every(item => !item.required || item.result === 'PASS'))
 
@@ -83,29 +93,44 @@ function record() {
 
 <template>
   <div class="manual fields">
-    <h3>직접 검수 <span class="badge" :data-state="row.status === 'OPEN' ? 'REVIEWING' : row.status">{{ states[row.status] ?? row.status }}</span></h3>
+    <h3>직접 검수 <span class="badge" :data-state="row.status === 'OPEN' ? 'REVIEWING' : row.status">{{ inspectionStatusLabels[row.status] ?? row.status }}</span></h3>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="stale" type="button" @click="emit('refresh')">최신 검수 불러오기</button>
-    <ul v-if="row.delivery.artifacts.length" aria-label="납품 증빙">
-      <li v-for="artifact in row.delivery.artifacts" :key="artifact.artifactId">
+    <ul v-if="deliveryArtifacts.length" aria-label="납품 증빙">
+      <li v-for="artifact in deliveryArtifacts" :key="artifact.artifactId">
         <a v-if="/^https?:\/\//i.test(artifact.url)" :href="artifact.url" target="_blank" rel="noopener noreferrer">{{ artifact.label }}</a>
         <span v-else>{{ artifact.label }}</span>
       </li>
     </ul>
-    <article v-for="item in row.criteria" :key="item.criterionId" class="fields">
+    <article v-for="item in criteria" :key="item.criterionId" class="fields">
       <h4>{{ item.title }} <small v-if="item.required">필수</small></h4>
       <dl>
         <dt>확인 방법</dt><dd>{{ item.method }}</dd>
         <dt>예상 결과</dt><dd>{{ item.expectedResult }}</dd>
         <template v-if="item.environmentNote"><dt>확인 환경</dt><dd>{{ item.environmentNote }}</dd></template>
+        <template v-if="item.correction">
+          <dt>이전 검수에서 발견한 문제</dt><dd>{{ item.correction.observedProblem }}</dd>
+          <dt>개발자가 수정한 내용</dt><dd>{{ item.correction.correctionText }}</dd>
+          <dt>수정 후 개발자 확인</dt><dd>{{ item.correction.verificationText }}</dd>
+          <template v-if="item.correctionArtifact">
+            <dt>수정 증빙</dt>
+            <dd>
+              <a v-if="/^https?:\/\//i.test(item.correctionArtifact.url)" :href="item.correctionArtifact.url" target="_blank" rel="noopener noreferrer">{{ item.correctionArtifact.label }}</a>
+              <span v-else>{{ item.correctionArtifact.label }}</span>
+            </dd>
+          </template>
+        </template>
+        <template v-if="item.developerResult">
+          <dt>개발자 자체 확인</dt>
+          <dd>{{ developerCheckLabels[item.developerResult] }}<template v-if="item.developerEvidence"> · {{ item.developerEvidence }}</template></dd>
+        </template>
         <dt>검수 결과</dt><dd><span class="badge" :data-state="item.result">{{ results[item.result] }}</span></dd>
         <template v-if="item.actualResult"><dt>직접 확인한 내용</dt><dd>{{ item.actualResult }}</dd></template>
         <template v-if="item.evidenceArtifactIds.length">
           <dt>연결한 증빙</dt>
           <dd>{{ row.delivery.artifacts.filter(artifact => item.evidenceArtifactIds.includes(artifact.artifactId)).map(artifact => artifact.label).join(', ') }}</dd>
         </template>
-        <template v-if="item.developerEvidence"><dt>개발자 확인 내용</dt><dd>{{ item.developerEvidence }}</dd></template>
       </dl>
       <form v-if="writable && editor?.criterionId === item.criterionId" class="fields" @submit.prevent="record">
         <fieldset :disabled="busy || stale" class="fields">
