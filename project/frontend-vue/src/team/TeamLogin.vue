@@ -3,12 +3,18 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { socialStatus } from './change-api'
 import { beginSocialLogin } from './session-api-client'
+const props = withDefaults(defineProps<{ mode?: 'login' | 'signup' }>(), { mode: 'login' })
 const route = useRoute()
 const socialProviders = [
   { id: 'kakao', name: '카카오', statusKey: 'kakaoEnabled' },
   { id: 'naver', name: '네이버', statusKey: 'naverEnabled' },
 ] as const
 const providers = ref<Awaited<ReturnType<typeof socialStatus>> | null>(null)
+const signup = computed(() => props.mode === 'signup')
+const ready = ref(false)
+const failed = ref(false)
+const links = computed(() => !signup.value ? socialProviders
+  : providers.value?.testSignupEnabled ? socialProviders.filter(provider => providers.value?.[provider.statusKey]) : [])
 const callbackError = computed(() => ({
   denied: '소셜 인증이 취소되거나 제공자가 접근을 거절했어요.',
   session: '같은 브라우저 탭에서 소셜 로그인을 다시 시작해 주세요.',
@@ -25,31 +31,43 @@ const callbackError = computed(() => ({
   already_registered: '이미 가입된 소셜 계정이에요. 해당 제공자의 로그인 버튼을 눌러 주세요.',
 } as Record<string, string>)[String(route.query.social ?? '')])
 
-onMounted(async () => { providers.value = await socialStatus().catch(() => null) })
+async function loadProviders() {
+  ready.value = failed.value = false
+  try { providers.value = await socialStatus() }
+  catch { failed.value = true }
+  finally { ready.value = true }
+}
+onMounted(loadProviders)
 </script>
 <template>
   <p v-if="callbackError" role="alert" class="error">{{ callbackError }}</p>
   <p v-if="route.query.social === 'not_registered'" class="message" role="status">
     연결된 계정이 없어요. 기존 아이디로 로그인한 후 회원정보에서 연결해 주세요.
   </p>
-  <section v-if="providers?.kakaoEnabled || providers?.naverEnabled" class="provider-list" aria-label="소셜 로그인">
-    <template v-for="p in socialProviders" :key="p.id">
-      <a v-if="providers[p.statusKey]" :class="['provider',p.id]" @click="beginSocialLogin"
-        :href="'/api/v1/social/authorization/' + p.id">{{ p.name }}로 로그인</a>
+  <section v-if="links.length" class="provider-list" :aria-label="signup ? '소셜 회원가입' : '소셜 로그인'">
+    <RouterLink v-if="signup && providers?.pendingProvider" to="/signup" class="button-link" @click="beginSocialLogin">
+      소셜 가입 이어가기
+    </RouterLink>
+    <template v-for="provider in links" :key="provider.id">
+      <a v-if="ready && providers?.[provider.statusKey]" :class="['provider', provider.id]" @click="beginSocialLogin"
+        :href="'/api/v1/social/authorization/' + provider.id + (signup ? '?intent=signup' : '')">
+        {{ provider.name }}로 {{ signup ? '테스트 회원가입' : '로그인' }}
+      </a>
+      <button v-else type="button" :class="['provider', provider.id]" disabled>{{ provider.name }}로 로그인</button>
     </template>
-    <small>기존에 가입했거나 회원정보에서 연결한 계정으로 로그인하세요.</small>
-    <template v-if="providers.testSignupEnabled">
-      <RouterLink v-if="providers.pendingProvider" to="/signup" @click="beginSocialLogin">테스트 가입 이어가기</RouterLink>
-      <template v-for="p in socialProviders" :key="p.id">
-        <a v-if="providers[p.statusKey]" class="text-link" @click="beginSocialLogin"
-          :href="'/api/v1/social/authorization/' + p.id + '?intent=signup'">{{ p.name }} 테스트 회원가입</a>
-      </template>
-    </template>
+    <p v-if="!signup && !ready" class="muted" role="status">소셜 로그인 상태를 확인하는 중…</p>
+    <div v-else-if="!signup && failed" class="message">
+      <p role="status">소셜 로그인 상태를 확인하지 못했어요.</p>
+      <button type="button" @click="loadProviders">다시 확인</button>
+    </div>
+    <p v-else-if="!signup && links.some(provider => !providers?.[provider.statusKey])" class="muted" role="status">
+      {{ links.filter(provider => !providers?.[provider.statusKey]).map(provider => provider.name).join('·') }} 로그인은 이 서버에서 꺼져 있어요.
+    </p>
   </section>
 </template>
 <style scoped>
 .provider-list {display:grid;gap:.625rem;margin-top:1rem}
-.provider-list .provider {display:block;text-decoration:none;padding:.75rem 1rem;border-radius:.65rem;text-align:center;font-weight:700}
+.provider-list .provider {display:block;width:100%;text-decoration:none;padding:.75rem 1rem;border-radius:.65rem;text-align:center;font-weight:700}
 .provider-list .kakao {background:#fee500;color:#161716}
 .provider-list .naver {background:#09783e;color:white}
 </style>

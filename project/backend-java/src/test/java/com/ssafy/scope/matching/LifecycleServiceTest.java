@@ -10,7 +10,7 @@ import com.ssafy.scope.common.ConcurrentCommandRetry;
 import com.ssafy.scope.common.IdempotentCommands;
 import com.ssafy.scope.draft.DraftDtos;
 import com.ssafy.scope.draft.DraftHash;
-import com.ssafy.scope.notification.persistence.NotificationMapper;
+import com.ssafy.scope.notification.NotificationService;
 import com.ssafy.scope.posting.PostingDtos;
 import com.ssafy.scope.posting.PostingMapper;
 import com.ssafy.scope.posting.PostingService;
@@ -36,7 +36,7 @@ class LifecycleServiceTest {
         var access = mock(MatchingAccess.class);
         var rows = mock(LifecycleMapper.class);
         var postings = mock(PostingMapper.class);
-        var notifications = mock(NotificationMapper.class);
+        var notifications = mock(NotificationService.class);
         var commands = mock(IdempotentCommands.class);
         var postingService = new PostingService(null, null, null, postings, null, hashes, json);
         var lifecycle = new LifecycleService(notifications, access, null, rows, postings, postingService,

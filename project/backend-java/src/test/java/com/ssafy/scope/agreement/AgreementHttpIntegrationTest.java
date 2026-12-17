@@ -68,22 +68,70 @@ class AgreementHttpIntegrationTest {
  @Test void frozenTermsRequireNewDraftAndOldConsentCannotFollow()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));var old=f.draft();error(f.c().owner().call("PATCH",draftPath(old),supplementBody(new Flow(f.c(),f.offer(),currentDraft(f))),key(),true),409,"STATE_CONFLICT");var proof=createBody(refresh(f.c()),p.path("stateEpoch").asLong());var copy=f.c().owner().call("POST",draftPath(old)+"/copy",proof,key(),true);assertEquals(201,copy.statusCode(),copy.body());var newer=data(copy);assertNotEquals(old.path("revisionId"),newer.path("revisionId"));assertEquals("STALE",data(f.c().owner().call("GET",pp(p),null,null,false)).path("status").asText());assertEquals(1,data(f.c().owner().call("GET",pp(p),null,null,false)).path("decisions").size());var next=complete(new Flow(f.c(),f.offer(),newer));var newP=submit(next,proposal(next));assertNotEquals(p.path("snapshotHash"),newP.path("snapshotHash"));assertEquals(1,newP.path("decisions").size());error(f.c().developer().call("POST",pp(p)+"/accept",decision(newP),key(),true),409,"STATE_CONFLICT");ok(f.c().developer().call("POST",pp(newP)+"/accept",decision(newP),key(),true));}
  @Test void changedReplyCanBeReappliedToCopyWithoutAccumulatingPriceOrConsent()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));var t=data(f.c().owner().call("GET",appPath(f.c())+"/clarifications",null,null,false)).path("items").get(0);var detail=data(f.c().developer().call("GET","/clarifications/"+t.path("threadId").asText(),null,null,false));var a=answered(f.c(),detail,5000,1);var copy=f.c().owner().call("POST",draftPath(f.draft())+"/copy",createBody(refresh(f.c()),p.path("stateEpoch").asLong()),key(),true);assertEquals(201,copy.statusCode(),copy.body());var updated=applySet(f.c(),f.offer(),data(copy),List.of(selection(a)));assertEquals(3005000,updated.path("totalAmountWon").asLong());assertEquals(22,updated.path("durationDays").asInt());var next=complete(new Flow(f.c(),f.offer(),updated));var nextP=submit(next,proposal(next));ok(f.c().developer().call("POST",pp(nextP)+"/accept",decision(nextP),key(),true));var agreement=data(f.c().owner().call("GET",space(f.offer())+"/agreement",null,null,false));assertEquals(3005000,agreement.path("contract").path("amountWon").asLong());assertEquals(22,agreement.path("contract").path("durationDays").asInt());assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM proposal_decisions WHERE proposal_id=?",Integer.class,p.path("proposalId").asLong()));}
  @Test void reapplyingConditionsClearsOldSupplementAndCannotSubmitIt()throws Exception{var f=complete(flow());var t=data(f.c().owner().call("GET",appPath(f.c())+"/clarifications",null,null,false)).path("items").get(0);var detail=data(f.c().owner().call("GET","/clarifications/"+t.path("threadId").asText(),null,null,false));var changed=applySet(f.c(),f.offer(),f.draft(),List.of(selection(detail)));assertFalse(changed.path("terms").has("supplement"));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM acceptance_criteria WHERE revision_id=?",Integer.class,changed.path("revisionId").asLong()));var incomplete=new Flow(f.c(),f.offer(),changed);var d=incomplete.draft();error(f.c().owner().call("POST",space(f.offer())+"/proposals",Map.of("candidateRevisionId",d.path("revisionId").asText(),"expectedDraftVersion",d.path("rowVersion").asLong(),"expectedEpoch",d.path("stateEpoch").asLong(),"expectedPreviewHash",d.path("snapshotHash").asText()),key(),true),409,"STATE_CONFLICT");}
- @Test void submitAndAcceptReplaysSaveEachConsentOnce()throws Exception{var f=complete(flow());var p=proposal(f);String submitKey=key();var body=submitBody(p);var a=f.c().owner().call("POST",pp(p)+"/submit",body,submitKey,true);ok(a);assertEquals(data(a),data(f.c().owner().call("POST",pp(p)+"/submit",body,submitKey,true)));String acceptKey=key();var accepted=f.c().developer().call("POST",pp(p)+"/accept",decision(data(a)),acceptKey,true);ok(accepted);assertEquals(data(accepted),data(f.c().developer().call("POST",pp(p)+"/accept",decision(data(a)),acceptKey,true)));assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM proposal_decisions WHERE proposal_id=?",Integer.class,p.path("proposalId").asLong()));}
+ @Test void submitAndAcceptReplaysSaveEachConsentAndNoticeOnce() throws Exception {
+  var f = complete(flow());
+  var p = proposal(f);
+  String id = p.path("proposalId").asText();
+  String submittedEvent = "INITIAL_AGREEMENT_SUBMITTED:" + id;
+  String confirmedEvent = "INITIAL_AGREEMENT_CONFIRMED:" + id;
+  assertTrue(notices(f.c().developer(), submittedEvent).isEmpty());
+  String submitKey = key();
+  var body = submitBody(p);
+  var pending = f.c().owner().call("POST", pp(p) + "/submit", body, submitKey, true);
+  ok(pending);
+  assertEquals(data(pending), data(f.c().owner().call("POST", pp(p) + "/submit", body, submitKey, true)));
+  var received = notices(f.c().developer(), submittedEvent);
+  assertEquals(1, received.size());
+  assertEquals("APPLICATION", received.getFirst().path("targetKind").asText());
+  assertEquals(f.c().application().path("applicationId"), received.getFirst().path("targetId"));
+  assertTrue(notices(f.c().owner(), submittedEvent).isEmpty());
+  var outsider = member();
+  assertTrue(notices(outsider, submittedEvent).isEmpty());
+
+  String acceptKey = key();
+  var decision = decision(data(pending));
+  var accepted = f.c().developer().call("POST", pp(p) + "/accept", decision, acceptKey, true);
+  ok(accepted);
+  assertEquals(data(accepted), data(f.c().developer().call("POST", pp(p) + "/accept", decision, acceptKey, true)));
+  assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM proposal_decisions WHERE proposal_id=?", Integer.class, Long.parseLong(id)));
+  var confirmed = notices(f.c().owner(), confirmedEvent);
+  assertEquals(1, confirmed.size());
+  assertEquals("WORKSPACE", confirmed.getFirst().path("targetKind").asText());
+  assertEquals(p.path("workspaceId"), confirmed.getFirst().path("targetId"));
+  assertTrue(notices(f.c().developer(), confirmedEvent).isEmpty());
+  assertTrue(notices(outsider, confirmedEvent).isEmpty());
+ }
+ private List<JsonNode> notices(Browser browser, String event) throws Exception {
+  var result = browser.call("GET", "/notifications", null, null, false);
+  ok(result);
+  return data(result).path("items").valueStream().filter(row -> event.equals(row.path("eventKey").asText())).toList();
+ }
  @Test void nonAcceptanceAcceptsOmittedFlagAndReplaysLegacyRequestShape() throws Exception {
   for (boolean reject : List.of(true, false)) {
    var f = complete(flow());
    var p = submit(f, proposal(f));
    var actor = reject ? f.c().developer() : f.c().owner();
+   var recipient = reject ? f.c().owner() : f.c().developer();
+   var outsider = member();
    var path = pp(p) + (reject ? "/reject" : "/withdraw");
    var commandKey = key();
    var body = decision(p);
    body.remove("confirmAgreement");
+   String event = (reject ? "INITIAL_AGREEMENT_REJECTED:" : "INITIAL_AGREEMENT_WITHDRAWN:")
+           + p.path("proposalId").asText() + ":" + p.path("workspaceId").asText();
+   assertTrue(notices(recipient, event).isEmpty());
    var result = actor.call("POST", path, body, commandKey, true);
    ok(result);
    assertEquals(reject ? "REJECTED" : "WITHDRAWN", data(result).path("status").asText());
    var replay = actor.call("POST", path, decision(p), commandKey, true);
    ok(replay);
    assertEquals(data(result), data(replay));
+   var received = notices(recipient, event);
+   assertEquals(1, received.size());
+   assertEquals("APPLICATION", received.getFirst().path("targetKind").asText());
+   assertEquals(f.c().application().path("applicationId"), received.getFirst().path("targetId"));
+   assertTrue(notices(actor, event).isEmpty());
+   assertTrue(notices(outsider, event).isEmpty());
    assertNull(jdbc.queryForObject("SELECT current_revision_id FROM workspaces WHERE id=?",Long.class,f.offer().path("workspaceId").asLong()));
   }
  }

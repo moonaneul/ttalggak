@@ -26,7 +26,8 @@ public interface DashboardMapper {
                 Long revisionId,Integer contractVersion,Long amount,Integer durationDays,String agreementHash,
                 Long deliveryId,Long latestDeliveryId,String latestDeliveryStatus,Long inspectionId,String inspectionStatus,
                 LocalDateTime reviewDeadline,LocalDateTime deliveryDue,boolean needsAccess,
-                boolean reviewFailed,boolean reviewPassed,Long latestRevisionId,String latestRevisionStatus) {}
+                boolean reviewFailed,boolean reviewPassed,Long latestRevisionId,String latestRevisionStatus,
+                Long contractSourceId) {}
     String HEAD = """
         SELECT w.id,COALESCE(pr.title,JSON_UNQUOTE(JSON_EXTRACT(b.snapshot_json,'$.title')),'프로젝트') AS title,
           IF(w.source_invitation_id IS NULL,'POSTING','DIRECT_INVITATION') AS entry_route,
@@ -43,7 +44,8 @@ public interface DashboardMapper {
           (ins.id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM acceptance_criteria c WHERE c.revision_id=w.current_revision_id AND c.is_required=1
             AND NOT EXISTS(SELECT 1 FROM inspection_results ob WHERE ob.inspection_id=ins.id AND ob.criterion_id=c.id AND ob.result='PASS'
               AND ob.sequence_no=(SELECT MAX(x.sequence_no) FROM inspection_results x WHERE x.inspection_id=ob.inspection_id AND x.criterion_id=ob.criterion_id)))) AS review_passed,
-          lr.id AS latest_revision_id,lr.status AS latest_revision_status
+          lr.id AS latest_revision_id,lr.status AS latest_revision_status,
+          COALESCE(i.id,a.id) AS contract_source_id
         FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id AND m.member_id=#{actor}
         LEFT JOIN selection_offers o ON o.id=w.source_offer_id AND o.status='ACCEPTED'
         LEFT JOIN applications a ON a.id=o.application_id LEFT JOIN postings p ON p.id=o.posting_id
@@ -58,11 +60,30 @@ public interface DashboardMapper {
         LEFT JOIN inspections ins ON ins.id=(SELECT x.id FROM inspections x WHERE x.delivery_id=d.id ORDER BY x.attempt_no DESC LIMIT 1)
         WHERE ((m.side='CLIENT' AND m.member_id=COALESCE(p.owner_id,i.sender_id)) OR (m.side='DEVELOPER' AND m.member_id=COALESCE(a.applicant_id,i.recipient_id)))
         """;
-    @Select(HEAD+"AND (#{cursor} IS NULL OR w.id<#{cursor}) AND (#{side}='ALL' OR m.side=#{side}) AND (#{phase}='ALL' OR w.phase=#{phase}) AND (#{archive}='ALL' OR (#{archive}='ONLY' AND m.archived_at IS NOT NULL) OR (#{archive}='EXCLUDE' AND m.archived_at IS NULL)) ORDER BY w.id DESC LIMIT #{limit}")
-    List<Head> projects(@Param("actor")long actor,@Param("side")String side,@Param("phase")String phase,@Param("archive")String archive,@Param("cursor")Long cursor,@Param("limit")int limit);
+    @Select(HEAD + """
+        AND (#{workspace} IS NULL OR w.id=#{workspace})
+        AND (#{cursor} IS NULL OR w.id<#{cursor})
+        AND (#{side}='ALL' OR m.side=#{side})
+        AND (#{phase}='ALL' OR w.phase=#{phase})
+        AND (#{archive}='ALL' OR (#{archive}='ONLY' AND m.archived_at IS NOT NULL)
+             OR (#{archive}='EXCLUDE' AND m.archived_at IS NULL))
+        ORDER BY w.id DESC LIMIT #{limit}
+        """)
+    List<Head> projects(@Param("actor") long actor, @Param("side") String side, @Param("phase") String phase,
+            @Param("archive") String archive, @Param("workspace") Long workspace, @Param("cursor") Long cursor,
+            @Param("limit") int limit);
     @Select(HEAD+"AND w.id=#{id}") Head head(@Param("actor")long actor,@Param("id")long id);
 
     record Feed(String kind,long id,LocalDateTime createdAt) {}
+    String UNDECIDED_APPLICATION = """
+        FROM applications a JOIN postings p ON p.id = a.posting_id
+        JOIN posting_revisions pr ON pr.id = p.current_revision_id
+        JOIN application_revisions ar ON ar.id = a.current_revision_id AND ar.posting_revision_id = pr.id
+        JOIN members owner ON owner.id = p.owner_id AND owner.status = 'ACTIVE'
+        JOIN members dev ON dev.id = a.applicant_id AND dev.status = 'ACTIVE'
+        WHERE a.status = 'SUBMITTED' AND p.status IN ('OPEN', 'EXPIRED') AND p.deleted_at IS NULL AND p.is_restricted = 0
+          AND NOT EXISTS (SELECT 1 FROM selection_offers o WHERE o.posting_id = p.id AND o.status = 'PENDING' AND o.expires_at > #{now})
+        """;
     // One feed row per project or pending pre-contract response. All sources are scoped before paging.
     String FEED = """
         SELECT f.* FROM (
@@ -86,10 +107,21 @@ public interface DashboardMapper {
           WHERE #{workspace} IS NULL AND o.status='PENDING' AND o.expires_at>#{now} AND p.is_restricted=0
             AND p.status IN ('OPEN','EXPIRED') AND a.status='SUBMITTED' AND o.application_revision_id=a.current_revision_id AND o.posting_revision_id=p.current_revision_id
             AND ((p.owner_id=#{actor} AND #{side} IN ('ALL','CLIENT')) OR (a.applicant_id=#{actor} AND #{side} IN ('ALL','DEVELOPER')))
+          UNION ALL
+          SELECT 'APPLICATION',a.id,ar.submitted_at
+        """ + UNDECIDED_APPLICATION + """
+            AND #{workspace} IS NULL
+            AND ((p.owner_id=#{actor} AND #{side} IN ('ALL','CLIENT')) OR (a.applicant_id=#{actor} AND #{side} IN ('ALL','DEVELOPER')))
         ) f WHERE (#{created} IS NULL OR f.created_at<#{created} OR (f.created_at=#{created} AND (f.kind<#{kind} OR (f.kind=#{kind} AND f.id<#{id}))))
         ORDER BY f.created_at DESC,f.kind DESC,f.id DESC LIMIT #{limit}
         """;
     @Select(FEED) List<Feed> feed(@Param("actor")long actor,@Param("side")String side,@Param("workspace")Long workspace,@Param("now")LocalDateTime now,@Param("created")LocalDateTime created,@Param("kind")String kind,@Param("id")Long id,@Param("limit")int limit);
+    record ApplicationResponse(long id, long postingId, String title, long clientId) {}
+    @Select("SELECT a.id, p.id AS posting_id, pr.title, p.owner_id AS client_id " + UNDECIDED_APPLICATION
+        + " AND a.id = #{id} AND (p.owner_id = #{actor} OR a.applicant_id = #{actor})")
+    ApplicationResponse pendingApplication(@Param("id") long id, @Param("actor") long actor,
+        @Param("now") LocalDateTime now);
+
     record Response(long id,String kind,String title,long clientId,long developerId,LocalDateTime expiresAt,String detailApi) {}
     @Select("SELECT i.id,i.kind,COALESCE(pr.title,JSON_UNQUOTE(JSON_EXTRACT(b.snapshot_json,'$.title'))) AS title,i.sender_id AS client_id,i.recipient_id AS developer_id,i.expires_at,IF(i.kind='DIRECT',CONCAT('/api/v1/invitations/',i.id),CONCAT('/api/v1/support-invitations/',i.id)) AS detail_api FROM invitations i LEFT JOIN direct_invitation_bases b ON b.invitation_id=i.id LEFT JOIN posting_revisions pr ON pr.id=i.posting_revision_id WHERE i.id=#{id} AND (i.sender_id=#{actor} OR i.recipient_id=#{actor})") Response invitation(@Param("id")long id,@Param("actor")long actor);
     @Select("SELECT o.id,'SELECTION_OFFER' AS kind,pr.title,p.owner_id AS client_id,a.applicant_id AS developer_id,o.expires_at,CONCAT('/api/v1/selection-offers/',o.id) AS detail_api FROM selection_offers o JOIN postings p ON p.id=o.posting_id JOIN posting_revisions pr ON pr.id=o.posting_revision_id JOIN applications a ON a.id=o.application_id WHERE o.id=#{id} AND (p.owner_id=#{actor} OR a.applicant_id=#{actor})") Response offer(@Param("id")long id,@Param("actor")long actor);

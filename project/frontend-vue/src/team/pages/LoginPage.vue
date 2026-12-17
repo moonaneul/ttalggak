@@ -6,17 +6,25 @@ import { useAuthStore } from '../auth-store'
 import { errorMessage } from '../policy-api'
 const auth = useAuthStore(), router = useRouter(), route = useRoute()
 const id = ref(''), password = ref(''), error = ref(''), busy = ref(false)
+function destination() {
+  if (route.query.social === 'not_registered') return '/account'
+  const next = route.query.next
+  if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/'
+  const target = router.resolve(next)
+  return target.name && !target.meta.public ? target.fullPath : '/'
+}
+
 async function submit() {
   if (busy.value) return
   busy.value = true; error.value = ''
-  try { await auth.login(id.value.trim(), password.value); await router.replace(route.query.social === 'not_registered' ? '/account' : '/') }
+  try { await auth.login(id.value.trim(), password.value); await router.replace(destination()) }
   catch (e) { error.value = errorMessage(e) }
   finally { password.value = ''; busy.value = false }
 }
 </script>
 <template>
   <section class="auth-card panel">
-    <p class="eyebrow">반가워요</p><h1>내 작업을 이어가세요</h1><p class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
+    <h1>로그인</h1>
     <p v-if="auth.notice" role="status" class="message">{{ auth.notice }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <form class="fields" @submit.prevent="submit">

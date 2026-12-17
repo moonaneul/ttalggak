@@ -101,6 +101,6 @@ function toggle() {
 .versions, section, li, article { display: grid; min-width: 0; gap: .6rem; overflow-wrap: anywhere; }
 ol, p { margin: 0; padding: 0; }
 li { padding: 1rem 0; border-bottom: 1px solid var(--border); }
-article { padding: .9rem; border-radius: .65rem; background: #f5f8fc; }
+article { padding: .9rem; border-radius: .65rem; background: var(--canvas); }
 time { color: var(--muted); font-size: .9rem; }
 </style>

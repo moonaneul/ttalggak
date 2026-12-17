@@ -5,7 +5,7 @@ import { canStartTrade, isOpenForRecruitment } from '../access'
 import type { Posting } from '../recruitment'
 import { ApiError, request } from '../session-api-client'
 import {
-  getRecommendation, getRecommendationPolicy, sendSupportRequest, startRecommendation,
+  canRequestCandidate, getRecommendation, getRecommendationPolicy, sendSupportRequest, startRecommendation,
   type Candidate, type Recommendation,
 } from './matching-api'
 
@@ -19,7 +19,6 @@ export function useRecommendations(id: string) {
   const pending = ref(false)
   const error = ref('')
   const notice = ref('')
-  const sent = ref<string[]>([])
   const canManage = computed(() => {
     const current = posting.value
     return canStartTrade(auth.member) && !!current && isOpenForRecruitment(current)
@@ -61,6 +60,8 @@ export function useRecommendations(id: string) {
         error.value = '오늘의 추천 요청 한도에 도달했어요.'
       } else if (code === 'INVITATION_ALREADY_PENDING') {
         error.value = '이 개발자에게 보낸 지원 요청이 이미 응답 대기 중이에요.'
+      } else if (code === 'APPLICATION_EXISTS') {
+        error.value = '이 개발자가 이미 지원했어요. 지원서를 확인해 주세요.'
       } else {
         error.value = '요청을 처리하지 못했어요. 공고 상태를 새로고침한 뒤 다시 시도해 주세요.'
       }
@@ -105,18 +106,31 @@ export function useRecommendations(id: string) {
   }
   function invite(candidate: Candidate, message: string) {
     const current = posting.value
-    const job = result.value?.job
-    if (!current || job?.status !== 'SUCCEEDED' || !canManage.value || !isOpenForRecruitment(current) || sent.value.includes(candidate.memberId)) return
+    const recommendation = result.value
+    const job = recommendation?.job
+    if (!current || !recommendation || job?.status !== 'SUCCEEDED' || !canManage.value || !canRequestCandidate(candidate)) return
     return run(async () => {
       const body = { postingRevisionId: current.postingRevisionId, recipientId: candidate.memberId, aiRunId: job.aiRunId, message }
-      await sendSupportRequest(id, body, keyFor(body))
+      try {
+        const { invitationId, status } = await sendSupportRequest(id, body, keyFor(body))
+        track({
+          ...recommendation,
+          developers: recommendation.developers.map(row => row.memberId === candidate.memberId
+            ? { ...row, supportRequest: { invitationId, status } } : row),
+        })
+      } catch (cause) {
+        if (cause instanceof ApiError && ['INVITATION_ALREADY_PENDING', 'APPLICATION_EXISTS'].includes(cause.code)) {
+          attempt = undefined
+          track(await getRecommendation(id))
+        }
+        throw cause
+      }
       attempt = undefined
-      sent.value.push(candidate.memberId)
       notice.value = candidate.nickname + ' 님에게 지원 요청을 보냈어요.'
     })
   }
 
   onMounted(refresh)
   onUnmounted(() => { disposed = true; clearTimeout(timer) })
-  return { posting, result, policy, consent, canManage, busy, pending, error, notice, sent, reload, start, invite }
+  return { posting, result, policy, consent, canManage, busy, pending, error, notice, reload, start, invite }
 }

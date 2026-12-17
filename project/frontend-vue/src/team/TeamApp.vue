@@ -1,21 +1,107 @@
 <script setup lang="ts">
-import { onMounted, provide, ref, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { computed, onMounted, provide, ref, watch } from 'vue'
+import { useRouter, useRoute, type RouteLocationRaw } from 'vue-router'
+import { Bell, ChevronDown, ClipboardList, FileText, FolderOpen, House, LogOut, MousePointer2, Search, Send, UserRound, UsersRound } from 'lucide-vue-next'
 import { useAuthStore } from './auth-store'
-import { publicGet, type LogoutScope } from './session-api-client'
-import { errorMessage } from './policy-api'
-const auth = useAuthStore(), router = useRouter(), route = useRoute(), logoutDialog = ref<HTMLDialogElement>(), scope = ref<LogoutScope | ''>(''), busy = ref(false), testEnvironment = ref(false)
+import { publicGet } from './session-api-client'
+
+const auth = useAuthStore()
+const router = useRouter()
+const route = useRoute()
+const testEnvironment = ref(false)
+const content = ref<HTMLElement>()
+const accountMenu = ref<HTMLDetailsElement>()
 provide('testEnvironment', testEnvironment)
-const links = [{ to: '/', text: '내 작업' }, { to: '/mypage', text: '마이페이지' }, { to: '/intake', text: '의뢰와 초대' }, { to: '/recruitment', text: '공고 탐색' }, { to: '/applications', text: '내 지원' }, { to: '/requests', text: '받은 지원 요청' }, { to: '/profile', text: '개발자 프로필' }, { to: '/postings', text: '내 공고' }, { to: '/notifications', text: '알림' }, { to: '/account', text: '회원정보' }, { to: '/change', text: '계약·검수' }]
-function openLogout() { scope.value = ''; logoutDialog.value?.showModal() }
-async function logout() { if (!scope.value || busy.value) return; busy.value = true; try { await auth.logout(scope.value); logoutDialog.value?.close() } catch (e) { auth.notice = '서버의 로그아웃을 확인하지 못했습니다. ' + errorMessage(e) } finally { busy.value = false; await router.replace('/login') } }
-watch(() => auth.member, member => { if (!member && !route.meta.public) void router.replace('/login') })
-onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status: string }>('/registration-policy')).status === 'DRAFT' } catch { /* login view handles network errors */ } })
+
+type Link = { to: RouteLocationRaw; text: string; icon: typeof UserRound; keys: string[] }
+const navigation: { label: string; links: Link[] }[] = [
+  { label: '내 공간', links: [
+    { to: '/', text: '홈', icon: House, keys: ['home'] },
+    { to: '/mypage', text: '내 할 일', icon: ClipboardList, keys: ['mypage'] },
+    { to: '/my-projects', text: '내 프로젝트', icon: FolderOpen, keys: ['my-projects', 'projects', 'project-history', 'initial-contract', 'selected-contract'] },
+  ] },
+  { label: '찾아보기', links: [
+    { to: '/recruitment', text: '공고 탐색', icon: Search, keys: ['recruitment'] },
+    { to: '/developers', text: '개발자 탐색', icon: UsersRound, keys: ['developers'] },
+  ] },
+  { label: '모집과 지원', links: [
+    { to: '/postings', text: '내 공고', icon: FileText, keys: ['postings', 'drafts', 'sent-invitations', 'sent-requests'] },
+    { to: '/applications', text: '내 지원', icon: Send, keys: ['applications', 'received-invitations', 'received-requests'] },
+  ] },
+]
+
+const activeLink = computed(() => {
+  const name = String(route.name)
+  if (name === 'intake') {
+    if (route.query.box === 'sent') return 'sent-invitations'
+    if (route.query.box === 'received' || route.query.invitation || route.query.section === 'invitations') return 'received-invitations'
+    return 'drafts'
+  }
+  if (name === 'support-requests') return route.query.box === 'sent' ? 'sent-requests' : 'received-requests'
+  if (['postings', 'posting-applicants', 'posting-recommendations'].includes(name)
+      || (name === 'posting-detail' && route.query.from === 'postings')) return 'postings'
+  if (name === 'developer-portfolio') {
+    if (route.query.application && route.params.memberId === auth.member?.memberId) return 'applications'
+    if (!route.query.from && !route.query.application && !route.query.posting && route.params.memberId === auth.member?.memberId) return 'profile'
+    return route.query.posting || route.query.application ? 'postings' : 'developers'
+  }
+  if (name === 'developer-directory') return 'developers'
+  if (name === 'application-history') return 'applications'
+  return name
+})
+
+watch(() => auth.member, member => {
+  if (!member && !route.meta.public) void router.replace('/login')
+})
+watch(() => route.fullPath, () => { if (accountMenu.value) accountMenu.value.open = false })
+onMounted(async () => {
+  try { testEnvironment.value = (await publicGet<{ status: string }>('/registration-policy')).status === 'DRAFT' }
+  catch { /* 로그인 화면에서 연결 오류를 안내합니다. */ }
+})
 </script>
+
 <template>
-  <div class="team-app"><a class="skip" href="#team-content">본문으로 건너뛰기</a><div v-if="testEnvironment" class="environment-note">통합 검증 환경입니다. 합성 계정과 테스트 자료로 이용해 주세요.</div>
-    <header class="app-header"><RouterLink to="/" class="brand"><span class="brand-symbol" aria-hidden="true">✦</span>딸깍</RouterLink><div class="header-actions"><span v-if="auth.member" class="member-name">{{ auth.member.nickname }}님</span><button v-if="auth.member" @click="openLogout">로그아웃</button><RouterLink v-else to="/login" class="text-link">로그인</RouterLink></div></header>
-    <div class="app-layout" :class="{ anonymous: !auth.member }"><nav v-if="auth.member" class="app-nav" aria-label="주요 메뉴"><p class="nav-label">나의 딸깍</p><RouterLink v-for="link in links" :key="link.to" :to="link.to" :class="{ current: route.path === link.to || link.to === '/postings' && route.path.startsWith('/postings/') }">{{ link.text }}</RouterLink><p class="nav-caption">약속한 조건을 확인하고<br>함께 다음 단계로 나아가요.</p></nav><main id="team-content" class="app-content" tabindex="-1"><RouterView :key="route.fullPath" /></main></div>
-    <dialog ref="logoutDialog" class="modal" aria-labelledby="logout-title" @cancel="busy && $event.preventDefault()"><div class="page-head"><h2 id="logout-title">로그아웃 범위 선택</h2><button :disabled="busy" @click="logoutDialog?.close()" aria-label="닫기">닫기</button></div><form class="fields" @submit.prevent="logout"><p>어디에서 로그아웃할지 선택해 주세요.</p><label class="radio-option"><input v-model="scope" type="radio" value="CURRENT" name="logout-scope" required><span><strong>이 로그인에서만</strong><small>다른 기기의 로그인은 유지합니다.</small></span></label><label class="radio-option"><input v-model="scope" type="radio" value="ALL" name="logout-scope" required><span><strong>모든 로그인에서</strong><small>다른 기기에서도 다시 로그인해야 합니다.</small></span></label><button class="primary" :disabled="busy || !scope">{{ busy ? '로그아웃 중…' : '선택한 범위에서 로그아웃' }}</button></form></dialog>
+  <div class="team-app">
+    <a class="skip" href="#team-content" @click.prevent="content?.focus()">본문으로 건너뛰기</a>
+    <div v-if="testEnvironment" class="environment-note">테스트 환경</div>
+    <header class="app-header">
+      <RouterLink to="/" class="brand" aria-label="딸깍 홈">
+        <span class="brand-symbol"><MousePointer2 :size="19" aria-hidden="true" /></span>딸깍
+      </RouterLink>
+      <div v-if="auth.member" class="header-actions">
+        <RouterLink to="/notifications" class="header-link">
+          <Bell :size="18" aria-hidden="true" /> 알림
+        </RouterLink>
+        <details ref="accountMenu" class="account-menu" @keydown.esc="accountMenu?.removeAttribute('open')">
+          <summary class="header-link"><UserRound :size="18" aria-hidden="true" />
+            <span class="member-name">{{ auth.member.nickname }}</span><ChevronDown :size="14" aria-hidden="true" />
+          </summary>
+          <div class="account-menu-links">
+            <RouterLink to="/profile">개발자 프로필</RouterLink>
+            <RouterLink to="/account">회원정보</RouterLink>
+            <button type="button" :disabled="auth.logoutPending" @click="auth.logout('CURRENT')">
+              <LogOut :size="16" aria-hidden="true" /> 로그아웃
+            </button>
+          </div>
+        </details>
+      </div>
+      <RouterLink v-else-if="route.name !== 'login'" to="/login" class="header-link">로그인</RouterLink>
+    </header>
+    <div class="app-layout" :class="{ anonymous: !auth.member }">
+      <nav v-if="auth.member" class="app-nav" aria-label="주요 메뉴">
+        <div v-for="group in navigation" :key="group.label" class="nav-group">
+          <p class="nav-label">{{ group.label }}</p>
+          <RouterLink v-for="link in group.links" :key="link.text" :to="link.to" custom v-slot="{ href, navigate }">
+            <a :href="href" :class="{ current: link.keys.includes(activeLink) }"
+              :aria-current="link.keys.includes(activeLink) ? 'location' : undefined" @click="navigate">
+              <component :is="link.icon" :size="17" aria-hidden="true" /> {{ link.text }}
+            </a>
+          </RouterLink>
+        </div>
+      </nav>
+      <main id="team-content" ref="content" class="app-content" tabindex="-1">
+        <RouterView :key="route.fullPath" />
+      </main>
+    </div>
   </div>
 </template>

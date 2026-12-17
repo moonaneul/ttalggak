@@ -17,6 +17,68 @@ class DirectInvitationHttpIntegrationTest extends AgreementFlowFixture {
  JsonNode accept(InviteCase c)throws Exception{var x=c.developer().call("POST",inv(c.invitation())+"/accept",inviteDecision(c.invitation()),key(),true);ok(x);return data(x);}
  Map<String,Object> directSave(InviteCase c,JsonNode a,JsonNode existing){var b=new LinkedHashMap<String,Object>();b.put("expectedEpoch",existing==null?a.path("stateEpoch").asLong():existing.path("stateEpoch").asLong());b.put("expectedDraftVersion",existing==null?null:existing.path("rowVersion").asLong());b.put("amountWon",3010000);b.put("durationDays",23);b.put("items",c.draft().path("items").valueStream().map(i->Map.of("draftItemId",i.path("itemId").asText(),"text",i.path("text").asText(),"scopeType","INCLUDED")).toList());return b;}
  JsonNode save(InviteCase c,JsonNode a,JsonNode old)throws Exception{var x=c.owner().call("PUT",space(a)+"/direct-contract-draft",directSave(c,a,old),key(),true);ok(x);return data(x);}
+ @Test void directInvitationNoticesReachOnlyTheCounterpartyAndKeepTheExactInvitation() throws Exception {
+  var owner = member();
+  var developer = member();
+  var outsider = member();
+  var draft = makeDraft(owner);
+  String createPath = "/drafts/" + draft.path("draftId").asText() + "/direct-invitations";
+  var body = inviteBody(developer, draft);
+
+  String firstId = null;
+  for (String action : List.of("decline", "cancel", "accept")) {
+   String inviteKey = key();
+   var created = owner.call("POST", createPath, body, inviteKey, true);
+   assertEquals(201, created.statusCode(), created.body());
+   var invitation = data(created);
+   assertEquals(invitation, data(owner.call("POST", createPath, body, inviteKey, true)));
+   String id = invitation.path("invitationId").asText();
+   assertDirectNotice(developer, owner, outsider, "DIRECT_INVITATION_RECEIVED:" + id, id);
+   error(outsider.call("GET", inv(invitation), null, null, false), 404, "RESOURCE_NOT_FOUND");
+
+   boolean cancel = action.equals("cancel");
+   var responder = cancel ? owner : developer;
+   var recipient = cancel ? developer : owner;
+   String decisionPath = inv(invitation) + "/" + action;
+   String decisionKey = key();
+   error(recipient.call("POST", decisionPath, inviteDecision(invitation), key(), true), 403, "ACTION_NOT_ALLOWED");
+   var response = responder.call("POST", decisionPath, inviteDecision(invitation), decisionKey, true);
+   ok(response);
+   var updated = data(response);
+   assertEquals(updated, data(responder.call("POST", decisionPath, inviteDecision(invitation), decisionKey, true)));
+   String status = switch (action) {
+    case "decline" -> "DECLINED";
+    case "cancel" -> "CANCELED";
+    default -> "ACCEPTED";
+   };
+   assertEquals(status, updated.path("status").asText());
+   String event = "DIRECT_INVITATION_" + status + ":" + id;
+   if (action.equals("accept")) event += ":" + updated.path("workspaceId").asText();
+   assertDirectNotice(recipient, responder, outsider, event, id);
+   if (firstId == null) firstId = id;
+  }
+  var first = owner.call("GET", "/invitations/" + firstId, null, null, false);
+  ok(first);
+  assertEquals("DECLINED", data(first).path("status").asText());
+  assertEquals(draft, data(first).path("draftSnapshot"));
+ }
+
+ private void assertDirectNotice(Browser recipient, Browser actor, Browser outsider, String event, String id)
+         throws Exception {
+  var received = directNotices(recipient, event);
+  assertEquals(1, received.size(), event);
+  assertEquals("DIRECT_INVITATION", received.getFirst().path("targetKind").asText());
+  assertEquals(id, received.getFirst().path("targetId").asText());
+  assertTrue(directNotices(actor, event).isEmpty(), event);
+  assertTrue(directNotices(outsider, event).isEmpty(), event);
+ }
+
+ private List<JsonNode> directNotices(Browser viewer, String event) throws Exception {
+  var response = viewer.call("GET", "/notifications", null, null, false);
+  ok(response);
+  return data(response).path("items").valueStream()
+          .filter(notice -> event.equals(notice.path("eventKey").asText())).toList();
+ }
  @Override Flow flow()throws Exception{var c=invitation();var a=accept(c);var d=save(c,a,null);return new Flow(new Case(c.owner(),c.developer(),c.draft(),json.createObjectNode()),a,d);}
  @Override Map<String,Object> supplementBody(Flow f){var d=f.draft();var b=new LinkedHashMap<String,Object>();b.put("expectedEpoch",d.path("stateEpoch").asLong());b.put("expectedDraftVersion",d.path("rowVersion").asLong());b.put("taxType","INCLUDED");b.put("startMode","AGREED_START");b.put("reviewDays",3);b.put("recheckDays",2);b.put("reviewStartRule","SUBMISSION");b.put("paymentClause","검수 후 외부 지급 기록");b.put("additionalCosts","자동 추가 비용 없음");b.put("sourceCodeClause","소스와 운영 안내 전달");b.put("defectSupportClause","30일 오류 수정");b.put("cancellationClause","별도 합의");b.put("criteria",d.path("items").valueStream().filter(i->i.path("scopeType").asText().equals("INCLUDED")).map(i->Map.of("requirementId",i.path("requirementId").asText(),"inspectorType","CLIENT","method","검수용 웹에서 직접 실행","expectedResult",i.path("text").asText(),"environmentNote","테스트 계정")).toList());return b;}
  @Test void latestInitialRestoresDirectDraftAndHidesItFromNonParticipants() throws Exception {

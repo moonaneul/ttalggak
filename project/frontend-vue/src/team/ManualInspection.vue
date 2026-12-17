@@ -4,7 +4,7 @@ import InspectionHelpPanel from './InspectionHelpPanel.vue'
 import { ApiError, submitInspection } from './change-api'
 import type { Inspection, InspectionObservation, InspectionResult } from './change-api'
 
-const props = defineProps<{ row: Inspection; client: boolean; archived: boolean }>()
+const props = defineProps<{ row: Inspection; client: boolean; archived: boolean; initialHelp?: string }>()
 const emit = defineEmits<{ updated: [row: Inspection]; refresh: []; busy: [value: boolean] }>()
 const results: Record<InspectionResult, string> = {
   UNCHECKED: '미확인', PASS: '정상', FAIL: '문제 발견', BLOCKED: '확인 어려움',
@@ -20,6 +20,7 @@ const stale = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const selectedHelp = ref(props.initialHelp)
 let attempt: { signature: string; key: string } | undefined
 
 const writable = computed(() => props.client && !props.archived && props.row.basisCurrent && props.row.status === 'OPEN')
@@ -64,7 +65,8 @@ async function save(action: Parameters<typeof submitInspection>[1], details: Par
   }
 }
 
-function helpUpdated(updated: Inspection, message: string) {
+function helpUpdated(updated: Inspection, message: string, helpId: string) {
+  selectedHelp.value = helpId
   confirmAcceptance.value = false
   error.value = ''
   notice.value = message
@@ -81,7 +83,7 @@ function record() {
 
 <template>
   <div class="manual fields">
-    <h3>직접 검수 <span class="review-state">{{ states[row.status] ?? row.status }}</span></h3>
+    <h3>직접 검수 <span class="badge" :data-state="row.status === 'OPEN' ? 'REVIEWING' : row.status">{{ states[row.status] ?? row.status }}</span></h3>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="stale" type="button" @click="emit('refresh')">최신 검수 불러오기</button>
@@ -97,7 +99,7 @@ function record() {
         <dt>확인 방법</dt><dd>{{ item.method }}</dd>
         <dt>예상 결과</dt><dd>{{ item.expectedResult }}</dd>
         <template v-if="item.environmentNote"><dt>확인 환경</dt><dd>{{ item.environmentNote }}</dd></template>
-        <dt>검수 결과</dt><dd>{{ results[item.result] }}</dd>
+        <dt>검수 결과</dt><dd><span class="badge" :data-state="item.result">{{ results[item.result] }}</span></dd>
         <template v-if="item.actualResult"><dt>직접 확인한 내용</dt><dd>{{ item.actualResult }}</dd></template>
         <template v-if="item.evidenceArtifactIds.length">
           <dt>연결한 증빙</dt>
@@ -128,7 +130,7 @@ function record() {
       <button v-else-if="writable" type="button" :disabled="busy || stale || !!editor" @click="edit(item)">결과 기록</button>
     </article>
     <InspectionHelpPanel :key="row.inspectionId + ':' + row.rowVersion" :row="row" :client="client"
-      :archived="archived" :disabled="busy || stale || !!editor" @updated="helpUpdated"
+      :archived="archived" :disabled="busy || stale || !!editor" :initial-help="selectedHelp" @updated="helpUpdated"
       @busy="busy = $event; emit('busy', $event)" @refresh="emit('refresh')" />
     <template v-if="writable">
       <form v-if="failed.length" class="fields" @submit.prevent="save('changes-request',
@@ -151,7 +153,7 @@ function record() {
 .manual { border-top: 1px solid var(--border); padding-top: 1rem; }
 h3, h4, p { margin: 0; }
 .manual article { border-top: 1px solid var(--border); padding-top: .75rem; }
-.review-state, small { color: var(--muted); font-size: .875rem; font-weight: 500; }
+small { color: var(--muted); font-size: .875rem; font-weight: 500; }
 .review-actions, .inline { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 dl { display: grid; grid-template-columns: minmax(6.25rem, max-content) 1fr; gap: .3rem .6rem; margin: 0; }
 dt { font-weight: 650; }

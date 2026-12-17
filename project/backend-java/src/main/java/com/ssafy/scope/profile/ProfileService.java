@@ -32,8 +32,31 @@ public class ProfileService {
     public SkillsView skills(String q,int limit) {
         user(false);
         if (q==null || q.length()>100 || limit<1 || limit>50) throw invalid("검색어는 100자 이내, 조회 수는 1~50으로 입력해 주세요.");
-        String pattern="%"+q.strip().replace("!","!!").replace("%","!%").replace("_","!_")+"%";
-        return new SkillsView(profiles.searchSkills(pattern,limit).stream().map(this::skillView).toList());
+        return new SkillsView(profiles.searchSkills(searchPattern(q),limit).stream().map(this::skillView).toList());
+    }
+    @Transactional(readOnly=true)
+    public DirectoryPage directory(String q, Long cursor, int limit) {
+        user(false);
+        if (q == null || q.length() > 100 || (cursor != null && cursor <= 0) || limit < 1 || limit > 50) {
+            throw invalid("검색어, 페이지 위치, 조회 수를 확인해 주세요.");
+        }
+        var found = profiles.directory(searchPattern(q), cursor, limit + 1);
+        var page = found.stream().limit(limit).toList();
+        if (page.isEmpty()) return new DirectoryPage(List.of(), null);
+
+        Map<Long, List<String>> skills = new HashMap<>();
+        for (var skill : profiles.directorySkills(page.stream().map(ProfileMapper.DirectoryRow::id).toList())) {
+            skills.computeIfAbsent(skill.profileId(), id -> new ArrayList<>()).add(skill.name());
+        }
+        var items = page.stream().map(row -> new DirectoryEntry(
+            Long.toString(row.memberId()), row.nickname(), row.headline(), row.field(), row.availableForNewWork(),
+            row.experienceCount(), skills.getOrDefault(row.id(), List.of())
+        )).toList();
+        return new DirectoryPage(items, found.size() > limit ? Long.toString(page.getLast().id()) : null);
+    }
+
+    private String searchPattern(String q) {
+        return "%" + q.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
     @Transactional(readOnly=true)
     public ProfileView mine() { return view(profiles.find(user(false).id())); }
@@ -48,11 +71,9 @@ public class ProfileService {
     private ProfileView visible(long memberId, boolean allowOwnerPreview) {
         Member caller=user(false);
         if (memberId<=0) throw invalid("회원 번호를 확인해 주세요.");
-        var profile=profiles.find(memberId);
-        if (allowOwnerPreview && memberId==caller.id()) return view(profile);
-        Member target=members.findPublic(memberId);
-        if (profile==null || target==null || !target.accountType().equals("USER") || !target.status().equals("ACTIVE") ||
-            !profile.isPublic() || !profile.matchingOptIn() || profile.isRestricted()) throw ApiException.hidden();
+        if (allowOwnerPreview && memberId == caller.id()) return view(profiles.find(memberId));
+        var profile = profiles.findVisible(memberId);
+        if (profile == null) throw ApiException.hidden();
         return view(profile);
     }
     @Transactional

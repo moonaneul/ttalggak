@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RequestItem } from './intake-api'
 
-defineProps<{ items: RequestItem[]; open?: boolean }>()
+withDefaults(defineProps<{ items: RequestItem[]; open?: boolean; label?: string }>(), { label: '초대에 포함된 요구사항' })
 const stateLabels: Record<RequestItem['state'], string> = {
   KNOWN: '정해짐',
   UNDECIDED: '미정',
@@ -11,7 +11,7 @@ const stateLabels: Record<RequestItem['state'], string> = {
 
 <template>
   <details v-if="items.length" :open="open" class="invitation-requirements">
-    <summary>초대에 포함된 요구사항</summary>
+    <summary>{{ label }}</summary>
     <ul>
       <li v-for="item in items" :key="item.itemId ?? item.title">
         <strong>{{ item.title }}</strong> <small>{{ stateLabels[item.state] }}</small>

@@ -1,15 +1,101 @@
 package com.ssafy.scope.agreement;
 import java.time.*;import java.util.*;import com.ssafy.scope.auth.*;import com.ssafy.scope.common.*;import com.ssafy.scope.draft.*;import com.ssafy.scope.matching.MatchingAccess;import com.ssafy.scope.review.ReviewAccess;
+import com.ssafy.scope.notification.NotificationService;
 import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.*;import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.scope.agreement.DirectInvitationDtos.*;
 @Service @Profile("db") @Transactional(isolation=Isolation.READ_COMMITTED)
 public class DirectInvitationService {
- private final DirectInvitationMapper rows;private final MatchingAccess access;private final MemberMapper members;private final DraftService drafts;private final DraftMapper draftRows;private final DirectInvitationAccess direct;private final ContractDraftService contracts;private final ContractDraftMapper agreements;private final AgreementMapper supplements;private final IdempotentCommands commands;private final DraftHash hashes;private final JsonMapper json;
- public DirectInvitationService(DirectInvitationMapper rows,MatchingAccess access,MemberMapper members,DraftService drafts,DraftMapper draftRows,DirectInvitationAccess direct,ContractDraftService contracts,ContractDraftMapper agreements,AgreementMapper supplements,IdempotentCommands commands,DraftHash hashes,JsonMapper json){this.rows=rows;this.access=access;this.members=members;this.drafts=drafts;this.draftRows=draftRows;this.direct=direct;this.contracts=contracts;this.agreements=agreements;this.supplements=supplements;this.commands=commands;this.hashes=hashes;this.json=json;}
- public Invitation invite(long draft,Invite in,String key){var actor=access.actor(true);return commands.run(actor.id(),"DIRECT_INVITE",key,List.of(draft,in),Invitation.class,()->{var scope=drafts.lockCurrentForConsultation(draft,in.expectedDraftVersion(),in.scopeHash());if(scope.title().isBlank()||scope.brief().isBlank()||scope.items().isEmpty())throw MatchingAccess.invalid("의뢰 제목·내용과 기능 또는 조건을 먼저 적어 주세요.");var developer=members.findLogin(in.developerLoginId());if(developer==null||developer.id()==actor.id()||!active(developer))throw MatchingAccess.invalid("초대할 다른 일반 회원의 정확한 로그인 ID를 확인해 주세요.");rows.expire();rows.cancelStale(draft);if(rows.active(draft)>0)throw conflict("이 의뢰에 진행 중인 직접 초대가 있습니다.");var now=rows.now();var expires=in.expiresAt()==null?now.plusHours(48):in.expiresAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();if(!expires.isAfter(now)||expires.getYear()>9999)throw MatchingAccess.invalid("응답 기한은 현재보다 뒤의 날짜로 지정해 주세요.");rows.insert(actor.id(),developer.id(),draft,expires);long id=rows.lastId();String snapshot=json.writeValueAsString(scope);rows.basis(id,scope.rowVersion(),snapshot,hashes.canonical(scope));return view(rows.find(id));});}
+ private final DirectInvitationMapper rows;
+ private final MatchingAccess access;
+ private final MemberMapper members;
+ private final DraftService drafts;
+ private final DraftMapper draftRows;
+ private final DirectInvitationAccess direct;
+ private final ContractDraftService contracts;
+ private final ContractDraftMapper agreements;
+ private final AgreementMapper supplements;
+ private final IdempotentCommands commands;
+ private final DraftHash hashes;
+ private final JsonMapper json;
+ private final NotificationService notifications;
+
+ public DirectInvitationService(DirectInvitationMapper rows, MatchingAccess access, MemberMapper members,
+         DraftService drafts, DraftMapper draftRows, DirectInvitationAccess direct, ContractDraftService contracts,
+         ContractDraftMapper agreements, AgreementMapper supplements, IdempotentCommands commands,
+         DraftHash hashes, JsonMapper json, NotificationService notifications) {
+  this.rows = rows;
+  this.access = access;
+  this.members = members;
+  this.drafts = drafts;
+  this.draftRows = draftRows;
+  this.direct = direct;
+  this.contracts = contracts;
+  this.agreements = agreements;
+  this.supplements = supplements;
+  this.commands = commands;
+  this.hashes = hashes;
+  this.json = json;
+  this.notifications = notifications;
+ }
+
+ public Invitation invite(long draft, Invite in, String key) {
+  var actor = access.actor(true);
+  return commands.run(actor.id(), "DIRECT_INVITE", key, List.of(draft, in), Invitation.class, () -> {
+   var scope = drafts.lockCurrentForConsultation(draft, in.expectedDraftVersion(), in.scopeHash());
+   if (scope.title().isBlank() || scope.brief().isBlank() || scope.items().isEmpty())
+    throw MatchingAccess.invalid("의뢰 제목·내용과 기능 또는 조건을 먼저 적어 주세요.");
+   var developer = members.findLogin(in.developerLoginId());
+   if (developer == null || developer.id() == actor.id() || !active(developer))
+    throw MatchingAccess.invalid("초대할 다른 일반 회원의 정확한 로그인 ID를 확인해 주세요.");
+   rows.expire();
+   rows.cancelStale(draft);
+   if (rows.active(draft) > 0) throw conflict("이 의뢰에 진행 중인 직접 초대가 있습니다.");
+   var now = rows.now();
+   var expires = in.expiresAt() == null ? now.plusHours(48)
+           : in.expiresAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+   if (!expires.isAfter(now) || expires.getYear() > 9999)
+    throw MatchingAccess.invalid("응답 기한은 현재보다 뒤의 날짜로 지정해 주세요.");
+   rows.insert(actor.id(), developer.id(), draft, expires);
+   long id = rows.lastId();
+   String snapshot = json.writeValueAsString(scope);
+   rows.basis(id, scope.rowVersion(), snapshot, hashes.canonical(scope));
+   notifications.directInvitationReceived(developer.id(), id);
+   return view(rows.find(id));
+  });
+ }
  public Invitation get(long id){var r=authorized(id,false);return view(r);}
  public Page list(String box,Long cursor,int limit){var actor=access.actor(false);MatchingAccess.page(cursor,limit);if(!Set.of("SENT","RECEIVED").contains(box))throw MatchingAccess.invalid("SENT 또는 RECEIVED 보관함을 선택해 주세요.");rows.expire();var found=rows.list(actor.id(),box,cursor,limit+1);var result=found.stream().limit(limit).map(this::view).toList();return new Page(result,found.size()>limit?result.getLast().invitationId():null);}
- public Invitation decide(long id,Decision in,String decision,String key){var actor=access.actor(true);return commands.run(actor.id(),"DIRECT_"+decision,key,List.of(id,in),Invitation.class,()->{var r=authorized(id,true);if(actor.id()!=(decision.equals("CANCELED")?r.senderId():r.recipientId()))throw new ApiException(403,"ACTION_NOT_ALLOWED","보낸 사람만 취소하고 초대받은 개발자만 응답할 수 있습니다.");if(!r.snapshotHash().equals(in.snapshotHash()))throw ReviewAccess.stale();if(!r.status().equals("PENDING")||!r.expiresAt().isAfter(r.dbNow()))throw conflict("응답 가능한 초대가 아닙니다.");if(decision.equals("ACCEPTED")&&!current(r))throw ReviewAccess.stale();if(rows.decide(id,decision)!=1)throw conflict("응답 기한이 지났습니다.");if(decision.equals("ACCEPTED")){rows.workspace(id);long space=rows.lastId();agreements.member(space,r.senderId(),"CLIENT");agreements.member(space,r.recipientId(),"DEVELOPER");draftRows.invalidateConsultations(r.draftId());rows.auditAcceptance(actor.id(),space,UUID.randomUUID().toString(),id,json.writeValueAsString(Map.of("invitationId",Long.toString(id),"snapshotHash",r.snapshotHash(),"draftVersion",r.draftVersion())));}return view(rows.find(id));});}
+ public Invitation decide(long id, Decision in, String decision, String key) {
+  var actor = access.actor(true);
+  return commands.run(actor.id(), "DIRECT_" + decision, key, List.of(id, in), Invitation.class, () -> {
+   var invitation = authorized(id, true);
+   long responder = decision.equals("CANCELED") ? invitation.senderId() : invitation.recipientId();
+   if (actor.id() != responder)
+    throw new ApiException(403, "ACTION_NOT_ALLOWED", "보낸 사람만 취소하고 초대받은 개발자만 응답할 수 있습니다.");
+   if (!invitation.snapshotHash().equals(in.snapshotHash())) throw ReviewAccess.stale();
+   if (!invitation.status().equals("PENDING") || !invitation.expiresAt().isAfter(invitation.dbNow()))
+    throw conflict("응답 가능한 초대가 아닙니다.");
+   if (decision.equals("ACCEPTED") && !current(invitation)) throw ReviewAccess.stale();
+   if (rows.decide(id, decision) != 1) throw conflict("응답 기한이 지났습니다.");
+
+   switch (decision) {
+    case "ACCEPTED" -> {
+     rows.workspace(id);
+     long workspace = rows.lastId();
+     agreements.member(workspace, invitation.senderId(), "CLIENT");
+     agreements.member(workspace, invitation.recipientId(), "DEVELOPER");
+     draftRows.invalidateConsultations(invitation.draftId());
+     rows.auditAcceptance(actor.id(), workspace, UUID.randomUUID().toString(), id, json.writeValueAsString(
+             Map.of("invitationId", Long.toString(id), "snapshotHash", invitation.snapshotHash(),
+                     "draftVersion", invitation.draftVersion())));
+     notifications.directInvitationAccepted(invitation.senderId(), id, workspace);
+    }
+    case "DECLINED" -> notifications.directInvitationDeclined(invitation.senderId(), id);
+    case "CANCELED" -> notifications.directInvitationCanceled(invitation.recipientId(), id);
+   }
+   return view(rows.find(id));
+  });
+ }
  private DirectInvitationMapper.Row authorized(long id,boolean write){var actor=access.actor(write);var peek=rows.find(id);if(peek==null||(actor.id()!=peek.senderId()&&actor.id()!=peek.recipientId()))throw ApiException.hidden();draftRows.lock(peek.draftId(),peek.senderId());return rows.lock(id);}
  private boolean current(DirectInvitationMapper.Row r){if(!active(members.findPublic(r.senderId()))||!active(members.findPublic(r.recipientId())))return false;if(r.status().equals("ACCEPTED"))return true;var d=draftRows.find(r.draftId(),r.senderId());return r.status().equals("PENDING")&&r.expiresAt().isAfter(r.dbNow())&&d!=null&&!d.linkedPosting()&&d.archivedAt()==null&&d.rowVersion()==r.draftVersion();}
  private Invitation view(DirectInvitationMapper.Row r){direct.verify(r);String status=r.status();if(status.equals("PENDING")&&!r.expiresAt().isAfter(r.dbNow()))status="EXPIRED";else if(status.equals("PENDING")&&!current(r))status="CANCELED";return new Invitation(Long.toString(r.id()),"DIRECT",Long.toString(r.senderId()),Long.toString(r.recipientId()),Long.toString(r.draftId()),r.draftVersion(),status,r.expiresAt().atOffset(ZoneOffset.UTC),r.snapshotHash(),current(r),r.workspaceId()==null?null:Long.toString(r.workspaceId()),r.workspaceId()==null?null:agreements.space(r.workspaceId()).stateEpoch(),json.readTree(r.snapshotJson()));}

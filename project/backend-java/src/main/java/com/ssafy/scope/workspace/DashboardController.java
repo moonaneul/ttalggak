@@ -12,8 +12,10 @@ public class DashboardController {
     public DashboardController(DashboardService service){this.service=service;}
     @GetMapping("/workspaces") public ApiResponse<Projects> projects(
         @RequestParam(defaultValue="ALL")String side,@RequestParam(defaultValue="ALL")String phase,
-        @RequestParam(defaultValue="EXCLUDE")String archive,@RequestParam(required=false)Long cursor,
-        @RequestParam(defaultValue="20")int limit,HttpServletRequest r){return ApiResponse.of(service.projects(side,phase,archive,cursor,limit),r);}
+        @RequestParam(defaultValue="EXCLUDE")String archive,@RequestParam(required=false)Long workspaceId,
+        @RequestParam(required=false)Long cursor,@RequestParam(defaultValue="20")int limit,HttpServletRequest r) {
+        return ApiResponse.of(service.projects(side, phase, archive, workspaceId, cursor, limit), r);
+    }
     @GetMapping("/tasks") public ApiResponse<Tasks> tasks(
         @RequestParam(defaultValue="ALL")String side,@RequestParam(required=false)Long workspaceId,
         @RequestParam(required=false)String cursor,@RequestParam(defaultValue="20")int limit,HttpServletRequest r){return ApiResponse.of(service.tasks(side,workspaceId,cursor,limit),r);}

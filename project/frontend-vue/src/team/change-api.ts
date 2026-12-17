@@ -1,15 +1,21 @@
 import { request, mutate, publicGet, publicPost } from './session-api-client'
 export { ApiError } from './session-api-client'
+export type ContractEntry = { route: 'DIRECT_INVITATION' | 'POSTING'; sourceId: string }
 export type Project = {
   entryRoute: 'DIRECT_INVITATION' | 'POSTING'
   phase: string
   workspaceId: string; title: string; mySide: 'CLIENT' | 'DEVELOPER'; currentRevisionId: string | null; archived: boolean
-  nextAction: Action | null
+  nextAction: DashboardAction | null
+  contractEntry?: ContractEntry | null
 }
-type Action = { code: string; label: string }
+export type DashboardAction = {
+  code: string; label: string; targetType: string; targetId: string; canAct: boolean; blockedReason: string | null
+  dueAt?: string | null; overdue?: boolean
+}
 export type TaskGroup = {
-  scopeKind: string; scopeId: string; title: string; mySide: string;
-  myTasks: Action[]; waitingForOther: Action[]
+  scopeKind: string; scopeId: string; workspaceId: string | null; title: string; mySide: string; phase: string;
+  myTasks: DashboardAction[]; waitingForOther: DashboardAction[]; notices: string[]
+  contractEntry?: ContractEntry | null
 }
 export type Agreement = {
   revisionId: string; versionNo: number; snapshotHash: string;
@@ -22,6 +28,7 @@ export type Agreement = {
 export type ChangeRequest = {
   description: string; basisCurrent: boolean; status: string; kind: string
   workRequestId: string; baseRevisionId: string; rowVersion: number; stateEpoch: number
+  desiredBy: string | null; targetRequirementIds: string[]
 }
 export type Policy = { version: string; content: string }
 export type DraftResult = {
@@ -56,7 +63,7 @@ export type InspectionObservation = {
   criterionId: string; result: InspectionResult; actualResult: string; evidenceArtifactIds: string[]
 }
 export type Inspection = {
-  inspectionId: string; deliveryId: string; revisionId: string; attemptNo: number;
+  inspectionId: string; workspaceId: string; deliveryId: string; revisionId: string; attemptNo: number;
   rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean
   criteria: (InspectionObservation & { title: string; expectedResult: string; method: string; required: boolean;
     environmentNote: string; developerResult: string | null; developerEvidence: string | null })[]
@@ -106,6 +113,15 @@ type ProfileInput = Pick<DeveloperProfile, 'headline' | 'bio' | 'field' | 'isPub
 type ExperienceSaved = { experience: Experience; profileRowVersion: number }
 
 export const myProfile = () => api<DeveloperProfile | null>('/members/me/profile')
+export type DeveloperDirectoryEntry = {
+  memberId: string; nickname: string; headline: string; field: string
+  availableForNewWork: boolean; experienceCount: number; skills: string[]
+}
+export function developerDirectory(search: string, cursor?: string) {
+  const query = new URLSearchParams({ q: search })
+  if (cursor) query.set('cursor', cursor)
+  return api<{ items: DeveloperDirectoryEntry[]; nextCursor: string | null }>('/developer-profiles?' + query)
+}
 export const developerProfile = (memberId: string) => api<DeveloperProfile | null>('/developer-profiles/' + memberId)
 export const profilePolicy = () => api<{
   version: string; publicNotice: string; recommendationNotice: string
@@ -120,10 +136,15 @@ export const saveExperience = (id: string | null, input: ExperienceInput & { exp
 export const deleteExperience = (id: string, version: number, key: string) =>
   write<{ profileRowVersion: number }>('DELETE', '/members/me/experiences/' + id, undefined, key, version)
 
-export const projectList = (cursor?: string) =>
-  api<{ items: Project[]; nextCursor: string | null }>(
-    '/members/me/workspaces' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+export function projectList(cursor?: string, includeArchived = false) {
+  const query = new URLSearchParams()
+  if (cursor) query.set('cursor', cursor)
+  if (includeArchived) query.set('archive', 'ALL')
+  const search = query.toString()
+  return api<{ items: Project[]; nextCursor: string | null }>(
+    '/members/me/workspaces' + (search ? '?' + search : ''),
   )
+}
 export const taskList = (cursor?: string) => api<{ items: TaskGroup[]; nextCursor: string | null }>(
   '/members/me/tasks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
 )
@@ -134,6 +155,11 @@ export const registerRequest = (id: string, baseRevisionId: string, expectedEpoc
   description: string, key: string) =>
   post<ChangeRequest>('/workspaces/' + id + '/work-requests', {
     baseRevisionId, expectedEpoch, description, desiredBy: null, targetRequirementIds: [],
+  }, key)
+export const editWorkRequest = (request: ChangeRequest, description: string, desiredBy: string | null, key: string) =>
+  write<ChangeRequest>('PATCH', '/work-requests/' + encodeURIComponent(request.workRequestId), {
+    expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, baseRevisionId: request.baseRevisionId,
+    description, desiredBy, targetRequirementIds: request.targetRequirementIds,
   }, key)
 export const startAnalysis = (request: ChangeRequest, consentVersion: string, key: string) =>
   post<Job>('/work-requests/' + request.workRequestId + '/analyses', {

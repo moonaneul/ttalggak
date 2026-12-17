@@ -36,7 +36,10 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         var f=finished();
         var owner=f.c().owner();
         var dev=f.c().developer();
+        var stranger=member();
         String base=space(f.offer()), path=base+"/feedback";
+        String workspace=f.offer().path("workspaceId").asText();
+        String eventKey="FEEDBACK_AVAILABLE:"+workspace;
         var snapshot=read(owner,base+"/completion");
         var initial=read(dev,path);
         var first=feedback("안내가 꼼꼼했어요.");
@@ -47,6 +50,8 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         assertEquals("안내가 꼼꼼했어요.",data(submitted).path("mine").path("body").asText());
         assertTrue(data(submitted).path("received").isNull());
         assertEquals(initial,read(dev,path));
+        assertTrue(feedbackNotices(owner,eventKey).isEmpty());
+        assertTrue(feedbackNotices(dev,eventKey).isEmpty());
         ok(owner.call("POST",path,first,ownerKey,true));
         error(owner.call("POST",path,second,ownerKey,true),409,"IDEMPOTENCY_CONFLICT");
         error(owner.call("POST",path,first,key(),true),409,"STATE_CONFLICT");
@@ -57,6 +62,12 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         ok(both);
         assertEquals(data(submitted).path("mine"),data(both).path("received"));
         assertEquals(data(both).path("mine"),read(owner,path).path("received"));
+        var notices=feedbackNotices(owner,eventKey);
+        assertEquals(1,notices.size());
+        assertEquals("WORKSPACE",notices.getFirst().path("targetKind").asText());
+        assertEquals(workspace,notices.getFirst().path("targetId").asText());
+        assertTrue(feedbackNotices(dev,eventKey).isEmpty());
+        assertTrue(feedbackNotices(stranger,eventKey).isEmpty());
         String reportKey=key();
         var hidden=dev.call("POST",path+"/report",report,reportKey,true);
         ok(hidden);
@@ -67,9 +78,16 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         var replay=dev.call("POST",path,second,devKey,true);
         ok(replay);
         assertEquals(data(hidden),data(replay));
+        assertEquals(notices,feedbackNotices(owner,eventKey));
         assertFalse(read(owner,path).path("reported").asBoolean());
         assertEquals(snapshot,read(dev,base+"/completion"));
         assertFalse(read(dev,base+"/history").toString().contains("꼼꼼"));
+    }
+
+    private List<JsonNode> feedbackNotices(Browser viewer, String eventKey) throws Exception {
+        return read(viewer,"/notifications").path("items").valueStream()
+                .filter(item -> eventKey.equals(item.path("eventKey").asText()))
+                .toList();
     }
 
     @Test void rejectsUnfinishedWorkspacesAndInvalidInputs() throws Exception {

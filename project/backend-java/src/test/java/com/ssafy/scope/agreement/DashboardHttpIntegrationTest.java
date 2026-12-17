@@ -21,6 +21,28 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void anonymousAndEmptyListsAreHandled()throws Exception{var b=new Browser();assertEquals(401,b.call("GET","/members/me/tasks",null,null,false).statusCode());var user=member();assertEquals(0,projects(user,"").path("items").size());assertEquals(0,tasks(user,"").path("items").size());}
  @Test void directProjectIsScopedAndRoleSpecific()throws Exception{var f=flow();var c=projects(f.c().owner(),"");var d=projects(f.c().developer(),"");assertEquals("CLIENT",c.path("items").get(0).path("mySide").asText());assertEquals("DEVELOPER",d.path("items").get(0).path("mySide").asText());assertEquals("DIRECT_INVITATION",c.path("items").get(0).path("entryRoute").asText());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");has(f.c().developer(),f,"waitingForOther","PREPARE_CONTRACT");export("ProjectsView",c);export("TasksView",tasks(f.c().owner(),""));}
  @Test void publicProjectUsesTheSameDashboard()throws Exception{publicRoute=true;var f=flow();assertEquals("POSTING",projects(f.c().owner(),"").path("items").get(0).path("entryRoute").asText());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");has(f.c().developer(),f,"waitingForOther","PREPARE_CONTRACT");}
+ @Test void negotiatingDashboardIdentifiesTheAcceptedEntryForBothParties() throws Exception {
+    var direct = flow();
+    assertContractEntry(direct, "DIRECT_INVITATION", direct.offer().path("invitationId").asText());
+
+    publicRoute = true;
+    var recruited = flow();
+    assertContractEntry(recruited, "POSTING", recruited.c().application().path("applicationId").asText());
+ }
+
+ private void assertContractEntry(Flow flow, String route, String sourceId) throws Exception {
+    assertFalse(sourceId.isBlank());
+    String workspace = flow.offer().path("workspaceId").asText();
+    var expected = json.valueToTree(Map.of("route", route, "sourceId", sourceId));
+    for (var participant : List.of(flow.c().owner(), flow.c().developer())) {
+        var project = projects(participant, "?phase=NEGOTIATING").path("items").valueStream()
+                .filter(item -> workspace.equals(item.path("workspaceId").asText())).findFirst().orElseThrow();
+        assertEquals(expected, project.path("contractEntry"));
+        assertEquals(expected, group(participant, flow).path("contractEntry"));
+    }
+    error(member().call("GET", "/members/me/tasks?workspaceId=" + workspace, null, null, false),
+            404, "RESOURCE_NOT_FOUND");
+ }
  @Test void outsidersNeverReceiveProjectOrTaskData()throws Exception{var f=flow();var x=member();assertEquals(0,projects(x,"").path("items").size());assertEquals(0,tasks(x,"").path("items").size());error(x.call("GET","/members/me/tasks?workspaceId="+f.offer().path("workspaceId").asText(),null,null,false),404,"RESOURCE_NOT_FOUND");assertEquals(0,projects(x,"?memberId="+f.c().owner().id).path("items").size());}
  @Test void sameMemberCanBeClientAndDeveloperInDifferentProjects()throws Exception{var user=member();var first=direct(user,member());var second=direct(member(),user);assertEquals(2,projects(user,"").path("items").size());assertEquals(first.offer().path("workspaceId"),projects(user,"?side=CLIENT").path("items").get(0).path("workspaceId"));assertEquals(second.offer().path("workspaceId"),projects(user,"?side=DEVELOPER").path("items").get(0).path("workspaceId"));}
  @Test void projectPaginationHasNoDuplicates()throws Exception{var user=member();direct(user,member());direct(user,member());direct(user,member());var ids=new HashSet<String>();String cursor=null;do{var page=projects(user,"?limit=1"+(cursor==null?"":"&cursor="+cursor));assertEquals(1,page.path("items").size());assertTrue(ids.add(page.path("items").get(0).path("workspaceId").asText()));cursor=page.path("nextCursor").isNull()?null:page.path("nextCursor").asText();}while(cursor!=null);assertEquals(3,ids.size());}
@@ -166,6 +188,22 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     var next=accepted(refresh(second));
     assertNotEquals(first.path("workspaceId"),next.path("workspaceId"));
     assertEquals(data(res),data(c.owner().call("POST",path,reason,k,true)));
+    String endedId = first.path("workspaceId").asText();
+    var archived = c.developer().call("PUT", space(first) + "/my-archive", Map.of("archived", true), null, true);
+    ok(archived);
+    String scoped = "?workspaceId=" + endedId + "&archive=ALL&limit=1";
+    for (var participant : List.of(c.owner(), c.developer())) {
+        var matches = projects(participant, scoped);
+        assertEquals(1, matches.path("items").size());
+        var closed = matches.path("items").get(0);
+        assertEquals(endedId, closed.path("workspaceId").asText());
+        assertEquals("NEGOTIATION_CLOSED", closed.path("phase").asText());
+        assertTrue(matches.path("nextCursor").isNull());
+        assertTrue(tasks(participant, "?workspaceId=" + endedId).path("items").isEmpty());
+    }
+    assertTrue(projects(c.developer(), scoped).path("items").get(0).path("archived").asBoolean());
+    assertTrue(projects(other, scoped).path("items").isEmpty());
+    error(other.call("GET", space(first) + "/history", null, null, false), 404, "RESOURCE_NOT_FOUND");
     var posting=c.posting().path("postingId").asText();
     assertEquals("MATCHED",jdbc.queryForObject("SELECT status FROM postings WHERE id=?",String.class,posting));
     jdbc.update("UPDATE postings SET recruit_deadline=UTC_TIMESTAMP(6)-INTERVAL 1 DAY WHERE id=?",posting);

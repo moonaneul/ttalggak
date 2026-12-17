@@ -2,10 +2,12 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import GalleryCard from '../GalleryCard.vue'
+import { applicationLabels } from '../recruitment'
+import { canRequestCandidate, supportRequestLabels, type Candidate } from './matching-api'
 import { useRecommendations } from './useRecommendations'
 
 const id = String(useRoute().params.id)
-const { posting, result, policy, consent, canManage, busy, pending, error, notice, sent, reload, start, invite } = useRecommendations(id)
+const { posting, result, policy, consent, canManage, busy, pending, error, notice, reload, start, invite } = useRecommendations(id)
 const recipient = ref('')
 const message = ref('')
 const job = computed(() => result.value?.job)
@@ -16,6 +18,11 @@ const itemTitle = (itemId: string) => posting.value?.items.find(item => item.ite
 function openRequest(id: string) {
   recipient.value = id
   message.value = ''
+}
+async function send(candidate: Candidate) {
+  await invite(candidate, message.value.trim())
+  const updated = result.value?.developers.find(row => row.memberId === candidate.memberId)
+  if (updated && !canRequestCandidate(updated)) recipient.value = ''
 }
 </script>
 
@@ -33,6 +40,7 @@ function openRequest(id: string) {
       <h2>{{ posting.title }}</h2>
       <p>{{ posting.brief }}</p>
       <RouterLink :to="{ name: 'posting-applicants', params: { id } }" class="text-link">이 공고의 지원자 확인</RouterLink>
+      <RouterLink :to="{ name: 'support-requests', query: { box: 'sent', posting: id } }" class="text-link">이 공고에 보낸 지원 요청</RouterLink>
     </section>
 
     <p v-if="pending" class="panel" role="status">AI가 이 공고의 요구 항목에 맞는 개발자를 찾고 있어요.</p>
@@ -67,17 +75,24 @@ function openRequest(id: string) {
             <p v-if="candidate.matchedItemIds.length">연관 항목 {{ candidate.matchedItemIds.map(itemTitle).join(', ') }}</p>
             <p v-if="candidate.unverifiedItemIds.length">추가 확인 항목 {{ candidate.unverifiedItemIds.map(itemTitle).join(', ') }}</p>
           </details>
-          <form v-if="canManage && recipient === candidate.memberId && !sent.includes(candidate.memberId)"
-            class="fields" @submit.prevent="invite(candidate, message.trim())">
+          <form v-if="canManage && recipient === candidate.memberId && canRequestCandidate(candidate)"
+            class="fields" @submit.prevent="send(candidate)">
             <label>지원 요청 메시지<textarea v-model="message" rows="3" maxlength="4000" required /></label>
             <div class="actions"><button class="primary" :disabled="busy || !message.trim()">지원 요청 보내기</button><button type="button" :disabled="busy" @click="recipient = ''">닫기</button></div>
           </form>
           <template #actions>
             <RouterLink class="button-link"
               :to="{ name: 'developer-portfolio', params: { memberId: candidate.memberId }, query: { posting: id } }">프로필·프로젝트</RouterLink>
-            <span v-if="sent.includes(candidate.memberId)" class="badge" role="status">요청 보냄</span>
-            <button v-else-if="canManage && recipient !== candidate.memberId" type="button"
-              :disabled="busy" @click="openRequest(candidate.memberId)">지원 요청</button>
+            <RouterLink v-if="candidate.application" class="button-link"
+              :to="{ name: 'posting-applicants', params: { id }, query: { application: candidate.application.applicationId } }">
+              {{ applicationLabels[candidate.application.status] ?? '지원서 보기' }}
+            </RouterLink>
+            <RouterLink v-else-if="candidate.supportRequest" class="button-link"
+              :to="{ name: 'support-requests', query: { box: 'sent', posting: id, request: candidate.supportRequest.invitationId } }">
+              {{ supportRequestLabels[candidate.supportRequest.status] ?? '지원 요청 보기' }}
+            </RouterLink>
+            <button v-if="canManage && recipient !== candidate.memberId && canRequestCandidate(candidate)" type="button"
+              :disabled="busy" @click="openRequest(candidate.memberId)">{{ candidate.supportRequest ? '다시 지원 요청' : '지원 요청' }}</button>
           </template>
         </GalleryCard>
       </div>

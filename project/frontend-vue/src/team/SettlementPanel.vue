@@ -1,13 +1,24 @@
 <script setup lang="ts">
 import FeedbackPanel from './FeedbackPanel.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import {
   ApiError, completeProject, completeSettlement, currentProject, getCompletion, getSettlement, listInspections,
   recordExternalPayment, recordReceipt, startSettlement,
 } from './change-api'
 import type { Agreement, Completion, Inspection, PaymentRecord, Settlement } from './change-api'
 
-const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean }>()
+const props = defineProps<{
+  workspaceId: string
+  agreement: Agreement
+  side: string
+  archived: boolean
+  initialPayment?: string
+  showSettlement?: boolean
+  showCompletion: boolean
+  showFeedback: boolean
+}>()
+const panel = ref<HTMLElement>()
+const completionHeading = ref<HTMLElement>()
 const phase = ref('')
 const basis = ref<Inspection | null>(null)
 const row = ref<Settlement | null>(null)
@@ -94,7 +105,23 @@ async function load() {
   if (!fresh.value) throw new ApiError(409, 'STALE_REVISION')
 }
 
-onMounted(() => run(load))
+onMounted(async () => {
+  await run(load)
+  if (props.showSettlement) {
+    await nextTick()
+    panel.value?.focus()
+    return
+  }
+  if (!fresh.value) return
+  const payment = row.value?.payments.find(item => item.paymentRecordId === props.initialPayment)
+  if (payment && canPay.value && disputes.value.includes(payment)) replacement.value = payment.paymentRecordId
+  await nextTick()
+  if (payment) {
+    panel.value?.querySelector<HTMLElement>('#settlement-payment-' + payment.paymentRecordId)?.focus()
+  } else if (props.showCompletion) {
+    completionHeading.value?.focus()
+  }
+})
 
 function start() {
   const inspection = basis.value
@@ -153,12 +180,13 @@ function closeProject() {
 </script>
 
 <template>
-  <section class="settlement fields" aria-labelledby="settlement-title">
-    <h2 id="settlement-title">외부 지급과 정산</h2>
-    <p>외부에서 이루어진 지급과 상대방의 수령 확인을 기록하는 화면이에요.</p>
-    <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <button type="button" :disabled="busy" @click="run(load)">정산 상태 새로고침</button>
+  <section ref="panel" class="settlement fields" aria-labelledby="settlement-title" tabindex="-1">
+    <div class="section-heading">
+      <h2 id="settlement-title">외부 지급과 정산</h2>
+      <button type="button" :disabled="busy" @click="run(load)">새로고침</button>
+    </div>
+    <p v-if="message" class="message" role="status">{{ message }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template v-if="agreement.contract.payments?.length">
       <h3>확정 계약의 지급 조건</h3>
       <ul>
@@ -168,13 +196,15 @@ function closeProject() {
       </ul>
     </template>
     <template v-if="row">
-      <dl>
-        <dt>계약 총액</dt><dd>{{ won(row.agreedTotalWon) }}</dd>
-        <dt>수령 확인 합계</dt><dd>{{ won(row.receivedTotalWon) }}</dd>
-        <dt>수령 확인 대기</dt><dd>{{ won(row.pendingTotalWon) }}</dd>
-        <dt>수령 미확인 잔액</dt><dd>{{ won(row.remainingWon) }}</dd>
+      <p v-if="row.status === 'COMPLETE'">정산 완료</p>
+      <dl class="facts">
+        <div><dt>계약 총액</dt><dd>{{ won(row.agreedTotalWon) }}</dd></div>
+        <div><dt>수령 확인 합계</dt><dd>{{ won(row.receivedTotalWon) }}</dd></div>
+        <div><dt>수령 확인 대기</dt><dd>{{ won(row.pendingTotalWon) }}</dd></div>
+        <div><dt>수령 미확인 잔액</dt><dd>{{ won(row.remainingWon) }}</dd></div>
       </dl>
-      <article v-for="payment in row.payments" :key="payment.paymentRecordId" class="fields">
+      <article v-for="payment in row.payments" :key="payment.paymentRecordId"
+               :id="'settlement-payment-' + payment.paymentRecordId" class="fields" tabindex="-1">
         <strong>지급 기록 #{{ payment.paymentRecordId }} · {{ won(payment.amountWon) }} · {{ labels[payment.status] }}</strong>
         <p>{{ payment.paidOn }} · {{ payment.methodMemo }}</p>
         <p v-if="payment.receiptReason">재확인 사유 {{ payment.receiptReason }}</p>
@@ -191,7 +221,7 @@ function closeProject() {
         <label>지급 금액 (원)<input v-model.number="amount" type="number" required min="1" :max="Math.min(row.remainingWon, 999999999999999)" step="1"></label>
         <label>실제 지급일<input v-model="paidOn" type="date" required min="1000-01-01" :max="today"></label>
         <label>지급 설명<textarea v-model="memo" required maxlength="500" rows="2" placeholder="전체 계좌번호나 인증 정보는 입력하지 마세요."></textarea></label>
-        <button type="submit" :disabled="busy || !memo.trim()">외부 지급 기록 저장</button>
+        <button class="primary" type="submit" :disabled="busy || !memo.trim()">외부 지급 기록 저장</button>
       </form>
       <div v-if="mutable && side === 'DEVELOPER' && pending && row.status === 'OPEN'" class="fields">
         <h3>지급 기록 #{{ pending.paymentRecordId }} 수령 확인</h3>
@@ -208,11 +238,12 @@ function closeProject() {
       </div>
       <div v-if="mutable && client && row.status === 'COMPLETE'" class="fields">
         <label class="inline"><input v-model="endAcknowledged" type="checkbox"> 현재 계약, 검수 결과와 정산 완료 기록을 확인했어요.</label>
-        <button type="button" :disabled="busy || !endAcknowledged" @click="closeProject">프로젝트 완료 기록</button>
+        <button class="primary" type="button" :disabled="busy || !endAcknowledged" @click="closeProject">프로젝트 완료 기록</button>
       </div>
       <div v-if="completed" class="fields">
-        <h3>프로젝트 완료 이력</h3>
-        <FeedbackPanel v-if="!archived" :key="workspaceId" :workspace="workspaceId" />
+        <h3 ref="completionHeading" tabindex="-1">프로젝트 완료 이력</h3>
+        <FeedbackPanel v-if="!archived || showFeedback" :key="workspaceId" :workspace="workspaceId"
+                       :auto-open="showFeedback" :read-only="archived" />
         <p>{{ new Date(completed.completedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
         <p>계약 리비전 {{ row.revisionId }} · 납품 #{{ row.deliveryId }} · 검수 #{{ row.inspectionId }}</p>
         <p>완료 이력 해시 <code>{{ completed.snapshotHash }}</code></p>
@@ -231,7 +262,5 @@ input:not([type=checkbox]), textarea, select { width: 100%; font: inherit; paddi
 button { justify-self: start; border: 0; border-radius: .45rem; padding: .6rem .85rem; background: var(--blue); color: white; }
 button:disabled { opacity: .55; }
 p, h2, h3, ul { margin: 0; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .8rem; margin: 0; }
-dd { margin: 0; }
 article { padding: .65rem 0; border-top: 1px solid var(--border); }
 </style>

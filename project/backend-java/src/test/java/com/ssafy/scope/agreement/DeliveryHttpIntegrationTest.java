@@ -172,9 +172,14 @@ class DeliveryHttpIntegrationTest {
  @Test
  void correctionRedeliveryReinspectionKeepSameContractAndMoney() throws Exception {
     var a = changed();
+    var owner = a.flow().c().owner();
+    var developer = a.flow().c().developer();
+    var outsider = member();
     var first = reviewing(a);
+    assertInspectionNotice(owner, developer, outsider, "INSPECTION_REQUESTED", first);
     var failed = observe(a, first, "FAIL");
     var requested = corrections(a, failed);
+    assertInspectionNotice(developer, owner, outsider, "INSPECTION_CORRECTIONS_REQUESTED", requested);
     long correctionId = requested.path("correctionRequestIds").get(0).asLong();
     String statusById = "SELECT status FROM work_requests WHERE id=?";
     assertEquals("CHANGES_REQUESTED", requested.path("status").asText());
@@ -186,6 +191,7 @@ class DeliveryHttpIntegrationTest {
     assertEquals("AWAITING_CHECK", jdbc.queryForObject(statusById, String.class, correctionId));
 
     var next = review(a, redelivery);
+    assertInspectionNotice(owner, developer, outsider, "INSPECTION_REQUESTED", next);
     assertEquals(2, next.path("attemptNo").asInt());
     assertEquals(first.path("revisionId"), next.path("revisionId"));
     assertTrue(next.path("criteria").valueStream().allMatch(c -> c.path("result").asText().equals("UNCHECKED")));
@@ -193,18 +199,81 @@ class DeliveryHttpIntegrationTest {
     var passed = observe(a, next, "PASS");
     assertEquals("AWAITING_CHECK", jdbc.queryForObject(statusById, String.class, correctionId));
 
-    var owner = a.flow().c().owner();
-    var accepted = owner.call("POST", ip(next) + "/accept", acceptBody(passed), key(), true);
+    String acceptKey = key();
+    var accepted = owner.call("POST", ip(next) + "/accept", acceptBody(passed), acceptKey, true);
     ok(accepted);
+    var replay = owner.call("POST", ip(next) + "/accept", acceptBody(passed), acceptKey, true);
+    ok(replay);
+    assertEquals(data(accepted), data(replay));
+    assertInspectionNotice(developer, owner, outsider, "INSPECTION_ACCEPTED", data(accepted));
     assertEquals("ACCEPTED", data(accepted).path("status").asText());
     assertEquals("REVIEW_ACCEPTED", data(owner.call("GET", space(a.flow().offer()), null, null, false)).path("phase").asText());
     assertEquals(a.agreement(), data(owner.call("GET", space(a.flow().offer()) + "/agreement", null, null, false)));
     assertEquals("DONE", jdbc.queryForObject(statusById, String.class, correctionId));
  }
+ private void assertInspectionNotice(Browser recipient, Browser sender, Browser outsider, String type, JsonNode inspection) throws Exception {
+    String event = type + ":" + inspection.path("inspectionId").asText();
+    assertWorkspaceNotice(recipient, sender, outsider, event, inspection.path("workspaceId"));
+ }
+ private void assertWorkspaceNotice(Browser recipient, Browser sender, Browser outsider, String event, JsonNode workspace) throws Exception {
+    var received = inspectionNotices(recipient, event);
+    assertEquals(1, received.size());
+    assertEquals("WORKSPACE", received.getFirst().path("targetKind").asText());
+    assertEquals(workspace, received.getFirst().path("targetId"));
+    assertTrue(inspectionNotices(sender, event).isEmpty());
+    assertTrue(inspectionNotices(outsider, event).isEmpty());
+ }
+ private List<JsonNode> inspectionNotices(Browser browser, String event) throws Exception {
+    var response = browser.call("GET", "/notifications", null, null, false);
+    ok(response);
+    return data(response).path("items").valueStream().filter(item -> event.equals(item.path("eventKey").asText())).toList();
+ }
  @Test void redeliveryAiGuideUsesFinalAgreedCriteriaAndActualCorrectionHistory()throws Exception{var a=changed();var requested=corrections(a,observe(a,reviewing(a),"FAIL"));var next=review(a,submitDelivery(a,delivery(a,requested.path("delivery"),fixEntries(requested))));long run=guide(a,next);guideResult(a,run,"SUCCEEDED");String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,run);var q=json.readTree(REQUESTS.get(request));assertEquals(requested.path("deliveryId").asText(),q.path("payload").path("delivery").path("previous_delivery_id").asText());assertEquals("알림이 두 번 전송됩니다.",q.path("payload").path("delivery").path("corrections").get(0).path("observed_problem").asText());assertEquals(a.agreement().path("snapshotHash").asText(),q.path("context").path("scope_hash").asText());var out=Path.of("target/delivery-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("REVIEW_GUIDE_redelivery_request.json"),REQUESTS.get(request));Files.write(out.resolve("REVIEW_GUIDE_redelivery_response.json"),RESPONSES.get(request));}
  @Test void multipleCorrectionRoundsHaveNoAutomaticExtraFee()throws Exception{var a=changed();var one=corrections(a,observe(a,reviewing(a),"FAIL"));var two=review(a,submitDelivery(a,delivery(a,one.path("delivery"),fixEntries(one))));var twoFailed=corrections(a,observe(a,two,"FAIL"));var three=review(a,submitDelivery(a,delivery(a,twoFailed.path("delivery"),fixEntries(twoFailed))));var passed=observe(a,three,"PASS");ok(a.flow().c().owner().call("POST",ip(three)+"/accept",acceptBody(passed),key(),true));assertEquals(a.agreement(),data(a.flow().c().owner().call("GET",space(a.flow().offer())+"/agreement",null,null,false)));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM work_requests WHERE workspace_id=? AND origin_inspection_id IS NOT NULL AND status<>'DONE'",Integer.class,a.flow().offer().path("workspaceId").asLong()));}
  @Test void cannotTurnInspectionCorrectionIntoPricedChangeOrCancelItsHistory()throws Exception{var a=changed();var i=corrections(a,observe(a,reviewing(a),"FAIL"));var id=i.path("correctionRequestIds").get(0).asText();var wr=data(a.flow().c().owner().call("GET","/work-requests/"+id,null,null,false));error(a.flow().c().owner().call("POST","/work-requests/"+id+"/cancel",Map.of("expectedVersion",wr.path("rowVersion").asLong()),key(),true),409,"STATE_CONFLICT");error(a.flow().c().developer().call("POST","/work-requests/"+id+"/change-drafts",draftBody(current(a),wr,100000,1),key(),true),409,"STATE_CONFLICT");}
- @Test void blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked()throws Exception{var a=changed();var i=observe(a,reviewing(a),"BLOCKED");var h=a.flow().c().owner().call("POST",ip(i)+"/help-requests",Map.of("expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),"criterionIds",List.of(i.path("criteria").get(0).path("criterionId").asText())),key(),true);assertEquals(201,h.statusCode(),h.body());var help=data(h);var reply=a.flow().c().developer().call("POST","/inspection-help/"+help.path("helpRequestId").asText()+"/responses",Map.of("expectedVersion",help.path("rowVersion").asLong(),"expectedInspectionVersion",help.path("inspectionVersion").asLong(),"expectedEpoch",help.path("stateEpoch").asLong(),"instructions","검수용 계정에서 메뉴 관리 화면을 열고 확인해 주세요.","evidenceText","합성 증빙: 검수용 화면과 실행 결과를 안내합니다."),key(),true);ok(reply);assertEquals("ANSWERED",data(reply).path("status").asText());var now=data(a.flow().c().owner().call("GET",ip(i),null,null,false));assertEquals(1,now.path("delivery").path("evidenceEpoch").asInt());assertEquals("BLOCKED",now.path("criteria").get(0).path("result").asText());var passed=observe(a,now,"PASS");ok(a.flow().c().owner().call("POST",ip(i)+"/accept",acceptBody(passed),key(),true));}
+ @Test void blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked() throws Exception {
+    var active = changed();
+    var owner = active.flow().c().owner();
+    var developer = active.flow().c().developer();
+    var outsider = member();
+    var inspection = observe(active, reviewing(active), "BLOCKED");
+    String helpPath = ip(inspection) + "/help-requests";
+    var requestBody = Map.of(
+            "expectedVersion", inspection.path("rowVersion").asLong(),
+            "expectedEpoch", inspection.path("stateEpoch").asLong(),
+            "criterionIds", List.of(inspection.path("criteria").get(0).path("criterionId").asText()));
+    String requestKey = key();
+    var created = owner.call("POST", helpPath, requestBody, requestKey, true);
+    assertEquals(201, created.statusCode(), created.body());
+    var help = data(created);
+    assertEquals(help, data(owner.call("POST", helpPath, requestBody, requestKey, true)));
+    String helpId = help.path("helpRequestId").asText();
+    String eventReference = inspection.path("inspectionId").asText() + ":" + helpId;
+    var workspace = inspection.path("workspaceId");
+    assertWorkspaceNotice(developer, owner, outsider, "INSPECTION_HELP_REQUESTED:" + eventReference, workspace);
+
+    String replyPath = "/inspection-help/" + helpId + "/responses";
+    var replyBody = Map.of(
+            "expectedVersion", help.path("rowVersion").asLong(),
+            "expectedInspectionVersion", help.path("inspectionVersion").asLong(),
+            "expectedEpoch", help.path("stateEpoch").asLong(),
+            "instructions", "검수용 계정에서 메뉴 관리 화면을 열고 확인해 주세요.",
+            "evidenceText", "합성 증빙과 실행 결과 안내");
+    String replyKey = key();
+    var reply = developer.call("POST", replyPath, replyBody, replyKey, true);
+    ok(reply);
+    var answered = data(reply);
+    assertEquals(answered, data(developer.call("POST", replyPath, replyBody, replyKey, true)));
+    assertEquals("ANSWERED", answered.path("status").asText());
+    String replyId = answered.path("responses").get(0).path("responseId").asText();
+    assertWorkspaceNotice(owner, developer, outsider, "INSPECTION_HELP_REPLIED:" + eventReference + ":" + replyId, workspace);
+
+    var now = data(owner.call("GET", ip(inspection), null, null, false));
+    assertEquals(1, now.path("delivery").path("evidenceEpoch").asInt());
+    assertEquals("BLOCKED", now.path("criteria").get(0).path("result").asText());
+    var passed = observe(active, now, "PASS");
+    ok(owner.call("POST", ip(inspection) + "/accept", acceptBody(passed), key(), true));
+ }
  @Test void lateHelpReplyCannotApplyAfterClientsObservationChanged()throws Exception{var a=changed();var i=observe(a,reviewing(a),"BLOCKED");var h=a.flow().c().owner().call("POST",ip(i)+"/help-requests",Map.of("expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),"criterionIds",List.of(i.path("criteria").get(0).path("criterionId").asText())),key(),true);assertEquals(201,h.statusCode(),h.body());var help=data(h);var now=data(a.flow().c().owner().call("GET",ip(i),null,null,false));var passed=observe(a,now,"PASS");error(a.flow().c().developer().call("POST","/inspection-help/"+help.path("helpRequestId").asText()+"/responses",Map.of("expectedVersion",help.path("rowVersion").asLong(),"expectedInspectionVersion",passed.path("rowVersion").asLong(),"expectedEpoch",passed.path("stateEpoch").asLong(),"instructions","늦은 안내","evidenceText","증빙"),key(),true),409,"STALE_REVISION");}
  @Test void changedObservationsInvalidateGuideAndLateProviderResult()throws Exception{var a=changed();var i=reviewing(a);MODES.put(i.path("deliveryId").asLong(),"BLOCK");long run=guide(a,i);assertTrue(entered.await(4,TimeUnit.SECONDS));observe(a,i,"FAIL");release.countDown();assertTrue(guideResult(a,run,"STALE").path("result").isNull());}
  @Test void oldDeliveryAndInspectionCannotBeUsedAfterRedelivery()throws Exception{var a=changed();var first=reviewing(a);long old=guide(a,first);guideResult(a,old,"SUCCEEDED");var requested=corrections(a,observe(a,first,"FAIL"));var fresh=review(a,submitDelivery(a,delivery(a,requested.path("delivery"),fixEntries(requested))));assertFalse(data(a.flow().c().owner().call("GET",ip(first),null,null,false)).path("basisCurrent").asBoolean());error(a.flow().c().owner().call("POST",ip(first)+"/observations",observationBody(first,"PASS"),key(),true),409,"STALE_REVISION");guideResult(a,old,"STALE");assertTrue(fresh.path("basisCurrent").asBoolean());}

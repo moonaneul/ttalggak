@@ -6,28 +6,23 @@ import PublicFeedback from './PublicFeedback.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import WorkspaceHistory from './WorkspaceHistory.vue'
 import NegotiationClose from './NegotiationClose.vue'
-import { negotiationLink, phaseName, type DashboardProject, type NegotiationResult } from './policy-api'
+import { phaseName, type DashboardProject, type NegotiationResult } from './policy-api'
+import { projectLink } from './dashboard-links'
 
 const props = defineProps<{ project: DashboardProject; busy: boolean }>()
 defineEmits<{ move: [DashboardProject]; closed: [NegotiationResult] }>()
 const showDetails = ref(false)
-const destination = computed(() => {
-  const project = props.project
-  if (project.archived) return
-  if (project.phase === 'NEGOTIATING') return negotiationLink(project)
-  if (project.currentRevisionId) {
-    return { to: { name: 'projects', query: { workspace: project.workspaceId } }, text: '프로젝트 열기' }
-  }
-})
+const destination = computed(() => projectLink(props.project))
 </script>
 
 <template>
-  <GalleryCard kind="project" :title="project.title" :badge="phaseName(project.phase)">
+  <GalleryCard kind="project" :title="project.title" :badge="phaseName(project.phase)" :badge-state="project.phase">
     <p class="gallery-meta">
       <span>{{ project.mySide === 'CLIENT' ? '의뢰인' : '개발자' }}</span>
       <span v-if="project.counterpartNickname">{{ project.counterpartNickname }}</span>
     </p>
     <p v-if="!project.archived && project.nextAction" class="project-next">{{ project.nextAction.label }}</p>
+    <p v-if="!project.archived && project.nextAction?.blockedReason" class="muted">{{ project.nextAction.blockedReason }}</p>
     <details class="project-management" @toggle="showDetails = ($event.currentTarget as HTMLDetailsElement).open">
       <summary>이력과 관리</summary>
       <div v-if="showDetails" class="project-details">
@@ -36,7 +31,7 @@ const destination = computed(() => {
           <span v-if="project.agreedAmountWon != null"> / {{ project.agreedAmountWon.toLocaleString('ko-KR') }}원</span>
           <span v-if="project.durationDays != null"> / {{ project.durationDays }}일</span>
         </p>
-        <WorkspaceHistory :key="project.stateEpoch" :workspace="project.workspaceId" />
+        <WorkspaceHistory v-if="project.phase !== 'NEGOTIATION_CLOSED'" :key="project.stateEpoch" :workspace="project.workspaceId" />
         <PublicFeedback v-if="project.counterpartId" :member="project.counterpartId" label="상대방 프로필과 후기" />
         <FeedbackPanel v-if="project.phase === 'CLOSED_NORMAL' && !project.archived" :workspace="project.workspaceId" />
         <NegotiationClose v-if="!project.archived && project.phase === 'NEGOTIATING'"

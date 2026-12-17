@@ -1,136 +1,111 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import ProjectOverviewCard from '../ProjectOverviewCard.vue'
+import type { RouteLocationRaw } from 'vue-router'
+import { ArrowRight, ClipboardCheck, CodeXml, FilePlus2 } from 'lucide-vue-next'
 import { useAuthStore } from '../auth-store'
-import { errorMessage, myProjects, phaseName, setProjectArchive, type DashboardProject, type NegotiationResult } from '../policy-api'
+import { canStartTrade } from '../access'
+import { taskList } from '../change-api'
+import { taskRoute } from '../dashboard-links'
 
 const auth = useAuthStore()
-const rows = ref<DashboardProject[]>([])
-const cursor = ref<string | null>(null)
-const archived = ref(false)
-const side = ref('ALL')
-const phases = ['NEGOTIATING', 'DEVELOPING', 'REVIEWING', 'REVIEW_ACCEPTED', 'CLOSED_NORMAL', 'CLOSED_EARLY', 'NEGOTIATION_CLOSED']
-const initialPhase = useRoute().query.phase
-const phase = ref(typeof initialPhase === 'string' && phases.includes(initialPhase) ? initialPhase : 'ALL')
-const busy = ref(false)
-const error = ref('')
-const notice = ref('')
+const pending = ref(true)
+const error = ref(false)
+const hasMore = ref(false)
+const actions = ref<{ key: string; title: string; label: string; to: RouteLocationRaw }[]>([])
 
-async function load(archive = archived.value, more = false, nextSide = side.value, nextPhase = phase.value) {
-  if (busy.value) return
-  busy.value = true
-  error.value = notice.value = ''
+async function loadActions() {
+  pending.value = true
+  error.value = false
   try {
-    const page = await myProjects(archive, more ? cursor.value : null, nextSide, nextPhase)
-    side.value = nextSide
-    phase.value = nextPhase
-    archived.value = archive
-    rows.value = more ? [...rows.value, ...page.items] : page.items
-    cursor.value = page.nextCursor
-  } catch (e) {
-    error.value = errorMessage(e)
+    const { items, nextCursor } = await taskList()
+    actions.value = items.flatMap(group => group.myTasks.flatMap(task => {
+      const to = taskRoute(group, task)
+      return to ? [{
+        key: [group.scopeKind, group.scopeId, task.code, task.targetId].join(':'),
+        title: group.title,
+        label: task.label,
+        to,
+      }] : []
+    })).slice(0, 3)
+    hasMore.value = Boolean(nextCursor)
+  } catch {
+    error.value = true
   } finally {
-    busy.value = false
+    pending.value = false
   }
 }
 
-async function filterBy(field: 'side' | 'phase', event: Event) {
-  const select = event.target as HTMLSelectElement
-  const value = select.value
-  await load(archived.value, false, field === 'side' ? value : side.value, field === 'phase' ? value : phase.value)
-  select.value = field === 'side' ? side.value : phase.value
-}
-
-async function move(project: DashboardProject) {
-  if (busy.value) return
-  busy.value = true
-  error.value = notice.value = ''
-  try {
-    const result = await setProjectArchive(project.workspaceId, !project.archived)
-    rows.value = rows.value.filter(row => row.workspaceId !== result.workspaceId)
-    notice.value = result.archived ? '내 보관함으로 옮겼어요.' : '내 프로젝트로 복구했어요.'
-    if (!rows.value.length && cursor.value) {
-      const page = await myProjects(archived.value, cursor.value, side.value, phase.value)
-      rows.value = page.items
-      cursor.value = page.nextCursor
-    }
-  } catch (e) {
-    error.value = errorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
-async function closed(result: NegotiationResult) {
-  const project = rows.value.find(item => item.workspaceId === result.workspaceId)
-  if (project) Object.assign(project, { phase: result.phase, stateEpoch: result.stateEpoch, nextAction: null })
-  if (phase.value === 'NEGOTIATING') {
-    rows.value = rows.value.filter(row => row.workspaceId !== result.workspaceId)
-    if (!rows.value.length && cursor.value) await load(false, true)
-  }
-  notice.value = result.postingStatus === 'OPEN' ? '협의를 종료하고 모집을 다시 열었어요.'
-    : result.postingStatus === 'EXPIRED' ? '협의가 종료됐어요. 모집 기한이 지나 공고는 마감됐어요.'
-    : '계약 협의를 종료했어요.'
-}
-onMounted(() => load())
+onMounted(loadActions)
 </script>
 
 <template>
-  <div class="page-head">
-    <div>
-      <p class="eyebrow">오늘의 딸깍</p>
-      <h1>{{ auth.member?.nickname }}님의 작업</h1>
-      <p class="muted">함께하는 프로젝트와 다음 할 일을 확인하세요.</p>
+  <header class="page-head"><h1>홈</h1></header>
+  <div class="home-workflows">
+    <section class="panel home-workflow">
+      <div class="home-icon"><FilePlus2 :size="23" aria-hidden="true" /></div>
+      <div>
+        <h2>개발 의뢰하기</h2>
+        <p class="muted">필요한 작업을 정리하고 개발자를 모집할 수 있어요.</p>
+      </div>
+      <div class="home-actions">
+        <RouterLink v-if="canStartTrade(auth.member)" :to="{ name: 'intake', query: { draft: 'new' } }" class="button-link primary">
+          새 의뢰 작성 <ArrowRight :size="16" aria-hidden="true" />
+        </RouterLink>
+        <RouterLink :to="{ name: 'developer-directory' }" class="text-link">개발자 탐색</RouterLink>
+      </div>
+    </section>
+    <section class="panel home-workflow">
+      <div class="home-icon"><CodeXml :size="23" aria-hidden="true" /></div>
+      <div>
+        <h2>개발 프로젝트 찾기</h2>
+        <p class="muted">모집 중인 프로젝트를 살펴보고 지원하세요.</p>
+      </div>
+      <div class="home-actions">
+        <RouterLink :to="{ name: 'recruitment' }" class="button-link">
+          공고 탐색 <ArrowRight :size="16" aria-hidden="true" />
+        </RouterLink>
+        <RouterLink :to="{ name: 'applications' }" class="text-link">내 지원</RouterLink>
+      </div>
+    </section>
+  </div>
+  <section class="panel home-tasks" aria-labelledby="home-tasks-title">
+    <header class="section-heading">
+      <h2 id="home-tasks-title"><ClipboardCheck :size="19" aria-hidden="true" /> 내 할 일</h2>
+      <RouterLink :to="{ name: 'mypage' }" class="text-link">전체 할 일 보기</RouterLink>
+    </header>
+    <p v-if="pending" class="muted" role="status">할 일을 불러오는 중…</p>
+    <div v-else-if="error" class="error">
+      <p role="alert">할 일을 불러오지 못했어요.</p>
+      <button type="button" @click="loadActions">다시 불러오기</button>
     </div>
-    <button :disabled="busy" @click="load()">새로고침</button>
-  </div>
-  <nav class="shortcuts" aria-label="작업 바로가기">
-    <RouterLink to="/intake">의뢰 작성과 초대</RouterLink>
-    <RouterLink to="/recruitment">모집 공고 찾기</RouterLink>
-    <RouterLink to="/profile">개발자 프로필</RouterLink>
-    <RouterLink to="/mypage">내 할 일과 상대방 응답</RouterLink>
-  </nav>
-  <div class="project-filter" role="group" aria-label="프로젝트 목록 선택">
-    <button :aria-pressed="!archived" :disabled="busy" @click="load(false)">내 프로젝트</button>
-    <button :aria-pressed="archived" :disabled="busy" @click="load(true)">보관함</button>
-    <label>참여 역할
-      <select :value="side" :disabled="busy" @change="filterBy('side', $event)">
-        <option value="ALL">전체 역할</option>
-        <option value="CLIENT">의뢰인</option>
-        <option value="DEVELOPER">개발자</option>
-      </select>
-    </label>
-    <label>진행 상태
-      <select :value="phase" :disabled="busy" @change="filterBy('phase', $event)">
-        <option value="ALL">전체 상태</option>
-        <option v-for="value in phases" :key="value" :value="value">{{ phaseName(value) }}</option>
-      </select>
-    </label>
-    <button v-if="side !== 'ALL' || phase !== 'ALL'" :disabled="busy" @click="load(archived, false, 'ALL', 'ALL')">필터 초기화</button>
-  </div>
-  <p class="muted">보관해도 상대방의 목록과 두 사람의 할 일은 그대로 유지돼요.</p>
-  <p v-if="error" role="alert" class="error">{{ error }}</p>
-  <p role="status">{{ busy ? '내 작업을 확인하는 중…' : notice }}</p>
-  <section v-if="!busy && !error && !rows.length" class="panel empty">
-    <h2 v-if="side !== 'ALL' || phase !== 'ALL'">선택한 조건에 맞는 프로젝트가 없어요</h2>
-    <h2 v-else>{{ archived ? '보관한 프로젝트가 없어요' : '목록에 프로젝트가 없어요' }}</h2>
-    <p class="muted">{{ archived ? '내 프로젝트에서 보관한 항목이 여기에 표시돼요.' : '보관함이나 등록한 공고를 확인해 보세요.' }}</p>
-    <RouterLink v-if="!archived" to="/postings" class="text-link">내 공고 보기</RouterLink>
+    <ul v-else-if="actions.length" class="home-task-list">
+      <li v-for="action in actions" :key="action.key">
+        <RouterLink :to="action.to">
+          <span><strong>{{ action.label }}</strong><small>{{ action.title }}</small></span>
+          <ArrowRight :size="16" aria-hidden="true" />
+        </RouterLink>
+      </li>
+    </ul>
+    <p v-else class="muted">{{ hasMore ? '전체 할 일에서 다음 항목을 확인할 수 있어요.' : '지금 바로 처리할 일이 없어요.' }}</p>
   </section>
-  <div class="gallery-grid">
-    <ProjectOverviewCard v-for="project in rows" :key="project.workspaceId" :project="project"
-      :busy="busy" @move="move" @closed="closed" />
-  </div>
-  <button v-if="cursor" :disabled="busy" @click="load(archived, true)">프로젝트 더 보기</button>
 </template>
 
 <style scoped>
-.shortcuts { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.shortcuts { margin-bottom: 24px; }
-.shortcuts a { color: #214fa8; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.project-filter label { display: flex; align-items: center; gap: 6px; font-size: .9rem; }
-.project-filter select { width: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: white; font: inherit; }
-.project-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.gallery-grid { margin-block: 16px; }
-.project-filter button[aria-pressed="true"] { background: #214fa8; color: white; border-color: #214fa8; }
+.home-workflows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
+.home-workflow { display: grid; gap: 14px; align-content: start; min-width: 0; margin-bottom: 0; }
+.home-icon { display: grid; place-items: center; width: 43px; height: 43px; border-radius: 10px; }
+.home-icon { color: var(--primary); background: var(--soft); }
+.home-workflow .muted { margin-top: 5px; }
+.home-actions { display: flex; gap: 9px 16px; align-items: center; flex-wrap: wrap; }
+.home-tasks { display: grid; gap: 12px; }
+.home-tasks h2 { display: flex; gap: 8px; align-items: center; }
+.home-task-list { list-style: none; padding: 0; margin: 0; }
+.home-task-list a { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--border); padding: 10px 3px; overflow-wrap: anywhere; }
+.home-task-list a:hover { color: var(--blue-dark); }
+.home-task-list small { display: block; }
+@media (max-width: 620px) {
+  .home-workflows { grid-template-columns: 1fr; gap: 10px; }
+  .home-workflow { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; }
+  .home-actions { grid-column: 2; }
+}
 </style>

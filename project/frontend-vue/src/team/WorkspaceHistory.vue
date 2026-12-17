@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { errorMessage, projectHistory, type HistoryEvent } from './policy-api'
 
-const props = defineProps<{ workspace: string }>()
-const expanded = ref(false)
+const props = defineProps<{ workspace: string; initiallyExpanded?: boolean }>()
+const expanded = ref(!!props.initiallyExpanded)
 const items = ref<HistoryEvent[]>([])
 const cursor = ref<string | null>(null)
 const loading = ref(false)
@@ -51,6 +51,9 @@ function toggle() {
   expanded.value = !expanded.value
   if (expanded.value) load()
 }
+onMounted(() => {
+  if (expanded.value) load()
+})
 </script>
 
 <template>
@@ -88,7 +91,7 @@ function toggle() {
 ol { list-style: none; padding: 0 0 0 6px; }
 li { position: relative; padding: 0 0 16px 16px; border-left: 2px solid var(--border); }
 li:last-child { border: 0; padding-bottom: 0; }
-li::before { content: ''; position: absolute; top: .45em; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: #4168aa; }
+li::before { content: ''; position: absolute; top: .45em; left: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
 .badge { margin-left: 8px; }
 time { display: block; font-size: .85rem; margin-top: 3px; }
 </style>

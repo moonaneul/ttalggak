@@ -1,17 +1,27 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { ApiError, getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
 import type { Guide, Inspection, Job, Policy } from './change-api'
 import ManualInspection from './ManualInspection.vue'
 
-const props = defineProps<{ workspaceId: string; client: boolean; archived: boolean; initialInspection: string | null }>()
+const props = defineProps<{
+  workspaceId: string; client: boolean; archived: boolean; initialInspection: string | null
+  initialHelp?: string; showCurrent?: boolean
+}>()
 const emit = defineEmits<{ inspectionUpdated: [] }>()
+const panel = ref<HTMLElement>()
 const inspections = ref<Inspection[]>([])
 const selected = ref('')
 const cursor = ref<string | null>(null)
 const manualBusy = ref(false)
 const manualRevision = ref(0)
 const current = ref<Inspection | null>(null)
+const linkedHelpInspection = ref<string>()
+const choices = computed(() => {
+  const opened = current.value
+  return opened && !inspections.value.some(item => item.inspectionId === opened.inspectionId)
+    ? [...inspections.value, opened] : inspections.value
+})
 const policy = ref<Policy | null>(null)
 const job = ref<Job<Guide> | null>(null)
 const busy = ref(false)
@@ -45,9 +55,19 @@ async function load(append = false) {
 
 onMounted(async () => {
   await act(load)
-  if (props.initialInspection && inspections.value.some(item => item.inspectionId === props.initialInspection)) {
-    selected.value = props.initialInspection
+  const initial = props.initialInspection ?? (props.showCurrent
+    ? inspections.value.find(item => item.basisCurrent && item.status === 'OPEN')?.inspectionId
+    : undefined)
+  if (initial) {
+    if (props.initialHelp) linkedHelpInspection.value = initial
+    selected.value = initial
     await openInspection()
+  }
+  const opened = initial !== undefined && current.value?.inspectionId === initial
+  if (opened && props.initialHelp) return
+  if (props.showCurrent || opened) {
+    await nextTick()
+    panel.value?.focus()
   }
 })
 
@@ -72,6 +92,8 @@ function openInspection() {
   if (!id) return
   return act(async () => {
     const row = await getInspection(id)
+    if (pending.signal.aborted || generation !== guideGeneration) return
+    if (row.workspaceId !== props.workspaceId) throw new ApiError(404, 'RESOURCE_NOT_FOUND')
     current.value = row
     if (row.basisCurrent) {
       const latest = await latestReview(id).catch(() => null)
@@ -111,15 +133,15 @@ function guide() {
 </script>
 
 <template>
-  <section class="review fields" aria-labelledby="review-title">
+  <section ref="panel" class="review fields" tabindex="-1" aria-labelledby="review-title">
     <h2 id="review-title">계약 기준 검수</h2>
     <p v-if="info" role="alert">{{ info }}</p>
     <p v-if="!inspections.length && !busy && !info">등록된 검수 기록이 없습니다.</p>
     <button v-if="!inspections.length && info" type="button" :disabled="busy" @click="act(load)">검수 목록 다시 불러오기</button>
-    <label v-if="inspections.length">검수 납품본
+    <label v-if="choices.length">검수 납품본
       <select v-model="selected" :disabled="busy || manualBusy" @change="openInspection">
         <option value="">납품본 선택</option>
-        <option v-for="row in inspections" :key="row.inspectionId" :value="row.inspectionId">
+        <option v-for="row in choices" :key="row.inspectionId" :value="row.inspectionId">
           납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차
         </option>
       </select>
@@ -127,11 +149,14 @@ function guide() {
     <button v-if="cursor" type="button" :disabled="busy || manualBusy" @click="act(() => load(true))">이전 검수 더 보기</button>
     <button v-if="selected && !current && info" type="button" :disabled="busy" @click="openInspection">검수 다시 불러오기</button>
     <template v-if="current">
-      <p>계약 리비전 {{ current.revisionId }} · 납품 {{ current.delivery.deliveryNo }}차</p>
-      <p v-if="current.reviewDeadlineAt">시스템에 표시된 검수 기한
-        {{ new Date(current.reviewDeadlineAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)
-      </p>
+      <dl class="facts">
+        <div><dt>검수 대상</dt><dd>납품 {{ current.delivery.deliveryNo }}차</dd></div>
+        <div v-if="current.reviewDeadlineAt"><dt>검수 기한 (한국 시간)</dt>
+          <dd>{{ new Date(current.reviewDeadlineAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</dd>
+        </div>
+      </dl>
       <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
+                        :initial-help="current.inspectionId === linkedHelpInspection ? initialHelp : undefined"
                         @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
       <p v-if="!current.basisCurrent">이전 납품본의 검수 기록입니다.</p>
       <template v-else-if="client && !archived && policy && current.status === 'OPEN'">

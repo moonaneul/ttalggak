@@ -15,13 +15,70 @@ const clientUrl = 'data:text/javascript;base64,' + Buffer.from(js).toString('bas
 const client = await import(clientUrl)
 const policySource = await readFile(new URL('../src/team/policy-api.ts', import.meta.url), 'utf8')
 const policyJs = ts.transpileModule(policySource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
-const policy = await import('data:text/javascript;base64,' + Buffer.from(policyJs.replace('./session-api-client', clientUrl)).toString('base64'))
+const policyUrl = 'data:text/javascript;base64,' + Buffer.from(policyJs.replace('./session-api-client', clientUrl)).toString('base64')
+const policy = await import(policyUrl)
 for (const [entryRoute, mySide, to] of [
   ['DIRECT_INVITATION', 'CLIENT', '/intake?box=sent'],
   ['DIRECT_INVITATION', 'DEVELOPER', '/intake?box=received'],
   ['POSTING', 'CLIENT', '/recruitment?tab=mine'],
   ['POSTING', 'DEVELOPER', '/recruitment?tab=applied'],
 ]) assert.equal(policy.negotiationLink({ entryRoute, mySide }).to, to)
+const linksSource = await readFile(new URL('../src/team/dashboard-links.ts', import.meta.url), 'utf8')
+const linksJs = ts.transpileModule(linksSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const links = await import('data:text/javascript;base64,' + Buffer.from(linksJs.replace('./policy-api', policyUrl)).toString('base64'))
+const allowedTask = { canAct: true, code: 'CONFIRM_RECEIPT', targetType: 'SETTLEMENT', targetId: '61' }
+const workspaceTask = { workspaceId: '40', phase: 'REVIEW_ACCEPTED' }
+assert.deepEqual(links.taskRoute(workspaceTask, allowedTask),
+  { name: 'projects', query: { workspace: '40', section: 'settlement' } })
+assert.equal(links.taskRoute(workspaceTask, { ...allowedTask, canAct: false }), undefined)
+assert.equal(links.taskRoute(workspaceTask, { ...allowedTask, targetId: '../63' }), undefined)
+const contractReview = { ...allowedTask, code: 'REVIEW_CONTRACT', targetType: 'PROPOSAL' }
+for (const [route, name] of [['DIRECT_INVITATION', 'initial-contract'], ['POSTING', 'selected-contract']]) {
+  const project = { workspaceId: '40', phase: 'NEGOTIATING', contractEntry: { route, sourceId: '12' } }
+  const to = { name, params: { id: '12' }, query: { workspace: '40', proposal: '61' } }
+  assert.deepEqual(links.taskRoute(project, contractReview), to)
+  assert.deepEqual(links.projectLink({ ...project, nextAction: contractReview }).to, to)
+  assert.deepEqual(links.projectLink({ ...project, nextAction: { ...contractReview, canAct: false } }).to,
+    { name, params: { id: '12' }, query: { workspace: '40' } })
+  assert.equal(links.projectLink({ ...project, archived: true }), undefined)
+}
+assert.deepEqual(links.taskRoute({ workspaceId: '40', phase: 'NEGOTIATING' }, contractReview),
+  { name: 'my-projects', query: { phase: 'NEGOTIATING' } })
+for (const archived of [true, false]) {
+  assert.deepEqual(links.projectLink({ workspaceId: '40', phase: 'NEGOTIATION_CLOSED', archived }).to,
+    { name: 'project-history', params: { workspaceId: '40' } })
+}
+for (const [targetType, name, key] of [
+  ['DIRECT_INVITATION', 'intake', 'invitation'],
+  ['SUPPORT_INVITATION', 'support-requests', 'request'],
+  ['SELECTION_OFFER', 'applications', 'offer'],
+]) assert.deepEqual(links.taskRoute({ workspaceId: null }, { ...allowedTask, targetType }), { name, query: { [key]: '61' } })
+for (const [scopeKind, targetType, mySide, to] of [
+  ['DIRECT_INVITATION', 'DIRECT_INVITATION', 'CLIENT', { name: 'intake', query: { box: 'sent', invitation: '61' } }],
+  ['SUPPORT_INVITATION', 'SUPPORT_INVITATION', 'CLIENT', { name: 'support-requests', query: { box: 'sent', request: '61' } }],
+  ['SELECTION_OFFER', 'SELECTION_OFFER', 'CLIENT', { name: 'posting-applicants', query: { offer: '61' } }],
+  ['APPLICATION', 'POSTING', 'DEVELOPER', { name: 'applications', query: { application: '49' } }],
+]) {
+  const group = { scopeKind, scopeId: '49', mySide, workspaceId: null }
+  const waiting = { ...allowedTask, targetType, canAct: false }
+  assert.deepEqual(links.waitingTaskRoute(group, waiting), to)
+  assert.equal(links.waitingTaskRoute(group, { ...waiting, targetId: '../61' }), undefined)
+}
+assert.deepEqual(links.waitingTaskRoute(workspaceTask, { ...allowedTask, canAct: false }),
+  { name: 'projects', query: { workspace: '40', section: 'settlement' } })
+assert.deepEqual(links.waitingTaskRoute({
+  workspaceId: '40', phase: 'NEGOTIATING', contractEntry: { route: 'POSTING', sourceId: '12' },
+}, { ...contractReview, canAct: false }), {
+  name: 'selected-contract', params: { id: '12' }, query: { workspace: '40', proposal: '61' },
+})
+for (const [targetType, query] of [
+  ['PROPOSAL', { proposal: '61' }],
+  ['WORK_REQUEST', { request: '61' }],
+  ['INSPECTION', { inspection: '61' }],
+  ['INSPECTION_HELP', { section: 'review', help: '61' }],
+  ['DELIVERY', { section: 'delivery' }],
+]) assert.deepEqual(links.workspaceActionRoute('40', { ...allowedTask, targetType }),
+  { name: 'projects', query: { workspace: '40', ...query } })
 const changeSource = await readFile(new URL('../src/team/change-api.ts', import.meta.url), 'utf8')
 const changeJs = ts.transpileModule(changeSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const change = await import('data:text/javascript;base64,' + Buffer.from(changeJs.replaceAll('./session-api-client', clientUrl)).toString('base64'))
@@ -45,6 +102,11 @@ globalThis.fetch = async (url, init) => {
   if (path === '/sessions/current?scope=CURRENT') { cookie = false; return ok(true) }
   if (path.startsWith('/members/me/workspaces?')) {
     const query = new URL(url, 'http://localhost').searchParams
+    if (query.has('workspaceId')) {
+      assert.equal(query.get('archive'), 'ALL')
+      assert.equal(query.get('limit'), '1')
+      return ok({ items: [{ workspaceId: '14', archived }], nextCursor: null })
+    }
     assert.equal(query.get('archive'), archived ? 'ONLY' : 'EXCLUDE')
     assert.equal(query.get('cursor'), archived ? '32' : null)
     assert.equal(query.get('side'), archived ? 'DEVELOPER' : 'ALL')
@@ -105,6 +167,16 @@ globalThis.fetch = async (url, init) => {
     if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
     else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
     return ok({ workspaceId: '14', phase: 'NEGOTIATION_CLOSED', stateEpoch: 4, postingStatus: 'OPEN' })
+  }
+  if (path === '/postings/27/reopen') {
+    assert.equal(init.method, 'POST')
+    assert.equal(headers.get('Idempotency-Key'), 'reopen-27')
+    if (cookie) assert.equal(headers.get('X-CSRF-TOKEN'), 'csrf')
+    else assert.equal(headers.get('Authorization'), 'Bearer synthetic')
+    assert.deepEqual(JSON.parse(init.body), {
+      expectedPostingVersion: 6, basePostingRevisionId: '70', recruitDeadline: '2027-01-07T09:00:00.000Z',
+    })
+    return ok({ postingId: '27', status: 'OPEN', rowVersion: 7 })
   }
   if (path === '/workspaces/14/my-archive') {
     assert.equal(init.method, 'PUT')
@@ -171,9 +243,13 @@ for (const mode of ['cookie', 'jwt']) {
   assert.equal(events.items[0].kind, 'CHANGE_CONFIRMED')
   assert.equal((await policy.projectHistory('14', events.nextCursor)).items[0].kind, 'WORKSPACE_OPENED')
   assert.equal((await policy.closeNegotiation('14', 3, '조건 재검토', 'close-14')).phase, 'NEGOTIATION_CLOSED')
+  assert.deepEqual(await policy.reopenPosting({ postingId: '27', postingRevisionId: '70', rowVersion: 6 },
+    '2027-01-07T09:00:00.000Z', 'reopen-27'), { postingId: '27', status: 'OPEN', rowVersion: 7 })
   assert.equal((await policy.myProjects(false)).items[0].archived, false)
   assert.deepEqual(await policy.setProjectArchive('14', true), { workspaceId: '14', archived: true })
   assert.equal((await policy.myProjects(true, '32', 'DEVELOPER', 'NEGOTIATING')).items[0].archived, true)
+  assert.equal((await policy.myProject('14')).archived, true)
+  assert.equal(await policy.myProject('15'), undefined)
   assert.deepEqual(await policy.setProjectArchive('14', false), { workspaceId: '14', archived: false })
   if (cookie) {
     await client.signOut('CURRENT')

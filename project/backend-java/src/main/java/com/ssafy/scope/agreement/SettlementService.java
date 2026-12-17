@@ -6,6 +6,7 @@ import java.util.*;
 import com.ssafy.scope.common.*;
 import com.ssafy.scope.draft.DraftHash;
 import com.ssafy.scope.matching.MatchingAccess;
+import com.ssafy.scope.notification.NotificationService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -27,13 +28,16 @@ public class SettlementService {
     private final IdempotentCommands commands;
     private final DraftHash hashes;
     private final JsonMapper json;
+    private final NotificationService notifications;
 
     public SettlementService(ChangeAccess access,DeliveryAccess deliveryAccess,DeliveryMapper deliveries,
             DeliveryService deliveryService,AgreementService agreements,AgreementMapper agreementRows,
-            SettlementMapper rows,IdempotentCommands commands,DraftHash hashes,JsonMapper json) {
+            SettlementMapper rows,IdempotentCommands commands,DraftHash hashes,JsonMapper json,
+            NotificationService notifications) {
         this.access=access;this.deliveryAccess=deliveryAccess;this.deliveries=deliveries;
         this.deliveryService=deliveryService;this.agreements=agreements;this.agreementRows=agreementRows;
         this.rows=rows;this.commands=commands;this.hashes=hashes;this.json=json;
+        this.notifications = notifications;
     }
 
     public View create(long space,Create in,String key) {
@@ -74,7 +78,9 @@ public class SettlementService {
             } else if(totals.disputes()>0)throw conflict("재확인 요청된 지급 기록을 선택해 보완해 주세요.");
             rows.paymentCreate(s.workspaceId(),id,l.basis().actor().id(),in.amountWon(),in.paidOn(),in.methodMemo(),supersedes,b.agreement().snapshotHash());
             long payment=rows.lastId();if(rows.advance(id,s.rowVersion())!=1)throw stale();advance(l);
-            audit(l,id,"PAYMENT_RECORDED",Map.of("paymentRecordId",str(payment),"amountWon",in.amountWon()));return get(id);
+            audit(l,id,"PAYMENT_RECORDED",Map.of("paymentRecordId",str(payment),"amountWon",in.amountWon()));
+            notifications.paymentRecorded(l.basis().developerId(), payment, s.workspaceId());
+            return get(id);
         });
     }
 
@@ -88,7 +94,13 @@ public class SettlementService {
             if(in.decision()==ReceiptDecision.DISPUTE&&(in.reason()==null||in.reason().isBlank()))throw invalid("금액·날짜 등 다시 확인할 내용을 적어 주세요.");
             rows.receipt(s.workspaceId(),payment,l.basis().actor().id(),in.decision().name(),in.reason());
             if(rows.decide(payment,p.rowVersion(),in.decision()==ReceiptDecision.CONFIRM?"CONFIRMED":"DISPUTED")!=1||rows.advance(s.id(),s.rowVersion())!=1)throw stale();
-            advance(l);audit(l,s.id(),"PAYMENT_"+in.decision(),Map.of("paymentRecordId",str(payment)));return get(s.id());
+            advance(l);
+            audit(l,s.id(),"PAYMENT_"+in.decision(),Map.of("paymentRecordId",str(payment)));
+            switch (in.decision()) {
+                case CONFIRM -> notifications.paymentConfirmed(l.basis().clientId(), payment, s.workspaceId());
+                case DISPUTE -> notifications.paymentDisputed(l.basis().clientId(), payment, s.workspaceId());
+            }
+            return get(s.id());
         });
     }
 
@@ -113,6 +125,7 @@ public class SettlementService {
             rows.snapshotCreate(space,s.revisionId(),s.deliveryId(),s.inspectionId(),s.id(),hashes.canonical(summary),encoded,l.basis().actor().id());
             if(rows.close(space,l.space().stateEpoch())!=1)throw stale();
             audit(l,s.id(),"PROJECT_COMPLETED",Map.of("basisHash",s.basisHash(),"snapshotHash",hashes.canonical(summary)));
+            notifications.projectCompleted(l.basis().developerId(), space);
             return completion(space);
         });
     }

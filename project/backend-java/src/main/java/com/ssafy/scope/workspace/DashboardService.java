@@ -38,13 +38,19 @@ public class DashboardService {
         return new ArchiveState(Long.toString(workspaceId), archived);
     }
 
-    public Projects projects(String side,String phase,String archive,Long cursor,int limit){
-        var actor=actor();side(side);page(limit);if(!PHASES.contains(phase)||!Set.of("ALL","EXCLUDE","ONLY").contains(archive)||cursor!=null&&cursor<=0)throw invalid();
-        var now=rows.now();var found=rows.projects(actor.id(),side,phase,archive,cursor,limit+1);var result=new ArrayList<Project>();
+    public Projects projects(String side, String phase, String archive, Long workspaceId, Long cursor, int limit) {
+        var actor = actor();
+        side(side);
+        page(limit);
+        if (!PHASES.contains(phase) || !Set.of("ALL", "EXCLUDE", "ONLY").contains(archive)
+                || workspaceId != null && workspaceId <= 0 || cursor != null && cursor <= 0) throw invalid();
+        var now = rows.now();
+        var found = rows.projects(actor.id(), side, phase, archive, workspaceId, cursor, limit + 1);
+        var result = new ArrayList<Project>();
         for(var h:found.stream().limit(limit).toList()){
             var tasks=projectTasks(h,actor,now);Action next=tasks.myTasks().isEmpty()?(tasks.waitingForOther().isEmpty()?null:tasks.waitingForOther().getFirst()):tasks.myTasks().getFirst();
             if(closed(h))next=new Action("VIEW_HISTORY","완료·종료 이력 보기",h.side(),h.phase().equals("CLOSED_NORMAL")?"COMPLETION":"WORKSPACE",str(h.id()),h.phase().equals("CLOSED_NORMAL")?workspace(h.id())+"/completion":workspace(h.id()),true,null,false,null);
-            result.add(new Project(str(h.id()),h.title(),h.entryRoute(),h.side(),h.phase(),h.epoch(),h.archived(),str(h.counterpartId()),h.counterpartNickname(),str(h.revisionId()),h.contractVersion(),h.amount(),h.durationDays(),str(h.deliveryId()),next));
+            result.add(new Project(str(h.id()),h.title(),h.entryRoute(),h.side(),h.phase(),h.epoch(),h.archived(),str(h.counterpartId()),h.counterpartNickname(),str(h.revisionId()),h.contractVersion(),h.amount(),h.durationDays(),str(h.deliveryId()),next,tasks.contractEntry()));
         }
         return new Projects(List.copyOf(result),found.size()>limit?result.getLast().workspaceId():null,time(now));
     }
@@ -54,10 +60,23 @@ public class DashboardService {
         var groups=new ArrayList<TaskGroup>();
         for(var f:found.stream().limit(limit).toList()){
             if(f.kind().equals("WORKSPACE")){var h=rows.head(actor.id(),f.id());if(h!=null)groups.add(projectTasks(h,actor,now));}
+            else if (f.kind().equals("APPLICATION")) {
+                var application = rows.pendingApplication(f.id(), actor.id(), now);
+                if (application != null) groups.add(pendingApplication(application, actor));
+            }
             else {var r=f.kind().equals("INVITATION")?rows.invitation(f.id(),actor.id()):rows.offer(f.id(),actor.id());if(r!=null)groups.add(response(r,actor,now));}
         }
         String next=found.size()>limit?encode(found.get(limit-1)):null;
         return new Tasks(List.copyOf(groups),next,groups.stream().mapToInt(g->g.myTasks().size()).sum(),groups.stream().mapToInt(g->g.waitingForOther().size()).sum(),time(now));
+    }
+    private TaskGroup pendingApplication(DashboardMapper.ApplicationResponse application, Member actor) {
+        boolean client = actor.id() == application.clientId();
+        var action = new Action("REVIEW_APPLICATION", client ? "들어온 지원서 검토하기" : "의뢰인이 지원서를 검토 중이에요",
+            "CLIENT", "POSTING", str(application.postingId()), "/api/v1/applications/" + application.id(),
+            client, null, false, null);
+        return new TaskGroup("APPLICATION", str(application.id()), null, application.title(),
+            client ? "CLIENT" : "DEVELOPER", "RESPONSE_PENDING", client ? List.of(action) : List.of(),
+            client ? List.of() : List.of(action), List.of(), null);
     }
     private TaskGroup response(DashboardMapper.Response r,Member actor,LocalDateTime now){
         String side=actor.id()==r.clientId()?"CLIENT":"DEVELOPER";
@@ -66,7 +85,7 @@ public class DashboardService {
         String type=r.kind().equals("SELECTION_OFFER")?"SELECTION_OFFER":r.kind().equals("DIRECT")?"DIRECT_INVITATION":"SUPPORT_INVITATION";
         boolean mine=side.equals("DEVELOPER");String blocked=actor.status().equals("ACTIVE")?null:"계정 제한 상태를 확인해 주세요.";
         var action=new Action(code,mine?label:"개발자 응답 대기","DEVELOPER",type,str(r.id()),r.detailApi(),mine&&blocked==null,time(r.expiresAt()),!r.expiresAt().isAfter(now),mine?blocked:null);
-        return new TaskGroup(type,str(r.id()),null,r.title(),side,"RESPONSE_PENDING",mine?List.of(action):List.of(),mine?List.of():List.of(action),blocked==null?List.of():List.of(blocked));
+        return new TaskGroup(type,str(r.id()),null,r.title(),side,"RESPONSE_PENDING",mine?List.of(action):List.of(),mine?List.of():List.of(action),blocked==null?List.of():List.of(blocked),null);
     }
     private TaskGroup projectTasks(DashboardMapper.Head h,Member actor,LocalDateTime now){
         var mine=new ArrayList<Action>();var waiting=new ArrayList<Action>();var notices=new ArrayList<String>();
@@ -107,7 +126,8 @@ public class DashboardService {
                 add(h,now,blocked,mine,waiting,code,label,"DEVELOPER",deliveryTarget?"DELIVERY":"WORKSPACE",id,deliveryTarget?"/api/v1/deliveries/"+id:workspace(id),h.deliveryDue());
             }
         }
-        if(h.needsAccess())add(h,now,blocked,mine,waiting,"CONFIRM_DELIVERY_ACCESS","납품 사이트에 접속하고 접근 확인하기","CLIENT","DELIVERY",h.deliveryId(),"/api/v1/deliveries/"+h.deliveryId(),null);
+        if(h.needsAccess() && (h.phase().equals("DEVELOPING") || h.phase().equals("REVIEWING")))
+            add(h,now,blocked,mine,waiting,"CONFIRM_DELIVERY_ACCESS","납품 사이트에 접속하고 접근 확인하기","CLIENT","DELIVERY",h.deliveryId(),"/api/v1/deliveries/"+h.deliveryId(),null);
         if(h.phase().equals("REVIEWING")&&h.inspectionId()!=null&&"OPEN".equals(h.inspectionStatus())){
             var helps=rows.helps(h.id(),h.inspectionId());
             for(var help:helps)add(h,now,blocked,mine,waiting,help.status().equals("OPEN")?"PROVIDE_REVIEW_HELP":"RECHECK_AFTER_HELP",help.status().equals("OPEN")?"확인 어려움에 대한 설명·증빙 보완하기":"개발자가 보완한 안내로 다시 확인하기",help.status().equals("OPEN")?"DEVELOPER":"CLIENT","INSPECTION_HELP",help.id(),"/api/v1/inspection-help/"+help.id(),h.reviewDeadline());
@@ -124,7 +144,7 @@ public class DashboardService {
             else{
                 type="SETTLEMENT";id=f.id();api="/api/v1/settlements/"+id;
                 if(f.status().equals("COMPLETE")){code="COMPLETE_PROJECT";label="계약·검수·지급 이력을 확인하고 프로젝트 완료하기";}
-                else if(f.pending()>0&&f.pendingPaymentId()!=null){code="CONFIRM_RECEIPT";label="사장님 지급 기록을 확인하고 수령 응답하기";side="DEVELOPER";}
+                else if(f.pending()>0&&f.pendingPaymentId()!=null){code="CONFIRM_RECEIPT";label="의뢰인의 지급 기록을 확인하고 수령 응답하기";side="DEVELOPER";}
                 else if(f.disputes()>0){code="CORRECT_PAYMENT";label="개발자의 재확인 요청을 보고 지급 기록 보완하기";}
                 else if(f.received()==f.amount()){code="COMPLETE_SETTLEMENT";label="수령 확인된 금액을 확인하고 정산 완료하기";}
                 else{code="RECORD_PAYMENT";label="남은 계약 금액의 지급 기록 남기기";}
@@ -135,9 +155,14 @@ public class DashboardService {
         return group(h,mine,waiting,notices);
     }
     private void add(DashboardMapper.Head h,LocalDateTime now,String blocked,List<Action> mine,List<Action> waiting,String code,String label,String side,String type,long id,String api,LocalDateTime due){
-        boolean own=h.side().equals(side);var a=new Action(code,own?label:side.equals("CLIENT")?"사장님 처리 대기 · "+label:"개발자 처리 대기 · "+label,side,type,str(id),api,own&&blocked==null,time(due),due!=null&&!due.isAfter(now),own?blocked:null);(own?mine:waiting).add(a);
+        boolean own=h.side().equals(side);var a=new Action(code,own?label:side.equals("CLIENT")?"의뢰인 처리 대기 · "+label:"개발자 처리 대기 · "+label,side,type,str(id),api,own&&blocked==null,time(due),due!=null&&!due.isAfter(now),own?blocked:null);(own?mine:waiting).add(a);
     }
-    private TaskGroup group(DashboardMapper.Head h,List<Action> mine,List<Action> waiting,List<String> notices){return new TaskGroup("WORKSPACE",str(h.id()),str(h.id()),h.title(),h.side(),h.phase(),List.copyOf(mine),List.copyOf(waiting),List.copyOf(notices));}
+    private TaskGroup group(DashboardMapper.Head h, List<Action> mine, List<Action> waiting, List<String> notices) {
+        ContractEntry entry = h.phase().equals("NEGOTIATING") && h.contractSourceId() != null
+                ? new ContractEntry(h.entryRoute(), str(h.contractSourceId())) : null;
+        return new TaskGroup("WORKSPACE", str(h.id()), str(h.id()), h.title(), h.side(), h.phase(),
+                List.copyOf(mine), List.copyOf(waiting), List.copyOf(notices), entry);
+    }
     private boolean closed(DashboardMapper.Head h){return Set.of("CLOSED_NORMAL","CLOSED_EARLY","NEGOTIATION_CLOSED").contains(h.phase());}
     private static String workspace(long id){return "/api/v1/workspaces/"+id;}
     private static String str(Long id){return id==null?null:id.toString();}
@@ -146,6 +171,6 @@ public class DashboardService {
     private static void page(int n){if(n<1||n>50)throw invalid();}
     private record Cursor(LocalDateTime created,String kind,long id) {}
     private static String encode(DashboardMapper.Feed f){return Base64.getUrlEncoder().withoutPadding().encodeToString((f.createdAt()+"|"+f.kind()+"|"+f.id()).getBytes(StandardCharsets.UTF_8));}
-    private static Cursor decode(String raw){if(raw==null)return null;try{if(raw.length()>200||raw.isBlank())throw new IllegalArgumentException();String[] p=new String(Base64.getUrlDecoder().decode(raw),StandardCharsets.UTF_8).split("\\|",-1);if(p.length!=3||!Set.of("WORKSPACE","INVITATION","SELECTION_OFFER").contains(p[1]))throw new IllegalArgumentException();var t=LocalDateTime.parse(p[0]);long id=Long.parseLong(p[2]);if(id<1||t.getYear()<1000||t.getYear()>9999)throw new IllegalArgumentException();return new Cursor(t,p[1],id);}catch(RuntimeException ex){throw invalid();}}
+    private static Cursor decode(String raw){if(raw==null)return null;try{if(raw.length()>200||raw.isBlank())throw new IllegalArgumentException();String[] p=new String(Base64.getUrlDecoder().decode(raw),StandardCharsets.UTF_8).split("\\|",-1);if(p.length!=3||!Set.of("WORKSPACE","INVITATION","SELECTION_OFFER","APPLICATION").contains(p[1]))throw new IllegalArgumentException();var t=LocalDateTime.parse(p[0]);long id=Long.parseLong(p[2]);if(id<1||t.getYear()<1000||t.getYear()>9999)throw new IllegalArgumentException();return new Cursor(t,p[1],id);}catch(RuntimeException ex){throw invalid();}}
     private static ApiException invalid(){return new ApiException(400,"VALIDATION_FAILED","역할·단계·보관 조건과 목록 개수·커서를 확인해 주세요.");}
 }

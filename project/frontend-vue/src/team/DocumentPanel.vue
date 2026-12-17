@@ -125,7 +125,7 @@ async function download(item: AttachedDocument) {
 </template>
 
 <style scoped>
-.document-panel { border: 1px solid #cbd5e1; border-radius: 8px; margin-block: 1rem; padding: .75rem 1rem; }
+.document-panel { border: 1px solid var(--border); border-radius: 8px; margin-block: 1rem; padding: .75rem 1rem; }
 summary { cursor: pointer; font-weight: 600; }
 .document-upload, .document-actions, li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
 label { display: grid; gap: .25rem; }

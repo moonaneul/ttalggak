@@ -20,5 +20,10 @@ public class LifecycleController {
  @GetMapping("/postings/{postingId}/revisions") public ApiResponse<PostingHistory> postingHistory(@PathVariable long postingId,@RequestParam(required=false)Long cursor,@RequestParam(defaultValue="20")int limit,HttpServletRequest r){return ApiResponse.of(service.postingHistory(postingId,cursor,limit),r);}
  @PostMapping("/applications/{applicationId}/revisions") public ResponseEntity<ApiResponse<MatchingDtos.Application>> reviseApplication(@PathVariable long applicationId,@Valid @RequestBody ReviseApplication in,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ResponseEntity.status(201).body(ApiResponse.of(retry.run(()->service.reviseApplication(applicationId,in,key)),r));}
  @PostMapping("/applications/{applicationId}/withdraw") public ApiResponse<MatchingDtos.Application> withdraw(@PathVariable long applicationId,@Valid @RequestBody WithdrawApplication in,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){return ApiResponse.of(retry.run(()->service.withdrawApplication(applicationId,in,key)),r);}
- @GetMapping("/applications/{applicationId}/revisions") public ApiResponse<ApplicationHistory> applicationHistory(@PathVariable long applicationId,@RequestParam(required=false)Long cursor,@RequestParam(defaultValue="20")int limit,HttpServletRequest r){return ApiResponse.of(service.applicationHistory(applicationId,cursor,limit),r);}
+ @GetMapping("/applications/{applicationId}/revisions")
+ public ApiResponse<ApplicationHistory> applicationHistory(@PathVariable long applicationId,
+         @RequestParam(required=false) Long revisionId, @RequestParam(required=false) Long cursor,
+         @RequestParam(defaultValue="20") int limit, HttpServletRequest r) {
+  return ApiResponse.of(service.applicationHistory(applicationId, revisionId, cursor, limit), r);
+ }
 }

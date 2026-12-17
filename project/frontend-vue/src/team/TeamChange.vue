@@ -2,6 +2,8 @@
 import DocumentPanel from './DocumentPanel.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { ArrowLeft, ArrowRight, FileCheck2, FileText, PackageCheck, Receipt, Workflow } from 'lucide-vue-next'
+import { phaseName } from './policy-api'
 import {
   api, ApiError, currentAgreement, currentProject, getPolicy, projectList,
   readAnalysis, registerRequest, startAnalysis,
@@ -15,9 +17,35 @@ import DeliveryPanel from './DeliveryPanel.vue'
 import SettlementPanel from './SettlementPanel.vue'
 
 const route = useRoute()
+const routeId = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) ? value : undefined
+const linkedWorkspace = routeId(route.query.workspace)
+const sections = [
+  { id: 'contract', label: '계약', icon: FileText },
+  { id: 'change', label: '변경 요청', icon: Workflow },
+  { id: 'delivery', label: '납품', icon: PackageCheck },
+  { id: 'review', label: '검수', icon: FileCheck2 },
+  { id: 'settlement', label: '정산', icon: Receipt },
+] as const
+type Section = typeof sections[number]['id']
+const section = ref<Section>('contract')
+
+function linkedSection(): Section | undefined {
+  if (routeId(route.query.request) || routeId(route.query.proposal)) return 'change'
+  if (routeId(route.query.inspection) || routeId(route.query.help)) return 'review'
+  if (routeId(route.query.payment) || route.query.section === 'completion' || route.query.section === 'feedback') return 'settlement'
+  return sections.find(item => item.id === route.query.section)?.id
+}
+
+function phaseSection(phase?: string): Section {
+  if (phase === 'DEVELOPING') return 'delivery'
+  if (phase === 'REVIEWING') return 'review'
+  if (phase === 'REVIEW_ACCEPTED' || phase === 'CLOSED_NORMAL') return 'settlement'
+  return 'contract'
+}
 const projects = ref<Project[]>([])
 const cursor = ref<string | null>(null)
 const selectedId = ref('')
+const linkedProject = computed(() => linkedWorkspace === selectedId.value)
 const agreement = ref<Agreement | null>(null)
 const description = ref('')
 const consent = ref(false)
@@ -30,20 +58,31 @@ const pending = new AbortController()
 const reviewRefresh = ref(0)
 const deliveryRefresh = ref(0)
 const settlementRefresh = ref(0)
+async function refreshPhase() {
+  const id = selectedId.value
+  const workspace = await currentProject(id).catch(() => null)
+  if (workspace && selected.value?.workspaceId === id) selected.value.phase = workspace.phase
+}
+
 function reviewRefreshAfterDecision() {
+  void refreshPhase()
   deliveryRefresh.value++
   settlementRefresh.value++
 }
 const openedInspection = ref<string | null>(null)
 function refreshReview(id: string | null) {
+  void refreshPhase()
   openedInspection.value = id
   reviewRefresh.value++
+  if (id) section.value = 'review'
 }
 let registerAttempt: { body: string; key: string } | null = null
 let analysisKey: string | null = null
 
 const selected = computed(() => projects.value.find(project => project.workspaceId === selectedId.value))
-const canRequest = computed(() => selected.value?.mySide === 'CLIENT' && !selected.value.archived && !!agreement.value)
+const contracted = computed(() => projects.value.filter(project => project.currentRevisionId))
+const canRequest = computed(() => selected.value?.mySide === 'CLIENT' && selected.value.phase === 'DEVELOPING'
+  && !selected.value.archived && !!agreement.value)
 const labels = {
   IN_SCOPE_CORRECTION_CANDIDATE: '기존 범위 보완 후보',
   CONTRACT_CHANGE_CANDIDATE: '계약 변경 후보',
@@ -80,29 +119,35 @@ async function act(operation: () => Promise<void>) {
 }
 
 async function loadProjects(append = false) {
-  const page = await projectList(append ? cursor.value ?? undefined : undefined)
+  const page = await projectList(append ? cursor.value ?? undefined : undefined, Boolean(linkedWorkspace))
   projects.value = append ? [...projects.value, ...page.items] : page.items
   cursor.value = page.nextCursor
 }
 
 onMounted(async () => {
-  const workspace = route.query.workspace
   await act(async () => {
     await loadProjects()
-    if (typeof workspace !== 'string') return
-    while (cursor.value && !projects.value.some(project => project.workspaceId === workspace)) {
+    if (!linkedWorkspace) return
+    while (cursor.value && !projects.value.some(project => project.workspaceId === linkedWorkspace)) {
       await loadProjects(true)
     }
-    if (projects.value.some(project => project.workspaceId === workspace && project.currentRevisionId)) {
-      selectedId.value = workspace
+    if (projects.value.some(project => project.workspaceId === linkedWorkspace && project.currentRevisionId)) {
+      selectedId.value = linkedWorkspace
+    } else {
+      throw new ApiError(404, 'RESOURCE_NOT_FOUND')
     }
   })
-  if (selectedId.value) await openProject()
+  if (selectedId.value) await selectProject()
 })
 onUnmounted(() => pending.abort())
 
+function selectProject() {
+  section.value = (linkedProject.value ? linkedSection() : undefined) ?? phaseSection(selected.value?.phase)
+  return openProject()
+}
+
 function openProject() {
-  openedInspection.value = null
+  openedInspection.value = linkedProject.value ? routeId(route.query.inspection) ?? null : null
   agreement.value = null
   policy.value = null
   job.value = null
@@ -113,10 +158,21 @@ function openProject() {
   analysisKey = null
   if (!selectedId.value) return
   return act(async () => {
-    const [basis, terms] = await Promise.all([currentAgreement(selectedId.value), getPolicy().catch(() => null)])
+    const [basis, workspace, terms] = await Promise.all([
+      currentAgreement(selectedId.value), currentProject(selectedId.value), getPolicy().catch(() => null),
+    ])
+    if (selected.value) Object.assign(selected.value, { phase: workspace.phase, stateEpoch: workspace.stateEpoch })
     agreement.value = basis
     policy.value = terms
   })
+}
+
+function clearRequest() {
+  request.value = job.value = null
+  description.value = ''
+  consent.value = false
+  registerAttempt = null
+  analysisKey = null
 }
 
 function register() {
@@ -169,41 +225,63 @@ function analyze() {
 </script>
 
 <template>
-  <main class="team-change">
-    <h1>계약 변경 비교</h1>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
-      <div class="panel fields">
-        <label>내 프로젝트
-          <select v-model="selectedId" :disabled="busy" @change="openProject">
-            <option value="">프로젝트 선택</option>
-            <option v-for="project in projects" :key="project.workspaceId"
-                    :value="project.workspaceId" :disabled="!project.currentRevisionId">{{ project.title }}</option>
-          </select>
-        </label>
-        <button v-if="cursor" type="button" :disabled="busy" @click="act(() => loadProjects(true))">프로젝트 더 보기</button>
+  <div class="team-change">
+    <RouterLink :to="{ name: 'my-projects' }" class="workspace-back"><ArrowLeft :size="17" aria-hidden="true" /> 내 프로젝트</RouterLink>
+    <header class="page-head">
+      <h1>{{ selected?.title ?? '프로젝트 작업 공간' }}</h1>
+      <div v-if="selected" class="actions" aria-label="내 역할과 진행 상태">
+        <span class="badge">내 역할 · {{ selected.mySide === 'CLIENT' ? '의뢰인' : '개발자' }}</span>
+        <span class="badge" :data-state="selected.phase">{{ phaseName(selected.phase) }}</span>
       </div>
-      <div v-if="agreement" class="columns">
+    </header>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="busy && !agreement" role="status">계약을 불러오는 중…</p>
+    <div v-if="!linkedWorkspace" class="panel fields workspace-picker">
+      <label>확정 계약이 있는 프로젝트
+        <select v-model="selectedId" :disabled="busy" @change="selectProject">
+          <option value="">프로젝트 선택</option>
+          <option v-for="project in contracted" :key="project.workspaceId" :value="project.workspaceId">{{ project.title }}</option>
+        </select>
+      </label>
+      <button v-if="cursor" type="button" :disabled="busy" @click="act(() => loadProjects(true))">프로젝트 더 보기</button>
+    </div>
+    <p v-if="selected?.archived" class="message">
+      <RouterLink :to="{ name: 'my-projects', query: { archive: 'only' } }" class="text-link">보관함</RouterLink>에서 복구하면 작업을 이어갈 수 있어요.
+    </p>
+    <template v-if="agreement && selected">
+      <nav class="section-switch workspace-switch" aria-label="프로젝트 단계">
+        <button v-for="item in sections" :key="item.id" type="button" :aria-pressed="section === item.id"
+          @click="section = item.id"><component :is="item.icon" :size="16" aria-hidden="true" /> {{ item.label }}</button>
+      </nav>
+      <template v-if="section === 'contract'">
         <section class="panel fields">
           <h2>현행 계약 v{{ agreement.versionNo }}</h2>
-          <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId" />
+          <ul class="contract-items">
+            <li v-for="item in agreement.contract.items" :key="item.requirementId">
+              <strong>{{ item.name }}</strong><p class="muted">{{ item.description }}</p>
+            </li>
+          </ul>
           <AgreementVersions :key="selectedId + ':' + agreement.revisionId" :workspace="selectedId"
             :current-id="agreement.revisionId" :busy="busy" @refresh="openProject" />
-          <ul><li v-for="item in agreement.contract.items" :key="item.requirementId"><strong>{{ item.name }}</strong> {{ item.description }}</li></ul>
+          <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId" />
         </section>
-        <section class="panel fields">
-          <h2>변경 요청</h2>
+        <DocumentPanel :key="selectedId" scope="workspace" :target-id="selectedId"
+          :upload-disabled="selected.archived || ['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(selected.phase)" />
+      </template>
+      <template v-else-if="section === 'change'">
+        <section v-if="canRequest || request" class="panel fields change-request">
+          <h2>{{ request ? '변경 요청 검토' : '새 변경 요청' }}</h2>
           <form v-if="canRequest && !request" class="fields" @submit.prevent="register">
             <label>요청 내용<textarea v-model="description" required maxlength="4000" rows="4"></textarea></label>
-            <button type="submit" :disabled="busy || !description.trim()">변경 요청 등록</button>
+            <button class="primary" type="submit" :disabled="busy || !description.trim()">변경 요청 등록</button>
           </form>
-          <p v-else-if="!canRequest">현재 프로젝트에서는 변경 요청을 등록할 수 없어요.</p>
           <template v-else-if="request">
             <p>{{ description }}</p>
-            <p>요청 #{{ request.workRequestId }}</p>
+            <button v-if="canRequest" class="new-request" type="button" :disabled="busy" @click="clearRequest">새 요청 작성</button>
             <details v-if="policy"><summary>AI 이용 안내</summary><p>{{ policy.content }}</p></details>
             <p v-if="!policy">AI 이용 안내를 불러오지 못했어요. 프로젝트를 다시 선택해 주세요.</p>
             <label class="inline" v-if="policy"><input v-model="consent" type="checkbox" :disabled="busy"> 이 요청의 AI 검토에 동의합니다.</label>
-            <button v-if="policy && job?.status !== 'SUCCEEDED'" type="button"
+            <button v-if="policy && job?.status !== 'SUCCEEDED'" type="button" class="primary"
                     :disabled="busy || !consent" @click="analyze">{{ job?.status === 'FAILED' ? '분석 재시도' : 'AI 분석 요청' }}</button>
           </template>
           <div v-if="job" aria-live="polite">
@@ -222,33 +300,46 @@ function analyze() {
             </div>
           </div>
         </section>
-      </div>
-      <DocumentPanel v-if="agreement && selected" :key="selectedId" scope="workspace" :target-id="selectedId"
-        :upload-disabled="['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(selected.phase)" />
-      <RevisionPanel v-if="agreement && selected" :key="selectedId + ':' + agreement.revisionId + ':' + request?.workRequestId"
-        :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived"
-        @refresh="openProject" @analyze="showAnalysis" />
-      <DeliveryPanel v-if="agreement && selected" :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
-                     :side="selected.mySide" :archived="selected.archived" @review-changed="refreshReview" />
-      <ReviewPanel v-if="agreement && selected" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
-                   :client="selected.mySide === 'CLIENT'" :archived="selected.archived" :initial-inspection="openedInspection"
-                   @inspection-updated="reviewRefreshAfterDecision" />
-      <SettlementPanel v-if="agreement && selected" :key="selectedId + ':' + settlementRefresh"
-                       :workspace-id="selectedId" :agreement="agreement" :side="selected.mySide" :archived="selected.archived" />
-  </main>
+        <RevisionPanel :key="selectedId + ':' + agreement.revisionId + ':' + request?.workRequestId"
+          :workspace="selectedId" :client="selected.mySide === 'CLIENT'" :agreement="agreement" :archived="selected.archived"
+          :initial-request="linkedProject ? routeId(route.query.request) : undefined"
+          :initial-proposal="linkedProject ? routeId(route.query.proposal) : undefined"
+          @refresh="openProject" @analyze="showAnalysis" />
+      </template>
+      <template v-else-if="section === 'delivery'">
+        <DeliveryPanel :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
+                       :side="selected.mySide" :archived="selected.archived"
+                       :show-delivery="linkedProject && route.query.section === 'delivery'" @review-changed="refreshReview" />
+        <button v-if="selected.phase === 'REVIEWING'" type="button" @click="section = 'review'">
+          검수로 이동 <ArrowRight :size="15" aria-hidden="true" />
+        </button>
+      </template>
+      <template v-else-if="section === 'review'">
+        <ReviewPanel :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
+                     :client="selected.mySide === 'CLIENT'" :archived="selected.archived" :initial-inspection="openedInspection"
+                     :initial-help="linkedProject ? routeId(route.query.help) : undefined"
+                     :show-current="!openedInspection"
+                     @inspection-updated="reviewRefreshAfterDecision" />
+        <button v-if="['REVIEW_ACCEPTED', 'CLOSED_NORMAL'].includes(selected.phase)" type="button" @click="section = 'settlement'">
+          정산으로 이동 <ArrowRight :size="15" aria-hidden="true" />
+        </button>
+      </template>
+      <SettlementPanel v-else :key="selectedId + ':' + settlementRefresh"
+                       :workspace-id="selectedId" :agreement="agreement" :side="selected.mySide" :archived="selected.archived"
+                       :initial-payment="linkedProject ? routeId(route.query.payment) : undefined"
+                       :show-settlement="linkedProject && route.query.section === 'settlement'"
+                       :show-completion="linkedProject && route.query.section === 'completion'"
+                       :show-feedback="linkedProject && route.query.section === 'feedback'" />
+    </template>
+  </div>
 </template>
 
 <style scoped>
-.team-change { width: min(1100px, calc(100% - 2rem)); margin: 0 auto 4rem; overflow-wrap: anywhere; }
-h1 { margin: 1rem 0 1.5rem; }
-.panel { padding: clamp(1rem, 3vw, 1.6rem); background: var(--paper); border: 1px solid var(--border); border-radius: 16px; }
-.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
-.fields, label { display: grid; gap: .75rem; }
-.inline { display: flex; align-items: center; }
-input:not([type=checkbox]), select, textarea { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: 6px; }
-button { justify-self: start; background: var(--blue); color: white; border: 0; border-radius: 7px; padding: .7rem 1rem; }
-button:disabled { opacity: .65; }
-ul { margin: 0; padding-inline-start: 1.2em; }
-small { display: block; color: var(--muted); }
-.error { margin: .75rem 0; color: #9a212e; }
+.team-change { overflow-wrap: anywhere; }
+.workspace-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 13px; color: var(--muted); font-weight: 650; }
+.workspace-back:hover { color: var(--blue-dark); }
+.workspace-picker { max-width: 580px; }
+.workspace-picker button, .change-request button { justify-self: start; }
+.contract-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.contract-items > li { padding: 11px 13px; border: 1px solid var(--border); border-radius: 8px; }
 </style>

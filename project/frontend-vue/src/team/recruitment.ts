@@ -18,12 +18,32 @@ export type ApplicationDraft = {
 }
 export type Application = {
   applicationId: string; applicationRevisionId: string; postingId: string; postingRevisionId: string
-  applicantId: string; status: string; rowVersion: number; quoteAmountWon: number; durationDays: number
+  applicantId: string; status: string; closeReason?: string | null; rowVersion: number; quoteAmountWon: number; durationDays: number
   answers: Answer[]; workPlan: string; additionalCosts: string; availableStartDate: string | null
   profileSnapshot?: DeveloperProfile | null
+  itemTitles?: Record<string, string> | null
+}
+export type ApplicationRevision = Pick<Application, 'applicationRevisionId' | 'postingRevisionId' | 'quoteAmountWon'
+  | 'durationDays' | 'availableStartDate' | 'answers' | 'workPlan' | 'additionalCosts' | 'itemTitles'> & {
+  revisionNo: number; current: boolean; submittedAt: string
+}
+type ApplicationHistory = { items: ApplicationRevision[]; nextCursor: string | null }
+export function getApplicationHistory(applicationId: string, revisionId?: string, cursor?: string) {
+  const query = new URLSearchParams({ limit: '10' })
+  if (revisionId) query.set('revisionId', revisionId)
+  else if (cursor) query.set('cursor', cursor)
+  return api<ApplicationHistory>('/applications/' + encodeURIComponent(applicationId) + '/revisions?' + query)
+}
+export const answerLabels: Record<string, string> = { INCLUDED: '포함', EXCLUDED: '제외', DISCUSS: '협의', UNANSWERED: '미답변' }
+export const applicationLabels: Record<string, string> = {
+  SUBMITTED: '지원 접수', RECONFIRM: '재확인 필요', OFFERED: '선정 응답 대기', ACCEPTED: '선정 수락',
+  WITHDRAWN: '지원 철회', CLOSED: '지원 종료', NOT_SELECTED: '미선정',
+}
+export function applicationState(application: { status: string; closeReason?: string | null }) {
+  return application.status === 'CLOSED' && application.closeReason === 'NOT_SELECTED' ? 'NOT_SELECTED' : application.status
 }
 export type Offer = {
-  offerId: string; applicationId: string; status: string; workspaceId: string | null; expiresAt: string
+  offerId: string; applicationId: string; postingId: string; status: string; workspaceId: string | null; expiresAt: string
   basisCurrent: boolean; currentApplicationVersion: number; applicationRevisionId: string; postingRevisionId: string
 }
 export type Thread = {
@@ -35,13 +55,14 @@ export async function allPages<T>(path: string) {
   const rows: T[] = []
   let cursor: string | null = null
   do {
-    const page: { items: T[]; nextCursor: string | null } = await api(path + (cursor ? '?' + new URLSearchParams({cursor}) : ''))
+    const page: { items: T[]; nextCursor: string | null } = await api(path + (cursor ? (path.includes('?') ? '&' : '?') + new URLSearchParams({cursor}) : ''))
     rows.push(...page.items)
     cursor = page.nextCursor
   } while (cursor)
   return rows
 }
 export const getApplication = (id: string) => api<Application>('/applications/' + id)
+export const getSelectionOffer = (id: string) => api<Offer>('/selection-offers/' + id)
 export const latestOffer = (id: string) => api<Offer | null>('/applications/' + id + '/latest-selection-offer')
 export const threads = (id: string) => allPages<Thread>('/applications/' + id + '/clarifications')
 export const basis = (a: Application) => ({

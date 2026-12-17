@@ -12,10 +12,17 @@ public class ComparisonWorker {
             var claimed=service.claim(id);if(claimed==null)return;
             AiConsultHttpClient.Reply reply;
             try{reply=http.execute(claimed.bytes(),claimed.hash());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
-            if(reply.httpStatus()!=200&&reply.httpStatus()!=503){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
+            int status = reply.httpStatus();
+            if (status != 200 && status != 422 && status != 502 && status != 503 && status != 504) {
+                service.finish(id, null, "MODEL_UNAVAILABLE");
+                return;
+            }
             ComparisonResponseValidator.Validated value;
             try{value=validator.validate(reply.body(),claimed.request());}catch(RuntimeException ex){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
-            if(reply.httpStatus()!=200&&value.failureCode()==null){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
+            if ((status == 200) != (value.failureCode() == null)) {
+                service.finish(id, null, "AI_OUTPUT_INVALID");
+                return;
+            }
             service.finish(id,value,null);
         }
         catch(RuntimeException ex){try{service.failStorage(id);}catch(RuntimeException ignored){}org.slf4j.LoggerFactory.getLogger(getClass()).warn("Comparison worker failed runId={} type={}",id,ex.getClass().getSimpleName());}

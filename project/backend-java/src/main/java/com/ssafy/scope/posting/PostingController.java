@@ -11,7 +11,7 @@ public class PostingController {
     private final PostingService service;
     public PostingController(PostingService service){this.service=service;}
     @PostMapping("/postings") public ResponseEntity<ApiResponse<Detail>> publish(@Valid @RequestBody Publish input,@RequestHeader(value="Idempotency-Key",required=false)String key,HttpServletRequest r){var result=service.publish(input,key);return ResponseEntity.status(201).header(HttpHeaders.LOCATION,"/api/v1/postings/"+result.postingId()).body(ApiResponse.of(result,r));}
-    @GetMapping("/postings") public ApiResponse<Page> search(@RequestParam(required=false)String q,@RequestParam(required=false)Long cursor,@RequestParam(defaultValue="20")int limit,HttpServletRequest r){return ApiResponse.of(service.search(q,cursor,limit),r);}
+    @GetMapping("/postings") public ApiResponse<Page> search(@RequestParam(required=false)String q,@RequestParam(required=false)Long cursor,@RequestParam(defaultValue="20")int limit,@RequestParam(defaultValue="OPEN")String status,HttpServletRequest r){return ApiResponse.of(service.search(q,cursor,limit,status),r);}
     @GetMapping("/postings/{postingId}") public ApiResponse<Detail> get(@PathVariable long postingId,HttpServletRequest r){return ApiResponse.of(service.get(postingId),r);}
     @GetMapping("/members/me/postings") public ApiResponse<Page> mine(@RequestParam(required=false)Long cursor,@RequestParam(defaultValue="20")int limit,HttpServletRequest r){return ApiResponse.of(service.mine(cursor,limit),r);}
 }
