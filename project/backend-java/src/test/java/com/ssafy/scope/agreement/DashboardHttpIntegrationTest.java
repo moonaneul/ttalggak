@@ -1,7 +1,11 @@
 package com.ssafy.scope.agreement;
 import java.util.*;import java.nio.file.*;import org.junit.jupiter.api.*;import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;import org.springframework.boot.test.context.SpringBootTest;import tools.jackson.databind.JsonNode;
 import static org.junit.jupiter.api.Assertions.*;
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.profiles.active=db"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
+    "spring.profiles.active=db",
+    // Dashboard scenarios share one loopback address while creating separate accounts.
+    "app.security.login-attempts=10"
+})
 @EnabledIfEnvironmentVariable(named="RUN_DASHBOARD_INTEGRATION",matches="true")
 @org.springframework.test.annotation.DirtiesContext
 class DashboardHttpIntegrationTest extends AgreementFlowFixture {
@@ -19,6 +23,43 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  void has(Browser b,Flow f,String bucket,String code)throws Exception{var g=group(b,f);assertTrue(codes(g,bucket).contains(code),g.toString());}
  void export(String name,JsonNode value)throws Exception{var p=Path.of("target/dashboard-fixtures");Files.createDirectories(p);Files.writeString(p.resolve(name+".json"),json.writeValueAsString(value));}
  @Test void anonymousAndEmptyListsAreHandled()throws Exception{var b=new Browser();assertEquals(401,b.call("GET","/members/me/tasks",null,null,false).statusCode());var user=member();assertEquals(0,projects(user,"").path("items").size());assertEquals(0,tasks(user,"").path("items").size());}
+
+ @Test void batchReadChangesOnlyOwnedNoticesAndPreservesSharedTasks() throws Exception {
+    var client = member();
+    var developer = member();
+    var other = member();
+    directInvite(client, developer);
+    directInvite(client, developer);
+    directInvite(client, other);
+
+    String route = "/notifications/read";
+    var page = data(developer.call("GET", "/notifications", null, null, false));
+    assertEquals(50, page.path("batchReadLimit").asInt());
+    var own = page.path("items");
+    var foreign = data(other.call("GET", "/notifications", null, null, false)).path("items").get(0);
+    String first = own.get(0).path("id").asText();
+    String second = own.get(1).path("id").asText();
+    var body = Map.of("notificationIds", List.of(first, second, first));
+    var before = tasks(developer, "");
+    assertEquals(2, before.path("items").size());
+    error(developer.call("POST", route, body, null, false), 403, "CSRF_INVALID");
+    error(developer.call("POST", route, Map.of("notificationIds", List.of()), null, true), 400, "VALIDATION_FAILED");
+    error(developer.call("POST", route, Map.of("notificationIds", List.of("9223372036854775808")), null, true),
+        400, "VALIDATION_FAILED");
+    error(developer.call("POST", route, Map.of("notificationIds", List.of(first, foreign.path("id").asText())), null, true),
+        404, "RESOURCE_NOT_FOUND");
+    assertEquals(own, data(developer.call("GET", "/notifications", null, null, false)).path("items"));
+
+    ok(developer.call("POST", route, body, null, true));
+    var read = data(developer.call("GET", "/notifications", null, null, false)).path("items");
+    assertFalse(read.get(0).path("readAt").isNull());
+    assertEquals(read.get(0).path("readAt"), read.get(1).path("readAt"));
+    ok(developer.call("POST", route, body, null, true));
+    ok(developer.call("POST", "/notifications/" + first + "/read", null, null, true));
+    assertEquals(read, data(developer.call("GET", "/notifications", null, null, false)).path("items"));
+    assertEquals(foreign, data(other.call("GET", "/notifications", null, null, false)).path("items").get(0));
+    assertEquals(before.path("items"), tasks(developer, "").path("items"));
+ }
  @Test void directProjectIsScopedAndRoleSpecific()throws Exception{var f=flow();var c=projects(f.c().owner(),"");var d=projects(f.c().developer(),"");assertEquals("CLIENT",c.path("items").get(0).path("mySide").asText());assertEquals("DEVELOPER",d.path("items").get(0).path("mySide").asText());assertEquals("DIRECT_INVITATION",c.path("items").get(0).path("entryRoute").asText());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");has(f.c().developer(),f,"waitingForOther","PREPARE_CONTRACT");export("ProjectsView",c);export("TasksView",tasks(f.c().owner(),""));}
  @Test void publicProjectUsesTheSameDashboard()throws Exception{publicRoute=true;var f=flow();assertEquals("POSTING",projects(f.c().owner(),"").path("items").get(0).path("entryRoute").asText());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");has(f.c().developer(),f,"waitingForOther","PREPARE_CONTRACT");}
  @Test void negotiatingDashboardIdentifiesTheAcceptedEntryForBothParties() throws Exception {

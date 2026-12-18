@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
-    "project/docs/service-design-v3/API/openapi.json": "1d6a2cdcde4c09812aa14c987278b881f42c71b2434999f028fae34453d66d34",
-    "specs/sdd3-review-index.json": "4ba2d0ba0d6fb92a83393eec89978b1d11d852097ac1d10add948251f2559f82"
+    "project/docs/service-design-v3/API/openapi.json": "0fb34b6c89ab52cc9e019663411492c31584d88ef0e58b9bd6a6f981718779ff",
+    "specs/sdd3-review-index.json": "55804e5c5338758c9376d27baade965dd72eb9eb7664722b9c33f6b74fa575a0"
   },
   "requirements": [
     {
@@ -4640,7 +4640,9 @@
           "path": "/api/v1/notifications/read",
           "contract_level": "BASELINE_REFERENCE",
           "openapi": true,
-          "java_controllers": []
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/notification/NotificationController.java"
+          ]
         }
       ],
       "runtime_api_candidates": [
@@ -4694,9 +4696,14 @@
                 "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
                 "method": "personalArchiveDoesNotCompleteOrHideSharedTasks",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "batchReadChangesOnlyOwnedNoticesAndPreservesSharedTasks",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
-            "scope": "개인 보관 및 복구, 반복 요청, 상대 목록과 양측 할 일 유지, 알림 읽음을 확인한다."
+            "scope": "개인 보관 및 복구, 반복 요청, 상대 목록과 양측 할 일 유지, 알림 읽음을 확인한다. 지정된 알림 일괄 읽음과 다른 회원의 알림 포함 시 전체 거절도 확인한다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
@@ -4721,9 +4728,14 @@
                 "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
                 "method": "archiveRejectsOutsidersAndForgedInputs",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "batchReadChangesOnlyOwnedNoticesAndPreservesSharedTasks",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
-            "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다."
+            "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다. 지정된 알림 일괄 읽음과 다른 회원의 알림 포함 시 전체 거절도 확인한다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
@@ -6571,7 +6583,7 @@
     "use_cases": 35,
     "screens": 36,
     "api_operations": 185,
-    "static_java_routes": 175,
+    "static_java_routes": 176,
     "tables": 68,
     "with_code_candidates": 48,
     "with_test_candidates": 45
@@ -6632,11 +6644,6 @@
       "requirement": "FR-29",
       "type": "NO_STATIC_JAVA_ROUTE",
       "ref": "POST /api/v1/workspaces/{workspaceId}/analyses"
-    },
-    {
-      "requirement": "FR-31",
-      "type": "NO_STATIC_JAVA_ROUTE",
-      "ref": "POST /api/v1/notifications/read"
     },
     {
       "type": "MAPPER_TABLE_CANDIDATE",

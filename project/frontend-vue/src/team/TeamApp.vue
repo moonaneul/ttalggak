@@ -19,7 +19,7 @@ const navigation: { label: string; links: Link[] }[] = [
   { label: '내 공간', links: [
     { to: '/', text: '홈', icon: House, keys: ['home'] },
     { to: '/mypage', text: '내 할 일', icon: ClipboardList, keys: ['mypage'] },
-    { to: '/my-projects', text: '내 프로젝트', icon: FolderOpen, keys: ['my-projects', 'projects', 'project-history', 'initial-contract', 'selected-contract'] },
+    { to: '/my-projects', text: '내 프로젝트', icon: FolderOpen, keys: ['my-projects', 'projects', 'project-history', 'contract-copy', 'initial-contract', 'selected-contract'] },
   ] },
   { label: '찾아보기', links: [
     { to: '/recruitment', text: '공고 탐색', icon: Search, keys: ['recruitment'] },

@@ -346,7 +346,10 @@ function copy() {
       <label>검수 기간 (일)<input v-model.number="terms.reviewDays" type="number" min="1" max="3650" required></label>
       <label>재검수 기간 (일)<input v-model.number="terms.recheckDays" type="number" min="1" max="3650" required></label>
       <label>약정 지급일 (선택)<input v-model="terms.paymentDueDate" type="date"></label>
-      <label v-for="{key,label} in termInputs" :key="key">{{ label }}<textarea v-model="terms[key]" maxlength="2000" rows="2" required></textarea></label>
+      <label v-for="{ key, label, hint } in termInputs" :key="key">{{ label }}
+        <textarea v-model="terms[key]" :aria-describedby="'term-hint-' + key" maxlength="2000" rows="2" required></textarea>
+        <small :id="'term-hint-' + key" class="muted">{{ hint }}</small>
+      </label>
       <fieldset v-for="item in criteria" :key="item.requirementId" class="fields">
         <legend>검수 기준 · {{ draft.items.find(row => row.requirementId === item.requirementId)?.title }}</legend>
         <label>검수 주체<select v-model="item.inspectorType"><option value="CLIENT">의뢰인</option><option value="DEVELOPER">개발자</option><option value="EXTERNAL_REPORT">외부 보고서</option></select></label>

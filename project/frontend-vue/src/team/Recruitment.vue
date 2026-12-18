@@ -13,6 +13,7 @@ import RecruitmentApplicationForm from './RecruitmentApplicationForm.vue'
 import RecruitmentPosting from './RecruitmentPosting.vue'
 import { applicationState, type Posting } from './recruitment'
 import { postingState } from './policy-api'
+import { referenceProjects } from './reference-api'
 import { useRecruitment, type RecruitmentMode } from './useRecruitment'
 
 const props = defineProps<{ mode: RecruitmentMode }>()
@@ -40,6 +41,7 @@ const applyButton = ref<HTMLButtonElement>()
 const applicationForm = ref<HTMLElement>()
 const errorNotice = ref<HTMLElement>()
 const formOpen = ref(false)
+const hasReferenceCases = ref(false)
 const confirmed = ref(false)
 const withdrawDialog = ref<HTMLDialogElement>()
 const withdrawReason = ref('')
@@ -114,6 +116,11 @@ async function showApplication(id: string) {
   applicationHeading.value?.focus()
 }
 onMounted(async () => {
+  if (props.mode === 'browse') {
+    void referenceProjects('', undefined, 1)
+      .then(page => { hasReferenceCases.value = page.items.length > 0 })
+      .catch(() => { hasReferenceCases.value = false })
+  }
   await run(reload)
   if (route.query.offer && application.value) {
     await nextTick()
@@ -132,7 +139,10 @@ onMounted(async () => {
           <RouterLink v-if="current?.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: current.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
         </div>
       </div>
-      <button type="button" :disabled="busy" @click="run(reload)">새로고침</button>
+      <div class="actions">
+        <RouterLink v-if="hasReferenceCases" :to="{ name: 'reference-projects' }" class="button-link">과거 사업 참고 사례</RouterLink>
+        <button type="button" :disabled="busy" @click="run(reload)">새로고침</button>
+      </div>
     </header>
     <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="mode !== 'posted' && auth.member" to="/profile">개발자 프로필</RouterLink></p>
     <p v-if="message" class="message" role="status">{{ message }}</p>
@@ -169,7 +179,7 @@ onMounted(async () => {
               <button type="button" :aria-pressed="recruitmentStatus === 'OPEN'" @click="run(() => loadBoard('OPEN'))">모집 중</button>
               <button type="button" :aria-pressed="recruitmentStatus === 'ENDED'" @click="run(() => loadBoard('ENDED'))">모집 마감·완료</button>
             </div>
-            <form class="recruitment-search" @submit.prevent="run(() => loadBoard(recruitmentStatus))">
+            <form class="recruitment-search" role="search" @submit.prevent="run(() => loadBoard(recruitmentStatus))">
               <label>공고 검색<input v-model="search" maxlength="100" type="search" placeholder="제목, 설명, 필요한 기능"></label>
               <button type="submit" class="primary">검색</button>
             </form>

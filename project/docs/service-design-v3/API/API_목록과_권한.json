@@ -1814,29 +1814,29 @@
     {
       "method": "POST",
       "path": "/api/v1/notifications/read",
-      "summary": "내 알림 읽음(P1)",
+      "summary": "본인 알림 일괄 읽음 처리",
       "actor": "본인",
-      "preconditions": "업무 상태 변경 없음",
+      "preconditions": "본인 알림 번호 1~50건. 읽음 시각을 최초 한 번만 저장하며 다른 회원의 알림 또는 존재하지 않는 알림이 섞이면 요청 전체를 거절한다.",
       "request": {
-        "notificationIds": []
+        "notificationIds": [
+          "1",
+          "2"
+        ]
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "PolicyReadView"
       },
       "transaction": true,
       "idempotency_required": false,
       "requirements": [
         "FR-31"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "NotificationReadBatch",
+      "response_schema": "PolicyReadView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P1",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_NOTIFICATION_BATCH_READ"
     },
     {
       "method": "GET",

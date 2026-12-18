@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { Bell, Check } from 'lucide-vue-next'
+import { Bell, Check, CheckCheck } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { notifications, readNotification, errorMessage, type Notice } from '../policy-api'
+import { notifications, readNotification, readNotifications, errorMessage, type Notice } from '../policy-api'
 import { workspaceHistoryRoute } from '../dashboard-links'
-const rows = ref<Notice[]>([]), cursor = ref<string | null>(null), busy = ref(false), error = ref('')
+const rows = ref<Notice[]>([])
+const cursor = ref<string | null>(null)
+const operation = ref<'load' | 'read' | null>(null)
+const busy = computed(() => operation.value !== null)
+const batchReadLimit = ref(0)
+const unread = computed(() => rows.value.filter(row => !row.readAt))
+const error = ref('')
+const announcement = ref('')
 const noticeTitles: Record<string, string> = {
   NEGOTIATION_CLOSED: '상대방이 계약 협의를 종료했어요',
   POSTING_REVISED: '지원한 공고의 조건이 변경되었어요',
@@ -189,13 +196,62 @@ function noticeLink(row: Notice): { to: RouteLocationRaw; label: string } | unde
 }
 const entries = computed(() => rows.value.map(row => ({ row, link: noticeLink(row) })))
 const date = (value: string) => new Date(value).toLocaleString('ko-KR')
-async function load(more = false) { if (busy.value) return; busy.value = true; error.value = ''; try { const page = await notifications(more ? cursor.value ?? undefined : undefined); rows.value = more ? [...rows.value, ...page.items] : page.items; cursor.value = page.nextCursor } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }
-async function read(row: Notice) { if (busy.value) return; busy.value = true; error.value = ''; try { await readNotification(row.id); row.readAt = new Date().toISOString() } catch (e) { error.value = errorMessage(e) } finally { busy.value = false } }
+async function run(kind: 'load' | 'read', work: () => Promise<void>) {
+  if (busy.value) return
+  operation.value = kind
+  error.value = announcement.value = ''
+  try { await work() }
+  catch (cause) { error.value = errorMessage(cause) }
+  finally { operation.value = null }
+}
+
+function load(more = false) {
+  return run('load', async () => {
+    const page = await notifications(more ? cursor.value ?? undefined : undefined)
+    rows.value = more ? [...rows.value, ...page.items] : page.items
+    cursor.value = page.nextCursor
+    const limit = page.batchReadLimit ?? 0
+    batchReadLimit.value = Number.isSafeInteger(limit) && limit > 0 ? limit : 0
+  })
+}
+
+function read(row: Notice) {
+  return run('read', async () => {
+    await readNotification(row.id)
+    row.readAt = new Date().toISOString()
+  })
+}
+
+function readVisible() {
+  const limit = batchReadLimit.value
+  const pending = unread.value
+  if (!limit || !pending.length) return
+  return run('read', async () => {
+    for (let i = 0; i < pending.length; i += limit) {
+      const batch = pending.slice(i, i + limit)
+      await readNotifications(batch.map(row => row.id))
+      const readAt = new Date().toISOString()
+      for (const row of batch) row.readAt = readAt
+    }
+    announcement.value = `알림 ${pending.length}개를 읽음으로 표시했어요.`
+  })
+}
 onMounted(() => load())
 </script>
 <template>
-  <div class="page-head"><h1>내 알림</h1><button :disabled="busy" @click="load()">새로고침</button></div>
-  <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="busy" role="status">알림을 확인하는 중…</p>
+  <div class="page-head">
+    <h1>내 알림</h1>
+    <div class="actions">
+      <button v-if="batchReadLimit && rows.length" type="button" :disabled="busy || !unread.length" @click="readVisible">
+        <CheckCheck :size="16" aria-hidden="true" /> 표시된 알림 모두 읽음
+      </button>
+      <button type="button" :disabled="busy" @click="load()">새로고침</button>
+    </div>
+  </div>
+  <p v-if="error" role="alert" class="error">{{ error }}</p>
+  <p v-if="operation === 'load'" role="status">알림을 확인하는 중…</p>
+  <p v-else-if="operation === 'read'" role="status">읽음 처리 중…</p>
+  <p v-else-if="announcement" role="status" class="muted">{{ announcement }}</p>
   <section v-if="!busy && !error && !rows.length" class="panel empty"><Bell :size="28" aria-hidden="true" /><h2>받은 알림이 없어요</h2></section>
   <ul class="notice-list">
     <li v-for="{ row, link } in entries" :key="row.id" class="panel notice" :class="{ unread: !row.readAt }">

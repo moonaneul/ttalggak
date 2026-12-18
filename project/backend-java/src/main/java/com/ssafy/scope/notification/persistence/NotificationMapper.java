@@ -39,6 +39,15 @@ public interface NotificationMapper {
     void applicantsNotSelected(@Param("posting") long posting, @Param("event") String event);
     @Select("SELECT id,event_key,target_kind,target_id,created_at,read_at FROM notifications WHERE recipient_id=#{member} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}")
     List<Row> list(@Param("member")long member,@Param("cursor")Long cursor,@Param("limit")int limit);
-    @Update("UPDATE notifications SET read_at=COALESCE(read_at,UTC_TIMESTAMP(6)) WHERE id=#{id} AND recipient_id=#{member}")
-    int read(@Param("member")long member,@Param("id")long id);
+    String OWNED_IDS = """
+        WHERE recipient_id=#{member} AND id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        """;
+
+    @Select("<script>SELECT id FROM notifications " + OWNED_IDS + " ORDER BY id FOR UPDATE</script>")
+    List<Long> lockOwned(@Param("member") long member, @Param("ids") List<Long> ids);
+
+    @Update("<script>UPDATE notifications SET read_at=UTC_TIMESTAMP(6) " + OWNED_IDS
+            + " AND read_at IS NULL</script>")
+    void readOwned(@Param("member") long member, @Param("ids") List<Long> ids);
 }
