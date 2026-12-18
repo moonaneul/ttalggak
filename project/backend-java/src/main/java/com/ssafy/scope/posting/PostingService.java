@@ -7,6 +7,7 @@ import java.util.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.scope.posting.PostingDtos.*;
 @Service @Profile("db")
@@ -29,21 +30,100 @@ public class PostingService {
             return detail(postings.owned(posting,owner.id()));
         });
     }
-    @Transactional(readOnly=true) public Detail get(long id){var row=postings.publicDetail(id);if(row==null)throw ApiException.hidden();return detail(row);}
-    @Transactional(readOnly=true) public Page search(String q,Long cursor,int limit){page(cursor,limit);if(q!=null&&q.codePointCount(0,q.length())>100)throw invalid("검색어는100자 이내로 입력해 주세요.");String term=q==null||q.isBlank()?null:"%"+q.strip().replace("!","!!").replace("%","!%").replace("_","!_")+"%";return page(postings.search(term,cursor,limit+1),limit);}
-    @Transactional(readOnly=true) public Page mine(Long cursor,int limit){page(cursor,limit);return page(postings.mine(actor(false).id(),cursor,limit+1),limit);}
-    private Page page(List<PostingMapper.Row> rows,int limit){boolean more=rows.size()>limit;var list=rows.stream().limit(limit).map(r->new Summary(Long.toString(r.id()),Long.toString(r.revisionId()),r.title(),r.effectiveStatus(),r.budgetType().equals("NEGOTIABLE")?DraftDtos.BudgetMode.NEGOTIABLE:DraftDtos.BudgetMode.AMOUNT,r.budgetMin(),DraftDtos.DeadlineMode.valueOf(r.deadlineMode()),r.desiredCompletionDate(),r.recruitDeadline().atOffset(ZoneOffset.UTC))).toList();return new Page(list,more?list.getLast().postingId():null);}
+    @Transactional(readOnly=true)
+    public Detail publicView(long id) { return detail(publicRow(id),true); }
+
+    // Applications and AI must use the validated immutable snapshot.
+    @Transactional(readOnly=true)
+    public Detail get(long id) { return detail(publicRow(id)); }
+
+    private PostingMapper.Row publicRow(long id) {
+        var row=postings.publicDetail(id);
+        if(row==null) throw ApiException.hidden();
+        return row;
+    }
+    @Transactional(readOnly=true)
+    public Page search(String q,String cursor,int limit,String status,String sort) {
+        if(!Set.of("OPEN","ENDED").contains(status))throw invalid("모집 중 또는 모집 마감을 선택해 주세요.");
+        if(!Set.of("LATEST","DEADLINE").contains(sort))throw invalid("정렬 기준을 확인해 주세요.");
+        if(q!=null&&q.codePointCount(0,q.length())>100)throw invalid("검색어는100자 이내로 입력해 주세요.");
+        var position=searchCursor(cursor,sort);
+        page(position.id(),limit);
+        String term=q==null||q.isBlank()?null:"%"+q.strip().replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+        return page(postings.search(term,position.id(),limit+1,status,sort,position.deadline()),limit,sort);
+    }
+    private record SearchCursor(Long id,LocalDateTime deadline) {}
+    private SearchCursor searchCursor(String cursor,String sort) {
+        if(cursor==null)return new SearchCursor(null,null);
+        try {
+            if("LATEST".equals(sort))return new SearchCursor(Long.parseLong(cursor),null);
+            var parts=cursor.split("\\|",-1);
+            if(parts.length!=2)throw invalid("마감순 조회 커서를 확인해 주세요.");
+            var deadline=LocalDateTime.parse(parts[0]);
+            if(deadline.getYear()<1000||deadline.getYear()>9999)throw invalid("마감순 조회 커서를 확인해 주세요.");
+            return new SearchCursor(Long.parseLong(parts[1]),deadline);
+        } catch(NumberFormatException|DateTimeException e) {
+            throw invalid("조회 커서를 확인해 주세요.");
+        }
+    }
+    @Transactional(readOnly=true) public Page mine(Long cursor,int limit){page(cursor,limit);return page(postings.mine(actor(false).id(),cursor,limit+1),limit,"LATEST");}
+    private Page page(List<PostingMapper.Row> rows,int limit,String sort) {
+        var list=rows.stream().limit(limit).map(r->new Summary(Long.toString(r.id()),Long.toString(r.revisionId()),r.title(),r.effectiveStatus(),r.budgetType().equals("NEGOTIABLE")?DraftDtos.BudgetMode.NEGOTIABLE:DraftDtos.BudgetMode.AMOUNT,r.budgetMin(),DraftDtos.DeadlineMode.valueOf(r.deadlineMode()),r.desiredCompletionDate(),r.recruitDeadline().atOffset(ZoneOffset.UTC))).toList();
+        String next=null;
+        if(rows.size()>limit) {
+            var last=rows.get(limit-1);
+            next="DEADLINE".equals(sort)?last.recruitDeadline()+"|"+last.id():Long.toString(last.id());
+        }
+        return new Page(list,next);
+    }
     private void page(Long cursor,int limit){if(limit<1||limit>50||(cursor!=null&&cursor<=0))throw invalid("조회 수는1~50, 커서는 양수로 입력해 주세요.");}
     public Detail decodeSnapshot(PostingMapper.Row r){return detail(r);}
-    private Detail detail(PostingMapper.Row r){
-        var snapshot=json.readValue(r.publicScopeJson(),Snapshot.class);if(!"posting-public-v1".equals(snapshot.schemaVersion())||!hashes.canonical(snapshot).equals(r.snapshotHash()))throw new ApiException(409,"POSTING_CONTENT_UNSUPPORTED","공고 저장 내용을 확인해야 합니다.");
-        var rows=postings.items(r.revisionId());if(rows.size()!=snapshot.items().size())throw new IllegalStateException("Posting snapshot item mismatch");var items=new ArrayList<Item>();
+    private Detail detail(PostingMapper.Row r){return detail(r,false);}
+    private Detail detail(PostingMapper.Row r,boolean allowLegacyView){
+        Snapshot snapshot;
+        try {
+            var tree=json.readTree(r.publicScopeJson());
+            if (tree==null || !tree.isObject()) throw unsupported();
+            if (tree.isEmpty() && allowLegacyView) return legacyView(r);
+            if (!"posting-public-v1".equals(tree.path("schemaVersion").asText())) throw unsupported();
+            snapshot=json.treeToValue(tree,Snapshot.class);
+        } catch (JacksonException ex) {
+            throw unsupported();
+        }
+        if(snapshot.items()==null || !hashes.canonical(snapshot).equals(r.snapshotHash()))throw unsupported();
+        var rows=postings.items(r.revisionId());if(rows.size()!=snapshot.items().size())throw unsupported();var items=new ArrayList<Item>();
         for(int n=0;n<rows.size();n++){var stored=rows.get(n);var original=snapshot.items().get(n);var state=stored.scopeState().equals("EXCLUDED")?DraftDtos.State.EXCLUDED:stored.knowledgeState().equals("UNDECIDED")?DraftDtos.State.UNDECIDED:DraftDtos.State.KNOWN;
-            if(!stored.itemKey().equals(original.itemKey())||!stored.itemType().equals(original.kind().name())||!stored.audience().equals(original.audience().name())||!stored.title().equals(original.title())||!stored.requirementText().equals(original.text())||state!=original.state())throw new IllegalStateException("Posting snapshot item mismatch");
+            if(!stored.itemKey().equals(original.itemKey())||!stored.itemType().equals(original.kind().name())||!stored.audience().equals(original.audience().name())||!stored.title().equals(original.title())||!stored.requirementText().equals(original.text())||state!=original.state())throw unsupported();
             items.add(new Item(Long.toString(stored.id()),stored.itemKey(),original.kind(),original.audience(),original.title(),original.text(),state));
         }
         return new Detail(Long.toString(r.id()),Long.toString(r.revisionId()),r.revisionNo(),r.rowVersion(),r.effectiveStatus(),r.nickname(),snapshot.title(),snapshot.brief(),r.serviceType(),r.developmentType(),List.copyOf(items),snapshot.budgetMode(),snapshot.budgetAmountWon(),snapshot.deadlineMode(),snapshot.desiredCompletionDate(),r.recruitDeadline().atOffset(ZoneOffset.UTC),r.snapshotHash(),MATCHING_ROUTES);
     }
+    // Early revisions have exactly {}. Never reconstruct missing content from the private draft.
+    private Detail legacyView(PostingMapper.Row row) {
+        var mode=switch(row.budgetType()) {
+            case "FIXED" -> DraftDtos.BudgetMode.AMOUNT;
+            case "NEGOTIABLE" -> DraftDtos.BudgetMode.NEGOTIABLE;
+            default -> throw unsupported();
+        };
+        var items=new ArrayList<Item>();
+        for(var item:postings.items(row.revisionId())) {
+            if("EXCLUDED".equals(item.scopeState())) continue;
+            var state="DEFERRED".equals(item.scopeState()) || "UNDECIDED".equals(item.knowledgeState())
+                ? DraftDtos.State.UNDECIDED : DraftDtos.State.KNOWN;
+            items.add(new Item(Long.toString(item.id()),item.itemKey(),DraftDtos.Kind.valueOf(item.itemType()),
+                DraftDtos.Audience.valueOf(item.audience()),item.title(),item.requirementText(),state));
+        }
+        return new Detail(Long.toString(row.id()),Long.toString(row.revisionId()),row.revisionNo(),row.rowVersion(),
+            row.effectiveStatus(),row.nickname(),row.title(),"이전 형식의 공고로 공개된 항목과 모집 조건만 확인할 수 있습니다.",
+            row.serviceType(),row.developmentType(),List.copyOf(items),mode,row.budgetMin(),
+            DraftDtos.DeadlineMode.valueOf(row.deadlineMode()),row.desiredCompletionDate(),
+            row.recruitDeadline().atOffset(ZoneOffset.UTC),row.snapshotHash(),List.of());
+    }
+
+    private ApiException unsupported() {
+        return new ApiException(409,"POSTING_CONTENT_UNSUPPORTED","공고의 공개 내용을 확인할 수 없어 요청을 진행할 수 없습니다.");
+    }
+
     private long id(String value){try{long id=Long.parseLong(value);if(id>0)return id;}catch(NumberFormatException ignored){}throw invalid("초안 번호를 확인해 주세요.");}
     private ApiException invalid(String message){return new ApiException(400,"VALIDATION_FAILED",message);}
 }

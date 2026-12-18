@@ -1,4 +1,4 @@
-"""Prove one local CONSULT inference before enabling an application worker."""
+"""Check local CONSULT and CHANGE with synthetic input before accepting work."""
 from argparse import ArgumentParser
 import os
 from pathlib import Path
@@ -34,16 +34,73 @@ def prepare_consult_model(port, token):
         raise ValueError("The local model did not return grounded CONSULT readiness output")
 
 
+def prepare_indexed_consult(port, token):
+    """Use the live clause classifier, including its source alignment check."""
+    from app.consult_v3 import indexed_intake
+
+    if not isinstance(port, int) or not 1 <= port <= 65535 or not token.strip():
+        raise ValueError("A managed local model port and token are required")
+
+    class Probe:
+        def generate(self, payload, schema, instructions, model_port, *, max_tokens):
+            return ask_local_json(payload, schema, instructions, model_port,
+                                  max_tokens=max_tokens, timeout=60, token=token)
+
+    probe = Probe()
+    probe.port = port
+    prompt = {"brief": {"ref": "brief", "text": SYNTHETIC_BRIEF},
+              "draft_title": None, "current_items": [], "fixed_draft_conditions": {}, "answers": []}
+    result = indexed_intake(probe, prompt, {"brief": (SYNTHETIC_BRIEF, None)}, {})
+    if not any(item.evidence == "brief" and item.quote == SYNTHETIC_BRIEF
+               and item.state == "KNOWN" for item in result.items):
+        raise ValueError("CONSULT readiness requires a grounded feature")
+
+
+def prepare_change(port, token):
+    """Check CHANGE classification on synthetic input before a service is ready."""
+    from followup import GROUNDING
+    from fr22_scope_matching import SCOPE_MATCHING
+    from pipeline import EXAMPLES, LABELS, ask_model
+    if type(port) is not int or not 1 <= port <= 65535 or not token.strip():
+        raise ValueError("Expected a managed local model")
+    # Never use a submitted contract, user text, or the regression scenario here.
+    payload = {
+        "task": "변경 분류",
+        "examples": EXAMPLES,
+        "request": "보관함 상세 화면에 위치가 보이지 않습니다. 수정해 주세요.",
+        "evidence": [{"ref": 1, "scope": "included",
+                      "text": "보관함 상세 화면에 보관함 이름과 위치를 표시한다."}],
+    }
+    reply = ask_model(payload, 1, LABELS[:4], port, supplement=GROUNDING + SCOPE_MATCHING,
+                      timeout=60, token=token)
+    if (not isinstance(reply, dict) or reply.get("label") != "IN_SCOPE" or reply.get("refs") != [1]
+            or type(reply["refs"][0]) is not int
+            or not isinstance(reply.get("answer"), str) or not reply["answer"].strip()):
+        raise ValueError("Synthetic CHANGE source check failed")
+
+
+def prepare_service(port, token):
+    # Startup checks have no user data, no business run ID and separate timing.
+    # They cannot satisfy the model HTTP proof required for a later real request.
+    timings = {}
+    for name, check in (("CONSULT", prepare_indexed_consult), ("CHANGE", prepare_change)):
+        start = perf_counter()
+        check(port, token)
+        timings[name] = round((perf_counter() - start) * 1000)
+        print(f"startup-check {name} ms={timings[name]}", file=sys.stderr, flush=True)
+    return timings
+
+
 def main():
     ArgumentParser(description=__doc__).parse_args()
     started = perf_counter()
     try:
-        prepare_consult_model(int(os.environ.get("AI_LOCAL_MODEL_PORT", "")),
-                              os.environ.get("AI_LOCAL_MODEL_TOKEN", ""))
+        prepare_service(int(os.environ.get("AI_LOCAL_MODEL_PORT", "")),
+                        os.environ.get("AI_LOCAL_MODEL_TOKEN", ""))
     except (URLError, OSError, ValueError, KeyError, TypeError, IndexError):
-        print("CONSULT inference is not ready.", file=sys.stderr)
+        print("Local model readiness failed.", file=sys.stderr)
         return 1
-    print(f"CONSULT inference ready ({round((perf_counter() - started) * 1000)} ms).")
+    print(f"Local CONSULT and CHANGE ready ({round((perf_counter() - started) * 1000)} ms).")
     return 0
 
 

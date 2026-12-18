@@ -3,6 +3,35 @@ import java.time.*;import java.util.List;
 import org.apache.ibatis.annotations.*;import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
 public interface AgreementMapper {
+ record LinkedDocument(boolean shared, String originalHash, String linkedHash) {}
+
+ @Select("""
+     SELECT g.share_enabled AS shared,d.sha256 AS original_hash,r.document_hash AS linked_hash
+     FROM revision_documents r
+     JOIN document_grants g ON g.workspace_id=r.workspace_id AND g.document_id=r.document_id
+     JOIN documents d ON d.id=r.document_id
+     WHERE r.workspace_id=#{space} AND r.revision_id=#{revision}
+     ORDER BY r.document_id FOR UPDATE
+     """)
+ List<LinkedDocument> lockLinkedDocuments(@Param("space") long space, @Param("revision") long revision);
+
+ @Select("""
+     SELECT g.id FROM revision_documents r
+     JOIN document_grants g ON g.document_id=r.document_id
+     WHERE r.workspace_id=#{space} AND r.revision_id=#{revision}
+       AND g.workspace_id!=#{space} AND g.share_enabled=1
+     LIMIT 1 FOR UPDATE
+     """)
+ Long otherActiveGrant(@Param("space") long space, @Param("revision") long revision);
+
+ @Update("""
+     UPDATE document_grants g
+     JOIN revision_documents r ON r.workspace_id=g.workspace_id AND r.document_id=g.document_id
+     SET g.retained_basis=1
+     WHERE r.workspace_id=#{space} AND r.revision_id=#{revision} AND g.share_enabled=1
+     """)
+ void retainLinkedDocuments(@Param("space") long space, @Param("revision") long revision);
+
  record Terms(long id,String taxType,String startMode,LocalDate startDate,LocalDate deliveryDueDate,Integer reviewDays,Integer recheckDays,String reviewStartRule,LocalDate explicitReviewDate,Integer versionNo,LocalDateTime confirmedAt) {}
  @Select("SELECT id,tax_type,start_mode,start_date,delivery_due_date,review_days,recheck_days,review_start_rule,explicit_review_date,version_no,confirmed_at FROM agreement_revisions WHERE id=#{id}") Terms terms(long id);
  record Criterion(long id,long requirementId,String criterionKey,String inspectorType,String method,String expectedResult,String environmentJson,boolean isRequired) {}
@@ -33,6 +62,11 @@ public interface AgreementMapper {
  @Insert("INSERT INTO proposal_decisions(created_at,workspace_id,proposal_id,actor_id,action,snapshot_hash) VALUES(UTC_TIMESTAMP(6),#{space},#{proposal},#{actor},#{action},#{hash})") void decide(@Param("space")long space,@Param("proposal")long proposal,@Param("actor")long actor,@Param("action")String action,@Param("hash")String hash);
  @Update("UPDATE agreement_revisions SET status='CONFIRMED',version_no=1,confirmed_at=UTC_TIMESTAMP(6) WHERE id=#{id} AND workspace_id=#{space} AND status='FROZEN' AND snapshot_hash=#{hash}") int confirm(@Param("id")long id,@Param("space")long space,@Param("hash")String hash);
  @Update("UPDATE workspaces SET phase='DEVELOPING',current_revision_id=#{revision},state_epoch=state_epoch+1 WHERE id=#{id} AND phase='NEGOTIATING' AND current_revision_id IS NULL AND state_epoch=#{epoch}") int developing(@Param("id")long id,@Param("revision")long revision,@Param("epoch")long epoch);
+ @Update("""
+     UPDATE applications SET status='CLOSED', close_reason='NOT_SELECTED', row_version=row_version+1
+     WHERE posting_id=#{posting} AND id<>#{selected} AND status IN ('SUBMITTED','RECONFIRM','OFFERED')
+     """)
+ int closeUnselected(@Param("posting") long posting, @Param("selected") long selected);
  @Select("SELECT current_revision_id FROM workspaces WHERE id=#{space}") Long confirmedRevision(long space);
  @Insert("INSERT INTO agreement_revisions(created_at,workspace_id,revision_no,status,total_amount,duration_days,start_mode,tax_type,terms_json,snapshot_hash,row_version) VALUES(UTC_TIMESTAMP(6),#{space},#{number},'DRAFT',#{amount},#{days},'AGREED_START','UNDECIDED',#{terms},#{hash},1)") void cloneDraft(@Param("space")long space,@Param("number")int number,@Param("amount")long amount,@Param("days")int days,@Param("terms")String terms,@Param("hash")String hash);
 

@@ -1,0 +1,341 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import { verifyCompletionDate, verifyPostingDates } from './completion-date.mjs'
+
+// Exercise /team/ with the actual DraftView, ConsultationAnswer and CONSULT result shapes.
+const sha = text => createHash('sha256').update(text, 'utf8').digest('hex')
+const saved = [
+  ['q-feature', '고객이 예약을 직접 취소할 수 있어야 하나요?', '네 그랬으면 좋겠어요'],
+  ['q-budget', '개발 예산이 정해졌나요, 협의 예정인가요?', '얼마정도 드나요 이정도 만들려면?'],
+  ['q-delivery_date', '희망 완료일이 정해졌나요, 협의 예정인가요?', '3달 내에 되었으면 좋겠어요'],
+].map(([questionId, questionText, answerText]) => ({ aiRunId: '901', questionId, questionText, answerText }))
+const source = answer => 'answer-' + sha(answer.aiRunId + ':' + answer.questionId)
+const legacy = saved.map((answer, index) => ({
+  item_id: 'old-' + index, item_key: 'scope_' + index, kind: 'FEATURE', state: index ? 'UNDECIDED' : 'KNOWN',
+  title: answer.answerText, text: answer.answerText, source_ids: [source(answer)],
+}))
+const suggestions = [
+  { item_id: 'cost', item_key: 'budget', kind: 'CONDITION', state: 'UNDECIDED', source_ids: [source(saved[1])],
+    title: '예상 비용 문의', text: '개발 비용은 아직 정하지 않았으며 예상 견적을 문의합니다.' },
+  { item_id: 'cancel', item_key: 'cancellation', kind: 'FEATURE', state: 'KNOWN', source_ids: [source(saved[0])],
+    title: '고객이 예약을 직접 취소', text: '고객이 예약을 직접 취소할 수 있어야 합니다.' },
+  { item_id: 'schedule', item_key: 'delivery_date', kind: 'CONDITION', state: 'KNOWN', source_ids: [source(saved[2])],
+    title: '희망 개발 기간', text: '3개월 이내에 개발을 마치길 희망합니다.' },
+  { item_id: 'menu', item_key: 'menu', kind: 'FEATURE', state: 'KNOWN', source_ids: ['draft-31-brief'],
+    title: '메뉴 사진을 보여 주세요.', text: '메뉴 사진을 보여 주세요.' },
+]
+const job = aiRunId => ({ aiRunId, task: 'CONSULT', status: 'SUCCEEDED', schemaVersion: 'java-ai-handoff-v3.0.0' })
+const list = items => ({ items, nextCursor: null })
+const policy = { version: 'consult-dev-v1', content: '의뢰 내용과 저장한 답변을 분석합니다.' }
+
+async function measure(page, panel, name, width) {
+  await page.setViewportSize({ width, height: width < 600 ? 844 : 980 })
+  await page.evaluate(() => document.fonts.ready)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' overflow at ' + width)
+  if (process.env.UI_CAPTURES && !process.env.UI_NO_SHOTS && [320, 390, 1440].includes(width)) {
+    await mkdir(process.env.UI_CAPTURES, { recursive: true })
+    await panel.evaluate(el => el.scrollIntoView({ block: 'start' }))
+    await panel.screenshot({ path: join(process.env.UI_CAPTURES, name + '-' + width + '.png'), animations: 'disabled' })
+  }
+}
+
+// Exercise labels that do not occur in the current forms without changing the product or its data.
+async function verifyRequestText(browser) {
+  const cases = [
+    ['항목 이름', '항목 이름을'], ['항목 내용', '항목 내용을'], ['추가 정보', '추가 정보를'],
+    ['사유', '사유를'], ['연락처 2', '‘연락처 2’에 들어갈 내용을'], ['API', '‘API’에 들어갈 내용을'],
+    ['어떤 작업이 필요한가요?', '‘어떤 작업이 필요한가요?’에 대한 답변을'],
+  ]
+  const entry = 'virtual:request-text'
+  const fixture = [
+    "import { createApp, h } from 'vue'",
+    "import RequestText from '/src/team/RequestText.vue'",
+    "createApp({ render: () => window.labels.map((label, i) => h(RequestText, {",
+    "  label, limit: 4, rows: i % 2 ? 2 : undefined, required: true, modelValue: ''",
+    "})) }).mount(document.body)",
+  ].join('\n')
+  const { output } = await build({
+    root: fileURLToPath(new URL('../', import.meta.url)), configFile: false, logLevel: 'error',
+    plugins: [vue(), { name: 'fixture', resolveId: id => id === entry ? id : null, load: id => id === entry ? fixture : null }],
+    build: { write: false, rollupOptions: { input: entry } },
+  })
+  const page = await browser.newPage()
+  try {
+    await page.evaluate(labels => { window.labels = labels }, cases.map(([label]) => label))
+    await page.addScriptTag({ content: output.find(file => file.type === 'chunk' && file.isEntry).code })
+    assert.equal(await page.getByRole('alert').count(), 0)
+    for (const [label, target] of cases) {
+      const input = page.getByLabel(label, { exact: true })
+      for (const [text, message] of [
+        ['', target + ' 입력해 주세요.'], ['   ', target + ' 입력해 주세요.'],
+        ['가😀끝', ''], ['가😀끝!', target + ' 4자 이내로 줄여 주세요. 현재 5자예요.'], ['정상', ''],
+      ]) {
+        await input.fill(text)
+        assert.equal(await input.evaluate(el => el.checkValidity()), !message)
+        assert.equal(await input.inputValue(), text)
+        assert.equal(await input.evaluate(el => el.validationMessage), message)
+        assert.equal(await input.getAttribute('aria-invalid'), String(!!message))
+        const id = await input.getAttribute('aria-describedby')
+        if (message) assert.equal(await page.locator('#' + id).innerText(), message)
+        else assert.equal(id, null)
+      }
+    }
+  } finally { await page.close() }
+}
+
+export async function verifyConsultSuggestions(page, origin) {
+  await verifyRequestText(page.context().browser())
+  const draft = {
+    draftId: '31', title: '식당 예약 웹사이트', brief: '테이블 예약과 취소가 필요합니다. 메뉴 사진을 보여 주세요.',
+    items: [], editable: true, archived: false, rowVersion: 7, scopeHash: sha('draft-31-v7'),
+    budgetMode: 'NEGOTIABLE', budgetAmountWon: null, deadlineMode: 'NEGOTIABLE', desiredCompletionDate: null,
+    consultationAnswers: [...saved].reverse(), // Evidence must match by source, not by display order.
+  }
+  const writes = []
+  let extraResult
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname.slice('/api/v1'.length)
+    const ok = data => route.fulfill({ json: { data } })
+    if (request.method() === 'GET') {
+      if (path === '/members/me/postings' || path === '/members/me/applications') return ok(list([]))
+      if (path === '/postings/78') return ok({
+        postingId: '78', postingRevisionId: '79', title: draft.title, brief: draft.brief, items: draft.items,
+        status: 'OPEN', ownerNickname: '합성 의뢰인', recruitDeadline: '2099-01-01T00:00:00Z',
+        budgetMode: draft.budgetMode, deadlineMode: draft.deadlineMode, budgetAmountWon: null, desiredCompletionDate: null,
+      })
+      if (path === '/drafts/31/consultations' && extraResult) return ok(list([job('904')]))
+      if (path === '/ai-runs/904') return ok({ ...job('904'), error: null, result: extraResult })
+      if (path === '/drafts') return ok(list([{ draftId: draft.draftId, title: draft.title, rowVersion: draft.rowVersion,
+        featureCount: 0, conditionCount: 0, archived: false, editable: true }]))
+      if (path === '/drafts/31') return ok(draft)
+      if (path === '/members/me/invitations' || path === '/drafts/31/documents') return ok(list([]))
+      if (path === '/ai-consultation-policy') return ok({ ...policy, sha256: sha(policy.content), developmentDraft: true })
+      if (path === '/drafts/31/consultations') return ok(list([job(draft.items.length ? '903' : '902')]))
+      if (path === '/ai-runs/902' || path === '/ai-runs/903') {
+        if (draft.items.length) return ok({ ...job('903'), status: 'STALE', result: null, error: null })
+        const id = path.split('/').pop()
+        return ok({ ...job(id), error: null, result: { suggested_items: id === '902' ? legacy : suggestions,
+          excluded_item_keys: [], questions: [], unresolved_topics: [] } })
+      }
+      return route.fallback()
+    }
+    writes.push([path, request.postDataJSON()])
+    if (request.method() === 'PATCH' && path === '/drafts/31') {
+      return ok({ ...draft, ...request.postDataJSON(), rowVersion: draft.rowVersion + 1, consultationAnswers: [] })
+    }
+    if (path === '/drafts/31/consultations') return ok({ ...job('903'), status: 'PENDING' })
+    if (path !== '/drafts/31/consultation-results/apply') return route.fulfill({ status: 400 })
+    const { selectedItems } = request.postDataJSON()
+    draft.items = selectedItems.map(({ itemId, audience }, index) => {
+      const { item_key, title, text, state, kind } = suggestions.find(item => item.item_id === itemId)
+      return { itemId: String(index + 1), itemKey: item_key, audience, title, text, state, kind }
+    })
+    draft.rowVersion++
+    draft.scopeHash = sha('draft-31-v8')
+    return ok({ draft, appliedItems: selectedItems.map(({ itemId }, i) => ({ sourceItemId: itemId, draftItemId: draft.items[i].itemId })) })
+  })
+
+  await page.goto(new URL('/team/#/intake', origin).href)
+  await page.getByRole('button', { name: draft.title + ' 열기' }).click()
+  const panel = page.getByRole('group', { name: '의뢰 상담' })
+  const cards = panel.locator('.consult-item')
+  const apply = panel.getByRole('button', { name: '선택 항목만 초안에 반영' })
+  const reconsult = panel.getByRole('button', { name: '다시 상담하기', exact: true })
+  await cards.nth(2).waitFor()
+  assert.equal(await panel.locator('.consult-item[data-legacy=true]').count(), 3)
+  assert.equal(await cards.locator('input:enabled,select:enabled').count(), 0)
+  assert.ok(!await apply.count() || await apply.isDisabled())
+  assert.match(await cards.first().innerText(), /다시 상담/)
+  assert.equal(await reconsult.isDisabled(), true)
+  assert.deepEqual(writes, [])
+  await cards.first().locator('summary').click()
+  assert.ok((await cards.first().innerText()).includes(saved[0].questionText))
+  assert.ok((await cards.first().innerText()).includes(saved[0].answerText))
+  assert.doesNotMatch(await panel.textContent(), /answer-[a-f0-9]{64}/)
+  await measure(page, panel, 'consult-legacy', 390)
+  await panel.getByRole('checkbox', { name: /이번 AI 상담에 동의/ }).check()
+  await reconsult.click()
+  await cards.nth(3).waitFor()
+  assert.equal(await cards.locator('input:checked').count(), 0)
+  assert.ok(await apply.isDisabled())
+  assert.equal(await cards.locator('select').count(), 2)
+  for (const index of [0, 2]) assert.equal(await cards.nth(index).locator('select').count(), 0)
+  assert.match(await cards.first().innerText(), /미정/)
+  assert.match(await cards.first().innerText(), /희망 예산/)
+  assert.match(await cards.nth(1).innerText(), /요청 기능/)
+  assert.match(await cards.nth(2).innerText(), /의뢰 조건/)
+  assert.doesNotMatch(await cards.nth(1).innerText(), /정해짐/)
+  for (const [index, item] of suggestions.entries()) {
+    const card = cards.nth(index)
+    assert.equal((await card.innerText()).split(item.text).length - 1, 1, 'Show each description only once')
+    assert.ok((await card.innerText()).includes(item.title))
+  }
+  for (const width of [320, 360, 390, 768, 844, 1024, 1440]) await measure(page, panel, 'consult-proposals', width)
+  for (const [index, answer] of [saved[1], saved[0], saved[2]].entries()) {
+    const card = cards.nth(index)
+    await card.locator('details > summary').click()
+    await card.getByText(answer.answerText, { exact: false }).last().waitFor()
+    assert.ok((await card.innerText()).includes(answer.questionText))
+    for (const other of saved) if (other !== answer) assert.ok(!(await card.innerText()).includes(other.answerText))
+  }
+  await cards.nth(3).locator('summary').click()
+  assert.ok((await cards.nth(3).innerText()).includes(draft.brief))
+  assert.doesNotMatch(await panel.textContent(), /answer-[a-f0-9]{64}|draft-31-brief/)
+  for (const width of [1440, 390]) await measure(page, panel, 'consult-evidence', width)
+  for (const index of [0, 1, 2]) await cards.nth(index).getByRole('checkbox').check()
+  await cards.nth(1).getByRole('combobox').selectOption('CUSTOMER')
+  await apply.click()
+  await page.getByRole('group', { name: '의뢰 항목 3' }).waitFor()
+  assert.deepEqual(writes, [
+    ['/drafts/31/consultations', { expectedVersion: 7, allowAiUse: true, consentVersion: 'consult-dev-v1' }],
+    ['/drafts/31/consultation-results/apply', { expectedDraftVersion: 7, aiRunId: '903', selectedItems: [
+      { itemId: 'cost', audience: 'COMMON' }, { itemId: 'cancel', audience: 'CUSTOMER' }, { itemId: 'schedule', audience: 'COMMON' },
+    ] }],
+  ])
+  assert.deepEqual(await page.getByLabel('항목 이름', { exact: true }).evaluateAll(inputs => inputs.map(input => input.value)),
+    suggestions.slice(0, 3).map(item => item.title))
+  assert.equal(await page.getByRole('group', { name: '의뢰 항목 1' }).getByLabel('범위 상태').inputValue(), 'UNDECIDED')
+  await panel.getByText(/이전 결과는 사용할 수 없어요/).waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: draft.title + ' 열기' }).click()
+  await panel.getByText(/이전 결과는 사용할 수 없어요/).waitFor()
+  assert.equal(await apply.count(), 0)
+  assert.ok(await page.getByRole('button', { name: '의뢰 초안 저장' }).isDisabled())
+  for (const [index, item] of draft.items.entries()) {
+    const row = page.getByRole('group', { name: '의뢰 항목 ' + (index + 1) })
+    assert.equal(await row.getByLabel('항목 내용').inputValue(), item.text)
+    assert.equal(await row.getByLabel('이용 대상').count(), item.kind === 'CONDITION' ? 0 : 1)
+    if (item.kind === 'FEATURE') assert.equal(await row.getByLabel('이용 대상').inputValue(), 'CUSTOMER')
+  }
+  for (const width of [320, 390, 1440]) await measure(page, page.locator('.draft-body'), 'consult-saved', width)
+
+  // Identical replies in different runs, an unrelated answer source, and old raw period cards.
+  const repeated = { ...saved[0], aiRunId: '897', questionId: 'q-review', questionText: '후기 사진을 등록할 수 있어야 하나요?' }
+  draft.consultationAnswers.push(repeated)
+  const oldForms = ['세 달', '삼 개월', '3개월', '3달', '두 달 안에', '한 달 정도', '최대 2개월', '다음 달까지',
+    '일정 협의 가능', '네 그렇게 해 주세요', '아니요', 'q-budget', 'ba19dcd0-1023-4b54-ba70-23456789abcd']
+  extraResult = {
+    suggested_items: [
+      { ...suggestions[1], title: '후기 사진 등록', text: '후기 사진을 등록합니다.', source_ids: [source(repeated)] },
+      { ...suggestions[0], source_ids: [source({ ...saved[1], aiRunId: '896' })] },
+      { ...suggestions[2], state: 'EXCLUDED', title: '외부 결제', text: '외부 결제는 제외합니다.', item_key: 'payment', kind: 'FEATURE' },
+      { ...suggestions[3], title: '예약 취소', text: '3일 이내에 예약 취소를 허용합니다.' },
+      { ...suggestions[3], item_id: 'copy', title: draft.brief, text: draft.brief },
+      ...oldForms.map((title, index) => ({ ...suggestions[2], item_id: 'period-' + index, title })),
+    ],
+    questions: [
+      { question_id: 'q-scope', question: '어떤 기능이 필요하세요?', reason: '짧은 답변만으로는 범위를 정하기 어려워요.' },
+      { question_id: 'q-game', question: "어떤 게임의 느낌을 원하시는지, 예를 들어 '아이템을 수집하고 스킬을 키우는 심플한 RPG'나",
+        reason: '현재 의뢰에서 함께 정할 내용입니다.' },
+      { question_id: 'q-access', question: '수정할 수 있는 사람을 알려 주세요.', reason: '권한을 확인해야 합니다.' },
+      { question_id: 'q-quote', question: '알림은 ‘문자로 보낼까요?', reason: '열린 인용 부호' },
+      { question_id: 'q-particle', question: '받을 자료는 예를 들어 사진이나?', reason: '끊긴 예시' },
+      { question_id: 'q-bad', question: '직접 결제하거나?', reason: '이전 질문' },
+    ],
+  }
+  await page.reload()
+  await page.getByRole('button', { name: draft.title + ' 열기' }).click()
+  await cards.first().locator('summary').click()
+  assert.ok((await cards.first().innerText()).includes(repeated.questionText))
+  assert.ok(!(await cards.first().innerText()).includes(saved[0].questionText))
+  assert.match(await cards.nth(1).innerText(), /근거 원문을 확인할 수 없어/)
+  assert.ok(await cards.nth(1).getByRole('checkbox').isDisabled())
+  assert.match(await cards.nth(2).innerText(), /제외 조건/)
+  assert.ok(await cards.nth(2).getByRole('checkbox').isDisabled())
+  assert.ok(await cards.nth(3).getByRole('checkbox').isEnabled())
+  const copied = cards.nth(4)
+  assert.equal(await copied.getByRole('checkbox').count(), 0)
+  assert.match(await copied.innerText(), /원문을 그대로 옮긴 항목/)
+  await copied.locator('summary').click()
+  assert.ok((await copied.innerText()).includes(draft.brief), 'Preserve the source for manual review')
+  assert.equal(await panel.locator('.consult-item[data-legacy=true]').count(), oldForms.length + 1)
+  assert.doesNotMatch(await panel.textContent(), /q-budget|ba19dcd0|answer-[a-f0-9]{64}/)
+  await cards.first().getByRole('checkbox').check()
+  assert.ok(await apply.isEnabled())
+  const scope = panel.getByRole('textbox', { name: /어떤 기능이 필요하세요\?/ })
+  await scope.fill('추가 답변을 작성하고 있습니다.')
+  assert.ok(await apply.isDisabled())
+  assert.ok(await page.getByLabel('의뢰 제목', { exact: true }).isDisabled())
+  page.once('dialog', dialog => dialog.dismiss())
+  await page.getByRole('button', { name: '새 의뢰 작성' }).click()
+  assert.equal(await scope.inputValue(), '추가 답변을 작성하고 있습니다.')
+  await scope.fill('')
+  assert.ok(await apply.isEnabled())
+  const game = panel.getByRole('textbox', { name: /^어떤 게임의 느낌을 원하시나요\?/ })
+  assert.doesNotMatch(await panel.innerText(), /심플한 RPG|원하시는지, 예를 들어/)
+  assert.ok(await game.isEditable())
+  assert.ok(await panel.getByRole('textbox', {name: /수정할 수 있는 사람을 알려 주세요\./}).isEditable())
+  assert.equal(await panel.getByText(/이전 질문이 중간에 끊겼어요/).count(), 3)
+  assert.doesNotMatch(await panel.innerText(), /사진이나\?|알림은 ‘문자로/)
+  assert.equal(await panel.getByRole('textbox').count(), 3)
+  assert.doesNotMatch(await panel.innerText(), /직접 결제하거나\?|현재 의뢰에서 함께 정할 내용입니다/)
+  await measure(page, panel.locator('form').first(), 'consult-questions', 320)
+  await game.fill('차분한 분위기의 게임을 원해요.')
+  assert.ok(await panel.getByRole('button', { name: '답변 저장' }).isEnabled())
+  assert.ok(await apply.isDisabled())
+  await game.fill('')
+  assert.ok(await apply.isEnabled())
+  assert.equal(writes.length, 2)
+
+  await verifyCompletionDate(page, measure)
+  assert.equal(writes.length, 2, 'An invalid date must not be submitted')
+  // The first item is undecided. Its body may be empty, unlike the next confirmed item.
+  for (const [name, limit, required, index = 0] of [
+    ['의뢰 제목', 160, true], ['의뢰 내용', 4000, true], ['항목 이름', 160, true],
+    ['항목 내용', 2000, false], ['항목 내용', 2000, true, 1],
+  ]) {
+    const input = page.getByLabel(name, { exact: true }).nth(index)
+    assert.equal(await input.evaluate(field => field.required), required)
+    const savedValue = await input.inputValue()
+    for (const size of [limit - 1, limit, limit + 1]) {
+      const raw = '한'.repeat(size - 1) + '끝'
+      await input.fill(raw)
+      assert.equal(await input.inputValue(), raw, name + ' 원문이 자동으로 잘리면 안 됩니다.')
+      assert.equal(await input.evaluate(field => field.validity.valid), size <= limit)
+    }
+    await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: name })
+    assert.match(await alert.innerText(), new RegExp(limit + '자 이내로 줄여'))
+    assert.equal(await alert.innerText(), name + '을 ' + limit + '자 이내로 줄여 주세요. 현재 ' + (limit + 1) + '자예요.')
+    assert.equal(writes.length, 2, name + ' 초과 시 서버 요청 금지')
+    await input.fill('')
+    if (required) {
+      await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
+      assert.equal(await alert.innerText(), name + '을 입력해 주세요.')
+      assert.equal(writes.length, 2, name + ' 필수값 누락 시 서버 요청 금지')
+    } else {
+      assert.ok(await input.evaluate(field => field.validity.valid))
+      assert.equal(await alert.count(), 0)
+    }
+    await input.fill(savedValue)
+    assert.ok(await input.evaluate(field => field.validity.valid))
+    assert.equal(await alert.count(), 0)
+  }
+  console.log('TEAM_REQUEST_TEXT_PASS label grammar, UTF-16 limits, required and optional inputs, accessible recovery')
+  await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
+  await page.getByText('의뢰 초안을 저장했어요.').waitFor()
+  assert.equal(writes.length, 3)
+  assert.equal(writes[2][0], '/drafts/31')
+  assert.equal(writes[2][1].deadlineMode, 'DATE')
+  assert.equal(writes[2][1].desiredCompletionDate, '2027-02-14')
+
+  await page.goto(new URL('/team/#/postings/78?from=recruitment', origin).href)
+  const posting = page.locator('.posting-overview')
+  await posting.getByRole('button', { name: '지원하기', exact: true }).waitFor()
+  const publicText = await posting.innerText()
+  for (const item of draft.items) assert.ok(publicText.includes(item.text))
+  for (const answer of saved) assert.ok(!publicText.includes(answer.answerText))
+  assert.match(publicText, /희망 예산/)
+  assert.match(publicText, /희망 개발 기간/)
+  assert.doesNotMatch(publicText, /이용 대상|공고 #|answer-[a-f0-9]{64}|메뉴 사진을 보여 주세요\.\s*메뉴 사진을 보여 주세요\./)
+  assert.equal(await posting.locator('.requirements-grid li').count(), 3)
+  for (const width of [320, 390, 1440]) await measure(page, posting, 'consult-posting', width)
+  await verifyPostingDates(page, origin, measure)
+  console.log('TEAM_CONSULT_PASS mock saved answers, legacy review, evidence, audience, explicit draft selection')
+}

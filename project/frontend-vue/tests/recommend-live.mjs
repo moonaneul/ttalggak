@@ -1,4 +1,6 @@
+import { setupProfile } from './profile-setup.mjs'
 import assert from 'node:assert/strict'
+import { captureRelease } from './release-capture.mjs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -39,14 +41,10 @@ async function account(nickname, visible, optedIn = visible) {
   const policy = await api(page, '/registration-policy')
   const user = await api(page, '/members', 'POST', { loginId, password, nickname, termsVersion: policy.terms.version, privacyVersion: policy.privacy.version })
   await api(page, '/sessions', 'POST', { loginId, password })
-  const profile = await api(page, '/members/me/profile', 'PUT', {
-    headline: '고객 온라인 예약 접수 개발', bio: '합성 업무 기록', field: 'WEB', skills: [],
-    matchingOptIn: optedIn, isPublic: visible, availableForNewWork: true, expectedRowVersion: 0, consentVersion: 'profile-dev-v1',
-  })
-  await api(page, '/members/me/experiences', 'POST', {
-    expectedVersion: profile.rowVersion, title: '온라인 예약 접수 웹', roleName: '개발자',
+  await setupProfile((method, path, body) => api(page, path, method, body), {
+    headline: '고객 온라인 예약 접수 개발', bio: '합성 업무 기록', matchingOptIn: optedIn, isPublic: visible,
+    title: '온라인 예약 접수 웹',
     summary: '고객 온라인 예약 접수 화면을 구현했습니다. 점주가 예약을 확인하고 승인할 수 있습니다.',
-    startMonth: '2026-01', endMonth: null, ongoing: true, portfolioUrl: null,
   })
   return { page, id: user.memberId }
 }
@@ -96,6 +94,35 @@ async function start(page, panel, postingId, label) {
   return (await finished.json()).data
 }
 
+async function checkDraftNavigation(page, panel) {
+  const toggle = page.getByRole('button', { name: '전체 메뉴 보기', exact: true })
+  await toggle.press('Enter')
+  await page.keyboard.press('Tab')
+  const first = page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '내 작업', exact: true })
+  assert.ok(await first.evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Shift+Tab')
+  assert.ok(await page.locator('.nav-toggle').evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  await toggle.waitFor()
+  assert.ok(await toggle.evaluate(el => el === document.activeElement))
+
+  const field = panel.getByRole('textbox', { name: '지원 요청 메시지', exact: true })
+  const original = await field.inputValue()
+  const dialogs = []
+  const dismiss = async dialog => { dialogs.push(dialog.type()); await dialog.dismiss() }
+  page.on('dialog', dismiss)
+  try {
+    for (const action of [panel.getByRole('link', { name: '프로필·프로젝트', exact: true }),
+      panel.getByRole('button', { name: '새로고침', exact: true })]) {
+      await action.click()
+      await page.waitForFunction(() => document.activeElement?.matches('textarea[id^="invite-"]'))
+      assert.equal(await field.inputValue(), original)
+    }
+    assert.deepEqual(dialogs, ['confirm', 'confirm'])
+  } finally { page.off('dialog', dismiss) }
+}
+
 try {
   browser = await chromium.launch({ executablePath: process.env.DL_CHROME, headless: true })
   const owner = await account('추천 검증 의뢰인', true)
@@ -111,9 +138,23 @@ try {
   assert.deepEqual(first.developers.map(row => row.memberId), [dev.id])
   assert.ok(first.job.result.candidates[0].source_ids.some(id => id.startsWith('experience-')))
   await panel.getByRole('heading', { name: '합성 예약 개발자' }).waitFor()
+  await captureRelease(owner.page, '02-recommend-evidence-mobile', panel.getByRole('heading', { name: '합성 예약 개발자' }))
   await panel.getByRole('button', { name: '지원 요청', exact: true }).click()
   await owner.page.getByRole('textbox', { name: '지원 요청 메시지' }).fill('예약 접수 화면 개발에 지원해 주세요.')
-  await owner.page.getByRole('button', { name: '지원 요청 보내기' }).click()
+  await checkDraftNavigation(owner.page, panel)
+  const hours = panel.getByRole('spinbutton', { name: '응답 기한(시간)', exact: true })
+  assert.equal(await hours.inputValue(), '48')
+  await hours.fill('24')
+  const [invited] = await Promise.all([
+    owner.page.waitForResponse(r => r.request().method() === 'POST' &&
+      new URL(r.url()).pathname.endsWith('/support-invitations')),
+    owner.page.getByRole('button', { name: '지원 요청 보내기' }).click(),
+  ])
+  assert.ok(invited.ok(), await invited.text())
+  const invitation = (await invited.json()).data
+  assert.equal(invitation.responseHours, 24)
+  assert.equal(invitation.status, 'PENDING')
+  assert.ok(Math.abs(Date.parse(invitation.expiresAt) - Date.now() - 86400000) < 60000)
   await owner.page.getByText('지원 요청을 보냈어요.', { exact: false }).waitFor()
   let list = await api(owner.page, '/postings/' + posting.postingId + '/applications')
   assert.equal(list.items.length, 0)
@@ -131,6 +172,7 @@ try {
   await dev.page.getByRole('button', { name: '지원서 제출', exact: true }).click()
   await dev.page.getByText('지원서를 제출했어요.', { exact: true }).waitFor()
   await dev.page.getByRole('heading', { name: '내 지원서', exact: true }).waitFor()
+  await captureRelease(dev.page, '03-developer-submission-mobile')
   list = await api(owner.page, '/postings/' + posting.postingId + '/applications')
   assert.equal(list.items.length, 1)
   assert.equal(list.items[0].route, 'AI_RECOMMENDATION_INVITE')

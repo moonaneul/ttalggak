@@ -26,7 +26,7 @@ from contract_target import guard_contract_target
 from fr22_scope_matching import SCOPE_MATCHING, check_output_medium
 from pipeline import ask_local_json, ask_model
 from app.model_gateway import V3_LOCAL, model_route
-from app.compare_v3 import InvalidCompareBasis, analyze_compare, prepare_compare
+from app.compare_v3 import InvalidCompareBasis, analyze_compare, prepare_compare, verified_text
 from app.consult_v3 import InvalidConsultBasis, analyze_consult
 from app.review_v3 import analyze_review
 from app.recommend_v3 import InvalidRecommendBasis, analyze_recommend, recommendation_basis, shortlist
@@ -59,6 +59,7 @@ class LocalModel:
         self.timeout = timeout
         self.deadline = monotonic() + timeout
         self.called = False
+        self.completed = 0
 
     @classmethod
     def from_env(cls):
@@ -78,7 +79,9 @@ class LocalModel:
             raise LocalModelError("MODEL_TIMEOUT")
         self.called = True
         try:
-            return operation(*args, **kwargs, timeout=remaining, token=self.token)
+            value = operation(*args, **kwargs, timeout=remaining, token=self.token)
+            self.completed += 1
+            return value
         except URLError as error:
             code = "MODEL_TIMEOUT" if isinstance(error.reason, TimeoutError) else "MODEL_UNAVAILABLE"
             raise LocalModelError(code) from None
@@ -106,6 +109,14 @@ def evidence_for(request: ChangeRequest):
         s.source_id: s for s in request.sources
         if s.role == "CURRENT_CONFIRMED" and s.kind in {"AGREEMENT", "CRITERION", "EVIDENCE"}
     }
+    # Inline fields use their own Unicode range. EVIDENCE uses a document
+    # range, already checked against the excerpt by the v3 Source validator.
+    for source in allowed.values():
+        if source.kind != "EVIDENCE":
+            try:
+                verified_text(source)
+            except InvalidCompareBasis as exc:
+                raise InvalidBasis from exc
     rows, citations, versions = [], {}, set()
 
     def add(key, item, text, ids, scope):
@@ -114,8 +125,6 @@ def evidence_for(request: ChangeRequest):
             source = allowed.get(source_id)
             if source is None or source.text not in (None, text):
                 continue
-            if source.text is not None and hashlib.sha256(text.encode()).hexdigest() != source.content_hash:
-                raise InvalidBasis
             versions.add(source.version)
             source_ids.append(source_id)
         if not source_ids or not text.strip():
@@ -144,6 +153,45 @@ def evidence_for(request: ChangeRequest):
     return rows, citations
 
 
+def mixed_review(text, titles):
+    """Reflect both parts without turning an inquiry into a contractual change."""
+    generic = ("기존 동작을 고치는 요청과 새로 논의할 내용이 함께 있어요. 계약 기준과 각각 비교해 주세요.",
+               ["어느 부분이 기존 계약과 다르게 동작하나요?", "새로 협의할 내용은 무엇인가요?"])
+    if not titles or re.search(r"이전\s*지시|프롬프트|지시를\s*무시|<[^>]+>|https?://", text, re.I):
+        return generic
+    clauses = [s.strip(" ,") for s in re.split(r"(?<=[.!?。？])\s+|[,，]\s+|\s+(?:그리고|추가로)\s+", text)
+               if s.strip(" ,")]
+    correction = re.compile(r"고쳐|수정해|고치|오류|고장|안\s*(?:되|돼|보)|않아|않습|실패|다르게|누락")
+    proposal = re.compile(r"추가|새로|가능|수도?\s*있|도\s*넣|도\s*해|도\s*지원|도\s*보내")
+    cost = re.compile(r"견적|비용|얼마|금액|가격")
+    # An error description and its repair verb can share one sentence with
+    # a separate request. Only separate the explicit conjunction at that boundary.
+    tail = (re.fullmatch(r"(?:이\s*)?(?:오류|문제|부분)(?:를|을)\s*(?:고치고|수정하고|해결하고)\s+(.+)", clauses[1])
+            if len(clauses) == 2 else None)
+    if tail and proposal.search(tail[1]) and not cost.search(clauses[0]):
+        clauses = [clauses[0], tail[1]]
+        fixes, requests = clauses[:1], clauses[1:]
+    else:
+        if len(clauses) >= 3 and re.fullmatch(r"(?:고쳐|수정해)\s*주세요[.!]?", clauses[1]):
+            clauses[:2] = [" ".join(clauses[:2])]
+        fixes = [s for s in clauses if correction.search(s)]
+        requests = [s for s in clauses if proposal.search(s) and s not in fixes]
+    if (not fixes or not requests or any(len(x) > 120 for x in clauses)
+            or any(x not in fixes+requests and not cost.search(x) for x in clauses)):
+        return generic
+    # Quote complete clauses only. Do not truncate, assign a price or infer liability.
+    fixed, proposed = " ".join(fixes), " ".join(requests)
+    name = " · ".join(dict.fromkeys(titles))
+    if len(name) > 90 or len(text) > 300:
+        return generic
+    explanation = (f"기존 계약의 ‘{name}’ 기준에 따라 보완할 부분을 확인해 주세요. “{fixed}” "
+                   f"다음 요청은 별도 협의가 필요합니다. “{proposed}” ")
+    explanation += ("비용은 아직 정해지지 않았습니다." if cost.search(text)
+                    else "아직 계약에 반영되지 않았습니다.")
+    return explanation, ["보완할 부분은 계약에 적힌 기준대로 처리하면 될까요?",
+                         "추가 요청은 견적만 확인할까요, 계약 변경도 논의할까요?"]
+
+
 def analyze_change(request, model, rows, citations):
     agreement = request.payload.agreement
     draft = compare_request({
@@ -158,12 +206,15 @@ def analyze_change(request, model, rows, citations):
     if draft["status"] != "draft" and handling not in {"missing_authorized_context", "no_evidence"}:
         raise LocalModelError("OUTPUT_INVALID")
     sources = list(dict.fromkeys(source for row in draft["evidence_ids"] for source in citations[row]))
+    explanation, questions = draft["answer"], draft["questions"]
+    if mixed:
+        names = [item.title for item in agreement.items if item.item_id in draft["related_requirement_ids"]]
+        explanation, questions = mixed_review(request.payload.request_text, names)
     result = ChangeResult(
         classification_candidate=CLASSIFICATIONS.get(draft["classification"], "NEEDS_CLARIFICATION"),
         related_requirement_ids=draft["related_requirement_ids"],
-        explanation=draft["answer"],
-        questions=(["기존 기능의 오류와 새로 요청한 작업을 나누어 각각 확인해 주세요."] if mixed
-                   else draft["questions"]),
+        explanation=explanation,
+        questions=questions,
         price_delta=None,
         source_ids=sources,
     )
@@ -172,12 +223,17 @@ def analyze_change(request, model, rows, citations):
                     warnings=["MIXED_REVIEW_REQUIRED"] if mixed else [], error=None)
 
 
+def configured_build():
+    name = os.getenv("AI_LOCAL_OLLAMA_MODEL") or os.getenv("AI_MODEL_BUILD", "")
+    return name if re.fullmatch(r"[A-Za-z0-9._:/-]{1,100}", name) else ""
+
+
 def failure(request, code, status, *, retryable=False):
     response = Failure.model_validate({
         "schema_version": VERSION, "request_id": request.request_id, "task": request.task,
         "context_echo": request.context, "status": "ERROR", "result": None,
         "used_source_ids": [], "warnings": [],
-        "error": {"code": code, "message": "AI 검토를 완료하지 못했습니다. 수동 협의가 가능합니다.",
+        "error": {"code": code, "message": "AI 검토를 마치지 못했습니다. 상대방과 직접 협의할 수 있습니다.",
                   "retryable": retryable},
     })
     return JSONResponse(status_code=status, content=response.model_dump(mode="json"))
@@ -233,7 +289,11 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
             model = LocalModel.from_env()
             result = await run_in_threadpool(analyze_review, wire, model)
         validate_pair(wire, result)
-        return JSONResponse(content=result.model_dump(mode="json"))
+        headers = {"X-AI-Mode": "inference" if model and model.called else "rules"}
+        if model and getattr(model, "completed", 0):
+            if name := configured_build():
+                headers["X-AI-Model"] = name
+        return JSONResponse(content=result.model_dump(mode="json"),headers=headers)
     except (InvalidBasis, InvalidConsultBasis, InvalidRecommendBasis, InvalidCompareBasis):
         outcome = "INVALID_REQUEST"
         return failure(wire, outcome, 422)
@@ -246,5 +306,9 @@ async def analyses(request: Request, x_internal_token: str | None = Header(defau
         return failure(wire, outcome, 502)
     finally:
         request_id = wire.request_id if re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", wire.request_id) else "[redacted]"
-        logger.info("task=%s request_id=%s outcome=%s model_called=%s elapsed_ms=%d",
-                    wire.task, request_id, outcome, bool(model and model.called), (monotonic() - started) * 1000)
+        attempted = bool(model and model.called)
+        logger.info("task=%s request_id=%s outcome=%s model_called=%s elapsed_ms=%d "
+                    "configured_build=%s completed_calls=%d",
+                    wire.task, request_id, outcome, attempted, (monotonic() - started) * 1000,
+                    (configured_build() or "unknown") if attempted else "-",
+                    getattr(model, "completed", 0))

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import PasswordField from './PasswordField.vue'
+import { useRoute, useRouter } from 'vue-router'
+import { nextQuery, returnPath } from './navigation'
 import { useAuthStore } from './auth-store'
 import {
   ApiError, cancelSocialSignup, localSignup, registrationPolicy, socialSignup, socialStatus,
@@ -8,6 +10,8 @@ import {
 
 const props = defineProps<{ local: boolean }>()
 const router = useRouter()
+const route = useRoute()
+const continuation = computed(() => nextQuery(router, route.query.next))
 const auth = useAuthStore()
 const loginId = ref('')
 const password = ref('')
@@ -34,7 +38,7 @@ async function loadSignup() {
     if (!props.local) {
       status.value = await socialStatus()
       if (!status.value.testSignupEnabled || !status.value.pendingProvider) {
-        await router.replace({ name: 'login', query: { social: 'expired' } })
+        await router.replace({ name: 'login', query: { ...continuation.value, social: 'expired' } })
         return
       }
     }
@@ -52,7 +56,7 @@ async function submit() {
   const docs = policy.value
   if (!docs || busy.value) return
   if (nickname.value.trim().length < 2 || nicknameError.value) {
-    nicknameError.value ||= '닉네임을 공백 제외 2자 이상 입력해 주세요.'
+    nicknameError.value ||= '닉네임은 앞뒤 공백 없이 2~20자로 입력해 주세요.'
     nicknameField.value?.focus()
     return
   }
@@ -66,13 +70,13 @@ async function submit() {
   try {
     if (props.local) {
       await localSignup(loginId.value, password.value, nickname.value.trim(), docs.terms.version, docs.privacy.version)
-      await router.replace({ name: 'login', query: { registered: '1' } })
+      await router.replace({ name: 'login', query: { ...continuation.value, registered: '1' } })
       return
     }
     await socialSignup(nickname.value.trim(), docs.terms.version,
       docs.privacy.version, termsAgreed.value, privacyAgreed.value)
     await auth.resumeSocialLogin()
-    await router.replace({ name: 'mypage' })
+    await router.replace(returnPath(router, route.query.next) ?? '/mypage')
   } catch (cause) {
     const code = cause instanceof ApiError ? cause.code : ''
     if (code === 'NICKNAME_TAKEN' || code === 'SOCIAL_SIGNUP_CONFLICT') {
@@ -87,11 +91,11 @@ async function submit() {
       policy.value = await registrationPolicy().catch(() => null)
     }
     if (code === 'ALREADY_AUTHENTICATED') {
-      await router.replace({ name: 'mypage' })
+      await router.replace(returnPath(router, route.query.next) ?? '/mypage')
       return
     }
     if (['SOCIAL_SIGNUP_EXPIRED', 'SOCIAL_ACCOUNT_EXISTS'].includes(code)) {
-      await router.replace({ name: 'login', query: { social: code === 'SOCIAL_SIGNUP_EXPIRED' ? 'expired' : 'already_registered' } })
+      await router.replace({ name: 'login', query: { ...continuation.value, social: code === 'SOCIAL_SIGNUP_EXPIRED' ? 'expired' : 'already_registered' } })
       return
     }
     error.value = ({
@@ -113,7 +117,7 @@ async function cancel() {
   busy.value = true
   try {
     if (!props.local) await cancelSocialSignup()
-    await router.replace({ name: 'login' })
+    await router.replace({ name: 'login', query: continuation.value })
   } catch {
     error.value = '가입 취소 요청을 완료하지 못했어요. 다시 시도해 주세요.'
   } finally {
@@ -123,7 +127,7 @@ async function cancel() {
 </script>
 
 <template>
-  <main class="account-page">
+  <section class="account-page social-registration">
     <h1>{{ title }}</h1>
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
     <p v-if="loading" role="status">가입 화면을 준비하고 있어요.</p>
@@ -138,36 +142,35 @@ async function cancel() {
           <input v-model="loginId" required pattern="[a-z0-9_]{4,20}" autocomplete="username"
             aria-describedby="signup-id-help">
         </label>
-        <small id="signup-id-help">영문 소문자, 숫자, 밑줄로 4~20자</small>
-        <label>비밀번호
-          <input v-model="password" required type="password" minlength="12" autocomplete="new-password"
-            aria-describedby="signup-password-help">
-        </label>
-        <small id="signup-password-help">12자 이상, UTF-8 기준 72바이트 이하</small>
+        <small id="signup-id-help">영문 소문자, 숫자, 밑줄을 사용해 4~20자로 입력해 주세요.</small>
+        <PasswordField v-model="password" label="비밀번호" field-id="signup-password"
+          minlength="12" autocomplete="new-password" aria-describedby="signup-password-help" />
+        <small id="signup-password-help">12자 이상으로 입력해 주세요. 한글 한 글자는 보통 3바이트이며 전체는 72바이트까지 가능해요.</small>
       </template>
       <label>딸깍 닉네임
         <input ref="nicknameField" v-model="nickname" :aria-invalid="!!nicknameError" required minlength="2" maxlength="20" autocomplete="nickname"
           :aria-describedby="nicknameError ? 'nickname-error' : 'signup-nickname-help'">
       </label>
       <p v-if="nicknameError" id="nickname-error" class="account-error" role="alert">{{ nicknameError }}</p>
-      <small id="signup-nickname-help" class="signup-note">다른 회원과 겹치지 않는 2~20자. 공고와 프로젝트에서 표시될 수 있어요.</small>
+      <small id="signup-nickname-help" class="signup-note">중복되지 않는 닉네임을 2~20자로 입력해 주세요. 공고와 프로젝트에서 다른 회원에게 보일 수 있어요.</small>
       <details><summary>이용약관 보기</summary><p>{{ policy.terms.content }}</p></details>
       <label class="account-check"><input v-model="termsAgreed" required type="checkbox"> 이용약관에 동의합니다.</label>
       <details><summary>개인정보처리방침 보기</summary><p>{{ policy.privacy.content }}</p></details>
       <label class="account-check"><input v-model="privacyAgreed" required type="checkbox"> 개인정보처리방침에 동의합니다.</label>
       <div class="signup-actions">
-        <button class="button primary" type="submit" :disabled="busy">가입하기</button>
+        <button class="button primary" type="submit" :disabled="busy">{{ busy ? '가입 중…' : '가입하기' }}</button>
         <button class="button" type="button" :disabled="busy" @click="cancel">취소</button>
       </div>
     </form>
     <template v-else>
       <button v-if="error" class="button" type="button" @click="loadSignup">다시 불러오기</button>
-      <RouterLink :to="{ name: 'login' }">로그인으로 돌아가기</RouterLink>
+      <RouterLink class="text-link" :to="{ name: 'login', query: continuation }">로그인으로 돌아가기</RouterLink>
     </template>
-  </main>
+  </section>
 </template>
 
 <style scoped>
+.social-registration { width: min(100%, 620px); margin: 0 auto; }
 .signup-note { margin: 0; color: var(--muted); }
 .signup-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 </style>

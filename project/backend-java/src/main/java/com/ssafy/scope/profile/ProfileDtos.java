@@ -6,6 +6,7 @@ import jakarta.validation.constraints.*;
 
 public final class ProfileDtos {
     private ProfileDtos() {}
+    public record VisibleVersion(String memberId,long rowVersion) {}
     public record SkillChoice(@NotNull @Pattern(regexp="[1-9][0-9]{0,18}") String skillId) {}
     public record SaveProfile(
         @NotBlank @Size(max=120) String headline,
@@ -30,6 +31,9 @@ public final class ProfileDtos {
     public record ProfileView(String memberId, String profileId, String headline, String bio, String field,
         List<SkillView> skills, boolean matchingOptIn, boolean isPublic, boolean availableForNewWork,
         long rowVersion, List<ExperienceView> experiences) {}
+    public record DirectoryEntry(String memberId, String nickname, String headline, String field,
+        boolean availableForNewWork, long experienceCount, List<String> skills) {}
+    public record DirectoryPage(List<DirectoryEntry> items, String nextCursor) {}
     public record ExperienceSaved(ExperienceView experience, long profileRowVersion) {}
     public record ExperienceDeleted(String experienceId, boolean deleted, long profileRowVersion) {}
 }

@@ -46,6 +46,76 @@ class ContractDraftHttpIntegrationTest {
  String applyPath(JsonNode o){return space(o)+"/clarification-applications";}
  String draftPath(JsonNode d){return "/workspaces/"+d.path("workspaceId").asText()+"/revisions/"+d.path("revisionId").asText();}
  JsonNode applySet(Case c,JsonNode o,JsonNode d,List<Object> selected)throws Exception{var r=c.owner().call("POST",applyPath(o),applyBody(refresh(c),d,selected),key(),true);ok(r);return data(r);}
+ @Test void onlyCurrentPendingSelectionAppearsInEachPartysApplicationList() throws Exception {
+  var c = scenario();
+  var outsider = member();
+  String mine = "/members/me/applications";
+  String received = "/postings/" + c.posting().path("postingId").asText() + "/applications";
+  profile(outsider, false);
+  var other = apply(outsider, c.posting(), proposal(c.posting(), null), key());
+  assertEquals(201, other.statusCode(), other.body());
+  var initial = c.developer().call("GET", mine, null, null, false);
+  ok(initial);
+  assertTrue(data(initial).path("items").get(0).path("pendingSelection").isNull());
+
+  var pending = offer(c);
+  var developerList = c.developer().call("GET", mine, null, null, false);
+  var clientList = c.owner().call("GET", received + "?limit=1", null, null, false);
+  ok(developerList);
+  ok(clientList);
+  var developerRow = data(developerList).path("items").get(0);
+  assertEquals("SUBMITTED", developerRow.path("status").asText());
+  assertEquals(pending.path("offerId"), developerRow.path("pendingSelection").path("offerId"));
+  assertEquals(pending.path("expiresAt"), developerRow.path("pendingSelection").path("expiresAt"));
+  var otherRow = data(clientList).path("items").get(0);
+  assertEquals(data(other).path("applicationId"), otherRow.path("applicationId"));
+  assertTrue(otherRow.path("pendingSelection").isNull());
+  var next = c.owner().call("GET", received + "?cursor=" + data(clientList).path("nextCursor").asText(), null, null, false);
+  ok(next);
+  assertEquals(developerRow.path("pendingSelection"), data(next).path("items").get(0).path("pendingSelection"));
+  var otherList = outsider.call("GET", mine, null, null, false);
+  ok(otherList);
+  assertTrue(data(otherList).path("items").get(0).path("pendingSelection").isNull());
+  error(outsider.call("GET", received, null, null, false), 404, "RESOURCE_NOT_FOUND");
+
+  jdbc.update("UPDATE selection_offers SET expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?",
+          pending.path("offerId").asLong());
+  var expiredList = c.developer().call("GET", mine, null, null, false);
+  ok(expiredList);
+  assertTrue(data(expiredList).path("items").get(0).path("pendingSelection").isNull());
+  assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM selection_offers WHERE id=?",
+          String.class, pending.path("offerId").asLong()));
+ }
+ @Test void selectionRequestNotifiesApplicantOnceAndKeepsRequestPending() throws Exception {
+  var c = scenario();
+  var requestKey = key();
+  var body = offerBody(c);
+  var created = c.owner().call("POST", offers(c), body, requestKey, true);
+  assertEquals(201, created.statusCode(), created.body());
+  var replay = c.owner().call("POST", offers(c), body, requestKey, true);
+  assertEquals(201, replay.statusCode(), replay.body());
+  var offer = data(created);
+  assertEquals(offer, data(replay));
+  assertEquals("PENDING", offer.path("status").asText());
+  assertTrue(offer.path("workspaceId").isNull());
+
+  var list = c.developer().call("GET", "/notifications", null, null, false);
+  ok(list);
+  var items = data(list).path("items");
+  assertEquals(1, items.size());
+  var notice = items.get(0);
+  assertEquals("SELECTION_OFFER_RECEIVED:" + offer.path("offerId").asText(), notice.path("eventKey").asText());
+  assertEquals("APPLICATION", notice.path("targetKind").asText());
+  assertEquals(offer.path("applicationId"), notice.path("targetId"));
+  var latest = c.developer().call("GET", appPath(c) + "/latest-selection-offer", null, null, false);
+  ok(latest);
+  assertEquals(offer.path("offerId"), data(latest).path("offerId"));
+  var other = member();
+  var otherList = other.call("GET", "/notifications", null, null, false);
+  ok(otherList);
+  assertTrue(data(otherList).path("items").isEmpty());
+  error(other.call("POST", "/notifications/" + notice.path("id").asText() + "/read", null, null, true), 404, "RESOURCE_NOT_FOUND");
+ }
  @Test void latestSelectionOfferShowsOnlyApplicantAndPostingOwner() throws Exception {
   var c=scenario();
   var path=appPath(c)+"/latest-selection-offer";
@@ -58,10 +128,74 @@ class ContractDraftHttpIntegrationTest {
   assertEquals(data(owner),data(applicant));
   error(member().call("GET",path,null,null,false),404,"RESOURCE_NOT_FOUND");
  }
- @Test void selectionNeedsDeveloperAcceptanceAndCreatesOnlyOneWorkspace()throws Exception{var c=scenario();var o=offer(c);assertTrue(o.path("workspaceId").isNull());error(c.owner().call("POST",offerPath(o)+"/accept",acceptBody(c),key(),true),403,"ACTION_NOT_ALLOWED");String k=key();var r=c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),k,true);ok(r);assertEquals("ACCEPTED",data(r).path("status").asText());assertFalse(data(r).path("workspaceId").isNull());assertEquals(data(r),data(c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),k,true)));assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM workspace_members WHERE workspace_id=?",Integer.class,data(r).path("workspaceId").asLong()));assertEquals("MATCHED",refresh(c).posting().path("status").asText());}
+ @Test void selectionNeedsDeveloperAcceptanceAndCreatesOnlyOneWorkspace() throws Exception {
+  var c = scenario();
+  var offered = offer(c);
+  var outsider = member();
+  assertTrue(offered.path("workspaceId").isNull());
+  String path = offerPath(offered) + "/accept";
+  error(c.owner().call("POST", path, acceptBody(c), key(), true), 403, "ACTION_NOT_ALLOWED");
+
+  String commandKey = key();
+  var response = c.developer().call("POST", path, acceptBody(c), commandKey, true);
+  ok(response);
+  var accepted = data(response);
+  assertEquals("ACCEPTED", accepted.path("status").asText());
+  assertFalse(accepted.path("workspaceId").isNull());
+  assertEquals(accepted, data(c.developer().call("POST", path, acceptBody(c), commandKey, true)));
+  assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM workspace_members WHERE workspace_id=?",
+          Integer.class, accepted.path("workspaceId").asLong()));
+  assertEquals("MATCHED", refresh(c).posting().path("status").asText());
+  String event = "SELECTION_OFFER_ACCEPTED:" + accepted.path("offerId").asText() + ":" + accepted.path("workspaceId").asText();
+  assertSelectionNotice(c.owner(), c.developer(), outsider, event, accepted.path("applicationId"));
+ }
  @Test void offerIsPrivateVersionedIdempotentAndExclusive()throws Exception{var c=scenario();String k=key();var body=offerBody(c);var r=c.owner().call("POST",offers(c),body,k,true);assertEquals(201,r.statusCode(),r.body());assertEquals(data(r),data(c.owner().call("POST",offers(c),body,k,true)));error(c.owner().call("POST",offers(c),offerBody(c),key(),true),409,"STATE_CONFLICT");var other=member();error(other.call("GET",offerPath(data(r)),null,null,false),404,"RESOURCE_NOT_FOUND");var stale=scenario();var bad=offerBody(stale);var distant=offerBody(stale);distant.put("expiresAt","+10000-01-01T00:00:00Z");error(stale.owner().call("POST",offers(stale),distant,key(),true),400,"VALIDATION_FAILED");bad.put("expectedApplicationVersion",0);error(stale.owner().call("POST",offers(stale),bad,key(),true),409,"STALE_REVISION");}
  @Test void expiredSelectionDoesNotAutoAcceptAndSlotCanBeReused()throws Exception{var c=scenario();var o=offer(c);jdbc.update("UPDATE selection_offers SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",o.path("offerId").asLong());var r=c.owner().call("GET",offerPath(o),null,null,false);ok(r);assertEquals("EXPIRED",data(r).path("status").asText());error(c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),key(),true),409,"STATE_CONFLICT");assertTrue(offer(c).path("workspaceId").isNull());}
- @Test void declineAndCancelHaveSeparateRolesAndReleaseSlot()throws Exception{var c=scenario();var o=offer(c);error(c.owner().call("POST",offerPath(o)+"/decline",null,key(),true),403,"ACTION_NOT_ALLOWED");ok(c.developer().call("POST",offerPath(o)+"/decline",null,key(),true));o=offer(c);error(c.developer().call("POST",offerPath(o)+"/cancel",null,key(),true),404,"RESOURCE_NOT_FOUND");ok(c.owner().call("POST",offerPath(o)+"/cancel",null,key(),true));offer(c);}
+ @Test void declineAndCancelHaveSeparateRolesAndReleaseSlot() throws Exception {
+  var c = scenario();
+  var outsider = member();
+  var first = offer(c);
+  String decline = offerPath(first) + "/decline";
+  error(c.owner().call("POST", decline, null, key(), true), 403, "ACTION_NOT_ALLOWED");
+  String declineKey = key();
+  var declined = c.developer().call("POST", decline, null, declineKey, true);
+  ok(declined);
+  assertEquals(data(declined), data(c.developer().call("POST", decline, null, declineKey, true)));
+  assertTrue(data(declined).path("workspaceId").isNull());
+  assertSelectionNotice(c.owner(), c.developer(), outsider,
+          "SELECTION_OFFER_DECLINED:" + first.path("offerId").asText() + ":" + first.path("postingId").asText(),
+          first.path("applicationId"));
+
+  var second = offer(c);
+  String cancel = offerPath(second) + "/cancel";
+  error(c.developer().call("POST", cancel, null, key(), true), 404, "RESOURCE_NOT_FOUND");
+  String cancelKey = key();
+  var canceled = c.owner().call("POST", cancel, null, cancelKey, true);
+  ok(canceled);
+  assertEquals(data(canceled), data(c.owner().call("POST", cancel, null, cancelKey, true)));
+  assertTrue(data(canceled).path("workspaceId").isNull());
+  assertSelectionNotice(c.developer(), c.owner(), outsider,
+          "SELECTION_OFFER_CANCELED:" + second.path("offerId").asText(), second.path("applicationId"));
+
+  assertEquals("PENDING", offer(c).path("status").asText());
+  assertEquals("DECLINED", data(c.owner().call("GET", offerPath(first), null, null, false)).path("status").asText());
+  assertEquals("CANCELED", data(c.developer().call("GET", offerPath(second), null, null, false)).path("status").asText());
+ }
+
+ private void assertSelectionNotice(Browser recipient, Browser actor, Browser outsider, String event, JsonNode application) throws Exception {
+  var notices = selectionNotices(recipient, event);
+  assertEquals(1, notices.size());
+  assertEquals("APPLICATION", notices.getFirst().path("targetKind").asText());
+  assertEquals(application, notices.getFirst().path("targetId"));
+  assertTrue(selectionNotices(actor, event).isEmpty());
+  assertTrue(selectionNotices(outsider, event).isEmpty());
+ }
+
+ private List<JsonNode> selectionNotices(Browser viewer, String event) throws Exception {
+  var response = viewer.call("GET", "/notifications", null, null, false);
+  ok(response);
+  return data(response).path("items").valueStream().filter(row -> event.equals(row.path("eventKey").asText())).toList();
+ }
  @Test void revisedPostingOrApplicationPreventsAcceptingOldSelection()throws Exception{for(boolean post:List.of(true,false)){var c=scenario();var o=offer(c);if(post)newPostingRevision(c);else newApplicationRevision(c);error(c.developer().call("POST",offerPath(o)+"/accept",acceptBody(c),key(),true),409,"STALE_REVISION");assertTrue(data(c.owner().call("GET",offerPath(o),null,null,false)).path("workspaceId").isNull());}}
  @Test void initialDraftPreservesOriginalQuoteAndUndecidedCondition()throws Exception{var c=scenario();var o=accepted(c);var d=draft(c,o);assertEquals("DRAFT",d.path("status").asText());assertEquals(3000000,d.path("totalAmountWon").asLong());assertEquals(21,d.path("durationDays").asInt());assertEquals("DEFERRED",d.path("items").get(1).path("scopeType").asText());assertEquals("UNANSWERED",d.path("items").get(1).path("originalAnswerState").asText());assertTrue(d.path("items").get(1).path("replyId").isNull());assertTrue(d.path("basisCurrent").asBoolean());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM proposals WHERE workspace_id=?",Integer.class,d.path("workspaceId").asLong()));}
  @Test void chosenCurrentReplyChangesDraftOnlyAndPersistsOrigins()throws Exception{var c=scenario();var t=ask(c,null);var a=answered(c,t,10000,2);var o=accepted(refresh(c));var d=draft(c,o);var r=applySet(c,o,d,List.of(selection(a)));assertEquals(3010000,r.path("totalAmountWon").asLong());assertEquals(23,r.path("durationDays").asInt());assertEquals(a.path("thread").path("latestReply").path("replyId"),r.path("items").get(1).path("replyId"));assertEquals("INCLUDED",r.path("items").get(1).path("scopeType").asText());assertEquals(3000000,refresh(c).application().path("quoteAmountWon").asLong());assertEquals("UNANSWERED",refresh(c).application().path("answers").get(1).path("state").asText());var out=Path.of("target/contract-draft-fixtures");Files.createDirectories(out);Files.writeString(out.resolve("selected-draft.json"),json.writeValueAsString(r));}

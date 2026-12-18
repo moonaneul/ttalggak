@@ -17,4 +17,6 @@ public interface ChangeRunMapper {
     @Update("UPDATE request_quotas SET used_count=used_count+1 WHERE member_id=#{owner} AND quota_date=UTC_DATE() AND operation='AI_CHANGE'") void useQuota(long owner);
     @Update("UPDATE ai_runs SET status='RUNNING' WHERE id=#{id} AND status='PENDING'") int claim(long id);
     @Update("UPDATE ai_runs SET status='FAILED',error_code='AI_EXECUTION_INTERRUPTED',completed_at=UTC_TIMESTAMP(6) WHERE kind='CHANGE' AND status='RUNNING'") int recover();
+    @org.apache.ibatis.annotations.Update("UPDATE ai_runs SET model_name=#{model} WHERE id=#{id} AND status='RUNNING' AND model_name IS NULL")
+    int recordInference(@org.apache.ibatis.annotations.Param("id") long id,@org.apache.ibatis.annotations.Param("model") String model);
 }

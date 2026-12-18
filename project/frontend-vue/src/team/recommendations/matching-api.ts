@@ -1,6 +1,6 @@
 import type { Job, Policy } from '../change-api'
 import type { Page } from '../policy-api'
-import { mutate, request } from '../session-api-client'
+import { mutate, request, requestWithHeaders } from '../session-api-client'
 
 export type Candidate = {
   memberId: string
@@ -11,6 +11,8 @@ export type Candidate = {
   reasons: string[]
   matchedItemIds: string[]
   unverifiedItemIds: string[]
+  supportRequest?: Pick<SupportRequest, 'invitationId' | 'status'> | null
+  application?: { applicationId: string; status: string } | null
 }
 
 export type Recommendation = {
@@ -25,11 +27,23 @@ export type SupportRequest = {
   invitationId: string
   postingId: string
   postingRevisionId: string
+  senderId: string
   recipientId: string
+  recipientNickname?: string | null
   message: string
   expiresAt: string
+  responseHours?: number
   status: string
   rowVersion: number
+}
+
+export const supportRequestLabels: Record<string, string> = {
+  PENDING: '응답 대기', APPLIED: '지원 완료', DECLINED: '거절', CANCELED: '취소', EXPIRED: '기한 만료',
+}
+
+export function canRequestCandidate(candidate: Candidate): boolean {
+  const status = candidate.supportRequest?.status
+  return !candidate.application && status !== 'PENDING' && status !== 'APPLIED'
 }
 
 const postingPath = (id: string) => '/postings/' + encodeURIComponent(id)
@@ -42,16 +56,32 @@ export const startRecommendation = (id: string, expectedVersion: number, consent
     expectedVersion, consentVersion, allowAiUse: true,
   }, key)
 export const sendSupportRequest = (id: string, body: {
-  postingRevisionId: string; recipientId: string; aiRunId: string | null; message: string
+  postingRevisionId: string; recipientId: string; aiRunId?: string | null; message: string; responseHours: number
 }, key: string) => mutate<SupportRequest>(postingPath(id) + '/support-invitations', 'POST', body, key)
 
-export function getReceivedSupportRequests(cursor?: string) {
-  const query = new URLSearchParams({ box: 'RECEIVED' })
+export function getSupportRequests(box: 'RECEIVED' | 'SENT', cursor?: string, postingId?: string) {
+  const query = new URLSearchParams({ box })
   if (cursor) query.set('cursor', cursor)
+  if (postingId) query.set('postingId', postingId)
   return request<Page<SupportRequest>>('/members/me/support-invitations?' + query)
 }
 
-export const declineSupportRequest = (invitation: SupportRequest, key: string) =>
-  mutate<SupportRequest>('/support-invitations/' + encodeURIComponent(invitation.invitationId) + '/decline', 'POST', {
+export async function getSupportRequest(id: string) {
+  const { data, headers } = await requestWithHeaders<SupportRequest>('/support-invitations/' + encodeURIComponent(id))
+  const stamp = headers.get('Invitation-Created-At')
+  // A deadline may be capped or adjusted. Never derive a send time from it.
+  const valid = stamp && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(stamp)
+    && Number.isFinite(Date.parse(stamp)) && new Date(stamp).toISOString().slice(0, 19) === stamp.slice(0, 19)
+  const createdAt = valid ? stamp : null
+  return { request: data, createdAt }
+}
+
+export const decideSupportRequest = (invitation: SupportRequest, action: 'decline' | 'cancel', key: string) =>
+  mutate<SupportRequest>('/support-invitations/' + encodeURIComponent(invitation.invitationId) + '/' + action, 'POST', {
     expectedVersion: invitation.rowVersion,
+  }, key)
+
+export const adjustSupportRequest = (invitation: SupportRequest, responseHours: number, key: string) =>
+  mutate<SupportRequest>('/support-invitations/' + encodeURIComponent(invitation.invitationId), 'PATCH', {
+    expectedVersion: invitation.rowVersion, responseHours,
   }, key)

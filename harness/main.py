@@ -166,16 +166,21 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
         run('guard',[python,'-B','run_ai.py','guard'],p/'ai-preview')
     if profile in {'vue','full'}:
         pnpm=runtime_executable(cfg, 'pnpm')
-        run('vue-types',[pnpm,'exec','vue-tsc','--noEmit'],p/'frontend-vue')
-        run('vue-build',[pnpm,'build'],p/'frontend-vue')
+        # Offline workstations may have a fully installed dependency tree but no global pnpm.
+        node=runtime_executable(cfg,'node')
+        run('vue-session',[node,'tests/unified-session.mjs'],p/'frontend-vue')
+        local=not pnpm or not shutil.which(pnpm)
+        run('vue-types',[node,'node_modules/vue-tsc/bin/vue-tsc.js','--noEmit'] if local else [pnpm,'exec','vue-tsc','--noEmit'],p/'frontend-vue')
+        run('vue-build',[node,'node_modules/vite/bin/vite.js','build'] if local else [pnpm,'build'],p/'frontend-vue')
         if browser:
             run('vue-browser',[runtime_executable(cfg, 'node'),'tests/restaurant-demo.mjs'],p/'frontend-vue')
             run('vue-team-account',[runtime_executable(cfg, 'node'),'tests/team-account.mjs'],p/'frontend-vue')
     if profile in {'java','full'}:
+        run('seed-resume',[python,'-B','-m','unittest','-v','test_seed_demo'],p/'scripts')
         started = time.time()
         run('java-default',[maven,'-o','-B',f'-Dmaven.repo.local={cache}','test'],p/'backend-java')
         write_json(run_dir/'java-default-cases.json', surefire_cases(p/'backend-java', started))
-    synthetic = [('core',False),('change',False),('delivery-stub',False),('social',False)]
+    synthetic = [('core',False),('change',False),('delivery-stub',False),('social',False),('fixture',False)]
     real = [('change',True),('review',True),('races',True)]
     if browser:
         real.extend([('consult', True), ('recommend', True), ('compare', True)])
@@ -201,7 +206,7 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
     if profile in {'java','full'}:
         write_json(run_dir/'acceptance-evidence.json',summarize(repo,run_dir,tested_head))
     report={'head':tested_head,'end_head':end_head,'tree_clean':tree_clean,'profile':profile,'mode':mode,'report_dir':str(run_dir),'at_kst':now(),'results':results,
-            'all_pass':tested_head==end_head and bool(results) and all(r['status']=='PASS' for r in results)}
+            'user_acceptance':'SEPARATE_REVIEW_REQUIRED','all_pass':tested_head==end_head and bool(results) and all(r['status']=='PASS' for r in results)}
     write_json(run_dir/'summary.json',report)
     # Keep each profile independently; do not overwrite earlier evidence.
     write_json(state/f'tests-{profile}.json',report)
@@ -255,6 +260,8 @@ def finish(repo,cfg,args):
             'missing_or_failed':[p for p in args.require if not any(t['profile']==p and t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports)]}
     architecture=architecture_check(repo)
     compliance=compliance_check(repo)
+    review=read_json(state/'user-acceptance.json') if (state/'user-acceptance.json').is_file() else {}
+    status['user_acceptance']=review if review.get('head')==head and not remote['worktree'] else {'status':'NOT_RUN'}
     status['quality']={'head':head,'architecture':architecture['passed'],'development_compliance':compliance['passed'],
                        'submission_ready':compliance['submission_ready'],
                        'blocking_architecture':[r['id'] for r in architecture['findings'] if r['blocks']],
@@ -273,6 +280,8 @@ def main():
     sub.add_parser('check-environment')
     backend=sub.add_parser('check-backend-updates');backend.add_argument('--offline',action='store_true');backend.add_argument('--baseline',type=Path);backend.add_argument('--record',action='store_true')
     context=sub.add_parser('sync-context');context.add_argument('--mode',choices=['offline','check','pull','push','seed'],default='offline');context.add_argument('--local',type=Path);context.add_argument('--metadata',type=Path);context.add_argument('--apply',action='store_true')
+    review=sub.add_parser('review-acceptance',help='check a local user-review bundle against all 104 conditions')
+    review.add_argument('--manifest',required=True,type=Path)
     trace=sub.add_parser('trace');trace.add_argument('--id');trace.add_argument('--output',type=Path)
     begin=sub.add_parser('start-task');begin.add_argument('--purpose',required=True);begin.add_argument('--feature',action='append',default=[]);begin.add_argument('--offline',action='store_true');begin.add_argument('--new',action='store_true')
     tests=sub.add_parser('run-tests');tests.add_argument('--profile',choices=['smoke','java','ai','vue','contract','real','social','security','harness','architecture','compliance','full'],default='smoke');tests.add_argument('--browser',action='store_true');tests.add_argument('--mode',choices=['development','submission'],default='development')
@@ -282,7 +291,7 @@ def main():
     end.add_argument('--excluded-document', help='The single restricted PDF omitted from that integration tree')
     push=sub.add_parser('safe-push');push.add_argument('--expected',required=True);push.add_argument('--apply',action='store_true')
     checkpoint=sub.add_parser('checkpoint');checkpoint.add_argument('--completed',action='append',default=[]);checkpoint.add_argument('--in-progress',action='append',default=[]);checkpoint.add_argument('--failed',action='append',default=[]);checkpoint.add_argument('--unresolved',action='append',default=[]);checkpoint.add_argument('--next-command',required=True)
-    sub.add_parser('restore');sub.add_parser('install-hook')
+    sub.add_parser('restore');sub.add_parser('install-hook').add_argument('--windows-python',action='store_true', help='Use native Git for Windows with python.exe on PATH (no MSYS shell)')
     args=parser.parse_args();repo=ROOT;cfg=configuration(repo);state=state_dir(repo)
     try:
         if args.action=='check-environment': result=environment(repo,cfg)
@@ -296,6 +305,12 @@ def main():
                 if not args.apply or not args.local or not args.metadata: raise ValueError('seed requires verified --local, --metadata, --apply')
                 result=seed(directory,args.local,args.metadata)
             else: result=synchronize(directory,args.local,DriveApi(os.getenv('DDALKKAK_DRIVE_ACCESS_TOKEN')),mode=args.mode,apply=args.apply)
+        elif args.action=='review-acceptance':
+            from user_acceptance import check
+            if git(repo,'status','--porcelain'):
+                raise ValueError('review a clean checkout')
+            result=check(repo,args.manifest,git(repo,'rev-parse','HEAD'))
+            write_json(state/'user-acceptance.json',result)
         elif args.action=='trace':
             result=validate(repo)
             if args.output: write_json(args.output,result)
@@ -319,7 +334,9 @@ def main():
             hooks=git(repo,'config','--get','core.hooksPath',check=False)
             if hooks: raise ValueError('custom hooks path exists; review manually')
             target=Path(git(repo,'rev-parse','--absolute-git-dir'))/'hooks/pre-push'
-            source=repo/'harness/pre-push'
+            if args.windows_python and (os.name != 'nt' or not shutil.which('python.exe')):
+                raise ValueError('the native Windows hook requires python.exe on PATH')
+            source=repo/'harness'/('pre-push-python' if args.windows_python else 'pre-push')
             if target.exists() and target.read_bytes()!=source.read_bytes(): raise ValueError('active pre-push hook exists; preserve it')
             python=configured(cfg,'python') or sys.executable
             existing=git(repo,'config','--get','ddalkkak.harnessPython',check=False)
@@ -328,7 +345,7 @@ def main():
             if not existing: git(repo,'config','--local','ddalkkak.harnessPython',python)
             result={'status':'installed','path':str(target)}
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return int(bool(result.get('errors')) or bool(result.get('conflicts')) or ('all_pass' in result and not result['all_pass'])
+        return int(result.get('gate_pass') is False or bool(result.get('errors')) or bool(result.get('conflicts')) or ('all_pass' in result and not result['all_pass'])
                    or (args.action=='check-backend-updates' and not args.offline and not result['fresh']))
     except (ValueError,OSError,KeyError,subprocess.TimeoutExpired) as exc:
         print(json.dumps({'status':'BLOCKED','reason':str(exc)},ensure_ascii=False));return 1

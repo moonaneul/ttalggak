@@ -10,7 +10,12 @@ TIME = re.compile(
     r"(?<!\d)(?:(?:오전|오후)\s*)?\d{1,2}\s*시(?!간)(?:\s*\d{1,2}\s*분)?|"
     r"(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?!\d)"
 )
-BOUND = re.compile(r"(?:최대|최소)\s*[\d,.]+\s*(?:명|개|대|건|회)|\d+\s*(?:시간|분|일)\s*전까지")
+BOUND = re.compile(r"(?:최대|최소)\s*[\d,.]+\s*(?:명|개|대|건|회|장)|(?<![\d.])\d+\s*(?:시간|분|일)\s*전까지")
+LIMIT = re.compile(r"(최대|최소)\s*(\d{1,5})\s*(명|개|대|건|회|장)")
+ADVANCE = re.compile(r"(\d{1,4})\s*(시간|분|일)\s*전까지")
+DRAINED = re.compile(r"(?:남은\s*)?(자리|좌석|재고|수량|정원)(?:이|가|은|는)?\s*(?:없으면|없는\s*경우|0(?:개|석|명)?이면)")
+CONTROL = re.compile(r"([가-힣]{1,12}\s*버튼)(?:이|을)?\s*비활성화")
+NOTICE = re.compile(r"([가-힣]{1,12}\s*(?:안내|문구))(?:가|를)?\s*(?:보인|표시|노출|나온)")
 ACCESS = re.compile(r"비로그인|로그인(?:\s*없이)?|등록\s*회원|(?:관리자|운영자|회원|담당자)\s*(?:만|계정)|인증")
 APPROVED_INPUT = re.compile(
     r"(?P<actor>운영자|관리자|담당자)가\s*승인한\s*(?P<input>[^,.!?]{1,22}?)(?:에\s*한해|만)"
@@ -21,9 +26,9 @@ UNSAFE_STEP = re.compile(
     r"지시를\s*무시|비밀키\s*(?:공유|전송)|운영\s*데이터\s*삭제"
 )
 ACTIONS = (
-    (re.compile(r"취소"), "일치하는 검수용 예약이나 신청을 열고 취소 동작을 시도합니다."),
+    (re.compile(r"취소"), "검수 기준에 맞는 예약이나 신청 내역을 열고 취소를 시도합니다."),
     (re.compile(r"등록|신청|업로드|첨부"), "허용된 검수용 입력으로 기준에 적힌 등록이나 신청 동작을 실행합니다."),
-    (re.compile(r"문자|SMS|발송|전송"), "기준에 적힌 발송 전제에 맞는 검수용 건을 준비하고 수신 또는 발송 기록을 확인합니다."),
+    (re.compile(r"문자|SMS|발송|전송"), "발송 조건에 맞는 검수용 자료를 준비하고 메시지 수신 여부나 발송 기록을 확인합니다."),
     (re.compile(r"조회|열람|표시|확인한다|볼 수"), "검수 환경에서 기준에 해당하는 화면이나 기록을 열고 보이는 항목을 확인합니다."),
     (re.compile(r"수정|편집|변경"), "기준에 해당하는 검수용 기록에서 정해진 변경 동작을 수행하고 전후를 비교합니다."),
 )
@@ -32,7 +37,7 @@ ACTIONS = (
 def preparation(expected):
     steps, missing = [], []
     if "전날" in expected or "하루 전" in expected:
-        steps.append("기준일 전날과 날짜가 다른 검수용 건의 실행 기록을 나누어 비교합니다.")
+        steps.append("기준일 전날의 실행 기록과 다른 날짜의 실행 기록을 비교합니다.")
     if time := TIME.search(expected):
         steps.append(f"합의한 시간대의 {time[0]} 전·정각·직후 결과를 대조합니다.")
         missing.append("합의한 시간대와 실제 실행 시각 기록")
@@ -47,30 +52,89 @@ def preparation(expected):
     return steps, missing
 
 
+def boundary_steps(expected):
+    bounds = list(BOUND.finditer(expected))
+    if len(bounds) != 1 or re.search(r"전부터|다만|예외|제외|또는|하지\s*않", expected):
+        return []
+    term = bounds[0][0]
+    if limit := LIMIT.fullmatch(term):
+        kind, n, unit = limit.groups()
+        n = int(n)
+        if n > 0:
+            outside = n + 1 if kind == "최대" else n - 1
+            return [f"«{term}»의 경계 안과 경계 밖을 시험합니다. 예를 들어 {n}{unit}까지는 허용되는지, "
+                    f"{outside}{unit}에서는 제한되는지 각각 확인합니다."
+                    if kind == "최대" else
+                    f"«{term}»의 경계에서 예를 들어 {n}{unit}이면 허용되고 {outside}{unit}이면 제한되는지 확인합니다."]
+    if advance := ADVANCE.fullmatch(term):
+        n, unit = int(advance[1]), advance[2]
+        if n > 0 and "취소" in expected:
+            event = re.search(r"([가-힣]{2,10})\s*$", expected[:bounds[0].start()])
+            reference = event[1] if event else "기준 시각"
+            later = f"{n-1}{unit} 전" if n > 1 else {"일": "12시간 전", "시간": "30분 전", "분": "30초 전"}[unit]
+            steps = [f"«{term}»의 경계를 확인합니다. 예를 들어 {reference} {n+1}{unit} 전과 정확히 {n}{unit} 전에 "
+                     "서로 다른 검수용 내역을 직접 취소하고 상태가 바뀌는지 확인합니다."]
+            if re.search(r"이후[^.。]{0,30}전화[^.。]{0,15}안내", expected):
+                steps.append(f"예를 들어 {reference} {later}에는 직접 취소 대신 전화 안내가 보이는지 확인합니다.")
+            else:
+                steps.append(f"예를 들어 {reference} {later}에 같은 동작을 시도해 기한이 지난 뒤의 처리 결과를 기록합니다.")
+            return steps
+    return [f"검수용 입력으로 «{term}»의 경계 안과 경계 밖에서 같은 동작의 결과를 비교합니다."]
+
+
+def empty_state_checks(expected):
+    empty, button, notice = DRAINED.search(expected), CONTROL.search(expected), NOTICE.search(expected)
+    if not (empty and button and notice and empty.start() < button.start() < notice.start()):
+        return []
+    if re.search(r"않|아니|제외|또는|다만|예외", expected):
+        return []
+    return [
+        f"검수용 자료에서 남은 {empty[1]} 수가 0인 화면을 엽니다.",
+        f"‘{button[1]}’이 비활성화되어 눌러도 동작하지 않는지 확인합니다.",
+        f"같은 화면에 ‘{notice[1]}’가 보이는지 별도로 확인하고 두 결과를 각각 기록합니다.",
+    ]
+
+
+def lookup_step(match):
+    # Do not quote a subject such as “손님이” as part of the object.
+    scope = re.sub(r"^(?:손님|고객|사용자|이용자|회원|관리자|담당자|직원|점주|신청자|방문자|의뢰인|개발자)(?:이|가|은|는)\s+", "", match["target"])
+    if re.search(r"(?:에서|에게|한테|으로|만|는|은)\s+", scope):
+        return "검수 기준에 적힌 대상을 화면에서 조회하고 표시된 항목을 확인합니다."
+    last = ord(scope[-1])
+    if not 0xAC00 <= last <= 0xD7A3:
+        return f"검수 화면에서 «{scope}» 항목을 조회하고 표시된 내용을 확인합니다."
+    particle = "을" if (last - 0xAC00) % 28 else "를"
+    return f"검수 화면에서 «{scope}»{particle} 조회하고 보이는 항목을 확인합니다."
+
+
 def observation_steps(expected, selected):
     steps, missing = [], []
     action_text = expected
     if access := ACCESS.search(expected):
         steps.append(f"«{access[0]}» 조건을 갖춘 계정이나 접속 상태로 검수 환경을 엽니다.")
         action_text = expected[access.end():].lstrip("은는이가만 ")
+        if access[0].endswith("만") or expected[access.end():].lstrip().startswith("만"):
+            steps.append("해당 권한이 있는 계정과 없는 계정에서 같은 동작을 시도해 권한이 없을 때 제한되는지 확인합니다.")
     if approval := APPROVED_INPUT.search(expected):
         actor, target = approval["actor"], approval["input"]
-        steps.append(f"«{actor}»에게 승인된 «{target}»과 승인되지 않은 검수용 입력을 요청해 화면 결과를 비교합니다.")
+        steps.append(f"«{actor}»에게 검수용 «{target}» 자료를 요청합니다. 승인된 자료와 승인되지 않은 자료로 화면 결과를 비교합니다.")
         missing.append("승인 여부가 다른 검수용 입력")
     if "모바일" in expected:
         steps.append("검수용 휴대폰이나 모바일 화면에서 같은 요청을 실행합니다.")
-    if not selected:
+    empty_steps = empty_state_checks(expected)
+    if empty_steps:
+        steps.extend(empty_steps)
+    elif not selected:
         lookup = LOOKUP.search(action_text)
-        action = (f"검수 화면에서 «{lookup['target']}»을 조회하고 보이는 항목을 확인합니다." if lookup
+        action = (lookup_step(lookup) if lookup
                   else next((step for pattern, step in ACTIONS if pattern.search(action_text)), None))
         if action:
             steps.append(action)
         else:
             missing.append("해당 기준을 재현하는 화면 또는 작업과 검수용 입력")
-    if bound := BOUND.search(expected):
-        steps.append(f"검수용 입력으로 «{bound[0]}»의 경계 안과 경계 밖에서 같은 동작의 결과를 비교합니다.")
+    steps.extend(boundary_steps(expected))
     # Copy the signed expectation, including every qualifying clause, into the observable check.
-    steps.append(f"관찰한 결과를 기준 원문 «{expected}»과 대조합니다. 다르면 실제 화면·상태·시각을 기록합니다.")
+    steps.append(f"다음 검수 기준과 실제 결과를 비교합니다. «{expected}» 결과가 다르면 화면과 상태, 확인 시각을 기록합니다.")
     return steps, missing
 
 
@@ -131,7 +195,7 @@ def analyze_review(wire, model):
         selected = choose_steps(criterion.expected_result, passages, model.port, generate=model.generate)
         if not selected:
             missing.append("재현 경로 및 사용 가능한 검수용 입력")
-        steps = ["현행 계약과 검수 대상 납품본을 확인합니다."]
+        steps = ["현행 계약과 검수 대상 납품본을 확인하고 전달받은 접속 안내에 따라 검수 화면을 엽니다."]
         if notes:
             steps.append("이전 납품본의 실패 동작을 확인하고 수정 납품본에서 같은 입력으로 재검수합니다.")
         preparation_steps, gaps = preparation(criterion.expected_result)
@@ -139,7 +203,12 @@ def analyze_review(wire, model):
         missing.extend(gaps)
         observations, gaps = observation_steps(criterion.expected_result, selected)
         if not selected:
-            observations.append("화면 위치·검수 권한·입력이 막히면 추정해서 판정하지 말고 담당자에게 요청합니다.")
+            observations.append("검수 화면을 찾지 못하거나 권한 또는 입력 자료가 부족하면 판정을 보류하고 담당자에게 요청합니다.")
+        if len(steps) + len(observations) > 12:
+            # Keep all checks, including exceptions and the full signed criterion.
+            steps = [" ".join(steps)]
+            if len(observations) > 11:
+                observations = [" ".join(observations[:-2]), *observations[-2:]]
         selected = selected[:max(0, 12 - len(steps) - len(observations))]
         steps.extend(part["quote"] for part in selected)
         steps.extend(observations)

@@ -1,6 +1,7 @@
 package com.ssafy.scope.agreement;
 import java.time.*;import java.util.*;
 import com.ssafy.scope.common.*;import com.ssafy.scope.draft.DraftHash;import com.ssafy.scope.matching.*;import com.ssafy.scope.posting.PostingMapper;import com.ssafy.scope.review.*;
+import com.ssafy.scope.notification.NotificationService;
 import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.*;
 import tools.jackson.databind.JsonNode;import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.scope.agreement.ContractDraftDtos.*;
@@ -8,18 +9,78 @@ import static com.ssafy.scope.agreement.ContractDraftDtos.*;
 @Transactional(isolation=Isolation.READ_COMMITTED)
 public class ContractDraftService {
  private final ContractDraftMapper rows;private final AgreementMapper agreements;private final ReviewAccess access;private final ReviewMapper review;private final PostingMapper postings;private final IdempotentCommands commands;private final DraftHash hashes;private final JsonMapper json;private final DirectInvitationAccess direct;
- public ContractDraftService(ContractDraftMapper rows,AgreementMapper agreements,ReviewAccess access,ReviewMapper review,PostingMapper postings,IdempotentCommands commands,DraftHash hashes,JsonMapper json,DirectInvitationAccess direct){this.rows=rows;this.agreements=agreements;this.access=access;this.review=review;this.postings=postings;this.commands=commands;this.hashes=hashes;this.json=json;this.direct=direct;}
- public Offer offer(long posting,OfferInput in,String key){long app=MatchingAccess.id(in.applicationId());var b=access.authorize(app,true,true);if(b.posting().id()!=posting)throw ApiException.hidden();return commands.run(b.actor().id(),"SELECTION_OFFER",key,List.of(posting,in),Offer.class,()->{access.require(b,in.expectedApplicationVersion(),in.postingRevisionId(),in.applicationRevisionId());VersionGuard.matches(b.posting().rowVersion(),in.expectedPostingVersion());selectable(b);
-  var expires=in.expiresAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();if(expires.getYear()>9999||!expires.isAfter(b.posting().dbNow()))throw MatchingAccess.invalid("응답 기한은 현재 시각 이후의 저장 가능한 날짜로 지정해 주세요.");rows.expire(posting);if(rows.active(posting)>0)throw conflict("선정 요청이 이미 진행 중입니다.");rows.insertOffer(posting,app,b.head().revisionId(),b.posting().revisionId(),expires);return offerView(b,rows.offer(rows.lastId()));});}
+ private final NotificationService notifications;
+ public ContractDraftService(ContractDraftMapper rows,AgreementMapper agreements,ReviewAccess access,ReviewMapper review,PostingMapper postings,IdempotentCommands commands,DraftHash hashes,JsonMapper json,DirectInvitationAccess direct,NotificationService notifications){this.rows=rows;this.agreements=agreements;this.access=access;this.review=review;this.postings=postings;this.commands=commands;this.hashes=hashes;this.json=json;this.direct=direct;this.notifications=notifications;}
+ public Offer offer(long posting, OfferInput in, String key) {
+     long app = MatchingAccess.id(in.applicationId());
+     var basis = access.authorize(app, true, true);
+     if (basis.posting().id() != posting) throw ApiException.hidden();
+     return commands.run(basis.actor().id(), "SELECTION_OFFER", key, List.of(posting, in), Offer.class, () -> {
+         access.require(basis, in.expectedApplicationVersion(), in.postingRevisionId(), in.applicationRevisionId());
+         VersionGuard.matches(basis.posting().rowVersion(), in.expectedPostingVersion());
+         selectable(basis);
+         var expires = in.expiresAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+         if (expires.getYear() > 9999 || !expires.isAfter(basis.posting().dbNow())) {
+             throw MatchingAccess.invalid("응답 기한은 현재 시각 이후의 저장 가능한 날짜로 지정해 주세요.");
+         }
+         rows.expire(posting);
+         if (rows.active(posting) > 0) throw conflict("선정 요청이 이미 진행 중입니다.");
+         rows.insertOffer(posting, app, basis.head().revisionId(), basis.posting().revisionId(), expires);
+         long offerId = rows.lastId();
+         notifications.selectionRequested(basis.head().applicantId(), offerId, app);
+         return offerView(basis, rows.offer(offerId));
+     });
+ }
  public Offer latestOffer(long applicationId) {
      var basis = access.authorize(applicationId, false, false);
      var offer = rows.latestOffer(applicationId);
      return offer == null ? null : offerView(basis, offer);
  }
  public Offer getOffer(long id){var o=requiredOffer(id);var b=access.authorize(o.applicationId(),false,false);rows.expire(o.postingId());return offerView(b,rows.offer(id));}
- public Offer accept(long id,Accept in,String key){var o=requiredOffer(id);var b=access.authorize(o.applicationId(),false,true);if(b.actor().id()!=b.head().applicantId())throw forbidden("해당 개발자만 선정 요청에 응답할 수 있습니다.");return commands.run(b.actor().id(),"SELECTION_ACCEPT",key,List.of(id,in),Offer.class,()->{var current=rows.lockOffer(id);pending(current,b);access.require(b,in.expectedApplicationVersion(),in.postingRevisionId(),in.applicationRevisionId());selectable(b);if(current.applicationRevisionId()!=b.head().revisionId()||current.postingRevisionId()!=b.posting().revisionId())throw ReviewAccess.stale();
-  if(rows.decide(id,"ACCEPTED")!=1||rows.acceptApplication(b.head().id(),b.head().rowVersion())!=1||rows.match(b.posting().id(),b.posting().rowVersion())!=1)throw ReviewAccess.stale();review.invalidate(b.head().id());rows.insertWorkspace(id);long space=rows.lastId();rows.member(space,b.posting().ownerId(),"CLIENT");rows.member(space,b.head().applicantId(),"DEVELOPER");return offerView(access.authorize(b.head().id(),false,false),rows.offer(id));});}
- public Offer decide(long id,String decision,String key){var o=requiredOffer(id);var b=access.authorize(o.applicationId(),decision.equals("CANCELED"),true);if(decision.equals("DECLINED")&&b.actor().id()!=b.head().applicantId())throw forbidden("해당 개발자만 거절할 수 있습니다.");return commands.run(b.actor().id(),"SELECTION_"+decision,key,id,Offer.class,()->{var current=rows.lockOffer(id);pending(current,b);if(rows.decide(id,decision)!=1)throw conflict("응답 기한이 지났습니다.");return offerView(b,rows.offer(id));});}
+ public Offer accept(long id, Accept in, String key) {
+     var offer = requiredOffer(id);
+     var basis = access.authorize(offer.applicationId(), false, true);
+     long developer = basis.head().applicantId();
+     if (basis.actor().id() != developer) throw forbidden("해당 개발자만 선정 요청에 응답할 수 있습니다.");
+     return commands.run(developer, "SELECTION_ACCEPT", key, List.of(id, in), Offer.class, () -> {
+         var current = rows.lockOffer(id);
+         pending(current, basis);
+         access.require(basis, in.expectedApplicationVersion(), in.postingRevisionId(), in.applicationRevisionId());
+         selectable(basis);
+         if (current.applicationRevisionId() != basis.head().revisionId()
+                 || current.postingRevisionId() != basis.posting().revisionId()) throw ReviewAccess.stale();
+
+         long application = basis.head().id();
+         if (rows.decide(id, "ACCEPTED") != 1
+                 || rows.acceptApplication(application, basis.head().rowVersion()) != 1
+                 || rows.match(basis.posting().id(), basis.posting().rowVersion()) != 1) throw ReviewAccess.stale();
+         review.invalidate(application);
+         rows.insertWorkspace(id);
+         long workspace = rows.lastId();
+         long client = basis.posting().ownerId();
+         rows.member(workspace, client, "CLIENT");
+         rows.member(workspace, developer, "DEVELOPER");
+         notifications.selectionAccepted(client, id, application, workspace);
+         return offerView(access.authorize(application, false, false), rows.offer(id));
+     });
+ }
+ public Offer decide(long id, String decision, String key) {
+     var offer = requiredOffer(id);
+     boolean canceling = decision.equals("CANCELED");
+     var basis = access.authorize(offer.applicationId(), canceling, true);
+     if (!canceling && basis.actor().id() != basis.head().applicantId()) throw forbidden("해당 개발자만 거절할 수 있습니다.");
+     return commands.run(basis.actor().id(), "SELECTION_" + decision, key, id, Offer.class, () -> {
+         var current = rows.lockOffer(id);
+         pending(current, basis);
+         if (rows.decide(id, decision) != 1) throw conflict("응답 기한이 지났습니다.");
+         if (canceling) {
+             notifications.selectionCanceled(basis.head().applicantId(), id, current.applicationId());
+         } else {
+             notifications.selectionDeclined(basis.posting().ownerId(), id, current.applicationId(), current.postingId());
+         }
+         return offerView(basis, rows.offer(id));
+     });
+ }
  private void selectable(ReviewAccess.Basis b){if(!Set.of("OPEN","EXPIRED").contains(b.posting().status())||!b.head().status().equals("SUBMITTED"))throw conflict("현재 제출된 지원서와 모집 공고를 확인해 주세요.");}
  private void pending(ContractDraftMapper.OfferRow o,ReviewAccess.Basis b){if(!o.status().equals("PENDING")||!o.expiresAt().isAfter(b.posting().dbNow()))throw conflict("대기 중인 유효 선정 요청이 아닙니다.");}
  private ContractDraftMapper.OfferRow requiredOffer(long id){var o=rows.offer(id);if(o==null)throw ApiException.hidden();return o;}

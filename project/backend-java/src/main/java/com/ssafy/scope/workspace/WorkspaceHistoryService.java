@@ -1,6 +1,7 @@
 package com.ssafy.scope.workspace;
 
 import com.ssafy.scope.auth.AccessPolicy;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ssafy.scope.common.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
@@ -17,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Profile("db")
 public class WorkspaceHistoryService {
-    public record Event(String eventId, String kind, OffsetDateTime occurredAt, Integer sequenceNo) {}
+    public record Event(String eventId, String kind, OffsetDateTime occurredAt, Integer sequenceNo, String inspectionId,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String note) {}
     public record Page(List<Event> items, String nextCursor) {}
     private record Cursor(LocalDateTime before, int step, long sourceId) {}
 
@@ -35,10 +37,17 @@ public class WorkspaceHistoryService {
         if (limit < 1 || limit > 50) throw invalid();
         var key = decode(workspace, cursor);
         var rows = mapper.find(workspace, key.before(), key.step(), key.sourceId(), limit + 1);
-        var items = rows.stream().limit(limit).map(row -> new Event(
-                row.step() + "-" + row.sourceId(), row.kind(),
-                row.occurredAt().atOffset(ZoneOffset.UTC), row.sequenceNo())).toList();
+        var items = rows.stream().limit(limit).map(WorkspaceHistoryService::event).toList();
         return new Page(items, rows.size() > limit ? encode(workspace, rows.get(limit - 1)) : null);
+    }
+
+    private static Event event(WorkspaceHistoryMapper.Row row) {
+        String inspectionId = switch (row.kind()) {
+            case "INSPECTION_STARTED", "CORRECTION_REQUESTED", "INSPECTION_ACCEPTED" -> Long.toString(row.sourceId());
+            default -> null;
+        };
+        return new Event(row.step() + "-" + row.sourceId(), row.kind(), row.occurredAt().atOffset(ZoneOffset.UTC),
+                row.sequenceNo(), inspectionId, row.note());
     }
 
     private static String encode(long workspace, WorkspaceHistoryMapper.Row row) {
@@ -55,7 +64,7 @@ public class WorkspaceHistoryService {
             if (parts.length != 4 || !Long.toString(workspace).equals(parts[0])) throw invalid();
             var key = new Cursor(LocalDateTime.parse(parts[1]), Integer.parseInt(parts[2]), Long.parseLong(parts[3]));
             if (key.before().getYear() < 1000 || key.before().getYear() > 9999
-                    || key.step() < 10 || key.step() > 160 || key.step() % 10 != 0 || key.sourceId() <= 0) {
+                    || key.step() < 10 || key.step() > 170 || key.step() % 10 != 0 || key.sourceId() <= 0) {
                 throw invalid();
             }
             return key;

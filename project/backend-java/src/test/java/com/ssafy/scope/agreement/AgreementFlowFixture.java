@@ -1,4 +1,5 @@
 package com.ssafy.scope.agreement;
+import com.ssafy.scope.profile.PublicProfileFixture;
 import com.sun.net.httpserver.HttpServer;import java.net.*;import java.net.http.*;import java.nio.file.*;import java.util.*;import java.util.concurrent.*;
 import org.junit.jupiter.api.*;import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;import org.springframework.beans.factory.annotation.*;import org.springframework.boot.test.context.SpringBootTest;import org.springframework.jdbc.core.JdbcTemplate;import org.springframework.test.context.DynamicPropertyRegistry;import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;import tools.jackson.databind.json.JsonMapper;
@@ -15,8 +16,15 @@ abstract class AgreementFlowFixture {
         void token()throws Exception{token=data(call("GET","/csrf",null,null,false)).path("token").asText();}}
     Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v3"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}String key(){return UUID.randomUUID().toString();}
-    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",List.of(),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
-    void profile(Browser b,boolean publicFlag)throws Exception{ok(b.call("PUT","/members/me/profile",profile(0,publicFlag),key(),true));}
+    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",PublicProfileFixture.skills(jdbc),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
+    void profile(Browser b,boolean publicFlag)throws Exception{
+        ok(b.call("PUT","/members/me/profile",profile(0,false),key(),true));
+        if(publicFlag) publishProfile(b,key());
+    }
+    void publishProfile(Browser b,String publishKey)throws Exception{
+        ok(b.call("POST","/members/me/experiences",PublicProfileFixture.experience(1),key(),true));
+        ok(b.call("PUT","/members/me/profile",profile(2,true),publishKey,true));
+    }
     JsonNode posting(Browser owner)throws Exception{var body=new LinkedHashMap<String,Object>();body.put("title","합성 매칭 검증 "+key());body.put("brief","손님용 메뉴·예약 웹사이트 의뢰");body.put("items",List.of(Map.of("kind","FEATURE","audience","CUSTOMER","title","메뉴 소개","text","메뉴와 가격 표시","state","KNOWN"),Map.of("kind","CONDITION","audience","OWNER","title","예약 간격","text","","state","UNDECIDED")));body.put("budgetMode","NEGOTIABLE");body.put("budgetAmountWon",null);body.put("deadlineMode","NEGOTIABLE");body.put("desiredCompletionDate",null);var d=owner.call("POST","/drafts",body,key(),true);ok(d);var p=owner.call("POST","/postings",Map.of("draftId",data(d).path("draftId").asText(),"expectedDraftVersion",1,"recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(10).toString(),"confirmPublicContent",true),key(),true);assertEquals(201,p.statusCode(),p.body());return data(p);}
     Map<String,Object> proposal(JsonNode p,JsonNode invitation){var x=new LinkedHashMap<String,Object>();x.put("postingRevisionId",p.path("postingRevisionId").asText());x.put("invitationId",invitation==null?null:invitation.path("invitationId").asText());x.put("quoteAmountWon",3000000L);x.put("durationDays",21);x.put("availableStartDate",null);x.put("answers",List.of(Map.of("itemId",p.path("items").get(0).path("itemId").asText(),"state","INCLUDED","text","메뉴·가격을 보여주는 화면을 구현합니다.")));x.put("workPlan","메뉴 화면과 사장님 관리 화면을 순서대로 개발합니다.");x.put("additionalCosts","문자·도메인·서버 비용은 별도입니다.");return x;}
     HttpResponse<String> apply(Browser dev,JsonNode p,Map<String,Object> body,String k)throws Exception{return dev.call("POST","/postings/"+p.path("postingId").asText()+"/applications",body,k,true);}
@@ -81,7 +89,12 @@ abstract class AgreementFlowFixture {
  JsonNode delivery(Active a,JsonNode previous,List<Object> corrections)throws Exception{var x=a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(current(a),previous,corrections),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
  Map<String,Object> proof(JsonNode d){return Map.of("revisionId",d.path("revisionId").asText(),"expectedEpoch",d.path("stateEpoch").asLong(),"expectedDeliveryHash",d.path("deliveryHash").asText());}
  JsonNode submitDelivery(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/submit",proof(d),key(),true);ok(x);return data(x);}
- JsonNode review(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/request-review",proof(d),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
+ JsonNode review(Active a,JsonNode d)throws Exception{
+  var confirmed=a.flow().c().owner().call("POST",dp(d)+"/access-confirmation",proof(d),key(),true);
+  ok(confirmed);
+  return reviewWithoutAccess(a,data(confirmed));
+ }
+ JsonNode reviewWithoutAccess(Active a,JsonNode d)throws Exception{var x=a.flow().c().developer().call("POST",dp(d)+"/request-review",proof(d),key(),true);assertEquals(201,x.statusCode(),x.body());return data(x);}
  JsonNode reviewing(Active a)throws Exception{return review(a,submitDelivery(a,delivery(a,null,List.of())));}
  Map<String,Object> guideBody(JsonNode i){return Map.of("expectedVersion",i.path("rowVersion").asLong(),"expectedEpoch",i.path("stateEpoch").asLong(),"revisionId",i.path("revisionId").asText(),"deliveryId",i.path("deliveryId").asText(),"expectedEvidenceEpoch",i.path("delivery").path("evidenceEpoch").asLong(),"allowAiUse",true,"consentVersion","review-guide-dev-v1");}
  long guide(Active a,JsonNode i)throws Exception{var x=a.flow().c().owner().call("POST",ip(i)+"/guides",guideBody(i),key(),true);assertEquals(202,x.statusCode(),x.body());return data(x).path("aiRunId").asLong();}

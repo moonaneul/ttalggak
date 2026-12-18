@@ -7,7 +7,7 @@ public interface DeliveryMapper {
  @Select(SELECT+"WHERE id=#{id}") Row find(long id);
  @Select(SELECT+"WHERE id=#{id} FOR UPDATE") Row lock(long id);
  @Select(SELECT+"WHERE workspace_id=#{space} ORDER BY delivery_no DESC LIMIT 1") Row latest(long space);
- @Select(SELECT+"WHERE workspace_id=#{space} AND (#{includeDrafts}=TRUE OR status<>'DRAFT') AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Row> list(@Param("space")long space,@Param("cursor")Long cursor,@Param("limit")int limit,@Param("includeDrafts")boolean includeDrafts);
+ @Select(SELECT+"WHERE workspace_id=#{space} AND (#{revision} IS NULL OR (revision_id=#{revision} AND submitted_at IS NOT NULL)) AND (#{includeDrafts}=TRUE OR status<>'DRAFT') AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Row> list(@Param("space")long space,@Param("revision")Long revision,@Param("cursor")Long cursor,@Param("limit")int limit,@Param("includeDrafts")boolean includeDrafts);
  @Select("SELECT current_delivery_id FROM workspaces WHERE id=#{space}") Long current(long space);
  @Insert("INSERT INTO deliveries(created_at,workspace_id,revision_id,submitted_by,delivery_no,kind,status,release_ref,notes,previous_delivery_id,evidence_epoch) VALUES(UTC_TIMESTAMP(6),#{space},#{revision},#{actor},#{number},'FINAL','DRAFT',#{release},#{notes},#{previous},0)") void create(@Param("space")long space,@Param("revision")long revision,@Param("actor")long actor,@Param("number")int number,@Param("release")String release,@Param("notes")String notes,@Param("previous")Long previous);
  @Select("SELECT LAST_INSERT_ID()") long lastId();
@@ -22,6 +22,12 @@ public interface DeliveryMapper {
  @Insert("INSERT INTO developer_checks(created_at,workspace_id,revision_id,delivery_id,criterion_id,result,evidence) VALUES(UTC_TIMESTAMP(6),#{space},#{revision},#{delivery},#{criterion},#{result},#{evidence})") void check(@Param("space")long space,@Param("revision")long revision,@Param("delivery")long delivery,@Param("criterion")long criterion,@Param("result")String result,@Param("evidence")String evidence);
  record Check(long id,long criterionId,String result,String evidence) {}
  @Select("SELECT id,criterion_id,result,evidence FROM developer_checks WHERE delivery_id=#{delivery} ORDER BY criterion_id") List<Check> checks(long delivery);
+ @Select("""
+   SELECT JSON_EXTRACT(details_json,'$.checkDetails') FROM audit_events
+   WHERE workspace_id=#{space} AND actor_id=#{actor} AND target_kind='DELIVERY'
+     AND target_id=#{delivery} AND event_type='DELIVERY_DRAFT_CREATED'
+   """)
+ String checkDetails(@Param("space")long space,@Param("actor")long actor,@Param("delivery")long delivery);
  record Correction(long id,long criterionId,long workRequestId,long previousDeliveryId,long originInspectionId,int observedSequence,String observedProblem,String correctionText,String verificationText,Long artifactId) {}
  @Select("SELECT c.id,c.criterion_id,c.work_request_id,c.previous_delivery_id,c.origin_inspection_id,w.origin_observed_sequence AS observed_sequence,r.actual_result AS observed_problem,c.correction_text,c.verification_text,c.artifact_id FROM delivery_corrections c JOIN work_requests w ON w.id=c.work_request_id JOIN inspection_results r ON r.inspection_id=c.origin_inspection_id AND r.criterion_id=c.criterion_id AND r.sequence_no=w.origin_observed_sequence WHERE c.delivery_id=#{delivery} ORDER BY c.criterion_id") List<Correction> corrections(long delivery);
  @Insert("INSERT INTO delivery_corrections(workspace_id,revision_id,delivery_id,previous_delivery_id,origin_inspection_id,criterion_id,work_request_id,correction_text,verification_text,artifact_id) VALUES(#{space},#{revision},#{delivery},#{previous},#{inspection},#{criterion},#{request},#{text},#{verification},#{artifact})") void correction(@Param("space")long space,@Param("revision")long revision,@Param("delivery")long delivery,@Param("previous")long previous,@Param("inspection")long inspection,@Param("criterion")long criterion,@Param("request")long request,@Param("text")String text,@Param("verification")String verification,@Param("artifact")Long artifact);
@@ -41,7 +47,7 @@ public interface DeliveryMapper {
  @Select(INSPECTION+"WHERE id=#{id}") Inspection inspection(long id);
  @Select(INSPECTION+"WHERE id=#{id} FOR UPDATE") Inspection lockInspection(long id);
  @Select(INSPECTION+"WHERE delivery_id=#{id} ORDER BY attempt_no DESC LIMIT 1") Inspection forDelivery(long id);
- @Select(INSPECTION+"WHERE workspace_id=#{space} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Inspection> inspections(@Param("space")long space,@Param("cursor")Long cursor,@Param("limit")int limit);
+ @Select(INSPECTION+"WHERE workspace_id=#{space} AND (#{revision} IS NULL OR revision_id=#{revision}) AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<Inspection> inspections(@Param("space")long space,@Param("revision")Long revision,@Param("cursor")Long cursor,@Param("limit")int limit);
  @Select("SELECT COALESCE(MAX(attempt_no),0)+1 FROM inspections WHERE workspace_id=#{space}") int nextAttempt(long space);
  @Insert("INSERT INTO inspections(created_at,workspace_id,revision_id,delivery_id,client_id,status,attempt_no,row_version) VALUES(UTC_TIMESTAMP(6),#{space},#{revision},#{delivery},#{owner},'OPEN',#{attempt},1)") void inspectionCreate(@Param("space")long space,@Param("revision")long revision,@Param("delivery")long delivery,@Param("owner")long owner,@Param("attempt")int attempt);
  @Update("UPDATE inspections SET row_version=row_version+1 WHERE id=#{id} AND status='OPEN' AND row_version=#{version}") int touchInspection(@Param("id")long id,@Param("version")long version);

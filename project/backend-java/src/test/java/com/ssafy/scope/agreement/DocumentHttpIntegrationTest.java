@@ -9,6 +9,9 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -65,6 +68,182 @@ class DocumentHttpIntegrationTest extends AgreementFlowFixture {
         assertHidden(recipient, document);
     }
 
+    private JsonNode shared(Browser uploader, String workspace, String name) throws Exception {
+        var document = created(upload(uploader, "/workspaces/" + workspace + "/documents",
+            name, TEXT, key(), true, true, "text/plain"));
+        ok(grant(uploader, document, workspace, true, false));
+        return document;
+    }
+
+    // There is no client command for attaching a document to a revision.
+    // Seed only that relationship while editable, never the protection marker.
+    private void linkDraft(String workspace, JsonNode proposal, JsonNode document, String hash) {
+        assertEquals(1, jdbc.update("""
+            INSERT INTO revision_documents(created_at,workspace_id,revision_id,document_id,document_hash)
+            SELECT UTC_TIMESTAMP(6),workspace_id,id,?,? FROM agreement_revisions
+            WHERE workspace_id=? AND id=? AND status='DRAFT'
+            """, document.path("documentId").asLong(), hash, Long.parseLong(workspace),
+            proposal.path("revisionId").asLong()));
+    }
+
+    private void assertGrant(String workspace, JsonNode document, String expected) {
+        assertEquals(expected, jdbc.queryForObject("""
+            SELECT CONCAT_WS('/',share_enabled,retained_basis,ai_allowed)
+            FROM document_grants WHERE workspace_id=? AND document_id=?
+            """, String.class, Long.parseLong(workspace), document.path("documentId").asLong()));
+    }
+
+    private HttpResponse<String> acceptInitial(Flow flow, JsonNode pending) throws Exception {
+        return flow.c().developer().call("POST", pp(pending) + "/accept", decision(pending), key(), true);
+    }
+
+    @Test
+    void confirmationProtectsOnlyLinkedFilesAcrossVersionsAndDoesNotExpandAccess() throws Exception {
+        var f = complete(flow());
+        var owner = f.c().owner();
+        var developer = f.c().developer();
+        var other = member();
+        String workspace = f.offer().path("workspaceId").asText();
+        var original = shared(owner, workspace, "terms.txt");
+        var ordinary = shared(owner, workspace, "notes.txt");
+        var first = proposal(f);
+        linkDraft(workspace, first, original, original.path("sha256").asText());
+        var pending = submit(f, first);
+        assertGrant(workspace, original, "1/0/0");
+        ok(acceptInitial(f, pending));
+        assertGrant(workspace, original, "1/1/0");
+        assertGrant(workspace, ordinary, "1/0/0");
+        ok(grant(owner, ordinary, workspace, false, false));
+        assertHidden(developer, ordinary);
+        assertDownload(owner, ordinary, TEXT, "text/plain");
+        error(grant(owner, original, workspace, false, false), 409, "STATE_CONFLICT");
+        error(grant(developer, original, workspace, false, false), 404, "RESOURCE_NOT_FOUND");
+        error(grant(other, original, workspace, false, false), 404, "RESOURCE_NOT_FOUND");
+        ok(grant(owner, original, workspace, true, true));
+        assertGrant(workspace, original, "1/1/1");
+        ok(grant(owner, original, workspace, true, false));
+        assertGrant(workspace, original, "1/1/0");
+
+        var active = current(new Active(f, null, 0));
+        var addition = shared(developer, workspace, "addition.txt");
+        var change = changeDraft(active, request(active), 200000, 3);
+        linkDraft(workspace, change, addition, addition.path("sha256").asText());
+        approve(active, sendChange(active, change));
+        assertEquals(2, current(active).agreement().path("versionNo").asInt());
+        assertGrant(workspace, addition, "1/1/0");
+        error(grant(developer, addition, workspace, false, false), 409, "STATE_CONFLICT");
+
+        // Simulate an older confirmed version with no denormalized marker.
+        assertEquals(1, jdbc.update("UPDATE document_grants SET retained_basis=0 WHERE workspace_id=? AND document_id=?",
+            Long.parseLong(workspace), original.path("documentId").asLong()));
+        error(grant(owner, original, workspace, false, false), 409, "STATE_CONFLICT");
+        assertDownload(developer, original, TEXT, "text/plain");
+        assertDownload(owner, addition, TEXT, "text/plain");
+        assertHidden(other, original);
+        assertHidden(other, addition);
+        assertHidden(other, ordinary);
+    }
+
+    @Test
+    void otherNegotiationCannotReadTheConfirmedBasisThroughAnOldGrant() throws Exception {
+        var f = complete(flow());
+        var owner = f.c().owner();
+        var former = member();
+        var space = f.offer().path("workspaceId").asText();
+        var old = acceptDirect(owner, former, createDraft(owner));
+        var original = shared(owner, space, "basis.txt");
+        var initial = proposal(f);
+        linkDraft(space, initial, original, original.path("sha256").asText());
+        var pending = submit(f, initial);
+        jdbc.update("""
+            INSERT INTO document_grants(created_at,document_id,workspace_id,granted_by,share_enabled,ai_allowed)
+            VALUES(UTC_TIMESTAMP(6),?,?,?,1,0)
+            """, original.path("documentId").asLong(), Long.parseLong(old), owner.id);
+        error(acceptInitial(f, pending), 409, "STATE_CONFLICT");
+        ok(grant(owner, original, old, false, false));
+        ok(acceptInitial(f, pending));
+        error(grant(owner, original, old, true, false), 409, "STATE_CONFLICT");
+        jdbc.update("UPDATE document_grants SET share_enabled=1 WHERE document_id=? AND workspace_id=?",
+            original.path("documentId").asLong(), Long.parseLong(old));
+        assertHidden(former, original);
+        assertTrue(list(former, "/workspaces/" + old + "/documents").isEmpty());
+        assertDownload(f.c().developer(), original, TEXT, "text/plain");
+    }
+
+    @Test
+    void revokedPendingBasisPreventsAcceptanceWithoutRestoringAccess() throws Exception {
+        var f = complete(flow());
+        String workspace = f.offer().path("workspaceId").asText();
+        var document = shared(f.c().owner(), workspace, "pending.txt");
+        var initial = proposal(f);
+        linkDraft(workspace, initial, document, document.path("sha256").asText());
+        var pending = submit(f, initial);
+        ok(grant(f.c().owner(), document, workspace, false, false));
+        error(acceptInitial(f, pending), 409, "STATE_CONFLICT");
+        assertGrant(workspace, document, "0/0/0");
+        assertHidden(f.c().developer(), document);
+        var response = f.c().owner().call("GET", pp(pending), null, null, false);
+        ok(response);
+        assertEquals("PENDING", data(response).path("status").asText());
+        assertEquals(1, data(response).path("decisions").size());
+        ok(grant(f.c().owner(), document, workspace, true, false));
+        ok(acceptInitial(f, pending));
+        assertGrant(workspace, document, "1/1/0");
+        assertDownload(f.c().developer(), document, TEXT, "text/plain");
+    }
+
+    @Test
+    void changedDocumentHashRollsBackConfirmationAndEveryGrant() throws Exception {
+        var f = complete(flow());
+        String workspace = f.offer().path("workspaceId").asText();
+        var first = shared(f.c().owner(), workspace, "one.txt");
+        var second = shared(f.c().developer(), workspace, "two.txt");
+        var initial = proposal(f);
+        linkDraft(workspace, initial, first, first.path("sha256").asText());
+        linkDraft(workspace, initial, second, "0".repeat(64));
+        var pending = submit(f, initial);
+        error(acceptInitial(f, pending), 409, "STATE_CONFLICT");
+        assertGrant(workspace, first, "1/0/0");
+        assertGrant(workspace, second, "1/0/0");
+        assertEquals("FROZEN", jdbc.queryForObject("SELECT status FROM agreement_revisions WHERE id=?",
+            String.class, initial.path("revisionId").asLong()));
+        assertEquals("NEGOTIATING", jdbc.queryForObject("SELECT phase FROM workspaces WHERE id=?",
+            String.class, Long.parseLong(workspace)));
+    }
+
+    @Test
+    void concurrentAcceptanceAndRevocationCannotBothSucceed() throws Exception {
+        var f = complete(flow());
+        String workspace = f.offer().path("workspaceId").asText();
+        var file = shared(f.c().owner(), workspace, "concurrent.txt");
+        var initial = proposal(f);
+        linkDraft(workspace, initial, file, file.path("sha256").asText());
+        var pending = submit(f, initial);
+        var start = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var accepting = executor.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                return acceptInitial(f, pending);
+            });
+            var revoking = executor.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                return grant(f.c().owner(), file, workspace, false, false);
+            });
+            var accepted = accepting.get(25, TimeUnit.SECONDS);
+            var revoked = revoking.get(25, TimeUnit.SECONDS);
+            if (accepted.statusCode() == 200) {
+                error(revoked, 409, "STATE_CONFLICT");
+                assertGrant(workspace, file, "1/1/0");
+                assertDownload(f.c().developer(), file, TEXT, "text/plain");
+            } else {
+                ok(revoked);
+                error(accepted, 409, "STATE_CONFLICT");
+                assertGrant(workspace, file, "0/0/0");
+                assertHidden(f.c().developer(), file);
+            }
+        }
+    }
+
     @Test
     void draftDocumentCanOnlyBeSharedInItsOriginWorkspace() throws Exception {
         var owner = member();
@@ -94,6 +273,54 @@ class DocumentHttpIntegrationTest extends AgreementFlowFixture {
     }
 
     @Test
+    void libraryOwnerSharesOnlyThePdfWithoutGrantingAiAccess() throws Exception {
+        var owner = member();
+        var recipient = member();
+        var outsider = member();
+        var draft = createDraft(owner);
+        String path = "/drafts/" + draft.path("draftId").asText() + "/documents";
+        var bytes = pdf();
+        var design = created(upload(owner, path, "design.pdf", bytes, key(), false, true, "application/pdf"));
+        var notes = created(upload(owner, path, "notes.txt", TEXT, key(), false, true, "text/plain; charset=UTF-8"));
+        assertEquals(2, list(owner, path).size());
+        for (var actor : List.of(recipient, outsider)) {
+            assertHidden(actor, design);
+            assertHidden(actor, notes);
+        }
+        String workspace = acceptDirect(owner, recipient, draft);
+        String shared = "/workspaces/" + workspace + "/documents";
+        assertTrue(list(recipient, shared).isEmpty());
+        var granted = grant(owner, design, workspace, true, false);
+        ok(granted);
+        assertFalse(data(granted).path("aiAllowed").asBoolean(true));
+        var visible = list(recipient, shared);
+        assertEquals(1, visible.size());
+        assertEquals(design.path("documentId"), visible.get(0).path("documentId"));
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)), visible.get(0).path("sha256").asText());
+        assertDownload(recipient, design, bytes, "application/pdf");
+        assertDownload(owner, notes, TEXT, "text/plain");
+        assertHidden(recipient, notes);
+        assertHidden(outsider, design);
+        assertHidden(outsider, notes);
+    }
+
+    @Test
+    void declaredTypeAndEncodingMustAgreeWithTheUploadedBytes() throws Exception {
+        var owner = member();
+        String path = "/drafts/" + createDraft(owner).path("draftId").asText() + "/documents";
+        error(upload(owner, path, "design.pdf", pdf(), key(), false, true, "text/plain"), 415, "UNSUPPORTED_DOCUMENT");
+        error(upload(owner, path, "notes.txt", TEXT, key(), false, true, "application/pdf"), 415, "UNSUPPORTED_DOCUMENT");
+        error(upload(owner, path, "renamed.txt", pdf(), key(), false, true), 415, "UNSUPPORTED_DOCUMENT");
+        error(upload(owner, path, "encoding.txt", new byte[]{(byte) 0xc3, 0x28}, key(), false, true), 415, "UNSUPPORTED_DOCUMENT");
+        assertTrue(list(owner, path).isEmpty());
+        byte[] limit = new byte[10 * 1024 * 1024];
+        java.util.Arrays.fill(limit, (byte) 'a');
+        var valid = created(upload(owner, path, "limit.txt", limit, key(), false, true, "text/plain"));
+        assertDownload(owner, valid, limit, "text/plain");
+        assertEquals(1, list(owner, path).size());
+    }
+
+    @Test
     void rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving() throws Exception {
         var owner = member();
         String path = "/drafts/" + createDraft(owner).path("draftId").asText() + "/documents";
@@ -109,10 +336,15 @@ class DocumentHttpIntegrationTest extends AgreementFlowFixture {
 
     private HttpResponse<String> upload(Browser browser, String path, String name, byte[] bytes, String uploadKey,
                                         boolean ownerAi, boolean csrf) throws Exception {
+        return upload(browser, path, name, bytes, uploadKey, ownerAi, csrf, "application/octet-stream");
+    }
+
+    private HttpResponse<String> upload(Browser browser, String path, String name, byte[] bytes, String uploadKey,
+                                        boolean ownerAi, boolean csrf, String contentType) throws Exception {
         String boundary = "test-" + key();
         String prefix = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"ownerAiAllowed\"\r\n\r\n" + ownerAi
             + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + name
-            + "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+            + "\"\r\nContent-Type: " + contentType + "\r\n\r\n";
         String suffix = "\r\n--" + boundary + "--\r\n";
         var sender = HttpRequest.newBuilder(uri(path)).timeout(Duration.ofSeconds(20))
             .header("Content-Type", "multipart/form-data; boundary=" + boundary);

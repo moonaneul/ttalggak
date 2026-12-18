@@ -62,8 +62,21 @@ public interface FeedbackMapper {
             AND peer.author_id=f.recipient_id AND peer.recipient_id=f.author_id
         JOIN members author ON author.id=f.author_id AND author.status='ACTIVE'
         SET f.reported_at=UTC_TIMESTAMP(6),f.report_reason=#{reason},f.reported_by=#{reporter}
-        WHERE f.recipient_id=#{member} AND f.id=#{feedback} AND f.reported_at IS NULL
+        WHERE f.recipient_id=#{member} AND f.id=#{feedback} AND f.reported_at IS NULL AND f.author_id<>#{reporter}
         """)
     int reportPublished(@Param("member") long member, @Param("feedback") long feedback,
                         @Param("reporter") long reporter, @Param("reason") String reason);
+
+    record ReportTarget(long id, long authorId, String body) {}
+
+    @Select("""
+        SELECT id,author_id,body FROM project_feedback
+        WHERE workspace_id=#{space} AND author_id=#{author} AND recipient_id=#{recipient} AND reported_by=#{recipient}
+        """)
+    ReportTarget reportedInWorkspace(@Param("space") long space,@Param("author") long author,@Param("recipient") long recipient);
+
+    @Select("""
+        SELECT id,author_id,body FROM project_feedback WHERE id=#{feedback} AND reported_by=#{reporter}
+        """)
+    ReportTarget reportedPublic(@Param("feedback") long feedback,@Param("reporter") long reporter);
 }

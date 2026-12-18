@@ -29,11 +29,11 @@ parser.add_argument('--maven', type=Path, required=True)
 parser.add_argument('--maven-cache', type=Path, required=True)
 parser.add_argument('--device', default='Vulkan1')
 parser.add_argument('--lease-wait', type=int, default=0, choices=range(0, 241), metavar='SECONDS')
-parser.add_argument('--suite', choices=('change', 'races', 'review', 'consult', 'recommend', 'compare', 'delivery-stub', 'social', 'core', 'team'), default='change')
+parser.add_argument('--suite', choices=('change', 'races', 'review', 'consult', 'recommend', 'compare', 'delivery-stub', 'social', 'core', 'team', 'fixture'), default='change')
 args = parser.parse_args()
 if args.suite in ('races', 'review', 'consult', 'recommend', 'compare') and not args.runtime:
     parser.error('--runtime is required for real-model suites')
-if args.suite in ('delivery-stub','social','core','team') and args.runtime:
+if args.suite in ('delivery-stub','social','core','team','fixture') and args.runtime:
     parser.error('Synthetic suites do not accept a model runtime')
 root = args.report_dir.resolve() if args.report_dir else args.workspace.resolve() / 'reports'
 root.mkdir(parents=True, exist_ok=True)
@@ -101,9 +101,14 @@ def start_ai():
                 time.sleep(min(3, remaining))
         manager = ModelManager(models)
         manager.restart()
-        if args.suite in {'consult', 'compare'}:
-            from prepare_consult_model import prepare_consult_model
-            prepare_consult_model(manager.port, manager.token)
+        if args.suite == 'change':
+            # Use the same pre-bind checks as start_local_ai.py. This occurs
+            # before the HTTP log and the timed Java requests begin.
+            from prepare_consult_model import prepare_service
+            prepare_service(manager.port, manager.token)
+        elif args.suite in {'consult', 'compare', 'review', 'races'}:
+            from prepare_consult_model import prepare_indexed_consult
+            prepare_indexed_consult(manager.port, manager.token)
         elif args.suite == 'recommend':
             schema = {'type': 'object', 'properties': {'ready': {'type': 'boolean'}}, 'required': ['ready']}
             warmup = ask_local_json({'ready': True}, schema, 'Return the received JSON object.',
@@ -124,6 +129,8 @@ def start_service(key, model_port, model):
         token = secrets.token_urlsafe(32)
         env = {**os.environ, 'AI_SERVICE_TOKEN': token, 'AI_LOCAL_MODEL_PORT': str(model_port),
                'AI_LOCAL_MODEL_TOKEN': key}
+        if isinstance(model, dict) and model.get('model_file') and model.get('release'):
+            env['AI_MODEL_BUILD']=Path(model['model_file']).name+':'+model['release']
         test_env = {'CHANGE_TEST_AI_TOKEN': token, 'CHANGE_TEST_AI_URL': f'http://127.0.0.1:{port}'}
         if args.suite == 'races':
             test_env.update(RUN_CHANGE_MODEL_RACES='true', TEST_MODEL_RELAY_URL=f'http://127.0.0.1:{model_port}',
@@ -166,9 +173,26 @@ def start_service(key, model_port, model):
                     service.wait(timeout=15)
 
 
-port = free_port()
-with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
-    test_dir = Path(temp)
+def schema_batches(text, limit=12):
+    # Only the initial CREATE TABLE/INDEX and ALTER file is split. Each new
+    # local client must repeat its charset and UTC session setup.
+    starts = [m.start() for m in re.finditer(r'^(?:CREATE (?:UNIQUE )?(?:TABLE|INDEX)|ALTER TABLE) ', text, re.M)]
+    if not starts:
+        yield text
+        return
+    setup = text[:starts[0]]
+    if [s.strip() for s in setup.splitlines() if s.strip() and not s.lstrip().startswith('--')] != [
+            'SET NAMES utf8mb4;', "SET time_zone = '+00:00';"] or 'DELIMITER' in text.upper():
+        yield text
+        return
+    boundaries = starts[::limit] + [len(text)]
+    for start, end in zip(boundaries, boundaries[1:]):
+        yield setup + text[start:end]
+
+
+@contextmanager
+def isolated_database(test_dir):
+    port = free_port()
     datadir = test_dir / 'data'
     log = test_dir / 'mysql.log'
     server_command = [str(mysql/'bin/mysqld.exe'), '--no-defaults', f'--basedir={mysql}', f'--datadir={datadir}', '--lower-case-table-names=1', f'--log-error={log}']
@@ -195,7 +219,16 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
         for filename in ('01_schema_mysql84.sql', '03_immutability.sql', '04_matching_delta.sql',
                          '05_review_delta.sql', '06_change_delta.sql', '07_delivery_delta.sql',
                          '08_direct_invitation_delta.sql', '09_social_signup_delta.sql', '10_policy_lifecycle_delta.sql'):
-            sql((sql_dir / filename).read_text(encoding='utf-8'), db=True)
+            script = (sql_dir / filename).read_text(encoding='utf-8')
+            batches = schema_batches(script) if filename == '01_schema_mysql84.sql' else (script,)
+            for batch, statement in enumerate(batches, 1):
+                start = time.monotonic()
+                try:
+                    sql(statement, db=True)
+                finally:
+                    print(f'isolated-db {filename} batch={batch} seconds={time.monotonic()-start:.3f}',
+                          file=sys.stderr, flush=True)
+        sql((project/'docs/implementation/02_profile/기술_기준데이터.sql').read_text(encoding='utf-8'), db=True)
         sql((project/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(encoding='utf-8'), db=True)
         if args.suite in {'core', 'compare'}:
             sql((project/'docs/implementation/16_feedback/demo.sql').read_text(encoding='utf-8'), db=True)
@@ -205,9 +238,31 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                'DB_PORT': str(port), 'DB_NAME': 'ddalkkak_auth_test', 'V3_DB_NAME': 'ddalkkak_auth_test',
                'DB_USERNAME': 'auth_test', 'DB_PASSWORD': password,
                'DOCUMENT_STORAGE_DIRECTORY': str(test_dir / 'private-documents')}
+        yield env
+    finally:
+        if proc.poll() is None:
+            admin = mysql / 'bin' / 'mysqladmin.exe'
+            try:
+                subprocess.run(
+                    [str(admin), *cli[1:-2], 'shutdown'],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=20,
+                )
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=20)
+
+
+with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
+    test_dir = Path(temp)
+    with isolated_database(test_dir) as env:
+        password = env['DB_PASSWORD']
         core_suites = {
             'AUTH': 'AuthHttpIntegrationTest',
             'POLICY': 'PolicyAccountHttpIntegrationTest',
+            'AUTH_CAPABILITIES': 'AuthCapabilitiesHttpIntegrationTest',
             'PROFILE': 'ProfileHttpIntegrationTest',
             'DRAFT': 'DraftHttpIntegrationTest',
             'CONSULTATION': 'ConsultationHttpIntegrationTest',
@@ -222,14 +277,26 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             'SETTLEMENT': 'SettlementHttpIntegrationTest',
             'DOCUMENT': 'DocumentHttpIntegrationTest',
             'FEEDBACK': 'FeedbackHttpIntegrationTest',
+            'REFERENCE': 'ReferenceProjectHttpIntegrationTest',
         }
         if args.suite == 'core':
             env.update({f'RUN_{name}_INTEGRATION': 'true' for name in core_suites})
         if args.suite == 'social':
             env['RUN_SOCIAL_DB_INTEGRATION'] = 'true'
+        if args.suite == 'fixture':
+            # This test asserts the initial member and workspace counts, before any HTTP tests write data.
+            package = subprocess.check_output(
+                [str(mysql / 'bin/mysqld.exe'), '--no-defaults', '--version-with-update'],
+                text=True, timeout=10,
+            )
+            env.update(RUN_MYSQL_INTEGRATION='true', MYSQL_TEST_FIXTURE='v3',
+                       APP_DATABASE_EXPECTED_PACKAGE_VERSION='8.4.13.1')
+            if os.name == 'nt' and 'Ver 8.4.13.0 for Win64' in package:
+                env.update(MYSQL_TEST_FIXTURE='v3-windows', APP_DATABASE_EXPECTED_PACKAGE_VERSION='8.4.13.0')
+            print('MySQL fixture:', env['MYSQL_TEST_FIXTURE'], env['APP_DATABASE_EXPECTED_PACKAGE_VERSION'], flush=True)
         if args.suite == 'team':
             env.update(RUN_AUTH_INTEGRATION='true', RUN_TEAM_BROWSER='true')
-        with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite=='social' else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
+        with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite in ('social', 'fixture') else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
             test_class = 'SocialSignupDatabaseTest' if args.suite=='social' else 'DeliveryHttpIntegrationTest' if args.suite in ('review', 'delivery-stub') else 'ChangeHttpIntegrationTest'
             method = {'change': 'realModelStoresAndReturnsChangeAnalysis', 'races': 'realModelRace*',
                       'review': 'realReviewGuideKeepsCriteriaAndDeliveryHistory'}.get(args.suite)
@@ -239,6 +306,8 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                                'compare': 'ComparisonChromeIntegrationTest'}
             if args.suite in browser_classes:
                 test_class = test = browser_classes[args.suite]
+            if args.suite == 'fixture':
+                test_class = test = 'MySqlFixtureIntegrationTest'
             if args.suite == 'team':
                 test_class = 'AuthHttpIntegrationTest'
                 test = test_class+'#teamBasicChromeAgainstServer'
@@ -248,21 +317,27 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             if args.suite == 'core':
                 # Reclaim old Spring containers so unrelated scheduler instances cannot touch this fixture.
                 command.append('-Dspring.test.context.cache.maxSize=1')
-            started = time.time()
-            run = subprocess.run(
-                [*command, 'test'],
-                cwd=backend, env={**env, **ai_env}, capture_output=True, timeout={'core':900,'compare':275}.get(args.suite,210),
-            )
-            log_text = (run.stdout + run.stderr).decode('utf-8', errors='replace').replace(password, '[redacted]')
+            sys.path.insert(0, str(project.parent/'harness'))
+            from java_evidence import surefire_cases
+            classes = set(core_suites.values()) if args.suite=='core' else {test_class}
+            if args.suite == 'core':
+                from core_pair import run_core
+                run, log_text, cases = run_core(backend, root, command, env, core_suites,
+                                                isolated_database, surefire_cases)
+            else:
+                started = time.time()
+                run = subprocess.run(
+                    [*command, 'test'],
+                    cwd=backend, env={**env, **ai_env}, capture_output=True,
+                    timeout=275 if args.suite=='compare' else 210,
+                )
+                log_text = (run.stdout + run.stderr).decode('utf-8', errors='replace').replace(password, '[redacted]')
+                cases = surefire_cases(backend, started, classes)
             if ai_env:
                 log_text = log_text.replace(ai_env['CHANGE_TEST_AI_TOKEN'], '[redacted]')
                 if 'TEST_MODEL_RELAY_TOKEN' in ai_env:
                     log_text = log_text.replace(ai_env['TEST_MODEL_RELAY_TOKEN'], '[redacted]')
             (root / (run_name + '.log')).write_text(log_text, encoding='utf-8')
-            sys.path.insert(0, str(project.parent/'harness'))
-            from java_evidence import surefire_cases
-            classes = set(core_suites.values()) if args.suite=='core' else {test_class}
-            cases = surefire_cases(backend, started, classes)
             (root/(run_name+'-cases.json')).write_text(json.dumps(cases, indent=2)+'\n', encoding='utf-8')
             stats = {key: cases[key] for key in ('tests', 'failures', 'errors', 'skipped')}
             stats['missing_classes'] = sorted(classes - {name.rsplit('.',1)[-1] for name in cases['classes']})
@@ -288,6 +363,13 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                     stats['model_http_confirmed'] = (len(requests) == (2 if task in {'CONSULT', 'COMPARE'} else 1)
                         and all(f'task={task} request_id={item} outcome=OK model_called=True' in calls for item in requests)
                         and stats['model_failures'] == stats['model_timeouts'] == 1)
+                    if task == 'CONSULT':
+                        short = set(re.findall(r'PERSISTED_SHORT_CONSULT ([a-f0-9-]{36})', log_text))
+                        stats['short_answer_persisted_successes'] = len(short)
+                        stats['model_http_confirmed'] = (stats['model_http_confirmed']
+                            and len(short) == 2 and short.isdisjoint(requests)
+                            and all(f'task=CONSULT request_id={item} outcome=OK model_called=True' in calls
+                                    for item in short))
                 else:
                     kind = 'REVIEW' if args.suite == 'review' else 'CHANGE'
                     marker = re.search(rf'{kind}_REAL_MODEL request_id=([a-f0-9-]+) persisted=true', log_text)
@@ -310,17 +392,3 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                 or (args.suite in {'team','core'} and env.get('RUN_TEAM_BROWSER')=='true' and not stats['team_basic_chrome_verified'])
                 or ((chrome or args.suite in browser_classes) and not stats['vue_chrome_verified'])):
             raise SystemExit(1)
-    finally:
-        if proc.poll() is None:
-            admin = mysql / 'bin' / 'mysqladmin.exe'
-            try:
-                subprocess.run(
-                    [str(admin), *cli[1:-2], 'shutdown'],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=20,
-                )
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.terminate()
-                proc.wait(timeout=20)

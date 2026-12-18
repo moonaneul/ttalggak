@@ -236,3 +236,220 @@ def test_relevant_search_omission_stays_unverified(wire, fake_model):
 def test_search_does_not_pad_empty_semantic_result(wire, monkeypatch):
     monkeypatch.setattr(change_v3, "ask_local_json", lambda *_a, **_k: {"direct": [], "similar": []})
     assert post(wire).json()["result"] == {"outcome": "NO_CANDIDATES", "candidates": []}
+
+
+def test_owner_diversity_and_original_evidence(wire):
+    for n in range(10,44):
+        add_candidate(wire, str(n), "주문 변경 기능을 구현했습니다. 이력을 확인했습니다.")
+    request = RecommendRequest.model_validate(wire)
+    pairs, limited = shortlist(request, recommendation_basis(request))
+    assert limited and len({p.evidence.member_id for p in pairs}) == MAX_PAIRS
+    assert all(p.excerpt in p.evidence.text for p in pairs)
+
+
+def test_entity_plus_action_and_repeated_tail():
+    from app.recommend_v3 import concepts, experience_excerpt
+    text = "자재 입출고 이력을 구현했습니다. 변경 이력을 확인했습니다."
+    terms = concepts("창고로 물건이 들어온 날짜")
+    assert terms and not concepts("담당 부서를 검색")
+    assert experience_excerpt(text, {"변경", "이력을"}, intent=terms,
+                              frequencies={"변경 이력을 확인했습니다.": 26}) == text.split(". ")[0] + "."
+
+
+def feature_request(wire, *descriptions):
+    wire["payload"]["posting"]["items"] = []
+    wire["payload"]["candidates"] = []
+    wire["sources"] = []
+    for i, text in enumerate(descriptions):
+        sid = f"post-{i}"
+        wire["sources"].append(source(sid, "POSTING", text))
+        wire["payload"]["posting"]["items"].append(dict(
+            item_id=f"feature-{i}", item_key=f"requested-{i}", kind="FEATURE",
+            title="의뢰 범위", text=text, state="KNOWN", source_ids=[sid]))
+
+
+def add_experience(wire, member, exp, text):
+    candidate = next(c for c in wire["payload"]["candidates"] if c["member_id"] == member)
+    sid = f"experience-{exp}-v1"
+    wire["sources"].append(source(sid, "PROFILE", text))
+    candidate["experiences"].append(dict(experience_id=exp, title="업무", implemented_features=[text],
+                                         source_id=sid))
+
+
+def test_one_item_two_actions_preserves_offsets_original_id_and_partial_scope(wire, monkeypatch):
+    requested = "🛠 장비 대여 신청과 장비 반납 기한 알림을 제공합니다."
+    feature_request(wire, requested)
+    apply = "공방의 장비 대여 신청 기능을 구현했습니다."
+    notify = "장비 반납 기한 알림을 구현했습니다."
+    add_candidate(wire, "7", apply)
+    add_candidate(wire, "8", apply)
+    add_experience(wire, "8", "22", notify)
+    request = RecommendRequest.model_validate(wire)
+    pairs, limited = shortlist(request, recommendation_basis(request))
+    assert not limited and len(pairs) == 6
+    assert {requested[p.start:p.end] for p in pairs} == {
+        "🛠 장비 대여 신청", "장비 반납 기한 알림을 제공합니다."}
+    assert all(p.item == request.payload.posting.items[0] for p in pairs)
+
+    def generate(payload, *_args, **_kwargs):
+        groups = payload["requirements"]
+        assert [g["details"] for g in groups] == [
+            "🛠 장비 대여 신청", "장비 반납 기한 알림을 제공합니다."]
+        # The provider cannot assign the application excerpt to the alert too.
+        return {"direct": list(range(1, len(pairs) + 1)), "similar": []}
+
+    monkeypatch.setattr(change_v3, "ask_local_json", generate)
+    response = post(wire).json()
+    validate_pair(request, RecommendOK.model_validate(response))
+    full, partial = response["result"]["candidates"]
+    assert full["member_id"] == "8" and full["matched_item_ids"] == ["feature-0"]
+    assert full["unverified_item_ids"] == []
+    assert full["source_ids"] == ["experience-8-v1", "experience-22-v1"]
+    assert partial["member_id"] == "7" and partial["unverified_item_ids"] == ["feature-0"]
+    assert partial["matched_item_ids"] == [] and partial["source_ids"] == ["experience-7-v1"]
+    assert len(partial["reasons"]) == 2
+    assert apply in partial["reasons"][0] and notify not in str(partial)
+    assert "확인 필요" in partial["reasons"][1] and "반납 기한 알림" in partial["reasons"][1]
+
+
+def test_conflicting_actions_rejected_even_if_provider_returns_direct(wire, monkeypatch):
+    feature_request(wire, "수리할 기계마다 작업할 사람을 지정해 주세요.")
+    add_candidate(wire, "7", "장소별 작업대 시간 예약 화면을 구현했습니다.")
+    add_candidate(wire, "8", "정비 현장 업무 담당자 배정 기능을 구현했습니다.")
+    monkeypatch.setattr(change_v3, "ask_local_json",
+                        lambda *_a, **_k: {"direct": [1, 2], "similar": []})
+    chosen, = post(wire).json()["result"]["candidates"]
+    assert chosen["member_id"] == "8"
+    assert chosen["source_ids"] == ["experience-8-v1"]
+
+
+@pytest.mark.parametrize(("one", "two", "first", "second"), [
+    ("책 검색을 하고,", "빌린 책을 반납했는지 확인하고 싶습니다.",
+     "도서관 책 검색 화면을 구현했습니다.", "서점에 도서 반납 확인 기능을 납품했습니다."),
+    ("강사 일정을 조회하고,", "수강료를 냈는지도 확인하고 싶습니다.",
+     "문화 센터에 강사 일정 조회 모듈을 납품했습니다.", "수강료 납부 확인을 구현했습니다."),
+])
+def test_repeated_titles_independent_experience_and_owner_priority(
+        wire, monkeypatch, one, two, first, second):
+    feature_request(wire, one, two)
+    for i in range(10, 29):
+        add_candidate(wire, str(i), first)
+    add_candidate(wire, "29", first)
+    add_experience(wire, "29", "100", second)
+    request = RecommendRequest.model_validate(wire)
+    pairs, limited = shortlist(request, recommendation_basis(request))
+    assert limited and len(pairs) == 30
+    assert pairs[0].excerpt == first and pairs[15].excerpt == second
+    assert pairs[0].evidence.member_id == pairs[15].evidence.member_id == "29"
+    monkeypatch.setattr(change_v3, "ask_local_json",
+                        lambda *_a, **_k: {"direct": [1, 2, 16], "similar": []})
+    complete, partial, *_ = post(wire).json()["result"]["candidates"]
+    assert complete["member_id"] == "29"
+    assert complete["matched_item_ids"] == ["feature-0", "feature-1"]
+    assert complete["source_ids"] == ["experience-29-v1", "experience-100-v1"]
+    assert partial["matched_item_ids"] == ["feature-0"]
+    assert partial["unverified_item_ids"] == ["feature-1"]
+    assert "의뢰 범위" not in str(partial["reasons"])
+
+
+@pytest.mark.parametrize("description", [
+    "전화번호와 주소를 저장합니다.", "주문 취소 또는 예약 변경 중 하나만 지원합니다.",
+    "입고 등록과 재고 변경은 제외합니다.", "예약 취소 이후 금액을 환불합니다.",
+])
+def test_do_not_turn_objects_dependencies_or_alternatives_into_distinct_obligations(wire, description):
+    from app.recommend_parts import item_parts
+    feature_request(wire, description)
+    item = RecommendRequest.model_validate(wire).payload.posting.items[0]
+    part, = item_parts(item)
+    assert part.text == description
+
+
+@pytest.mark.parametrize("excerpt, expected", [
+    ("도서관에서 책 검색 화면을 개발했습니다.", True),
+    ("도서관에서 책 검색을 구현할 예정입니다.", False),
+    ("책 검색을 제외하고 새 화면만 개발했습니다.", False),
+    ("책 검색 배너를 개발했습니다.", False),
+    ("도서 대출 기간을 변경하도록 개발했습니다.", False),
+])
+def test_uncovered_group_only_gets_attributed_search_evidence(wire, monkeypatch, excerpt, expected):
+    from app.recommend_v3 import missing_workflow
+    feature_request(wire, "대여 장비의 반납 여부를 확인합니다.", "자료실에서 책 검색을 하고 싶어요.")
+    add_candidate(wire, "7", "반납 여부 확인 화면을 구현했습니다.")
+    add_candidate(wire, "8", excerpt)
+    wire["payload"]["candidates"][1]["experiences"][0]["title"] = "자료실 책 검색"
+    request = RecommendRequest.model_validate(wire)
+    pairs, _ = shortlist(request, recommendation_basis(request))
+    first = next(p for p in pairs if p.evidence.member_id == "7" and p.part.item.item_id == "feature-0")
+    others = [p for p in pairs if p.evidence.member_id == "8"]
+    assert missing_workflow(others, []) is None
+    assert missing_workflow(others, [("7", {first.part.key: (first, False)})]) is None
+    extra = missing_workflow(others, [("7", {first.part.key: (first, True)})])
+    assert (extra is not None) == expected
+    if expected:
+        monkeypatch.setattr(change_v3, "ask_local_json",
+                            lambda *_a, **_k: {"direct": [pairs.index(first)+1], "similar": []})
+        out = post(wire).json()["result"]["candidates"]
+        assert len(out) == 2
+        assert out[1]["matched_item_ids"] == []
+        assert "feature-1" in out[1]["unverified_item_ids"]
+        assert out[1]["source_ids"] == [extra.evidence.source_id]
+        assert excerpt in out[1]["reasons"][0]
+        assert "확인 필요" in out[1]["reasons"][0]
+
+
+@pytest.mark.parametrize("text,count", [
+    ("대여 신청을 받고 교육 좌석도 갱신해 주세요.", 2),
+    ("요금을 냈는지 보고 강의 일정도 조회합니다.", 2),
+    ("신청을 받고 승인하면 기록을 저장합니다.", 1),
+    ("계약서를 보고 담당자를 지정해 주세요.", 1),
+    ("확인 결과를 보고 결제를 취소합니다.", 1),
+])
+def test_connective_verbs_require_an_additive_condition(wire, text, count):
+    from app.recommend_parts import item_parts
+    feature_request(wire, text)
+    item = RecommendRequest.model_validate(wire).payload.posting.items[0]
+    parts = item_parts(item)
+    assert len(parts) == count
+    assert all(p.item is item and text[p.start:p.end] == p.text for p in parts)
+
+
+def test_queue_ticket_is_not_machine_rental():
+    from app.recommend_v3 import incompatible
+    assert incompatible("손님에게 대기 번호표를 발급합니다.", "운동기구 대여 신청을 구현했습니다.")
+    assert not incompatible("손님에게 대기 번호표를 발급합니다.", "순번을 뽑는 화면을 구현했습니다.")
+
+
+@pytest.mark.parametrize("evidence,expected", [
+    ("환불 요청 등록 기능을 만들었습니다.", False),
+    ("환불 요청 조회는 제외하고 등록만 구현했습니다.", False),
+    ("환불 요청 등록과 신청 내역 검색을 구현했습니다.", True),
+    ("환불 내역을 접수자별로 조회하는 기능을 개발했습니다.", True),
+])
+def test_reusing_submission_evidence_for_search_requires_its_own_action(
+        wire, monkeypatch, evidence, expected):
+    feature_request(wire, "이용자가 환불을 신청합니다.", "담당자가 환불 신청 내역을 검색합니다.")
+    add_candidate(wire, "7", evidence)
+    monkeypatch.setattr(change_v3, "ask_local_json",
+                        lambda *_a, **_k: {"direct": [1, 2], "similar": []})
+    row, = post(wire).json()["result"]["candidates"]
+    assert "feature-0" in row["matched_item_ids"]
+    assert ("feature-1" in row["matched_item_ids"]) == expected
+    assert ("feature-1" in row["unverified_item_ids"]) != expected
+    if not expected:
+        assert any("확인 필요" in text and "검색" in text for text in row["reasons"])
+
+
+
+def test_recommendation_displays_the_containing_sentence_only(wire):
+    from app.recommend_v3 import Pair, Evidence
+    from app.recommend_parts import Part, format_matches
+
+    item = RecommendRequest.model_validate(wire).payload.posting.items[0]
+    part = Part(item, 0, len(item.text))
+    text = "고객 본인을 확인한 뒤 " * 22 + "예약 결과를 조회할 수 있게 구현했습니다."
+    proof = Evidence("7", "experience-7-v1", text + " 다른 내용입니다.", "테스트")
+    pair = Pair(part, proof, text[160:380], 1)
+    result, _ = format_matches("7", {part.key: (pair, True)}, [[part]], None)
+    assert text in result.reasons[0]
+    assert "다른 내용입니다" not in result.reasons[0]
+    assert result.source_ids == [proof.source_id]

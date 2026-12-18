@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { ExternalLink, PackageCheck } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { advanceDelivery, ApiError, createDelivery, currentProject, getDelivery, listDeliveries, listInspections } from './change-api'
-import type { Agreement, Delivery, DeliveryCheck, DeliveryInput, Inspection } from './change-api'
+import type { Agreement, Delivery, DeliveryCheckInput, DeliveryInput, Inspection } from './change-api'
+import DeliveryCheckDetails from './DeliveryCheckDetails.vue'
+import { developerCheckLabels as checkLabels } from './contract-format'
 
-const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean }>()
-const emit = defineEmits<{ reviewChanged: [inspectionId: string | null] }>()
+const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean; showDelivery?: boolean }>()
+const emit = defineEmits<{ reviewChanged: [inspectionId: string | null]; deliveryChanged: [] }>()
+const panel = ref<HTMLElement>()
 const state = ref<Awaited<ReturnType<typeof currentProject>> | null>(null)
 const rows = ref<Delivery[]>([])
 const cursor = ref<string | null>(null)
@@ -14,7 +18,10 @@ const busy = ref(false)
 const ready = ref(false)
 const error = ref('')
 const message = ref('')
-const form = ref<DeliveryInput | null>(null)
+type DeliveryForm = Omit<DeliveryInput, 'checks'> & {
+  checks: (DeliveryCheckInput & { verification: NonNullable<DeliveryCheckInput['verification']> })[]
+}
+const form = ref<DeliveryForm | null>(null)
 const confirmed = ref(false)
 let attempt: { signature: string; key: string } | undefined
 
@@ -23,14 +30,26 @@ const developing = computed(() => ready.value && !props.archived && state.value?
   && state.value.currentRevisionId === props.agreement.revisionId)
 const canCreate = computed(() => developing.value && props.side === 'DEVELOPER' && !!props.agreement.contract.criteria.length
   && (!active.value || (active.value.basisCurrent && (!inspection.value || inspection.value.status === 'CHANGES_REQUESTED'))))
-const canRequest = computed(() => developing.value && props.side === 'DEVELOPER' && active.value?.basisCurrent && !inspection.value)
+const canOpenReview = computed(() => developing.value && props.side === 'DEVELOPER' && active.value?.basisCurrent && !inspection.value)
+const reviewBlock = computed(() => {
+  const delivery = active.value
+  if (!delivery) return ''
+  if (!delivery.artifacts.length) return '납품 증빙을 등록해 주세요.'
+  const required = props.agreement.contract.criteria.filter(criterion => criterion.isRequired)
+  if (!required.length) return '계약에 필수 검수 항목이 없어요. 계약의 검수 기준을 확인해 주세요.'
+  if (required.some(criterion => !delivery.checks.some(
+    check => check.criterionId === criterion.id && check.result === 'PASS' && check.evidence.trim(),
+  ))) return '필수 항목마다 자체 확인 결과를 ‘정상’으로 기록하고 관찰 결과를 적은 납품본을 제출해야 검수를 요청할 수 있어요.'
+  return ''
+})
+const canRequest = computed(() => canOpenReview.value && !reviewBlock.value)
 const canConfirm = computed(() => ready.value && !props.archived && props.side === 'CLIENT' && active.value?.basisCurrent
   && !active.value.accessConfirmedAt && ['DEVELOPING', 'REVIEWING'].includes(state.value?.phase ?? ''))
-const checkLabels: Record<DeliveryCheck['result'], string> = { PASS: '정상', FAIL: '문제 발견', NOT_RUN: '미실행' }
 
 function criterionName(id: string) {
   const criterion = props.agreement.contract.criteria.find(item => item.id === id)
-  return props.agreement.contract.items.find(item => item.requirementId === criterion?.requirementId)?.name ?? '검수 기준 ' + id
+  const item = props.agreement.contract.items.find(item => item.requirementId === criterion?.requirementId)
+  return item?.name || item?.title || '검수 기준 ' + id
 }
 
 function displayDate(value: string) {
@@ -74,6 +93,7 @@ async function run(operation: () => Promise<void>) {
     }
     error.value = ({
       STALE_REVISION: '계약 또는 납품 상태가 바뀌었어요. 최신 상태를 확인한 뒤 다시 진행해 주세요.',
+      REVIEW_NOT_READY: '필수 자체 확인과 납품 증빙을 확인한 뒤 검수를 요청해 주세요.',
       DELIVERY_BASIS_INVALID: '저장된 납품본과 증빙 정보를 확인할 수 없어요.',
       IDEMPOTENCY_EXPIRED: '저장된 요청 결과를 확인하려면 납품 정보를 다시 조회해 주세요.',
       VALIDATION_FAILED: '증빙 링크와 검수 기준별 확인 내용을 확인해 주세요.',
@@ -82,7 +102,13 @@ async function run(operation: () => Promise<void>) {
   } finally { busy.value = false }
 }
 
-onMounted(() => run(load))
+onMounted(async () => {
+  await run(load)
+  if (props.showDelivery) {
+    await nextTick()
+    panel.value?.focus()
+  }
+})
 
 function commandKey(action: string, payload: unknown) {
   const signature = JSON.stringify([action, payload])
@@ -98,7 +124,10 @@ function startForm() {
     revisionId: props.agreement.revisionId, expectedEpoch: state.value.stateEpoch,
     previousDeliveryId: previous?.deliveryId ?? null, releaseRef: '', notes: '',
     artifacts: [{ label: '', url: '' }],
-    checks: props.agreement.contract.criteria.map(item => ({ criterionId: item.id, result: 'NOT_RUN', evidence: '' })),
+    checks: props.agreement.contract.criteria.map(item => ({
+      criterionId: item.id, result: 'NOT_RUN', evidence: '',
+      verification: { testEnvironment: '', testInput: '', evidenceArtifactIndices: [] },
+    })),
     corrections: fixes.map(({ criterionId, workRequestId }) => ({
       criterionId, workRequestId, correctionText: '', verificationText: '', evidenceArtifactIndex: null,
     })),
@@ -110,6 +139,11 @@ function dropArtifact(index: number) {
   const input = form.value
   if (!input) return
   input.artifacts.splice(index, 1)
+  for (const check of input.checks) {
+    check.verification.evidenceArtifactIndices = check.verification.evidenceArtifactIndices
+      .filter(assigned => assigned !== index)
+      .map(assigned => assigned > index ? assigned - 1 : assigned)
+  }
   for (const correction of input.corrections) {
     const assigned = correction.evidenceArtifactIndex
     if (assigned === index) correction.evidenceArtifactIndex = null
@@ -125,6 +159,14 @@ function create() {
     const body = {
       ...input, releaseRef: input.releaseRef.trim(), notes: input.notes.trim(),
       artifacts: input.artifacts.map(item => ({ label: item.label.trim(), url: item.url.trim() })),
+      checks: input.checks.map(check => ({
+        criterionId: check.criterionId, result: check.result, evidence: check.evidence.trim(),
+        verification: check.result === 'NOT_RUN' ? undefined : {
+          testEnvironment: check.verification.testEnvironment.trim(),
+          testInput: check.verification.testInput.trim(),
+          evidenceArtifactIndices: check.verification.evidenceArtifactIndices,
+        },
+      })),
     }
     await createDelivery(props.workspaceId, body, commandKey('draft', body))
     form.value = null
@@ -143,6 +185,7 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
     } else {
       await advanceDelivery(row, action, key)
       if (action === 'access-confirmation') emit('reviewChanged', inspection.value?.inspectionId ?? null)
+      else emit('deliveryChanged')
     }
     confirmed.value = false
     attempt = undefined
@@ -154,33 +197,54 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
 </script>
 
 <template>
-  <section class="delivery fields" aria-labelledby="delivery-title">
-    <h2 id="delivery-title">납품과 재납품</h2>
-    <p v-if="busy" role="status">납품 정보를 처리하고 있어요.</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
-    <button v-if="!busy && (error || ready)" type="button" @click="run(load)">납품 상태 새로고침</button>
-    <p v-if="ready && state?.currentRevisionId !== agreement.revisionId">현행 계약이 갱신됐어요. 프로젝트를 다시 선택해 주세요.</p>
+  <section ref="panel" class="delivery fields" aria-labelledby="delivery-title" tabindex="-1">
+    <div class="section-heading">
+      <h2 id="delivery-title">납품과 재납품</h2>
+      <button v-if="!busy && (error || ready)" type="button" @click="run(load)">새로고침</button>
+    </div>
+    <p v-if="busy" role="status">납품 정보를 확인하는 중…</p>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="message" role="status" class="message">{{ message }}</p>
+    <p v-if="ready && state?.currentRevisionId !== agreement.revisionId" class="message">계약 내용이 갱신됐어요. 프로젝트를 다시 열어 주세요.</p>
 
-    <section v-if="active" class="fields">
-      <h3>현재 납품본 {{ active.deliveryNo }}차</h3>
-      <p>릴리스 {{ active.releaseRef }}</p>
+    <section v-if="active" class="delivery-current fields">
+      <div class="section-heading">
+        <h3>현재 납품본 {{ active.deliveryNo }}차</h3>
+        <span v-if="active.accessConfirmedAt" class="badge" data-state="COMPLETE">접근 확인 완료</span>
+      </div>
+      <dl class="facts">
+        <div><dt>릴리스</dt><dd>{{ active.releaseRef }}</dd></div>
+        <div v-if="active.submittedAt"><dt>제출 (한국 시간)</dt><dd>{{ displayDate(active.submittedAt) }}</dd></div>
+        <div v-if="active.accessConfirmedAt"><dt>접근 확인 (한국 시간)</dt><dd>{{ displayDate(active.accessConfirmedAt) }}</dd></div>
+      </dl>
       <p class="delivery-notes">{{ active.notes }}</p>
-      <ul aria-label="현재 납품 증빙">
+      <ul class="delivery-links" aria-label="현재 납품 증빙">
         <li v-for="artifact in active.artifacts" :key="artifact.artifactId">
-          <a v-if="/^https?:\/\//i.test(artifact.url)" :href="artifact.url" target="_blank" rel="noopener noreferrer">{{ artifact.label }}</a>
+          <a v-if="/^https?:\/\//i.test(artifact.url)" class="button-link" :href="artifact.url" target="_blank" rel="noopener noreferrer">
+            {{ artifact.label }} <ExternalLink :size="15" aria-hidden="true" />
+          </a>
           <span v-else>{{ artifact.label }}</span>
         </li>
       </ul>
-      <p v-if="active.submittedAt">제출 {{ displayDate(active.submittedAt) }} (한국 시간)</p>
-      <p v-if="active.accessConfirmedAt">의뢰인 접근 확인 {{ displayDate(active.accessConfirmedAt) }} (한국 시간)</p>
+      <details v-if="active.checks.length">
+        <summary>항목별 자체 확인</summary>
+        <ul><li v-for="check in active.checks" :key="check.criterionId">
+          {{ criterionName(check.criterionId) }} — {{ checkLabels[check.result] }} {{ check.evidence }}
+          <DeliveryCheckDetails v-if="check.verification" :verification="check.verification" :artifacts="active.artifacts" />
+        </li></ul>
+      </details>
       <template v-if="canConfirm">
-        <p>납품 링크를 실제로 열 수 있는지 확인한 뒤 기록해 주세요. 검수 합격은 직접 검수에서 별도로 처리해요.</p>
-        <button type="button" :disabled="busy" @click="deliver('access-confirmation', active)">납품본 접근 확인 기록</button>
+        <p class="muted">먼저 납품 링크가 열리는지 확인한 뒤 기록해 주세요. 접근 확인과 검수 합격은 별도 단계예요.</p>
+        <button class="primary" type="button" :disabled="busy" @click="deliver('access-confirmation', active)">납품본 접근 확인 기록</button>
       </template>
-      <button v-if="canRequest" type="button" :disabled="busy || !!form || !!draft"
+      <p v-if="canOpenReview && reviewBlock" class="muted">{{ reviewBlock }}</p>
+      <p v-if="canRequest && (form || draft)" class="muted">{{ form ? '작성 중인 초안을 닫거나 저장한 뒤 납품본을 제출해 주세요.' : '저장한 초안을 제출한 뒤 검수를 요청할 수 있어요.' }}</p>
+      <button v-if="canRequest" class="primary" type="button" :disabled="busy || !!form || !!draft"
               @click="deliver('request-review', active)">의뢰인에게 검수 요청</button>
     </section>
+    <div v-else-if="ready && !draft && !canCreate" class="empty">
+      <PackageCheck :size="26" aria-hidden="true" /><p>아직 제출된 납품본이 없어요.</p>
+    </div>
 
     <section v-if="draft && !form" class="fields">
       <h3>제출 전 초안 {{ draft.deliveryNo }}차</h3>
@@ -191,6 +255,7 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
         <summary>자체 확인과 수정 내역</summary>
         <ul><li v-for="check in draft.checks" :key="check.criterionId">
           {{ criterionName(check.criterionId) }} — {{ checkLabels[check.result] }} {{ check.evidence }}
+          <DeliveryCheckDetails v-if="check.verification" :verification="check.verification" :artifacts="draft.artifacts" />
         </li></ul>
         <ul v-if="draft.corrections.length"><li v-for="fix in draft.corrections" :key="fix.workRequestId">
           {{ criterionName(fix.criterionId) }} — {{ fix.correctionText }} / {{ fix.verificationText }}
@@ -202,15 +267,15 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
       </template>
     </section>
 
-    <button v-if="canCreate && !form" type="button" :disabled="busy" @click="startForm">
+    <button v-if="canCreate && !form" :class="{ primary: !draft && !canRequest }" type="button" :disabled="busy" @click="startForm">
       {{ draft ? '새 초안 작성' : active ? (inspection ? '재납품 작성' : '교체 납품 작성') : '첫 납품 작성' }}
     </button>
 
     <form v-if="form" class="fields" @submit.prevent="create">
       <h3>{{ form.previousDeliveryId ? '새 차수 납품 초안' : '첫 납품 초안' }}</h3>
       <fieldset :disabled="busy || !canCreate || state?.stateEpoch !== form.expectedEpoch" class="fields">
-        <label>릴리스 또는 빌드 식별자<input v-model="form.releaseRef" required maxlength="120"></label>
-        <label>제출 안내<textarea v-model="form.notes" required maxlength="2000" rows="3"></textarea></label>
+        <label>릴리스 또는 빌드 식별자<input placeholder="예) 예약 사이트 v1.2.0" v-model="form.releaseRef" required maxlength="120"></label>
+        <label>제출 안내<textarea placeholder="납품 링크에서 무엇을 어떻게 확인하면 되는지 적어 주세요." v-model="form.notes" required maxlength="2000" rows="3"></textarea></label>
         <p>납품 링크에는 비밀번호나 접근 토큰을 넣지 마세요.</p>
         <fieldset v-for="(artifact, index) in form.artifacts" :key="index" class="fields">
           <legend>증빙 {{ index + 1 }}</legend>
@@ -222,9 +287,22 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
         <h4>개발자 자체 확인</h4>
         <fieldset v-for="(check, index) in form.checks" :key="check.criterionId" class="fields">
           <legend>{{ criterionName(check.criterionId) }}</legend>
-          <p>{{ agreement.contract.criteria[index]?.expectedResult }}</p>
+          <p class="preserve"><strong>예상 결과</strong> {{ agreement.contract.criteria[index]?.expectedResult }}</p>
           <label>자체 확인 결과<select v-model="check.result"><option v-for="(label, key) in checkLabels" :key="key" :value="key">{{ label }}</option></select></label>
-          <label>자체 확인 내용<textarea v-model="check.evidence" required maxlength="2000" rows="2"></textarea></label>
+          <template v-if="check.result !== 'NOT_RUN'">
+            <label>시험 환경<textarea v-model="check.verification.testEnvironment" required maxlength="1000" rows="2"></textarea></label>
+            <label>시험 입력<textarea v-model="check.verification.testInput" required maxlength="2000" rows="2"></textarea></label>
+          </template>
+          <label>{{ check.result === 'NOT_RUN' ? '미실행 사유' : '관찰 결과' }}
+            <textarea v-model="check.evidence" required maxlength="2000" rows="2"></textarea>
+          </label>
+          <fieldset v-if="check.result !== 'NOT_RUN'" class="fields">
+            <legend>항목에 연결할 증빙 (선택)</legend>
+            <label v-for="(artifact, evidenceIndex) in form.artifacts" :key="evidenceIndex" class="inline">
+              <input v-model="check.verification.evidenceArtifactIndices" type="checkbox" :value="evidenceIndex">
+              {{ artifact.label || '증빙 ' + (evidenceIndex + 1) }}
+            </label>
+          </fieldset>
         </fieldset>
         <fieldset v-for="fix in form.corrections" :key="fix.workRequestId" class="fields">
           <legend>수정 요청 {{ fix.workRequestId }} — {{ criterionName(fix.criterionId) }}</legend>
@@ -253,6 +331,13 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
           <a v-if="/^https?:\/\//i.test(artifact.url)" :href="artifact.url" target="_blank" rel="noopener noreferrer">{{ artifact.label }}</a>
           <span v-else>{{ artifact.label }}</span>
         </li></ul>
+        <details v-if="row.checks.length">
+          <summary>항목별 자체 확인 기록</summary>
+          <ul><li v-for="check in row.checks" :key="check.criterionId">
+            {{ criterionName(check.criterionId) }} — {{ checkLabels[check.result] }} {{ check.evidence }}
+            <DeliveryCheckDetails v-if="check.verification" :verification="check.verification" :artifacts="row.artifacts" />
+          </li></ul>
+        </details>
         <p v-if="row.submittedAt">제출 {{ displayDate(row.submittedAt) }} (한국 시간)</p>
       </article>
       <button v-if="cursor" type="button" :disabled="busy" @click="run(async () => {
@@ -275,4 +360,6 @@ button:disabled { opacity: .55; }
 .delivery p, .delivery h2, .delivery h3, .delivery h4 { margin: 0; }
 article { padding: .75rem 0; border-bottom: 1px solid var(--border); }
 .delivery-notes { white-space: pre-wrap; }
+.delivery-current { padding-block: 12px; }
+.delivery-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; margin: 0; list-style: none; }
 </style>

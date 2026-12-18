@@ -1,9 +1,11 @@
 package com.ssafy.scope.consultation;
 
+import com.ssafy.scope.draft.DraftHash;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,6 +29,7 @@ class ConsultationChromeIntegrationTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
+    @Autowired DraftHash hashes;
 
     @DynamicPropertySource
     static void worker(DynamicPropertyRegistry properties) {
@@ -37,6 +41,63 @@ class ConsultationChromeIntegrationTest {
         properties.add("app.ai.compare-worker.enabled", () -> false);
         properties.add("app.ai.dispatch-delay-ms", () -> 100);
         properties.add("app.ai.worker-initial-delay-ms", () -> 100);
+    }
+
+    private JsonNode shortRun(long run, long draft, long owner) {
+        // Saving answers and applying items both invalidate the preceding success.
+        var stored = jdbc.queryForObject("""
+            SELECT result_json FROM ai_runs WHERE id=? AND draft_id=? AND requested_by=?
+                AND kind='CONSULT' AND status='STALE' AND error_code='DRAFT_CHANGED'
+            """, String.class, run, draft, owner);
+        assertNotNull(stored);
+        var envelope = json.readTree(stored);
+        assertEquals("OK", envelope.path("status").asText());
+        String request = envelope.path("request_id").asText();
+        assertTrue(request.matches("[a-f0-9-]{36}"));
+        System.out.println("PERSISTED_SHORT_CONSULT " + request);
+        return envelope.path("result");
+    }
+
+    private void verifyShortReplies(JsonNode proof, long member, long otherDraft) {
+        long draft = proof.path("shortDraftId").asLong();
+        var ids = proof.path("shortRuns");
+        assertTrue(draft > 0 && draft != otherDraft);
+        assertEquals(2, ids.size());
+        long first = ids.get(0).asLong(), second = ids.get(1).asLong();
+        assertTrue(first > 0 && second > first);
+        var questions = shortRun(first, draft, member).path("questions");
+        var suggestions = shortRun(second, draft, member).path("suggested_items");
+        String raw = jdbc.queryForObject("""
+            SELECT content_json FROM project_drafts WHERE id=? AND owner_id=? AND row_version=3
+            """, String.class, draft, member);
+        assertNotNull(raw);
+        var saved = json.readTree(raw);
+        assertEquals("NEGOTIABLE", saved.path("budgetMode").asText());
+        assertEquals("NEGOTIABLE", saved.path("deadlineMode").asText());
+        assertTrue(saved.path("budgetAmountWon").isNull() && saved.path("desiredCompletionDate").isNull());
+        var answers = saved.path("consultationAnswers");
+        assertEquals(3, answers.size());
+        assertEquals(Set.of("네 그랬으면 좋겠어요", "얼마정도 드나요 이정도 만들려면?", "3달 내에 되었으면 좋겠어요"),
+            Set.copyOf(answers.valueStream().map(answer -> answer.path("answerText").asText()).toList()));
+        for (var answer : answers) {
+            assertEquals(first, answer.path("aiRunId").asLong());
+            assertTrue(questions.valueStream().anyMatch(q -> q.path("question_id").equals(answer.path("questionId"))
+                && q.path("question").equals(answer.path("questionText"))));
+        }
+        var items = saved.path("items");
+        assertEquals(2, items.size());
+        for (String key : List.of("budget", "delivery_date")) {
+            var item = items.valueStream().filter(i -> key.equals(i.path("itemKey").asText())).findFirst().orElseThrow();
+            var suggestion = suggestions.valueStream().filter(i -> key.equals(i.path("item_key").asText())).findFirst().orElseThrow();
+            assertEquals("CONDITION", item.path("kind").asText());
+            assertEquals("COMMON", item.path("audience").asText());
+            assertEquals(key.equals("budget") ? "UNDECIDED" : "KNOWN", item.path("state").asText());
+            assertEquals(suggestion.path("title"), item.path("title"));
+            assertEquals(suggestion.path("text"), item.path("text"));
+            String source = "answer-" + hashes.sha(first + ":q-" + key);
+            assertEquals(List.of(source), suggestion.path("source_ids").valueStream().map(JsonNode::asText).toList());
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM postings WHERE draft_id=?", Integer.class, draft));
     }
 
     @Test
@@ -59,6 +120,7 @@ class ConsultationChromeIntegrationTest {
                 long member = evidence.path("memberId").asLong();
                 List<Long> runIds = Stream.of(0, 1, 2, 3).map(index -> evidence.path("runs").get(index).asLong()).toList();
                 assertTrue(draft > 0 && member > 0 && runIds.stream().allMatch(id -> id > 0));
+                verifyShortReplies(evidence, member, draft);
                 assertEquals(1, jdbc.queryForObject("""
                     SELECT COUNT(*) FROM postings
                     WHERE owner_id=? AND draft_id=? AND status='OPEN' AND current_revision_id IS NOT NULL

@@ -47,7 +47,7 @@ def request_for(case, index):
         req["sources"].append(source(prefix + key, f"{label}: {case.get(field, '협의')}", version))
     for qid, question, answer in case.get("answers", []):
         req["payload"]["answers"].append({"question_id": qid, "answer_text": answer})
-        sid = "answer-" + sha256(qid.encode()).hexdigest()
+        sid = "answer-" + sha256(f"41:{qid}".encode()).hexdigest()
         req["sources"].append(source(sid, f"[사장님 상담 답변 / 원 상담 41 / 질문 {qid}]\n{question}\n답변: {answer}", version))
     for key, title in case.get("knownExcluded", []):
         req["payload"]["known_items"].append({

@@ -1,4 +1,5 @@
 package com.ssafy.scope.matching;
+import com.ssafy.scope.profile.ProfileMapper;
 import java.util.List;
 import org.apache.ibatis.annotations.*;import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
@@ -19,5 +20,7 @@ public interface RecommendationMapper {
     @Update("UPDATE ai_runs SET status='RUNNING' WHERE id=#{id} AND status='PENDING'") int claim(long id);
     @Update("UPDATE ai_runs SET status='FAILED',error_code='AI_EXECUTION_INTERRUPTED',completed_at=UTC_TIMESTAMP(6) WHERE kind='RECOMMEND' AND status='RUNNING'") int recover();
     @Insert("INSERT INTO recommendation_candidates(created_at,ai_run_id,member_id,rank_no,reason_json) VALUES(UTC_TIMESTAMP(6),#{run},#{member},#{rank},#{reason})") void insertCandidate(@Param("run")long run,@Param("member")long member,@Param("rank")int rank,@Param("reason")String reason);
-    @Select("SELECT COUNT(*) FROM developer_profiles p JOIN members m ON m.id=p.member_id WHERE p.member_id!=#{owner} AND p.is_public=1 AND p.matching_opt_in=1 AND p.available_for_new_work=1 AND p.is_restricted=0 AND m.status='ACTIVE' AND m.account_type='USER' AND NOT EXISTS(SELECT 1 FROM applications a WHERE a.posting_id=#{posting} AND a.applicant_id=p.member_id)") int eligibleCount(@Param("posting")long posting,@Param("owner")long owner);
+    @Select("SELECT COUNT(*) FROM developer_profiles p JOIN members m ON m.id=p.member_id WHERE p.member_id!=#{owner} AND p.is_public=1 AND p.matching_opt_in=1 AND p.available_for_new_work=1 AND p.is_restricted=0 AND m.status='ACTIVE' AND m.account_type='USER' " + ProfileMapper.COMPLETE + "AND NOT EXISTS(SELECT 1 FROM applications a WHERE a.posting_id=#{posting} AND a.applicant_id=p.member_id)") int eligibleCount(@Param("posting")long posting,@Param("owner")long owner);
+    @org.apache.ibatis.annotations.Update("UPDATE ai_runs SET model_name=#{model} WHERE id=#{id} AND status='RUNNING' AND model_name IS NULL")
+    int recordInference(@org.apache.ibatis.annotations.Param("id") long id,@org.apache.ibatis.annotations.Param("model") String model);
 }

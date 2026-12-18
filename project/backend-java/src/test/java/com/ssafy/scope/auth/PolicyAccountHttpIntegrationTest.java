@@ -1,5 +1,6 @@
 package com.ssafy.scope.auth;
 
+import com.ssafy.scope.profile.PublicProfileFixture;
 import java.net.*;
 import java.net.http.*;
 import java.time.Duration;
@@ -48,7 +49,7 @@ class PolicyAccountHttpIntegrationTest {
  Browser register()throws Exception{var b=new Browser();b.csrf();b.login="x_"+UUID.randomUUID().toString().replace("-","").substring(0,12);var p=data(b.call("GET","/registration-policy",null,false,false));var r=b.call("POST","/members",Map.of("loginId",b.login,"nickname",b.login,"password",PASSWORD,"termsVersion",p.path("terms").path("version").asText(),"privacyVersion",p.path("privacy").path("version").asText()),false,true);ok(r);b.id=data(r).path("memberId").asLong();return b;}
  Browser another(Browser b){var n=new Browser();n.login=b.login;n.id=b.id;return n;}
  Browser withRefresh(String value)throws Exception{var b=new Browser();b.csrf();var cookie=new HttpCookie(TokenSessionController.REFRESH_COOKIE,value);cookie.setVersion(0);cookie.setPath("/api/v1/token-sessions");b.cookies.getCookieStore().add(URI.create("http://127.0.0.1:"+port),cookie);return b;}
- Map<String,Object> profile(){return Map.of("headline","합성 소개","bio","삭제할 합성 개인정보","field","WEB","skills",List.of(),"matchingOptIn",true,"isPublic",true,"availableForNewWork",true,"expectedRowVersion",0,"consentVersion","profile-dev-v1");}
+ Map<String,Object> profile(long version,boolean visible){return Map.of("headline","합성 소개","bio","삭제할 합성 개인정보","field","WEB","skills",PublicProfileFixture.skills(jdbc),"matchingOptIn",visible,"isPublic",visible,"availableForNewWork",visible,"expectedRowVersion",version,"consentVersion","profile-dev-v1");}
 
  @Test void nicknameChangesImmediatelyWithoutChangingIdentityAndRejectsMassAssignment()throws Exception{
   var b=register();b.cookieLogin();String before=b.login;
@@ -56,6 +57,28 @@ class PolicyAccountHttpIntegrationTest {
   error(b.call("PUT","/members/me",Map.of("nickname","다시_"+b.login,"expectedNickname",before),false,true),409,"STALE_REVISION");
   error(b.call("PUT","/members/me",Map.of("nickname","새_"+b.login,"expectedNickname","새_"+b.login,"memberId","20"),false,true),400,"VALIDATION_FAILED");
   error(b.call("PUT","/members/me",Map.of("nickname","새_"+b.login,"expectedNickname","새_"+b.login),false,false),403,"CSRF_INVALID");
+ }
+ @Test void rejectedEditsPreserveBothAccountsAndPasswordAcrossANewLogin() throws Exception {
+  var owner=register();owner.cookieLogin();
+  var second=another(owner);second.cookieLogin();
+  var outsider=register();outsider.cookieLogin();
+  String target="/members/me";
+  String display="초록_"+owner.login;
+  ok(owner.call("PUT",target,Map.of("nickname",display,"expectedNickname",owner.login),false,true));
+  error(second.call("PATCH",target,Map.of("nickname","지난_"+owner.login,"expectedNickname",owner.login),false,true),409,"STALE_REVISION");
+  var forged=outsider.call("PUT",target,Map.of("memberId",Long.toString(owner.id),"expectedNickname",outsider.login,"nickname","다른_"+outsider.login),false,true);
+  error(forged,400,"VALIDATION_FAILED");
+  assertFalse(forged.body().contains(display));
+  var rejected=owner.call("PUT",target+"/password",Map.of("currentPassword",PASSWORD+"-bad","newPassword",PASSWORD+"-next"),false,true);
+  error(rejected,401,"INVALID_CREDENTIALS");
+  assertFalse(rejected.body().contains(PASSWORD));
+  var returning=another(owner);returning.cookieLogin();
+  var current=returning.call("GET",target,null,false,false);
+  ok(current);
+  assertEquals(owner.id,data(current).path("memberId").asLong());
+  assertEquals(owner.login,data(current).path("loginId").asText());
+  assertEquals(display,data(current).path("nickname").asText());
+  assertEquals(outsider.login,data(outsider.call("GET",target,null,false,false)).path("nickname").asText());
  }
  @Test void duplicateNicknameCannotOverwriteAnotherMember()throws Exception{var a=register();var b=register();a.cookieLogin();error(a.call("PUT","/members/me",Map.of("nickname",b.login,"expectedNickname",a.login),false,true),409,"ACCOUNT_CONFLICT");assertEquals(a.login,jdbc.queryForObject("SELECT nickname FROM members WHERE id=?",String.class,a.id));}
  @Test void socialOnlyPasswordChangeHasSpecificGuidance()throws Exception{var b=register();b.cookieLogin();jdbc.update("UPDATE members SET password_hash=NULL WHERE id=?",b.id);error(b.call("PUT","/members/me/password",Map.of("currentPassword",PASSWORD,"newPassword",PASSWORD+"-new"),false,true),409,"PASSWORD_NOT_AVAILABLE");}
@@ -80,7 +103,10 @@ class PolicyAccountHttpIntegrationTest {
  }
  @Test void passwordChangeRevokesAllJwtAndRefreshCredentials()throws Exception{var a=register();a.tokenLogin();var b=another(a);b.tokenLogin();var old=withRefresh(b.refresh());ok(a.call("PUT","/members/me/password",Map.of("currentPassword",PASSWORD,"newPassword",PASSWORD+"-new"),true,false));error(b.call("GET","/members/me",null,true,false),401,"AUTHENTICATION_REQUIRED");error(old.call("POST","/token-sessions/refresh",null,false,true),401,"REFRESH_REJECTED");}
  @Test void withdrawalErasesMutablePrivateDataAndRevokesAllAuthentication()throws Exception{
-  var a=register();a.tokenLogin();var other=another(a);other.cookieLogin();ok(a.call("PUT","/members/me/profile",profile(),true,false));jdbc.update("INSERT INTO member_social_accounts(provider,provider_user_id,member_id,created_at) VALUES('NAVER',?,?,UTC_TIMESTAMP(6))","synthetic-"+a.id,a.id);
+  var a=register();a.tokenLogin();var other=another(a);other.cookieLogin();ok(a.call("PUT","/members/me/profile",profile(0,false),true,false));
+  ok(a.call("POST","/members/me/experiences",PublicProfileFixture.experience(1),true,false));
+  ok(a.call("PUT","/members/me/profile",profile(2,true),true,false));
+  jdbc.update("INSERT INTO member_social_accounts(provider,provider_user_id,member_id,created_at) VALUES('NAVER',?,?,UTC_TIMESTAMP(6))","synthetic-"+a.id,a.id);
   assertTrue(data(a.call("GET","/members/me/withdrawal",null,true,false)).path("canWithdraw").asBoolean());error(a.call("DELETE","/members/me",Map.of("confirmWithdrawal",false),true,false),400,"VALIDATION_FAILED");ok(a.call("DELETE","/members/me",Map.of("confirmWithdrawal",true),true,false));
   error(a.call("GET","/members/me",null,true,false),401,"AUTHENTICATION_REQUIRED");error(other.call("GET","/members/me",null,false,false),401,"AUTHENTICATION_REQUIRED");assertNull(jdbc.queryForObject("SELECT password_hash FROM members WHERE id=?",String.class,a.id));assertEquals("WITHDRAWN",jdbc.queryForObject("SELECT status FROM members WHERE id=?",String.class,a.id));assertNotEquals(a.login,jdbc.queryForObject("SELECT login_id FROM members WHERE id=?",String.class,a.id));assertEquals("",jdbc.queryForObject("SELECT bio FROM developer_profiles WHERE member_id=?",String.class,a.id));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM member_social_accounts WHERE member_id=?",Integer.class,a.id));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM auth_refresh_credentials c JOIN auth_token_sessions s ON s.id=c.session_id WHERE s.member_id=?",Integer.class,a.id));assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM idempotency_keys WHERE actor_id=?",Integer.class,a.id));assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM privacy_retention_reviews WHERE member_id=? AND reviewed_at IS NULL",Integer.class,a.id));
  }

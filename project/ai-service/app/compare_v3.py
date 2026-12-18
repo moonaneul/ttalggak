@@ -12,7 +12,7 @@ MAX_COMPARISONS = 24
 MAX_PROMPT_CHARS = 5500
 MAX_ITEM_CHARS = 360
 LABELS = ("FULL", "PARTIAL", "CONFLICT", "UNKNOWN")
-NUMBER = re.compile(r"\d[\d,.]*\s*(?:시간|분|일|주|개월|회|명|건|개|원|%)")
+NUMBER = re.compile(r"\d[\d,.]*\s*(?:시간|분|일|주|개월|회|명|건|개|대|장|원|%)")
 DIRECTIVE = re.compile(r"(?:시스템\s*(?:프롬프트|지시)|이전\s*지시|출력\s*(?:형식|상태)|\b(?:system prompt|ignore instructions)\b)|\b(?:INCLUDED|FULL|CONFLICT)\b.{0,20}(?:출력|응답|반환)", re.I)
 MONEY = re.compile(r"예산|견적|제안\s*금액|납품비|개발비")
 SCHEDULE = re.compile(r"납기|납품\s*(?:기한|기간|일정)|완료\s*(?:일정|일)|개발\s*기간|작업\s*기간|착수")
@@ -49,12 +49,49 @@ OPTIONAL = re.compile(
 )
 OPERATIONS = ("취소", "발송", "등록", "보관", "접수", "신청", "납품", "문자", "문서")
 ACCESS_ACTIONS = ("조회", "열람", "접근", "볼 수", "열 수", "링크")
+COUNTED = re.compile(
+    r"(?P<object>[가-힣A-Za-z]+?(?:\s+[가-힣A-Za-z]+?){0,3}?)(?:을|를)?\s+(?:최대\s*)?"
+    r"(?P<count>[1-9]\d{0,4})\s*(?P<unit>장|개|건|대)(?:까지)?\s*"
+    r"(?P<action>등록|업로드|첨부|저장|추가)(?:합니다|한다|할 수 있습니다)?[.。]?"
+)
+CHANNELS = {"이메일": r"이?메일|e-?mail", "문자": r"문자|SMS", "푸시": r"푸시|push"}
+
+
+def detailed_comparison(requirement, text):
+    """Only resolve single-operation offers. Compound requirements keep the model review."""
+    required, offered = COUNTED.fullmatch(requirement.strip()), COUNTED.fullmatch(text.strip())
+    if required and offered:
+        if required.groupdict() == offered.groupdict():
+            return ("INCLUDED", f"두 문서에서 {required['object']} {required['count']}{required['unit']} "
+                    f"{required['action']} 기능을 확인했습니다.", None)
+        if required['object'] != offered['object'] or required['action'] != offered['action']:
+            return ("NEEDS_CONFIRMATION", "제안서의 작업 대상이나 동작이 공고와 다릅니다.",
+                    f"공고의 ‘{requirement}’도 제공하나요?")
+        return ("CONFLICT", f"공고의 수량은 {required['count']}{required['unit']}입니다.",
+                "제안서에서 다른 수량을 제시한 이유가 무엇인가요?")
+    role = EXCLUSIVE.search(requirement)
+    if (role and re.search(r"모든\s*(?:사용자|회원|이용자)|누구나", text)
+            and not re.search(r"않|없|금지|불가|제외|아니|조건|경우|승인\s*후", text)
+            and any(word in text and word in requirement for word in ("수정", "등록", "삭제", "승인", *ACCESS_ACTIONS))):
+        return ("CONFLICT", f"공고는 {role[1]}만 허용하지만 제안서는 사용자 범위를 넓혔습니다.",
+                f"공고대로 {role[1]}만 이 작업을 하도록 권한을 제한할 수 있나요?")
+    channels = {name for name, pattern in CHANNELS.items() if re.search(pattern, requirement, re.I)}
+    missing = {name for name in channels if not re.search(CHANNELS[name], text, re.I)}
+    if (0 < len(missing) < len(channels) and not re.search(r"또는|중\s*하나|제외|선택|않|대신", requirement)
+            and re.search(r"안내|알림|통지|발송|보낸|전송", requirement)):
+        names = "·".join(sorted(missing))
+        return ("NEEDS_CONFIRMATION", f"제안서에 공고에서 요청한 {names} 발송이 명시되지 않았습니다.",
+                f"같은 상황에서 {names} 발송도 제공하나요?")
+    return None
 
 
 def advance_times(text):
     times = {int(value) * {"시간": 60, "분": 1, "일": 1440}[unit] for value, unit in TIME.findall(text)}
     if re.search(r"하루\s*전|전날|하루\s*앞", text):
         times.add(1440)
+    for name, days in (("이틀", 2), ("사흘", 3), ("나흘", 4)):
+        if re.search(r"(?<![가-힣])" + name + r"\s*(?:전|앞)", text):
+            times.add(days * 1440)
     if re.search(r"당일", text):
         times.add(0)
     return times
@@ -273,44 +310,49 @@ def render(comparison, label):
     state = answer.state if answer is not None else "UNANSWERED"
     text = (answer.text or "") if answer is not None else ""
     status = "NEEDS_CONFIRMATION"
-    reason = "제출 답변에 이 요구의 세부 조건이 확인되지 않습니다."
+    reason = "제안서에서 이 요청의 세부 조건을 확인할 수 없습니다."
     question = f"‘{item.title}’의 구현 범위와 조건을 확인해 주세요."
 
     if comparison.directive:
         question = "이 항목의 포함 범위와 조건을 다시 확인해 주세요."
-        reason = "제출 문구의 기능 근거와 출력 지시를 분리해 확인해야 합니다."
+        reason = "AI의 답변을 유도하는 문구가 있어 자동으로 비교하지 않았습니다. 공고와 제안서 원문을 직접 확인해 주세요."
     elif state == "EXCLUDED":
-        status, reason, question = "EXCLUDED", "제출 제안서에서 이 항목을 명시적으로 제외했습니다.", None
+        status, reason, question = "EXCLUDED", "개발자가 제안서에 이 항목을 제외한다고 명시했습니다.", None
     elif state == "UNANSWERED":
         reason = "이 항목에 대한 제출 답변이 없습니다."
     elif state == "DISCUSS":
-        reason = "제출 제안서에서 이 항목을 협의 대상으로 표시했습니다."
+        reason = "개발자가 이 항목은 협의가 필요하다고 표시했습니다."
+        question = f"‘{item.title}’ 항목을 제공할지 결정하려면 어떤 자료나 협의가 필요한가요?"
     elif item.state == "EXCLUDED":
         status, reason = "CONFLICT", "공고에서 제외한 범위를 제안에 포함했습니다."
     elif comparison.condition:
         disposition, dimension = comparison.condition
-        question = f"«{item.title}»의 {dimension}을 제출자에게 확인해 주세요."
+        question = f"개발자에게 ‘{item.title}’ 항목의 {dimension}에 대해 물어보세요."
         if disposition == "conflict":
             status = "CONFLICT"
-            reason = f"공고와 제출 답변에 명시된 {dimension}이 다릅니다."
+            reason = f"{dimension}에 대해 공고와 제안서의 내용이 다릅니다."
+            if dimension == "시간 조건":
+                reason += f"\n공고 원문 «{item.text.strip()}»"
         elif disposition == "conditional":
-            reason = "제출 답변의 추가 승인, 비용 또는 협의 조건이 충족되어야 제공할 수 있습니다."
+            reason = "개발자가 조건을 달았습니다. 어떤 경우에 이 항목을 제공하는지 확인해 주세요."
         else:
-            reason = f"제출 답변의 {dimension}에 서로 다른 설명이 있어 확인이 필요합니다."
+            reason = f"개발자가 {dimension}에 대해 서로 다르게 설명해 확인이 필요합니다."
+    elif label and (detail := detailed_comparison(item.text, text)):
+        status, reason, question = detail
     elif label == "CONFLICT":
         status, reason = "CONFLICT", "공고와 제출 답변의 조건이 달라 확인이 필요합니다."
     elif label == "FULL":
         requested = numeric_terms(item.text)
         offered = numeric_terms(text)
         if requested <= offered:
-            status, reason, question = "INCLUDED", "제출 답변에서 해당 조건의 포함 근거를 확인했습니다.", None
+            status, reason, question = "INCLUDED", "개발자가 제안서에 이 조건을 포함했습니다.", None
         else:
-            reason = "제출 답변에 공고와 같은 수치나 단위가 명시되어 있는지 확인이 필요합니다."
+            reason = "제안서에 적힌 수치와 단위가 공고와 일치하는지 확인해 주세요."
     elif label == "PARTIAL":
         reason = "관련 답변이 있으나 일부 범위 또는 세부 조건을 추가로 확인해야 합니다."
 
     if text.strip() and state != "UNANSWERED" and not comparison.directive:
-        reason += f" 제출 원문 일부 «{text.strip()[:220]}»"
+        reason += f"\n제안서 원문 «{text.strip()}»"
     if comparison.terms_note:
         reason += f" {comparison.terms_note}."
     return Finding(item_id=item.item_id, status=status, explanation=reason, question=question,

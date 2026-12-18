@@ -17,6 +17,12 @@ export async function finishProject(api, owner, developer, workspace) {
   const epoch = async () => (await api(owner, space)).stateEpoch
   const until = () => new Date(Date.now() + 86_400_000).toISOString()
   const initial = await agree()
+  const note = '합성 예약 화면과 일정 조회를 연결했습니다.'
+  const shared = await api(developer, space + '/progress', 'POST', { expectedRevisionId: initial.revisionId, note })
+  const recent = await api(owner, space + '/history')
+  const event = recent.items.find(row => row.eventId === shared.eventId)
+  assert.equal(event?.kind, 'PROGRESS_SHARED')
+  assert.equal(event.note, note)
   const work = await api(owner, space + '/work-requests', 'POST', {
     baseRevisionId: initial.revisionId, expectedEpoch: await epoch(), targetRequirementIds: [],
     description: '확정된 예약 손님에게 방문 전날 문자 알림을 자동으로 한 번 보내 주세요.',
@@ -44,15 +50,26 @@ export async function finishProject(api, owner, developer, workspace) {
   assert.notEqual(agreed.revisionId, initial.revisionId)
 
   async function delivery(previous = null, corrections = []) {
+    const testInput = previous ? '재납품 확인용 예약' : '최초 확인용 예약'
     const draft = await api(developer, space + '/deliveries', 'POST', {
       revisionId: agreed.revisionId, expectedEpoch: await epoch(), previousDeliveryId: previous?.deliveryId ?? null,
       releaseRef: previous ? 'v2-synthetic-fix' : 'v1-synthetic', notes: '합성 시연용 납품',
       artifacts: [{ label: '검수 증빙', url: 'https://example.com/synthetic-review' }],
-      checks: agreed.contract.criteria.map(row => ({ criterionId: row.id, result: 'PASS', evidence: '개발자가 합성 환경에서 확인했습니다.' })), corrections,
+      checks: agreed.contract.criteria.map(row => ({ criterionId: row.id, result: 'PASS', evidence: '개발자가 합성 환경에서 확인했습니다.',
+        verification: { testEnvironment: 'Chrome 합성 시험', testInput, evidenceArtifactIndices: [0] } })), corrections,
     })
     const proof = row => ({ revisionId: row.revisionId, expectedEpoch: row.stateEpoch, expectedDeliveryHash: row.deliveryHash })
     const submitted = await api(developer, '/deliveries/' + draft.deliveryId + '/submit', 'POST', proof(draft))
-    return api(developer, '/deliveries/' + draft.deliveryId + '/request-review', 'POST', proof(submitted))
+    const stored = await api(owner, '/deliveries/' + draft.deliveryId)
+    assert.equal(stored.deliveryHash, submitted.deliveryHash)
+    assert.ok(stored.checks.length > 0)
+    for (const check of stored.checks) {
+      assert.equal(check.verification.testInput, testInput)
+      assert.deepEqual(check.verification.evidenceArtifactIds, [stored.artifacts[0].artifactId])
+    }
+    const accessed = await api(owner, '/deliveries/' + draft.deliveryId + '/access-confirmation', 'POST', proof(submitted))
+    assert.ok(accessed.accessConfirmedAt)
+    return api(developer, '/deliveries/' + draft.deliveryId + '/request-review', 'POST', proof(accessed))
   }
   const inspectionPath = row => '/inspections/' + row.inspectionId
   const inspectionBasis = row => ({ expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch })
@@ -80,6 +97,7 @@ export async function finishProject(api, owner, developer, workspace) {
     verificationText: '동일 예약에는 알림이 한 번만 발송됩니다.', evidenceArtifactIndex: 0,
   })))
   assert.equal(second.attemptNo, 2)
+  assert.notEqual(second.delivery.artifacts[0].artifactId, first.delivery.artifacts[0].artifactId)
   assert.equal(second.revisionId, agreed.revisionId)
   const passed = await observe(second)
   const approved = await api(owner, inspectionPath(passed) + '/accept', 'POST', { ...inspectionBasis(passed), confirmAcceptance: true })
@@ -89,9 +107,10 @@ export async function finishProject(api, owner, developer, workspace) {
   const basis = row => ({ expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, basisHash: row.basisHash })
   const paid = await api(owner, `/settlements/${settlement.settlementId}/payments`, 'POST', {
     ...basis(settlement), amountWon: settlement.agreedTotalWon, paidOn: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()),
-    methodMemo: '합성 외부 지급 기록', supersedesRecordId: null,
+    methodMemo: '합성 외부 지급 기록', supersedesRecordId: null, evidenceUrl: 'https://example.com/synthetic-receipt',
   })
   const payment = paid.payments[0]
+  assert.equal(payment.evidenceUrl, 'https://example.com/synthetic-receipt')
   const receipt = await api(developer, `/payment-records/${payment.paymentRecordId}/receipt`, 'POST', {
     ...basis(paid), expectedPaymentVersion: payment.rowVersion, decision: 'CONFIRM', reason: null,
   })

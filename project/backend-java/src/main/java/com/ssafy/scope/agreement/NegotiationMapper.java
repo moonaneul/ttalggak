@@ -29,7 +29,7 @@ public interface NegotiationMapper {
     @Update("""
         UPDATE postings SET row_version=row_version+1, status=CASE
           WHEN recruit_deadline<=UTC_TIMESTAMP(6) THEN 'EXPIRED'
-          WHEN is_restricted=1 THEN 'PAUSED'
+          WHEN is_restricted=1 OR NOT EXISTS(SELECT 1 FROM members m WHERE m.id=postings.owner_id AND m.status='ACTIVE') THEN 'PAUSED'
           ELSE 'OPEN' END
         WHERE id=#{posting} AND status='MATCHED'
         """)

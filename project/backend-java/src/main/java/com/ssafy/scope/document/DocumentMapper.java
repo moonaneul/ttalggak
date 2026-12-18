@@ -18,6 +18,20 @@ public interface DocumentMapper {
     String FIELDS = "d.id,d.owner_id,d.draft_id,d.object_key,d.original_name,d.mime_type,d.size_bytes,"
             + "d.sha256,d.created_at,d.owner_ai_allowed ";
     String VIEW = "d.id,d.owner_id,d.original_name,d.mime_type,d.size_bytes,d.sha256,d.created_at,";
+    // A stale grant in a previous negotiation must not expose another deal's evidence.
+    String CAN_SHARE = """
+        (g.share_enabled=1 AND (g.retained_basis=1 OR EXISTS (
+            SELECT 1 FROM revision_documents rd
+            JOIN agreement_revisions ar ON ar.id=rd.revision_id AND ar.workspace_id=rd.workspace_id
+            WHERE rd.document_id=d.id AND rd.workspace_id=g.workspace_id AND ar.status='CONFIRMED'
+        ) OR NOT EXISTS (
+            SELECT 1 FROM document_grants gx
+            LEFT JOIN revision_documents rx ON rx.document_id=gx.document_id AND rx.workspace_id=gx.workspace_id
+            LEFT JOIN agreement_revisions ax ON ax.id=rx.revision_id AND ax.workspace_id=gx.workspace_id
+            WHERE gx.document_id=d.id AND gx.workspace_id!=g.workspace_id
+              AND (gx.retained_basis=1 OR ax.status='CONFIRMED')
+        )))
+        """;
     String ORIGIN = """
         SELECT w.phase, COALESCE(i.draft_id,p.draft_id) AS draft_id
         FROM workspaces w
@@ -57,6 +71,27 @@ public interface DocumentMapper {
         """)
     Grant lockGrant(@Param("workspace") long workspace, @Param("document") long document);
 
+    // Older confirmed revisions may predate the grant marker. Check every
+    // confirmed version in this workspace, not just its current revision.
+    @Select("""
+        SELECT r.id FROM revision_documents r
+        JOIN agreement_revisions a ON a.workspace_id=r.workspace_id AND a.id=r.revision_id
+        WHERE r.workspace_id=#{workspace} AND r.document_id=#{document}
+          AND a.status='CONFIRMED'
+        LIMIT 1 FOR UPDATE
+        """)
+    Long confirmedBasis(@Param("workspace") long workspace, @Param("document") long document);
+
+    @Select("""
+        SELECT g.id FROM document_grants g
+        LEFT JOIN revision_documents r ON r.workspace_id=g.workspace_id AND r.document_id=g.document_id
+        LEFT JOIN agreement_revisions a ON a.workspace_id=g.workspace_id AND a.id=r.revision_id
+        WHERE g.document_id=#{document} AND g.workspace_id!=#{workspace}
+          AND (g.retained_basis=1 OR a.status='CONFIRMED')
+        LIMIT 1 FOR UPDATE
+        """)
+    Long protectedElsewhere(@Param("workspace") long workspace, @Param("document") long document);
+
     @Insert("""
         INSERT INTO document_grants(created_at,document_id,workspace_id,granted_by,share_enabled,ai_allowed)
         VALUES(UTC_TIMESTAMP(6),#{document},#{workspace},#{owner},#{shared},#{aiAllowed})
@@ -69,7 +104,9 @@ public interface DocumentMapper {
         g.share_enabled IS TRUE AS shared,d.owner_ai_allowed,g.ai_allowed IS TRUE AS ai_allowed
         FROM documents d
         LEFT JOIN document_grants g ON g.document_id=d.id AND g.workspace_id=#{workspace}
-        WHERE ((g.id IS NOT NULL AND (g.share_enabled=TRUE OR d.owner_id=#{member}))
+        WHERE ((g.id IS NOT NULL AND (
+        """ + CAN_SHARE + """
+               OR d.owner_id=#{member}))
                OR (d.draft_id=#{draft} AND d.owner_id=#{member}))
           AND (#{cursor} IS NULL OR d.id<#{cursor})
         ORDER BY d.id DESC LIMIT #{limit}
@@ -89,7 +126,8 @@ public interface DocumentMapper {
         FROM documents d WHERE d.id=#{document} AND
           (d.owner_id=#{member} OR EXISTS (
               SELECT 1 FROM document_grants g JOIN workspace_members m ON m.workspace_id=g.workspace_id
-              WHERE g.document_id=d.id AND g.share_enabled=TRUE AND m.member_id=#{member}
+              WHERE g.document_id=d.id AND m.member_id=#{member} AND
+              """ + CAN_SHARE + """
           ))
         """)
     Row downloadable(@Param("document") long document, @Param("member") long member);

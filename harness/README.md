@@ -59,3 +59,29 @@ Codex의 AGENTS.md 자동 검색 및 Claude의 CLAUDE.md 가져오기를 사용�
 ## 명세와 상태
 
 specs/reference-index.json은 원본 v19 ZIP의 화면/UC 식별자와 해시만 포함한다. specs/trace.json은 기존 v19 요구 JSON과 v3 추적표에서 생성한 검증용 스냅샷이며 trace 명령은 현재 코드·DDL·API로 재계산한다. 정적 후보와 실제 AC 검증은 구분한다. 최신 팀 원문 R-*·정책 48개는 specs/PEER_REVIEW.md에서 별도로 관리한다. 일시적인 세션 상태, 보고서, 환경 설정 및 공통 Drive 사본은 .harness에 보관하고 조회 명령으로 복원한다.
+
+## 현재 커밋의 기술 산출물 검증
+
+기존 설치 안내의 Python 환경에서 저장소 루트를 기준으로 실행한다.
+
+1. 깨끗한 작업 트리에서 `python -B harness/main.py run-tests --profile full --browser`로 전체 검사를 마친다.
+2. 전 그룹 통과 후 `python -B harness/release_proof.py`를 실행한다. A07 Spring Boot와 A08 Vue는 추적된 소스 전체, A09는 빈 MySQL용 01 및 03~10, A10은 검토된 합성 SQL과 설명만 내보낸다. 02는 이전 버전 업그레이드용이므로 신규 설치에 넣지 않는다.
+3. `python -B harness/main.py run-tests --profile compliance --mode submission`으로 독립 검사한다. `.harness/deliverables/<HEAD>/<전체 실행 ID>/`의 검증 기록과 네 파일을 원래 소스에서 다시 계산해 대조한다. 같은 커밋 안에 미래의 자기 커밋 번호를 적지 않는다.
+4. 파일을 수정하거나 다른 전체 회차를 시작한 뒤에는 해당 회차를 다시 확인한다. 이전 자료가 달라졌을 때 덮어쓰지 않는다. 소스 변경 시 새 커밋에서 전체 검사를 다시 진행한다.
+
+로컬 기술 자료를 확인한 결과는 실제 외부 계정 연동, 개인정보 보관·파기 기준, 다른 문서의 검토, 팀과 학교의 승인을 대신하지 않는다. 실행 도중의 개발 검사와 종료 후 별도 제출 검사도 별개다.
+
+
+## 사용자 인수 검사
+
+전체 기술 검사 뒤 같은 커밋에서 다음 명령을 실행한다. 역할별 평가는 별도 검토자가 조건별 기대·거절 사례를 실제 관찰과 대조해 기록한다. 이 명령은 문장 의미의 자동 판정이나 서비스 공개 승인을 수행하지 않는다.
+
+```powershell
+.\harness.ps1 review-acceptance --manifest <로컬_검토_묶음>/manifest.json
+```
+
+- 묶음 루트의 manifest.json은 head, full, independent, conditions를 담는다. 파일 참조는 묶음 내부의 상대 경로 file과 SHA-256인 sha256을 묶는다. full은 해당 커밋의 전체 기술 검사 summary.json을 가리킨다.
+- conditions의 키는 specs/trace.json의 수용 조건 104개다. 각 행은 source에 승인 원문, role에 검증 역할, positive와 negative에 확인할 동작과 거부 사례, observed에 관찰과 검토 근거, proof에 실제 자료 참조 목록, status에 PASS·FAIL·PARTIAL·BLOCKED·NOT_RUN 중 하나, remaining에 남은 조건을 쓴다. 조건을 나누어 분모를 바꾸지 않는다.
+- independent가 가리키는 JSON에는 해당 head, type 값 synthetic-held-out, 검증 전 고정한 plan과 실행한 output에 대한 파일 참조, 사례 ID별 reviews를 둔다. plan은 합성 사례 ID별 레코드이며 독립군에만 role이 있다. output은 id, http, pair, mode, inference_build와 result를 포함하는 JSONL이다. reviews는 각 독립 입력에 status와 observed를 기록한다. 원본 응답과 기술 기록, 개인정보·비밀값은 분리 관리한다. 비공개 자료와 평가 정답은 저장소에 올리지 않는다.
+- target_reached는 94개 이상을 확인한 경우다. all_conditions_passed는 104개가 모두 확인될 때만 참이다. 사용자 인수 검사 종료 코드는 기술 실패나 명시적인 인수 실패가 있으면 0이 될 수 없다. 미확인은 unverified에 그대로 남는다. finish-task의 사용자 인수 상태와 학교 제출 판정은 독립적으로 확인한다.
+- 회귀군과 독립군을 합친 고정 목록의 ID는 출력과 정확히 일치해야 한다. 응답 실패도 출력에 남긴다. 독립군 실패 사례가 있으면 관련 조건을 부분 확인으로 표시해도 검사 종료 코드는 실패다.

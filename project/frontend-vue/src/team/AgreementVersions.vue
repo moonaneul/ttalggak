@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { getVersion, listVersions, type ConfirmedVersion, type VersionSummary } from './intake-api'
 import { won } from './contract-format'
 import ContractPreview from './ContractPreview.vue'
+import AgreementWorkHistory from './AgreementWorkHistory.vue'
+import RevisionComparison from './RevisionComparison.vue'
 
 const props = defineProps<{ workspace: string; currentId: string; busy: boolean }>()
 defineEmits<{ refresh: [] }>()
@@ -86,7 +88,12 @@ function toggle() {
             <button type="button" :disabled="loading || busy" :aria-expanded="detail?.revisionId === item.revisionId"
               @click="inspect(item)">v{{ item.versionNo }} {{ detail?.revisionId === item.revisionId ? '닫기' : '원문과 동의 기록 보기' }}</button>
             <article v-if="detail?.revisionId === item.revisionId">
+              <RevisionComparison v-if="detail.contract.terms.change" :key="detail.snapshotHash" :revision="detail" />
               <ContractPreview :proposal="detail" />
+              <AgreementWorkHistory :key="detail.revisionId" :agreement="detail" />
+              <RouterLink :to="{ name: 'contract-copy', params: { workspaceId: workspace, version: item.versionNo } }" class="text-link">
+                v{{ item.versionNo }} 계약 사본 보기
+              </RouterLink>
             </article>
           </li>
         </ol>
@@ -101,6 +108,6 @@ function toggle() {
 .versions, section, li, article { display: grid; min-width: 0; gap: .6rem; overflow-wrap: anywhere; }
 ol, p { margin: 0; padding: 0; }
 li { padding: 1rem 0; border-bottom: 1px solid var(--border); }
-article { padding: .9rem; border-radius: .65rem; background: #f5f8fc; }
+article { padding: .9rem; border-radius: .65rem; background: var(--canvas); }
 time { color: var(--muted); font-size: .9rem; }
 </style>

@@ -23,8 +23,10 @@ PRICE_LABEL = re.compile(r"개발\s*(?:금액|대가|대금|비용)|개발비|�
 SCOPE_OBJECT = re.compile(r"기능|시스템|목록|페이지|연동|조회|다운로드|검색|발송|알림|예약|결제")
 SCOPE_COMMITMENT = re.compile(r"(?:구현|제공|구축|개발|제외|포함|납품)(?:한다|합니다|함|하기로 한다)[.。]?$")
 BACKGROUND = re.compile(r"^(?:(?:참고|예시|이전 사업|과거 사업|지난 계약)(?:\s|[:：])|전년도\s*(?:참고|사례|사업|계약))")
-DELIVERY_LABEL = re.compile(r"납품\s*(?:예정일|기한|기간)|수행\s*기간|완료\s*(?:예정일|기한)")
-DURATION = re.compile(r"\d+\s*(?:영업일|일|주|개월)(?![가-힣])")
+DELIVERY_LABEL = re.compile(r"납품\s*(?:예정일|기한|기간)|(?:수행|개발|작업|제작|계약)\s*기간|완료\s*(?:예정일|기한)")
+DURATION = re.compile(r"(?<![\d.])(?P<count>\d{1,6})\s*(?P<unit>영업일|일|주|개월)(?:간)?(?:입니다|이다|임)?(?![가-힣])")
+PERIOD = re.compile(r"(?:(?:개발|수행|납품|제작|작업|계약)\s*)?기간(?:은|이)?\s*[:：|]?\s*" + DURATION.pattern + r"[.。]?")
+SEPARATOR = re.compile(r"[,，](?!\d{3}(?:[,，]|\s*원))|[;；]|\s+[·/]\s+")
 TOTAL_AMOUNT = re.compile(
     r"^(?:총\s*)?(?:개발\s*(?:금액|대가|대금|비용)|개발비|견적\s*금액|제안\s*금액|계약\s*금액)"
     r"(?:은|는|이|가)?\s*[:：]?\s*"
@@ -34,9 +36,38 @@ TOTAL_AMOUNT = re.compile(
 )
 
 
+def terms_in_line(line):
+    """Independent offsets for two labeled facts. Do not split price from VAT."""
+    parts, start = [], 0
+    for separator in SEPARATOR.finditer(line):
+        parts.append((start, separator.start()))
+        start = separator.end()
+    parts.append((start, len(line)))
+    periods, prices = [], []
+    for start, end in parts:
+        token = line[start:end].strip()
+        pos = start + len(line[start:end]) - len(line[start:end].lstrip())
+        if PERIOD.fullmatch(token):
+            periods.append((token, pos))
+        if PRICE_LABEL.search(token) and FIELD_SIGNAL["amount"].search(token):
+            prices.append((token, pos))
+    if len(periods) == 1 and len(prices) == 1:
+        duration, offset = periods[0]
+        before, after = line[:offset].rstrip(" ,，；;·/"), line[offset+len(duration):].lstrip(" ,，；;·/")
+        total = before or after
+        if not (before and after) and TOTAL_AMOUNT.fullmatch(total):
+            return {"amount": (total, line.index(total)), "schedule": periods[0]}
+    return {}
+
+
 def field_signal(field, line):
+    if line.endswith(("?", "？")) or BACKGROUND.search(line):
+        return False
+    if field == "scope" and (TOTAL_AMOUNT.fullmatch(line) or PERIOD.fullmatch(line) or terms_in_line(line)):
+        return False
     return bool(FIELD_SIGNAL[field].search(line) or
-                (field == "schedule" and DELIVERY_LABEL.search(line) and DURATION.search(line)))
+                (field == "schedule" and (PERIOD.fullmatch(line) or terms_in_line(line)
+                                         or DELIVERY_LABEL.search(line) and DURATION.search(line))))
 
 
 def explicit_fields(line):
@@ -44,9 +75,10 @@ def explicit_fields(line):
         return
     if PRICE_LABEL.search(line) and FIELD_SIGNAL["amount"].search(line) and not line.endswith(("?", "？")):
         yield "amount"
-    if DELIVERY_LABEL.search(line) and field_signal("schedule", line) and not line.endswith(("?", "？")):
+    if (DELIVERY_LABEL.search(line) or PERIOD.fullmatch(line) or terms_in_line(line)) and field_signal("schedule", line):
         yield "schedule"
-    if SCOPE_OBJECT.search(line) and SCOPE_COMMITMENT.search(line):
+    if SCOPE_OBJECT.search(line) and (SCOPE_COMMITMENT.search(line)
+                                      or re.search(r"(?:포함|제외)\s*(?:[,，;；]|$)", line)):
         yield "scope"
 
 
@@ -112,7 +144,9 @@ def extract_values(entries, port):
     result = {field: [] for field in FIELDS}
     for ref, field in sorted(selections):
         entry = entries[ref - 1]
-        quote, start = entry["line"], entry["offset"]
+        line = entry["line"]
+        quote, relative_start = terms_in_line(line).get(field, (line, 0))
+        start = entry["offset"] + relative_start
         candidate = {
             "document_id": entry["document_id"], "page": entry["page"],
             "quote": quote, "start": start, "end": start + len(quote),
@@ -152,10 +186,14 @@ def document_draft(payload, *, port):
 
 def documents_disagree(field, candidates):
     per_document = {}
+    comparable = set()
     for item in candidates:
-        per_document.setdefault(item.get("source_id", item["document_id"]), set()).add(
-            comparison_key(field, item["quote"])
-        )
+        key = comparison_key(field, item["quote"])
+        per_document.setdefault(item.get("source_id", item["document_id"]), set()).add(key)
+        if key[0] in {"total", "duration", "date", "KRW"}:
+            comparable.add(key)
+    if len(comparable) > 1:
+        return True
     return len({frozenset(values) for values in per_document.values()}) > 1
 
 
@@ -164,4 +202,6 @@ def comparison_key(field, quote):
         price = re.sub(r"\s+", "", total["price"])
         vat = total["vat"]
         return ("total", condition_key(field, price), "별도" if vat == "제외" else vat)
+    if field == "schedule" and (duration := PERIOD.fullmatch(quote)):
+        return ("duration", int(duration["count"]), duration["unit"])
     return condition_key(field, quote)

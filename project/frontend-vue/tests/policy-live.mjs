@@ -1,3 +1,4 @@
+import { setupProfile } from './profile-setup.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -18,11 +19,37 @@ async function check(name, test) { const start = Date.now(); try { await test();
 async function context(extra = {}) { return browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Asia/Seoul', ...extra }) }
 function track(page) { page.on('pageerror', error => errors.push(error.message)) }
 async function visit(page, route) { await page.goto(fixture.origin + '/team/#' + route); await page.waitForLoadState('networkidle') }
-async function login(page, user) { await visit(page, '/login'); await page.getByLabel('아이디', { exact: true }).fill(user.loginId); await page.getByLabel('비밀번호', { exact: true }).fill(password); await page.getByRole('button', { name: '로그인', exact: true }).click(); await page.getByRole('heading', { name: /님의 작업/ }).waitFor() }
+async function submitLogin(page, user) {
+  await page.getByLabel('아이디', { exact: true }).fill(user.loginId)
+  await page.getByLabel('비밀번호', { exact: true }).fill(password)
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+}
+async function login(page, user) {
+  await visit(page, '/login')
+  await submitLogin(page, user)
+  await page.waitForURL(url => url.hash === '#/home')
+  await page.getByRole('heading', { name: /님의 작업/ }).waitFor()
+}
 async function nav(page, label) { await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: label, exact: true }).click() }
 async function text(page, value) { await page.getByText(value, { exact: false }).first().waitFor() }
 async function client(page, paths) { return page.evaluate(async paths => { const { request } = await import('/src/team/session-api-client.ts'); return Promise.all(paths.map(p => request(p))) }, paths) }
-async function logout(page, scope) { await page.getByRole('button', { name: '로그아웃', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '로그아웃 범위 선택' }); assert.equal(await dialog.getByRole('button', { name: '선택한 범위에서 로그아웃' }).isEnabled(), false); await dialog.getByLabel(scope === 'ALL' ? '모든 로그인에서' : '이 로그인에서만', { exact: false }).check(); await dialog.getByRole('button', { name: '선택한 범위에서 로그아웃' }).click(); await page.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor(); await page.getByText('로그아웃했습니다.', { exact: true }).waitFor() }
+async function signedOutHome(page) {
+  await page.waitForURL(url => url.hash === '#/')
+  const nav = page.getByRole('navigation', { name: '주요 메뉴' })
+  await nav.getByRole('link', { name: '로그인', exact: true }).waitFor()
+  await nav.getByRole('link', { name: '공고 탐색', exact: true }).waitFor()
+  assert.equal(await nav.getByRole('link', { name: '회원정보', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('heading', { name: /님의 작업/ }).count(), 0)
+}
+async function logout(page, scope) {
+  await page.getByRole('button', { name: '로그아웃', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '로그아웃 범위 선택' })
+  assert.equal(await dialog.getByRole('button', { name: '선택한 범위에서 로그아웃' }).isEnabled(), false)
+  await dialog.getByLabel(scope === 'ALL' ? '모든 로그인에서' : '이 로그인에서만', { exact: false }).check()
+  await dialog.getByRole('button', { name: '선택한 범위에서 로그아웃' }).click()
+  await signedOutHome(page)
+  await page.getByText('로그아웃했습니다.', { exact: true }).waitFor()
+}
 async function freshFixtures() {
   const suffix = Date.now().toString(36).slice(-7), temporary = []
   async function user(label) {
@@ -40,8 +67,10 @@ async function freshFixtures() {
   }
   try {
     const owner = await user('o'), dev = await user('d'), empty = await user('e')
-    const policy = await dev.api('GET','/developer-profile-policy')
-    await dev.api('PUT','/members/me/profile',{ headline:'합성 개발자',bio:'통합 화면용 합성 소개',field:'WEB',skills:[],matchingOptIn:true,isPublic:true,availableForNewWork:true,expectedRowVersion:0,consentVersion:policy.version })
+    await setupProfile(dev.api, {
+      headline: '합성 개발자', bio: '통합 화면용 합성 소개', isPublic: true, matchingOptIn: true,
+      title: '메뉴 안내', summary: '메뉴와 가격을 안내하는 화면을 개발했습니다.',
+    })
     const deadline = new Date(Date.now()+172800000).toISOString()
     const posting = async label => {
       const draft = await owner.api('POST','/drafts',{ title:'화면검증_'+label+'_'+suffix,brief:'합성 입력으로 검증하는 메뉴 안내 작업',items:[{kind:'FEATURE',audience:'COMMON',title:'메뉴 안내',text:'메뉴와 가격을 표시합니다.',state:'KNOWN'}],budgetMode:'NEGOTIABLE',budgetAmountWon:null,deadlineMode:'NEGOTIABLE',desiredCompletionDate:null })
@@ -60,7 +89,16 @@ let page, ownerContext, developerContext, emptyContext
 try {
   await freshFixtures()
   ownerContext = await context(); page = await ownerContext.newPage(); track(page)
-  await check('로그인 필요 화면 접근 차단 및 실제 로그인', async () => { await visit(page, '/account'); await page.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor(); await login(page, fixture.users.owner) })
+  await check('로그인 필요 화면 접근 차단 및 로그인 후 회원정보 복귀', async () => {
+    await visit(page, '/account')
+    await page.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor()
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('next'), '/account')
+    await submitLogin(page, fixture.users.owner)
+    await page.waitForURL(url => url.hash === '#/account')
+    await page.getByRole('heading', { name: '회원정보', exact: true }).waitFor()
+    await nav(page, '내 작업')
+    await page.getByRole('heading', { name: /님의 작업/ }).waitFor()
+  })
   await check('새로고침 후 로그인 복원과 브라우저 저장소 토큰 미보관', async () => { await page.reload(); await page.getByRole('heading', { name: /님의 작업/ }).waitFor(); const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })); assert(!storage.includes('accessToken')); assert(!storage.includes('Bearer')); assert(!storage.includes('DL_REFRESH')) })
   await check('닉네임 변경 응답 유실 후 동일 요청 재시도', async () => {
     await nav(page, '회원정보'); await page.getByLabel('닉네임', { exact: true }).waitFor(); const value = '화면닉_' + Date.now().toString(36); await page.getByLabel('닉네임', { exact: true }).fill(value)
@@ -70,7 +108,7 @@ try {
     await page.getByRole('button', { name: '닉네임 저장', exact: true }).click(); await page.getByRole('alert').first().waitFor(); assert.equal(await page.getByLabel('닉네임', { exact: true }).inputValue(), value)
     await page.getByRole('button', { name: '닉네임 저장', exact: true }).click(); await text(page, '닉네임을 변경했습니다.'); await page.unroute('**/api/v1/members/me', handler); assert.equal(keys.length, 2); assert.equal(keys[0], keys[1]); await text(page, value + '님')
   })
-  await check('프로필 저장과 수정 불가 아이디 표시', async () => { assert.equal(await page.getByLabel('로그인 아이디', { exact: true }).getAttribute('readonly'), ''); await page.getByLabel('한 줄 소개', { exact: true }).fill('합성 화면에서 저장한 개발자 소개'); await page.getByLabel('소개', { exact: true }).fill('실제 개인정보가 없는 통합 검증 문구'); await page.getByLabel('프로필 공개', { exact: true }).check(); await page.getByRole('button', { name: '프로필 저장', exact: true }).click(); await text(page, '프로필을 저장했습니다.'); await page.reload(); await page.getByLabel('한 줄 소개', { exact: true }).waitFor(); assert.equal(await page.getByLabel('한 줄 소개', { exact: true }).inputValue(), '합성 화면에서 저장한 개발자 소개') })
+  await check('프로필 저장과 수정 불가 아이디 표시', async () => { assert.equal(await page.getByLabel('로그인 아이디', { exact: true }).getAttribute('readonly'), ''); await page.getByLabel('한 줄 소개', { exact: true }).fill('합성 화면에서 저장한 개발자 소개'); await page.getByLabel('소개', { exact: true }).fill('실제 개인정보가 없는 통합 검증 문구'); assert.equal(await page.getByLabel('프로필 공개', { exact: true }).isChecked(), false); await page.getByRole('button', { name: '프로필 저장', exact: true }).click(); await text(page, '프로필을 저장했습니다.'); await page.reload(); await page.getByLabel('한 줄 소개', { exact: true }).waitFor(); assert.equal(await page.getByLabel('한 줄 소개', { exact: true }).inputValue(), '합성 화면에서 저장한 개발자 소개') })
   await check('진행 계약이 있는 탈퇴 요청 접수 및 계정 유지', async () => { await page.getByRole('button', { name: '탈퇴 절차 확인', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '진행 중인 계약이 있어요' }); await dialog.getByLabel('처리 내용을 확인했습니다.', { exact: true }).check(); await dialog.getByRole('button', { name: '탈퇴 요청 접수', exact: true }).click(); await text(page, '탈퇴 요청을 접수했습니다.'); const [me] = await client(page, ['/members/me']); assert.equal(me.memberId, fixture.users.owner.memberId); await page.reload(); await text(page, '탈퇴 요청 접수:') })
   await page.screenshot({ path: path.join(output, 'account-desktop.png'), fullPage: true })
   await check('모바일 배치와 가로 넘침 없음', async () => { await page.setViewportSize({ width: 390, height: 844 }); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await page.screenshot({ path: path.join(output, 'account-mobile.png'), fullPage: true }); await page.setViewportSize({ width: 1440, height: 1000 }) })
@@ -88,7 +126,17 @@ try {
     const handler = async route => { bearer = route.request().headers()['authorization']; const response = await route.fetch(); entered(); await gate; await route.fulfill({ response }) }
     await page.route('**/api/v1/notifications', handler)
     const pending = client(page, ['/notifications']).catch(e => e.message)
-    await ready; await logout(page, 'CURRENT'); release(); const result = await pending; assert(typeof result === 'string' && result.includes('로그인 상태가 변경')); await page.unroute('**/api/v1/notifications', handler); await page.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor(); if (bearer) assert.equal((await ownerContext.request.get(fixture.origin+'/api/v1/members/me',{headers:{Authorization:bearer}})).status(),401); await page.reload(); await page.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor()
+    await ready
+    try { await logout(page, 'CURRENT') } finally { release() }
+    const result = await pending
+    assert(typeof result === 'string' && result.includes('로그인 상태가 변경'))
+    await page.unroute('**/api/v1/notifications', handler)
+    await signedOutHome(page)
+    if (bearer) assert.equal((await ownerContext.request.get(fixture.origin+'/api/v1/members/me',{headers:{Authorization:bearer}})).status(),401)
+    await page.reload()
+    await signedOutHome(page)
+    await visit(page, '/account')
+    await page.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor()
   })
   await check('모든 로그인 로그아웃은 다른 브라우저 세션도 해제', async () => { await login(page, fixture.users.owner); const another = await context(); const other = await another.newPage(); await login(other, fixture.users.owner); await logout(page,'ALL'); await nav(other,'회원정보'); await other.getByRole('heading', { name: '내 작업을 이어가세요' }).waitFor(); await another.close() })
   const signupContext = await context(); const signup = await signupContext.newPage(); track(signup)

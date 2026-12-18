@@ -219,3 +219,24 @@ def test_equivalent_units_leave_the_semantic_decision_intact(monkeypatch):
                                       "INCLUDED", "방문 120분 전까지 예약을 취소할 수 있습니다.")]))
     assert result["result"]["findings"][0]["status"] == "INCLUDED"
     assert len(calls) == 1
+
+
+def test_two_days_before_and_twenty_four_hours_are_distinct(monkeypatch):
+    from app.compare_v3 import advance_times
+    assert advance_times("이틀 전까지") == advance_times("48시간 전까지") == {2880}
+    assert advance_times("이틀 동안") == set()
+    assert advance_times("사흘 전까지") == {4320}
+    a, b = "개강 24시간 전까지 취소합니다.", "개강 이틀 전까지만 취소를 받습니다."
+    row = route_result(make_wire([("수강 취소", a, "INCLUDED", b)]))["result"]["findings"][0]
+    assert row["status"] == "CONFLICT"
+    assert a in row["explanation"] and b in row["explanation"]
+
+
+
+def test_long_proposal_quotes_do_not_lose_exception_or_cutoff(monkeypatch):
+    classifications(monkeypatch, [])
+    a = "수강 등록을 마친 경우 " * 15 + "개강 24시간 전까지만 취소할 수 있습니다."
+    b = "전화로 본인 확인을 마친 경우 " * 20 + "개강 이틀 전까지만 취소할 수 있습니다."
+    row = route_result(make_wire([("수강 취소", a, "INCLUDED", b)]))["result"]["findings"][0]
+    assert row["status"] == "CONFLICT"
+    assert a in row["explanation"] and b in row["explanation"]

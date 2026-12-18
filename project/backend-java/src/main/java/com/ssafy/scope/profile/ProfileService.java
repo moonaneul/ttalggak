@@ -8,6 +8,7 @@ import java.time.YearMonth;
 import java.util.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.ssafy.scope.profile.ProfileDtos.*;
 
@@ -32,8 +33,39 @@ public class ProfileService {
     public SkillsView skills(String q,int limit) {
         user(false);
         if (q==null || q.length()>100 || limit<1 || limit>50) throw invalid("검색어는 100자 이내, 조회 수는 1~50으로 입력해 주세요.");
-        String pattern="%"+q.strip().replace("!","!!").replace("%","!%").replace("_","!_")+"%";
-        return new SkillsView(profiles.searchSkills(pattern,limit).stream().map(this::skillView).toList());
+        return new SkillsView(profiles.searchSkills(searchPattern(q),limit).stream().map(this::skillView).toList());
+    }
+    @Transactional(readOnly=true)
+    public DirectoryPage directory(String q, Long cursor, int limit) {
+        user(false);
+        if (q == null || q.length() > 100 || (cursor != null && cursor <= 0) || limit < 1 || limit > 50) {
+            throw invalid("검색어, 페이지 위치, 조회 수를 확인해 주세요.");
+        }
+        var found = profiles.directory(searchPattern(q), cursor, limit + 1);
+        var page = found.stream().limit(limit).toList();
+        if (page.isEmpty()) return new DirectoryPage(List.of(), null);
+
+        Map<Long, List<String>> skills = new HashMap<>();
+        for (var skill : profiles.directorySkills(page.stream().map(ProfileMapper.DirectoryRow::id).toList())) {
+            skills.computeIfAbsent(skill.profileId(), id -> new ArrayList<>()).add(skill.name());
+        }
+        var items = page.stream().map(row -> new DirectoryEntry(
+            Long.toString(row.memberId()), row.nickname(), row.headline(), row.field(), row.availableForNewWork(),
+            row.experienceCount(), skills.getOrDefault(row.id(), List.of())
+        )).toList();
+        return new DirectoryPage(items, found.size() > limit ? Long.toString(page.getLast().id()) : null);
+    }
+
+    private String searchPattern(String q) {
+        return "%" + q.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+    }
+    @Transactional(readOnly=true)
+    public List<VisibleVersion> publicVersions(List<Long> ids) {
+        user(false);
+        // Up to five recommended developers plus the separately opened profile.
+        if (ids==null || ids.isEmpty() || ids.size()>6 || ids.stream().anyMatch(id -> id==null || id<=0))
+            throw invalid("조회할 프로필 번호를 확인해 주세요.");
+        return profiles.visibleVersions(ids);
     }
     @Transactional(readOnly=true)
     public ProfileView mine() { return view(profiles.find(user(false).id())); }
@@ -48,14 +80,14 @@ public class ProfileService {
     private ProfileView visible(long memberId, boolean allowOwnerPreview) {
         Member caller=user(false);
         if (memberId<=0) throw invalid("회원 번호를 확인해 주세요.");
-        var profile=profiles.find(memberId);
-        if (allowOwnerPreview && memberId==caller.id()) return view(profile);
-        Member target=members.findPublic(memberId);
-        if (profile==null || target==null || !target.accountType().equals("USER") || !target.status().equals("ACTIVE") ||
-            !profile.isPublic() || !profile.matchingOptIn() || profile.isRestricted()) throw ApiException.hidden();
+        if (allowOwnerPreview && memberId == caller.id()) return view(profiles.find(memberId));
+        var profile = profiles.findVisible(memberId);
+        if (profile == null) throw ApiException.hidden();
         return view(profile);
     }
-    @Transactional
+    // Lock the existing member before looking up a possibly absent key or profile.
+    // READ COMMITTED avoids locking the surrounding index gap for unrelated creators.
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public ProfileView save(SaveProfile input,String key) {
         Member member=user(true);
         if (!ProfilePolicy.VERSION.equals(input.consentVersion())) throw new ApiException(409,"POLICY_CHANGED","현재 프로필 공개·추천 안내를 확인해 주세요.");
@@ -71,6 +103,12 @@ public class ProfileService {
                 long id=positiveId(choice.skillId());
                 if (!selected.add(id)) throw invalid("사용 기술을 중복 선택할 수 없습니다.");
                 if (profiles.skill(id)==null) throw invalid("기술 검색 결과에 있는 항목을 선택해 주세요.");
+            }
+            // Member and profile locks also serialize experience edits with this publication.
+            if (input.isPublic()) {
+                if (selected.isEmpty()) throw invalid("공개하려면 사용 기술을 한 가지 이상 선택해 주세요.");
+                if (old==null || profiles.experienceCount(old.id())==0)
+                    throw invalid("먼저 프로필을 비공개로 저장하고 작업 경험을 한 건 이상 등록해 주세요.");
             }
             if (old==null) profiles.insert(member.id(),input);
             else if (profiles.update(old.id(),input)!=1) throw new ApiException(409,"STALE_REVISION","최신 프로필을 다시 불러와 주세요.");
@@ -88,7 +126,7 @@ public class ProfileService {
         return commands.run(member.id(),"EXPERIENCE_ADD",key,input,ExperienceSaved.class,()->{
             var profile=requiredProfile(member.id());
             VersionGuard.matches(profile.rowVersion(),input.expectedVersion());
-            if (profiles.experiences(profile.id()).size()>=100) throw invalid("작업 경험은 최대 100건까지 등록할 수 있습니다.");
+            if (profiles.experienceCount(profile.id())>=100) throw invalid("작업 경험은 최대 100건까지 등록할 수 있습니다.");
             validateExperience(input);
             profiles.insertExperience(profile.id(),input,month(input.startMonth()),month(input.endMonth()));
             long id=profiles.lastInsertId();
@@ -113,6 +151,8 @@ public class ProfileService {
         Member member=user(true);
         return commands.run(member.id(),"EXPERIENCE_DELETE",key,List.of(id,version),ExperienceDeleted.class,()->{
             var profile=requiredProfile(member.id());var old=requiredExperience(profile.id(),id);VersionGuard.matches(old.rowVersion(),version);
+            if (profile.isPublic() && profiles.experienceCount(profile.id())<=1)
+                throw invalid("마지막 작업 경험을 삭제하려면 프로필을 비공개로 바꾸거나 다른 경험을 먼저 등록해 주세요.");
             if (profiles.deleteExperience(profile.id(),id,version)!=1) throw new ApiException(409,"STALE_REVISION","최신 작업 경험을 다시 불러와 주세요.");
             profiles.touch(profile.id());return new ExperienceDeleted(Long.toString(id),true,profiles.find(member.id()).rowVersion());
         });

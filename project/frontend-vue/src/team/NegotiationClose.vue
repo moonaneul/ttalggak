@@ -35,8 +35,8 @@ async function confirmClose() {
 </script>
 
 <template>
-  <button type="button" :disabled="disabled || sending" @click="dialog?.showModal()">협의 종료</button>
-  <dialog ref="dialog" aria-label="계약 협의 종료" @close="reset" @cancel="sending && $event.preventDefault()">
+  <button type="button" class="danger-outline" :disabled="disabled || sending" @click="dialog?.showModal()">협의 종료</button>
+  <dialog class="modal" ref="dialog" aria-label="계약 협의 종료" @close="reset" @cancel="sending && $event.preventDefault()">
     <form @submit.prevent="confirmClose">
       <h2>계약 협의를 종료할까요?</h2>
       <p>상대방에게 종료 알림이 전송됩니다. 보낸 계약안도 효력을 잃고 이 협의를 다시 열 수 없어요.</p>
@@ -49,7 +49,7 @@ async function confirmClose() {
       <p v-if="error" role="alert" class="account-error">{{ error }}</p>
       <div>
         <button type="button" :disabled="sending" @click="dialog?.close()">취소</button>
-        <button class="confirm" type="submit" :disabled="disabled || sending || !reason.trim()">
+        <button class="danger" type="submit" :disabled="disabled || sending || !reason.trim()">
           {{ sending ? '종료 중…' : '협의 종료하기' }}
         </button>
       </div>
@@ -63,6 +63,6 @@ dialog::backdrop { background: rgb(10 18 40 / 45%); }
 form, label { display: grid; gap: .7rem; }
 h2, p { margin: 0; }
 textarea { width: 100%; box-sizing: border-box; padding: .65rem; font: inherit; resize: vertical; }
-form div { display: flex; justify-content: flex-end; gap: .6rem; }
-.confirm { background: #a22433; color: white; }
+form div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; }
+
 </style>

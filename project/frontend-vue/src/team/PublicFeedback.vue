@@ -11,7 +11,7 @@ const profile = ref<FeedbackProfile | null>(null)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
-let attempt: { id: string; reason: string; key: string } | undefined
+let attempt: { id: string; reason: string; evidenceUrl?: string; key: string } | undefined
 
 async function load(more = false) {
   if (busy.value) return
@@ -34,13 +34,13 @@ function toggle() {
   expanded.value = !expanded.value
   if (expanded.value) load()
 }
-async function report(id: string, reason: string) {
+async function report(id: string, reason: string, evidenceUrl?: string) {
   if (busy.value || !profile.value || !reason) return
   busy.value = true
   error.value = notice.value = ''
-  if (attempt?.id !== id || attempt.reason !== reason) attempt = { id, reason, key: crypto.randomUUID() }
+  if (attempt?.id !== id || attempt.reason !== reason || attempt.evidenceUrl !== evidenceUrl) attempt = { id, reason, evidenceUrl, key: crypto.randomUUID() }
   try {
-    await reportProfileFeedback(props.member, id, reason, attempt.key)
+    await reportProfileFeedback(props.member, id, reason, attempt.key, evidenceUrl)
     profile.value.items = profile.value.items.filter(item => item.feedbackId !== id)
     notice.value = '신고를 기록하고 후기를 숨겼어요.'
     attempt = undefined
@@ -68,7 +68,7 @@ async function report(id: string, reason: string) {
         <article v-for="item in profile.items" :key="item.feedbackId">
           <span v-for="tag in item.tags" :key="tag" class="badge">{{ tagNames[tag] }}</span>
           <p>{{ item.body }}</p>
-          <FeedbackReport :busy="busy" @report="report(item.feedbackId, $event)" />
+          <FeedbackReport :busy="busy" @report="(reason, evidenceUrl) => report(item.feedbackId, reason, evidenceUrl)" />
         </article>
         <button v-if="profile.nextCursor" type="button" :disabled="busy" @click="load(true)">후기 더 보기</button>
       </template>

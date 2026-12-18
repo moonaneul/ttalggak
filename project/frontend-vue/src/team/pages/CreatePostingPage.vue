@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RequestText from '../RequestText.vue'
+import CompletionDate from '../CompletionDate.vue'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { mutate } from '../session-api-client'
@@ -28,5 +30,10 @@ async function submit() {
 </script>
 <template>
   <div class="page-head"><div><p class="eyebrow">필요한 작업을 알려주세요</p><h1>새 공고 작성</h1><p class="muted">AI 도움 없이도 직접 작성하고 모집할 수 있어요.</p></div><RouterLink to="/postings" class="text-link">내 공고로 돌아가기</RouterLink></div>
-  <section class="panel"><p v-if="error" role="alert" class="error">{{ error }}</p><form class="fields" @submit.prevent="submit"><label>공고 제목<input v-model="title" maxlength="160" required></label><label>어떤 작업이 필요한가요?<textarea v-model="brief" rows="4" maxlength="4000" required></textarea></label><label>주요 기능 이름<input v-model="feature" maxlength="160" required></label><label>주요 기능 설명<textarea v-model="details" rows="3" maxlength="2000" required></textarea></label><div class="form-grid"><label>예산<select v-model="budget" aria-label="예산"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label><label v-if="budget === 'AMOUNT'">예산 금액(원)<input v-model.number="amount" type="number" min="1" max="999999999999999" step="1" required></label><label>희망 완료일(선택)<input v-model="completion" type="date" aria-describedby="createpostingpage-help-1"></label><small id="createpostingpage-help-1">날짜를 비워두면 협의로 표시돼요.</small><label>모집 마감일<input v-model="recruit" type="datetime-local" required></label></div><label class="check"><input v-model="confirmed" type="checkbox" required>입력한 내용을 공개 공고로 게시하는 데 동의합니다.</label><button class="primary" :disabled="busy || !confirmed">{{ busy ? '공고를 등록하는 중…' : '공고 게시' }}</button></form></section>
+  <section class="panel"><p v-if="error" role="alert" class="error">{{ error }}</p><form class="fields" @submit.prevent="submit">
+    <RequestText label="공고 제목" v-model="title" :limit="160" required />
+    <RequestText label="어떤 작업이 필요한가요?" v-model="brief" :rows="4" :limit="4000" required />
+    <RequestText label="주요 기능 이름" v-model="feature" :limit="160" required />
+    <RequestText label="주요 기능 설명" v-model="details" :rows="3" :limit="2000" required />
+    <div class="form-grid"><label>예산<select v-model="budget" aria-label="예산"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label><label v-if="budget === 'AMOUNT'">예산 금액(원)<input v-model.number="amount" type="number" min="1" max="999999999999999" step="1" required></label><CompletionDate v-model="completion" label="희망 완료일(선택)" aria-describedby="createpostingpage-help-1" /><small id="createpostingpage-help-1">날짜를 비워두면 협의로 표시돼요.</small><label>모집 마감일<input v-model="recruit" type="datetime-local" required></label></div><label class="check"><input v-model="confirmed" type="checkbox" required>입력한 내용을 공개 공고로 게시하는 데 동의합니다.</label><button class="primary" :disabled="busy || !confirmed">{{ busy ? '공고를 등록하는 중…' : '공고 게시' }}</button></form></section>
 </template>

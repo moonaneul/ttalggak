@@ -109,7 +109,10 @@ public class DocumentService {
             throw ApiException.hidden();
         }
         if (shared) requireOpen(context);
-        if (!shared && grant != null && grant.retainedBasis()) {
+        if (shared && rows.protectedElsewhere(workspace, document) != null) {
+            throw conflict("다른 거래의 확정 근거 문서는 이 프로젝트에 공유할 수 없습니다.");
+        }
+        if (!shared && grant != null && (grant.retainedBasis() || rows.confirmedBasis(workspace, document) != null)) {
             throw conflict("확정본의 근거 문서는 공유를 해제할 수 없습니다.");
         }
         if (aiAllowed && (!shared || !row.ownerAiAllowed())) {

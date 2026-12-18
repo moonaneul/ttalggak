@@ -1,5 +1,5 @@
 """Start the team's FastAPI and its loopback-only llama.cpp provider on Windows."""
-from argparse import ArgumentParser
+from argparse import ArgumentParser, BooleanOptionalAction
 import os
 from pathlib import Path
 import subprocess
@@ -15,8 +15,8 @@ def main():
     cli.add_argument('--model-file', type=Path, help='A locally downloaded, verified GGUF; default is the tested Qwen 4B.')
     cli.add_argument('--gpu-layers', type=int, help='GPU layers to offload for a larger model.')
     cli.add_argument('--workspace', type=Path, default=Path('C:/ssafy_workspace/ttalggak'))
-    cli.add_argument('--prepare-consult', action='store_true',
-                     help='Validate one synthetic CONSULT inference before binding FastAPI.')
+    cli.add_argument('--prepare-consult', action=BooleanOptionalAction, default=True,
+                     help='Validate synthetic CONSULT and CHANGE inferences before binding FastAPI.')
     cli.add_argument('--repository', type=Path, help='Explicit checkout; defaults to workspace/repository.')
     args = cli.parse_args()
     if not os.getenv('AI_SERVICE_TOKEN', '').strip():
@@ -31,8 +31,10 @@ def main():
     from run_ai import MODEL_TOKENS, model_server
 
     with model_server(args.backend, 'balanced', args.device, context_size=8192, slots=1,
-                      model_path=args.model_file, gpu_layers=args.gpu_layers) as (port, _):
+                      model_path=args.model_file, gpu_layers=args.gpu_layers) as (port, meta):
         env = {**os.environ, 'AI_LOCAL_MODEL_PORT': str(port), 'AI_LOCAL_MODEL_TOKEN': MODEL_TOKENS[port]}
+        model = args.model_file or Path(meta['model_file'])
+        env['AI_MODEL_BUILD'] = model.name + ':' + meta['release']
         if args.prepare_consult:
             readiness = subprocess.run([sys.executable, '-B', str(project / 'scripts' / 'prepare_consult_model.py')],
                                        cwd=project, env=env, check=False)

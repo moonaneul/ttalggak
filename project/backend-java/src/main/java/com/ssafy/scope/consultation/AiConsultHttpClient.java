@@ -12,7 +12,28 @@ import org.springframework.stereotype.Component;
 import org.springframework.context.annotation.Profile;
 @Component @Profile("db")
 public class AiConsultHttpClient {
-    public record Reply(int httpStatus,byte[] body) {}
+    public record Reply(int httpStatus,byte[] body,String modelName) {
+        public Reply(int status,byte[] data){this(status,data,null);}
+
+        public boolean supportsAnalysisEnvelope() {
+            return switch (httpStatus) {
+                case 200, 422, 502, 503, 504 -> true;
+                default -> false;
+            };
+        }
+
+        // Validate the v3 envelope against its transport status before recording any result.
+        public boolean matchesAnalysisCode(String failureCode) {
+            return switch (httpStatus) {
+                case 200 -> failureCode == null;
+                case 422 -> "INVALID_REQUEST".equals(failureCode);
+                case 502 -> "OUTPUT_INVALID".equals(failureCode);
+                case 503 -> "MODEL_UNAVAILABLE".equals(failureCode) || "MODEL_NOT_CONFIGURED".equals(failureCode);
+                case 504 -> "MODEL_TIMEOUT".equals(failureCode);
+                default -> false;
+            };
+        }
+    }
     public static class CallFailure extends RuntimeException {
         public final String code;
         CallFailure(String code){super(code);this.code=code;}
@@ -30,7 +51,9 @@ public class AiConsultHttpClient {
         if(token.isBlank())throw new CallFailure("AI_SERVICE_NOT_CONFIGURED");
         var request=HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(seconds)).header("Content-Type","application/json; charset=utf-8").header("X-Internal-Token",token).header("X-Request-SHA256",hash).POST(HttpRequest.BodyPublishers.ofByteArray(exactBody)).build();
         var future=client.sendAsync(request,info->new LimitedBody());
-        try{var response=future.get(seconds,TimeUnit.SECONDS);return new Reply(response.statusCode(),response.body());}
+        try{var response=future.get(seconds,TimeUnit.SECONDS);String name=response.statusCode()==200 && response.headers().firstValue("X-AI-Mode").orElse("").equals("inference")
+                ?response.headers().firstValue("X-AI-Model").filter(s->s.matches("[A-Za-z0-9._:/-]{1,100}")).orElse(null):null;
+            return new Reply(response.statusCode(),response.body(),name);}
         catch(TimeoutException e){future.cancel(true);throw new CallFailure("MODEL_TIMEOUT");}
         catch(InterruptedException e){future.cancel(true);Thread.currentThread().interrupt();throw new CallFailure("AI_EXECUTION_INTERRUPTED");}
         catch(ExecutionException e){future.cancel(true);String code="MODEL_UNAVAILABLE"; for(Throwable cause=e.getCause();cause!=null;cause=cause.getCause()){if(cause instanceof ResponseTooLarge){code="AI_OUTPUT_INVALID";break;}if(cause instanceof HttpTimeoutException)code="MODEL_TIMEOUT";}throw new CallFailure(code);}

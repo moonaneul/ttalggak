@@ -11,19 +11,17 @@ public class RecommendationWorker {
         try{
             var claimed=service.claim(id);if(claimed==null)return;
             AiConsultHttpClient.Reply reply;
-            try{reply=http.execute(claimed.body(),claimed.hash());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
-            int status=reply.httpStatus();
-            if(status!=200&&status!=502&&status!=503&&status!=504){service.finish(id,null,"MODEL_UNAVAILABLE");return;}
+            try{reply=http.execute(claimed.body(),claimed.hash());if(reply.modelName()!=null)runs.recordInference(id,reply.modelName());}catch(AiConsultHttpClient.CallFailure ex){service.finish(id,null,ex.code);return;}
+            if (!reply.supportsAnalysisEnvelope()) {
+                service.finish(id, null, "MODEL_UNAVAILABLE");
+                return;
+            }
             RecommendResponseValidator.Validated value;
             try{value=validator.validate(reply.body(),claimed.request());}catch(RuntimeException ex){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
-            String code=value.failureCode();
-            boolean consistent=switch(status){
-                case 200 -> code==null;
-                case 502 -> "OUTPUT_INVALID".equals(code);
-                case 504 -> "MODEL_TIMEOUT".equals(code);
-                default -> "MODEL_UNAVAILABLE".equals(code)||"MODEL_NOT_CONFIGURED".equals(code);
-            };
-            if(!consistent||status==502){service.finish(id,null,"AI_OUTPUT_INVALID");return;}
+            if (!reply.matchesAnalysisCode(value.failureCode())) {
+                service.finish(id, null, "AI_OUTPUT_INVALID");
+                return;
+            }
             service.finish(id,value,null);
         }
         catch(RuntimeException ex){try{service.failStorage(id);}catch(RuntimeException ignored){}org.slf4j.LoggerFactory.getLogger(getClass()).warn("Recommendation worker failed runId={} type={}",id,ex.getClass().getSimpleName());}

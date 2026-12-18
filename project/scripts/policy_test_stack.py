@@ -113,7 +113,14 @@ def main():
             b=Browser(); login='web_'+label+'_'+suffix; p=b.call('GET','/registration-policy'); m=b.call('POST','/members',{'loginId':login,'nickname':'검증_'+label+'_'+suffix,'password':synthetic_password,'termsVersion':p['terms']['version'],'privacyVersion':p['privacy']['version']}); b.call('POST','/sessions',{'loginId':login,'password':synthetic_password}); b.csrf=None
             return b, {'loginId':login,'memberId':m['memberId'],'nickname':m['nickname']}
         owner, o=account('owner'); dev, d=account('dev'); empty, e=account('empty'); social, so=account('social')
-        p=dev.call('GET','/developer-profile-policy'); dev.call('PUT','/members/me/profile',{'headline':'합성 개발자','bio':'화면 통합 검증용 소개','field':'WEB','skills':[],'matchingOptIn':True,'isPublic':True,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':p['version']}, secrets.token_hex(12))
+        def set_profile(method, url, data=None):
+            return dev.call(method, url, data, secrets.token_hex(12)) if data else dev.call(method, url)
+        skill=next(x for x in set_profile('GET','/skills?q=Java&limit=5')['items'] if x['name']=='Java')
+        profile={'headline':'합성 검증 · 메뉴 예약 개발자','bio':'합성 실행 확인용 데이터입니다.','field':'WEB','skills':[{'skillId':skill['skillId']}],'matchingOptIn':False,'isPublic':False,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':set_profile('GET','/developer-profile-policy')['version']}
+        saved=set_profile('PUT','/members/me/profile',profile)
+        set_profile('POST','/members/me/experiences',{'expectedVersion':saved['rowVersion'],'title':'메뉴 안내','roleName':'개발자','summary':'메뉴와 가격을 안내하는 화면을 개발했습니다.','startMonth':'2026-01','endMonth':None,'ongoing':True,'portfolioUrl':None})
+        profile.update(expectedRowVersion=set_profile('GET','/members/me/profile')['rowVersion'],isPublic=True,matchingOptIn=True)
+        published=set_profile('PUT','/members/me/profile',profile)
         from datetime import datetime,timedelta,timezone
         deadline=(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()
         def posting(label):

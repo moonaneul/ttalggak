@@ -1,4 +1,5 @@
 package com.ssafy.scope.matching;
+import com.ssafy.scope.profile.PublicProfileFixture;
 import java.net.*;import java.net.http.*;import java.nio.file.*;import java.util.*;import java.util.concurrent.*;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.*;import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -23,6 +24,7 @@ class MatchingHttpIntegrationTest {
         }catch(Exception|AssertionError ignored){}finally{exchange.close();}});AI.start();}catch(Exception ex){throw new ExceptionInInitializerError(ex);}}
     @DynamicPropertySource static void props(DynamicPropertyRegistry r){r.add("app.ai.review-guide-worker.enabled",()->false);r.add("app.ai.change-worker.enabled",()->false);r.add("app.ai.compare-worker.enabled",()->false);r.add("app.ai.base-url",()->"http://127.0.0.1:"+AI.getAddress().getPort());r.add("app.ai.service-token",()->"synthetic-matching-token");r.add("app.ai.worker.enabled",()->true);r.add("app.ai.consult-worker.enabled",()->false);r.add("app.ai.recommend-worker.enabled",()->true);r.add("app.ai.dispatch-delay-ms",()->30);r.add("app.ai.worker-initial-delay-ms",()->50);r.add("app.ai.timeout-seconds",()->3);r.add("app.ai.snapshot-directory",()->SNAPSHOTS.toString());r.add("app.ai.daily-recommendation-limit",()->2);r.add("app.matching.worker.enabled",()->true);r.add("app.matching.expiry-delay-ms",()->40);}
     @Value("${local.server.port}")int port;@Autowired JdbcTemplate jdbc;@Autowired JsonMapper json;@Autowired RecommendationWorker worker;
+    @Autowired MatchingService matchingService;
     final List<Long> created=new ArrayList<>();
     @BeforeEach void setup(){assertEquals("ddalkkak_auth_test",jdbc.queryForObject("SELECT DATABASE()",String.class));jdbc.update("UPDATE developer_profiles SET is_public=0,matching_opt_in=0,available_for_new_work=0");entered=new CountDownLatch(1);release=new CountDownLatch(1);}
     @AfterEach void cleanup(){release.countDown();ReflectionTestUtils.setField(worker,"ready",true);for(long id:created)jdbc.update("UPDATE members SET status='WITHDRAWN',auth_version=auth_version+1 WHERE id=?",id);}
@@ -32,8 +34,15 @@ class MatchingHttpIntegrationTest {
         void token()throws Exception{token=data(call("GET","/csrf",null,null,false)).path("token").asText();}}
     Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v3"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}String key(){return UUID.randomUUID().toString();}
-    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",List.of(),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
-    void profile(Browser b,boolean publicFlag)throws Exception{ok(b.call("PUT","/members/me/profile",profile(0,publicFlag),key(),true));}
+    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",PublicProfileFixture.skills(jdbc),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
+    void profile(Browser b,boolean publicFlag)throws Exception{
+        ok(b.call("PUT","/members/me/profile",profile(0,false),key(),true));
+        if(publicFlag) publishProfile(b,key());
+    }
+    void publishProfile(Browser b,String publishKey)throws Exception{
+        ok(b.call("POST","/members/me/experiences",PublicProfileFixture.experience(1),key(),true));
+        ok(b.call("PUT","/members/me/profile",profile(2,true),publishKey,true));
+    }
     JsonNode posting(Browser owner)throws Exception{var body=new LinkedHashMap<String,Object>();body.put("title","합성 매칭 검증 "+key());body.put("brief","손님용 메뉴·예약 웹사이트 의뢰");body.put("items",List.of(Map.of("kind","FEATURE","audience","CUSTOMER","title","메뉴 소개","text","메뉴와 가격 표시","state","KNOWN"),Map.of("kind","CONDITION","audience","OWNER","title","예약 간격","text","","state","UNDECIDED")));body.put("budgetMode","NEGOTIABLE");body.put("budgetAmountWon",null);body.put("deadlineMode","NEGOTIABLE");body.put("desiredCompletionDate",null);var d=owner.call("POST","/drafts",body,key(),true);ok(d);var p=owner.call("POST","/postings",Map.of("draftId",data(d).path("draftId").asText(),"expectedDraftVersion",1,"recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(10).toString(),"confirmPublicContent",true),key(),true);assertEquals(201,p.statusCode(),p.body());return data(p);}
     Map<String,Object> recommendInput(){return Map.of("expectedVersion",1,"allowAiUse",true,"consentVersion","recommend-dev-v1");}
     long start(Browser owner,JsonNode p,String k)throws Exception{var r=owner.call("POST","/postings/"+p.path("postingId").asText()+"/recommendations",recommendInput(),k,true);assertEquals(202,r.statusCode(),r.body());return data(r).path("aiRunId").asLong();}
@@ -44,12 +53,93 @@ class MatchingHttpIntegrationTest {
     Map<String,Object> proposal(JsonNode p,JsonNode invitation){var x=new LinkedHashMap<String,Object>();x.put("postingRevisionId",p.path("postingRevisionId").asText());x.put("invitationId",invitation==null?null:invitation.path("invitationId").asText());x.put("quoteAmountWon",3000000L);x.put("durationDays",21);x.put("availableStartDate",null);x.put("answers",List.of(Map.of("itemId",p.path("items").get(0).path("itemId").asText(),"state","INCLUDED","text","메뉴·가격을 보여주는 화면을 구현합니다.")));x.put("workPlan","메뉴 화면과 사장님 관리 화면을 순서대로 개발합니다.");x.put("additionalCosts","문자·도메인·서버 비용은 별도입니다.");return x;}
     HttpResponse<String> apply(Browser dev,JsonNode p,Map<String,Object> body,String k)throws Exception{return dev.call("POST","/postings/"+p.path("postingId").asText()+"/applications",body,k,true);}
     int apps(JsonNode p){return jdbc.queryForObject("SELECT COUNT(*) FROM applications WHERE posting_id=?",Integer.class,p.path("postingId").asLong());}
+    JsonNode notices(Browser member) throws Exception {
+        var response = member.call("GET", "/notifications", null, null, false);
+        ok(response);
+        return data(response).path("items");
+    }
     @AfterAll static void stop(){AI.stop(0);}
+    @Test void recommendationsAndSupportRequestsNotifyOnlyTheRecipientWithoutDuplicates() throws Exception {
+        var owner = member();
+        var developer = member();
+        var other = member();
+        profile(developer, true);
+        profile(other, true);
+        var posting = posting(owner);
+        String postingId = posting.path("postingId").asText();
+        success(owner, developer, posting);
+        var recommended = notices(developer).get(0);
+        assertEquals("AI_RECOMMENDED:" + postingId, recommended.path("eventKey").asText());
+        assertEquals("POSTING", recommended.path("targetKind").asText());
+        assertEquals(postingId, recommended.path("targetId").asText());
+        assertTrue(notices(other).isEmpty());
+        assertTrue(notices(owner).isEmpty());
+
+        String readPath = "/notifications/" + recommended.path("id").asText() + "/read";
+        error(other.call("POST", readPath, null, null, true), 404, "RESOURCE_NOT_FOUND");
+        ok(developer.call("POST", readPath, null, null, true));
+        long run = success(owner, developer, posting);
+        var afterRepeat = notices(developer);
+        assertEquals(1, afterRepeat.size());
+        assertEquals(recommended.path("id"), afterRepeat.get(0).path("id"));
+        assertFalse(afterRepeat.get(0).path("readAt").isNull());
+
+        String path = "/postings/" + postingId + "/support-invitations";
+        var body = inviteBody(posting, developer, run);
+        String requestKey = key();
+        var request = owner.call("POST", path, body, requestKey, true);
+        assertEquals(201, request.statusCode(), request.body());
+        assertEquals(data(request), data(owner.call("POST", path, body, requestKey, true)));
+        var received = notices(developer);
+        assertEquals(2, received.size());
+        assertEquals("SUPPORT_INVITATION_RECEIVED:" + data(request).path("invitationId").asText(),
+                received.get(0).path("eventKey").asText());
+        assertEquals(postingId, received.get(0).path("targetId").asText());
+        assertEquals(0, apps(posting));
+    }
     @Test void recommendationStoresExactWireAndShowsEligibleDeveloperWithReasons()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var hidden=member();profile(hidden,false);var p=posting(owner);long id=success(owner,dev,p);
         var view=owner.call("GET","/postings/"+p.path("postingId").asText()+"/recommendations",null,null,false);ok(view);assertEquals(1,data(view).path("developers").size());assertEquals(Long.toString(dev.id),data(view).path("developers").get(0).path("memberId").asText());assertFalse(data(view).path("developers").get(0).path("reasons").isEmpty());
         String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);var snap=jdbc.queryForMap("SELECT request_hash,request_object_key FROM ai_request_snapshots WHERE ai_run_id=?",id);byte[] raw=Files.readAllBytes(SNAPSHOTS.resolve((String)snap.get("request_object_key")));assertArrayEquals(raw,REQUESTS.get(request));assertEquals(sha(raw),snap.get("request_hash"));assertEquals(1,CALLS.get(request));assertEquals(1,json.readTree(raw).path("payload").path("candidates").size());assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
         var out=Path.of("target/matching-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("RECOMMEND_request.json"),raw);Files.write(out.resolve("RECOMMEND_response.json"),RESPONSES.get(request));assertFalse(view.body().contains("synthetic-matching-token"));
+    }
+    @Test void recommendationOverlayUsesLatestRequestAndActualApplicationForThisPosting() throws Exception {
+        var owner = member();
+        var developer = member();
+        profile(developer, true);
+        var p = posting(owner);
+        long run = success(owner, developer, p);
+        String path = "/postings/" + p.path("postingId").asText() + "/recommendations";
+        var separate = posting(owner);
+        invite(owner, developer, separate, null);
+        assertTrue(firstRecommended(owner, path).path("supportRequest").isNull());
+
+        var first = invite(owner, developer, p, run);
+        var active = firstRecommended(owner, path);
+        assertEquals(first.path("invitationId"), active.path("supportRequest").path("invitationId"));
+        assertEquals("PENDING", active.path("supportRequest").path("status").asText());
+        assertTrue(active.path("application").isNull());
+        String decline = "/support-invitations/" + first.path("invitationId").asText() + "/decline";
+        ok(developer.call("POST", decline, Map.of("expectedVersion", first.path("rowVersion").asLong()), key(), true));
+        assertEquals("DECLINED", firstRecommended(owner, path).path("supportRequest").path("status").asText());
+
+        var second = invite(owner, developer, p, run);
+        assertEquals(second.path("invitationId"), firstRecommended(owner, path).path("supportRequest").path("invitationId"));
+        var submitted = apply(developer, p, proposal(p, second), key());
+        assertEquals(201, submitted.statusCode(), submitted.body());
+        var applied = firstRecommended(owner, path);
+        assertEquals("APPLIED", applied.path("supportRequest").path("status").asText());
+        assertEquals("SUBMITTED", applied.path("application").path("status").asText());
+        assertEquals(data(submitted).path("applicationId"), applied.path("application").path("applicationId"));
+        error(developer.call("GET", path, null, null, false), 404, "RESOURCE_NOT_FOUND");
+    }
+
+    private JsonNode firstRecommended(Browser owner, String path) throws Exception {
+        var view = owner.call("GET", path, null, null, false);
+        ok(view);
+        assertEquals("SUCCEEDED", data(view).path("job").path("status").asText());
+        assertEquals(1, data(view).path("developers").size());
+        return data(view).path("developers").get(0);
     }
     @Test void recommendationPolicyOwnerVersionAndCsrfAreChecked()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var stranger=member();var p=posting(owner);String path="/postings/"+p.path("postingId").asText()+"/recommendations";
@@ -59,10 +149,31 @@ class MatchingHttpIntegrationTest {
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);long revision=p.path("postingRevisionId").asLong();MODES.put(revision,"BLOCK");TARGET.put(revision,dev.id);String k=key();long id=start(owner,p,k);assertTrue(entered.await(4,TimeUnit.SECONDS));assertEquals(id,start(owner,p,k));error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/recommendations",recommendInput(),key(),true),409,"AI_ALREADY_RUNNING");release.countDown();await(owner,id,"SUCCEEDED");String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);assertEquals(1,CALLS.get(request));var other=member();error(other.call("GET","/ai-runs/"+id,null,null,false),404,"RESOURCE_NOT_FOUND");
     }
     @Test void profileOptOutDuringModelCallMakesResultStale()throws Exception{
-        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);MODES.put(p.path("postingRevisionId").asLong(),"BLOCK");TARGET.put(p.path("postingRevisionId").asLong(),dev.id);long id=start(owner,p,key());assertTrue(entered.await(4,TimeUnit.SECONDS));ok(dev.call("PUT","/members/me/profile",profile(1,false),key(),true));release.countDown();assertTrue(await(owner,id,"STALE").path("result").isNull());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
+        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);MODES.put(p.path("postingRevisionId").asLong(),"BLOCK");TARGET.put(p.path("postingRevisionId").asLong(),dev.id);long id=start(owner,p,key());assertTrue(entered.await(4,TimeUnit.SECONDS));ok(dev.call("PUT","/members/me/profile",profile(3,false),key(),true));release.countDown();assertTrue(await(owner,id,"STALE").path("result").isNull());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
+        assertTrue(notices(dev).isEmpty());
+    }
+    @Test void unpublishingAloneHidesTheOldRecommendationEvenAfterReplay()throws Exception{
+        var owner=member();var developer=member();String original=key();
+        profile(developer,false);
+        publishProfile(developer,original);
+        var post=posting(owner);
+        long id=success(owner,developer,post);
+        var privateProfile=profile(3,true);
+        privateProfile.put("isPublic",false);
+        ok(developer.call("PUT","/members/me/profile",privateProfile,key(),true));
+        ok(developer.call("PUT","/members/me/profile",profile(2,true),original,true));
+        var view=owner.call("GET","/postings/"+post.path("postingId").asText()+"/recommendations",null,null,false);
+        ok(view);
+        assertTrue(data(view).path("developers").isArray());
+        assertTrue(data(view).path("developers").isEmpty());
+        assertEquals(id,data(view).path("job").path("aiRunId").asLong());
+        assertEquals("STALE",data(view).path("job").path("status").asText());
+        assertTrue(data(view).path("job").path("result").isNull());
+        assertEquals(0,jdbc.queryForObject("SELECT is_public FROM developer_profiles WHERE member_id=?",Integer.class,developer.id));
+        error(owner.call("GET","/developer-profiles/"+developer.id,null,null,false),404,"RESOURCE_NOT_FOUND");
     }
     @Test void staleSuccessfulRecommendationCannotInviteChangedProfile()throws Exception{
-        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);long id=success(owner,dev,p);var changed=profile(1,true);changed.put("headline","변경한 경험 소개");ok(dev.call("PUT","/members/me/profile",changed,key(),true));assertTrue(await(owner,id,"STALE").path("result").isNull());error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/support-invitations",inviteBody(p,dev,id),key(),true),409,"STALE_REVISION");
+        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);long id=success(owner,dev,p);var changed=profile(3,true);changed.put("headline","변경한 경험 소개");ok(dev.call("PUT","/members/me/profile",changed,key(),true));assertTrue(await(owner,id,"STALE").path("result").isNull());error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/support-invitations",inviteBody(p,dev,id),key(),true),409,"STALE_REVISION");
     }
     @Test void malformedUnavailableAndTimeoutResponsesNeverBecomeRecommendations()throws Exception{
         for(String mode:List.of("BAD_ID","BAD_CONTEXT","FAIL","TIMEOUT")){
@@ -86,8 +197,61 @@ class MatchingHttpIntegrationTest {
     @Test void schedulerExpiresRequestWithoutAcceptanceAndAllowsNewRequest()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var inv=invite(owner,dev,p,null);long id=inv.path("invitationId").asLong();jdbc.update("UPDATE invitations SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",id);for(int n=0;n<100;n++){if(jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,id).equals("EXPIRED"))break;Thread.sleep(20);}assertEquals("EXPIRED",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,id));assertEquals(0,apps(p));error(owner.call("PATCH","/support-invitations/"+id,Map.of("expectedVersion",2,"responseHours",48),key(),true),409,"INVITATION_NOT_PENDING");var again=invite(owner,dev,p,null);assertNotEquals(inv.path("invitationId"),again.path("invitationId"));
     }
-    @Test void onlyRecipientDeclinesAndOnlySenderCancels()throws Exception{
-        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var inv=invite(owner,dev,p,null);String id=inv.path("invitationId").asText();error(owner.call("POST","/support-invitations/"+id+"/decline",Map.of("expectedVersion",1),key(),true),403,"ACTION_NOT_ALLOWED");var r=dev.call("POST","/support-invitations/"+id+"/decline",Map.of("expectedVersion",1),key(),true);ok(r);assertEquals("DECLINED",data(r).path("status").asText());var next=invite(owner,dev,p,null);var canceled=owner.call("POST","/support-invitations/"+next.path("invitationId").asText()+"/cancel",Map.of("expectedVersion",1),key(),true);ok(canceled);assertEquals("CANCELED",data(canceled).path("status").asText());assertEquals(0,apps(p));
+    @Test void onlyRecipientDeclinesAndOnlySenderCancels() throws Exception {
+        var owner = member();
+        var developer = member();
+        var outsider = member();
+        profile(developer, true);
+        var posting = posting(owner);
+        var otherPosting = posting(owner);
+        invite(owner, developer, otherPosting, null);
+        var first = invite(owner, developer, posting, null);
+        String period = "?box=SENT&postingId=" + posting.path("postingId").asText();
+        var pending = data(owner.call("GET", "/members/me/support-invitations" + period, null, null, false));
+        assertEquals(1, pending.path("items").size());
+        assertEquals(first.path("invitationId"), pending.path("items").get(0).path("invitationId"));
+        assertEquals(first.path("recipientNickname"), pending.path("items").get(0).path("recipientNickname"));
+        assertFalse(first.path("recipientNickname").asText().isBlank());
+        assertTrue(data(outsider.call("GET", "/members/me/support-invitations" + period, null, null, false))
+                .path("items").isEmpty());
+
+        String firstId = first.path("invitationId").asText();
+        String declinePath = "/support-invitations/" + firstId + "/decline";
+        var decision = Map.of("expectedVersion", 1);
+        String declineKey = key();
+        error(owner.call("POST", declinePath, decision, key(), true), 403, "ACTION_NOT_ALLOWED");
+        var declined = developer.call("POST", declinePath, decision, declineKey, true);
+        ok(declined);
+        assertEquals("DECLINED", data(declined).path("status").asText());
+        assertEquals(data(declined), data(developer.call("POST", declinePath, decision, declineKey, true)));
+        assertSupportNotice(owner, developer, outsider, "SUPPORT_INVITATION_DECLINED:" + firstId, posting);
+
+        var second = invite(owner, developer, posting, null);
+        String secondId = second.path("invitationId").asText();
+        String cancelPath = "/support-invitations/" + secondId + "/cancel";
+        String cancelKey = key();
+        error(developer.call("POST", cancelPath, decision, key(), true), 403, "ACTION_NOT_ALLOWED");
+        var canceled = owner.call("POST", cancelPath, decision, cancelKey, true);
+        ok(canceled);
+        assertEquals("CANCELED", data(canceled).path("status").asText());
+        assertEquals(data(canceled), data(owner.call("POST", cancelPath, decision, cancelKey, true)));
+        assertSupportNotice(developer, owner, outsider, "SUPPORT_INVITATION_CANCELED:" + secondId, posting);
+
+        var sent = data(owner.call("GET", "/members/me/support-invitations" + period, null, null, false));
+        assertEquals(List.of("CANCELED", "DECLINED"),
+                sent.path("items").valueStream().map(row -> row.path("status").asText()).toList());
+        error(outsider.call("GET", "/support-invitations/" + firstId, null, null, false), 404, "RESOURCE_NOT_FOUND");
+        assertEquals(0, apps(posting));
+    }
+
+    private void assertSupportNotice(Browser recipient, Browser actor, Browser outsider, String event, JsonNode posting)
+            throws Exception {
+        var matches = notices(recipient).valueStream().filter(row -> event.equals(row.path("eventKey").asText())).toList();
+        assertEquals(1, matches.size(), event);
+        assertEquals("POSTING", matches.getFirst().path("targetKind").asText());
+        assertEquals(posting.path("postingId"), matches.getFirst().path("targetId"));
+        for (var viewer : List.of(actor, outsider))
+            assertTrue(notices(viewer).valueStream().noneMatch(row -> event.equals(row.path("eventKey").asText())), event);
     }
     @Test void directApplicationWorksWithoutAiOptInAndMissingAnswersStayUnanswered()throws Exception{
         var owner=member();var dev=member();profile(dev,false);var p=posting(owner);var r=apply(dev,p,proposal(p,null),key());assertEquals(201,r.statusCode(),r.body());var app=data(r);assertEquals("DIRECT_APPLICATION",app.path("route").asText());assertEquals("SUBMITTED",app.path("status").asText());assertEquals(3000000,app.path("quoteAmountWon").asLong());assertEquals("UNANSWERED",app.path("answers").get(1).path("state").asText());assertTrue(app.path("answers").get(1).path("text").isNull());assertFalse(app.path("profileSnapshot").isNull());ok(owner.call("GET","/applications/"+app.path("applicationId").asText(),null,null,false));
@@ -117,6 +281,73 @@ class MatchingHttpIntegrationTest {
     @Test void invalidAnswerIdsAndBodiesLeaveNoApplicationOrAppliedInvitation()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var inv=invite(owner,dev,p,null);var body=proposal(p,inv);var first=(Map<?,?>)((List<?>)body.get("answers")).get(0);body.put("answers",List.of(first,first));error(apply(dev,p,body,key()),400,"VALIDATION_FAILED");body.put("answers",List.of(Map.of("itemId","999999","state","INCLUDED","text","허위")));error(apply(dev,p,body,key()),400,"VALIDATION_FAILED");body.put("answers",List.of(Map.of("itemId",p.path("items").get(0).path("itemId").asText(),"state","INCLUDED","text","x".repeat(2001))));error(apply(dev,p,body,key()),400,"VALIDATION_FAILED");assertEquals(0,apps(p));assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,inv.path("invitationId").asLong()));
     }
+    @Test void incompletePrivateSnapshotIsRejectedWithoutReturningAnInternalError() {
+        for(String scope:List.of("{}","[]","null")) {
+            var row=new MatchingMapper.ApplicationRow(11,12,13,14,15,null,"DIRECT_APPLICATION","SUBMITTED",1,
+                1900000,14,null,scope,"{}","b".repeat(64),java.time.LocalDateTime.now(),"합성 개발자",null);
+            var failure=assertThrows(com.ssafy.scope.common.ApiException.class,()->matchingService.decodeSnapshot(row));
+            assertEquals(409,failure.status);
+            assertEquals("APPLICATION_CONTENT_UNSUPPORTED",failure.code);
+        }
+    }
+
+    private JsonNode received(Browser owner,JsonNode posting,int count)throws Exception {
+        var response=owner.call("GET","/postings/"+posting.path("postingId").asText()+"/applications",null,null,false);
+        ok(response);
+        var rows=data(response).path("items");
+        assertEquals(count,rows.size());
+        assertEquals(count,apps(posting));
+        return rows;
+    }
+
+    @Test void proposalsProgressFromZeroToOneToOneToTwoAndStayPrivate() throws Exception {
+        var client=member();var first=member();var second=member();
+        profile(first,true);profile(second,true);
+        var post=posting(client);
+        var invitation=invite(client,first,post,null);
+        received(client,post,0);
+        error(apply(second,post,proposal(post,invitation),key()),404,"RESOURCE_NOT_FOUND");
+        received(client,post,0);
+        var one=apply(first,post,proposal(post,invitation),key());
+        assertEquals(201,one.statusCode(),one.body());
+        var firstRow=received(client,post,1).get(0);
+        assertEquals("DIRECT_INVITE",firstRow.path("route").asText());
+        var next=invite(client,second,post,null);
+        assertEquals(firstRow,received(client,post,1).get(0));
+        var other=proposal(post,next);
+        other.put("quoteAmountWon",1965000L);
+        other.put("durationDays",16);
+        other.put("additionalCosts","도메인 갱신 비용만 별도입니다.");
+        var two=apply(second,post,other,key());
+        assertEquals(201,two.statusCode(),two.body());
+        var both=received(client,post,2);
+        for(var submitted:List.of(data(one),data(two))) {
+            var row=both.valueStream().filter(r->r.path("applicationId").equals(submitted.path("applicationId"))).findFirst().orElseThrow();
+            for(var field:List.of("applicantId","applicationRevisionId","route","durationDays","quoteAmountWon"))
+                assertEquals(submitted.path(field),row.path(field),field);
+            var path="/applications/"+submitted.path("applicationId").asText();
+            var mine=submitted.path("applicantId").asLong()==first.id?first:second;
+            var competitor=mine==first?second:first;
+            assertEquals(submitted,data(client.call("GET",path,null,null,false)));
+            assertEquals(submitted,data(mine.call("GET",path,null,null,false)));
+            error(competitor.call("GET",path,null,null,false),404,"RESOURCE_NOT_FOUND");
+        }
+        var guest=new Browser().call("GET","/postings/"+post.path("postingId").asText(),null,null,false);
+        ok(guest);
+        assertFalse(guest.body().contains("1965000"));
+        assertFalse(guest.body().contains("도메인 갱신 비용"));
+    }
+
+    @Test void restrictedDeveloperCannotSubmitEvenWithAPreviousInvitation() throws Exception {
+        var owner=member();var developer=member();profile(developer,true);
+        var post=posting(owner);var request=invite(owner,developer,post,null);
+        jdbc.update("UPDATE members SET status='RESTRICTED' WHERE id=?",developer.id);
+        error(apply(developer,post,proposal(post,request),key()),403,"NEW_TRADE_NOT_ALLOWED");
+        error(apply(developer,post,proposal(post,null),key()),403,"NEW_TRADE_NOT_ALLOWED");
+        received(owner,post,0);
+        assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,request.path("invitationId").asLong()));
+    }
+
     @Test void proposalAndInvitationArePrivateToTheirParties()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var stranger=member();var p=posting(owner);var inv=invite(owner,dev,p,null);var app=apply(dev,p,proposal(p,inv),key());assertEquals(201,app.statusCode(),app.body());String appId=data(app).path("applicationId").asText();error(stranger.call("GET","/applications/"+appId,null,null,false),404,"RESOURCE_NOT_FOUND");error(stranger.call("GET","/support-invitations/"+inv.path("invitationId").asText(),null,null,false),404,"RESOURCE_NOT_FOUND");error(stranger.call("GET","/postings/"+p.path("postingId").asText()+"/applications",null,null,false),404,"RESOURCE_NOT_FOUND");assertEquals(1,data(dev.call("GET","/members/me/applications",null,null,false)).path("items").size());assertEquals(0,data(stranger.call("GET","/members/me/applications",null,null,false)).path("items").size());ok(dev.call("GET","/members/me/support-invitations?box=RECEIVED",null,null,false));
     }

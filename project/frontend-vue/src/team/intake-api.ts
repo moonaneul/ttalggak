@@ -1,4 +1,7 @@
 import { api, post, write } from './change-api'
+import type { ConfirmedVersion, Scope } from './contract-types'
+import { normalizeContractIds } from './contract-types'
+export type { ConfirmedVersion, ContractSnapshot, Scope } from './contract-types'
 
 type Page<T> = { items: T[]; nextCursor: string | null }
 export type RequestItem = {
@@ -13,13 +16,14 @@ export type DraftInput = {
 type DraftSummary = { draftId: string; title: string; rowVersion: number; editable: boolean }
 export type IntakeDraft = DraftInput & DraftSummary & {
   scopeHash: string
-  consultationAnswers: { questionId: string; questionText: string; answerText: string }[]
+  consultationAnswers: { aiRunId: string; questionId: string; questionText: string; answerText: string }[]
 }
 export type Invitation = {
   invitationId: string; senderId: string; recipientId: string; status: string; expiresAt: string
-  snapshotHash: string; basisCurrent: boolean; workspaceId: string | null; draftSnapshot: IntakeDraft
+  snapshotHash: string; basisCurrent: boolean; workspaceId: string | null
+  draftSnapshot: Pick<IntakeDraft, 'title'> & Partial<Omit<IntakeDraft, 'title'>>
+  senderSide?: 'CLIENT' | 'DEVELOPER'; senderNickname?: string | null; entryMode?: 'NEW_AGREEMENT' | 'REGISTER_EXISTING'
 }
-export type Scope = 'INCLUDED' | 'EXCLUDED' | 'DEFERRED'
 export type ContractItem = { postingItemId: string | null; replyId: string | null; requirementId: string; title: string; text: string; scopeType: Scope; draftItemId: string | null }
 export type InitialDraft = {
   applicationVersion: number; applicationRevisionId: string | null; postingRevisionId: string | null
@@ -27,27 +31,10 @@ export type InitialDraft = {
   totalAmountWon: number; durationDays: number; items: ContractItem[]
   terms: { supplement?: Record<string, string> }
 }
-export type ContractSnapshot = {
-  amountWon: number; durationDays: number
-  parties: { clientId: string; developerId: string }
-  terms: { supplement?: Record<string, string>; invitationId?: string; applicationRevisionId?: string; change?: {
-    workRequestId: string; baseRevisionId: string; baseSnapshotHash: string; classificationReason: string
-    amountDeltaWon: number; durationDeltaDays: number; baseAmountWon: number; baseDurationDays: number; requestKind: string
-  } }
-  scheduleAndReview: Record<string, string | number | null>
-  items: { title?: string; name?: string; description: string; scopeType: Scope; requirementId: string }[]
-  criteria: { id: string; method: string; expectedResult: string; environmentJson: string; requirementId: string; inspectorType: string; isRequired: boolean }[]
-  payments: { sequenceNo: number; amount: number; conditionText: string; dueDate: string | null }[]
-}
-export type Proposal = {
-  proposalId: string; workspaceId: string; revisionId: string; status: string; snapshotHash: string
+export type Proposal = Omit<ConfirmedVersion, 'versionNo' | 'confirmedAt'> & {
+  proposalId: string; status: string
   proposerId: string; responderId: string; candidateRowVersion: number; stateEpoch: number; basisCurrent: boolean
-  canAccept: boolean; expiresAt: string | null; contract: ContractSnapshot
-  decisions: { actorId: string; action: string; snapshotHash: string; createdAt: string }[]
-}
-
-export type ConfirmedVersion = Pick<Proposal, 'workspaceId' | 'revisionId' | 'snapshotHash' | 'contract' | 'decisions'> & {
-  versionNo: number; confirmedAt: string
+  canAccept: boolean; expiresAt: string | null
 }
 export type VersionSummary = Pick<ConfirmedVersion, 'revisionId' | 'snapshotHash' | 'versionNo' | 'confirmedAt'> & {
   amountWon: number; durationDays: number
@@ -57,7 +44,7 @@ export const listVersions = (workspace: string, cursor?: string | null) =>
   api<VersionPage>('/workspaces/' + encodeURIComponent(workspace) + '/versions?' +
     new URLSearchParams(cursor ? { limit: '10', cursor } : { limit: '10' }))
 export const getVersion = (workspace: string, versionNo: number) =>
-  api<ConfirmedVersion>('/workspaces/' + encodeURIComponent(workspace) + '/agreement?versionNo=' + versionNo)
+  api<ConfirmedVersion>('/workspaces/' + encodeURIComponent(workspace) + '/agreement?versionNo=' + versionNo).then(normalizeContractIds)
 
 const query = (cursor?: string) => cursor ? '?' + new URLSearchParams({ cursor }) : ''
 export const listDrafts = (cursor?: string) => api<Page<DraftSummary>>('/drafts' + query(cursor))
@@ -77,8 +64,8 @@ export const decideInvitation = (invitation: Invitation, action: 'accept' | 'dec
 export const latestInitial = (workspace: string) =>
   api<InitialDraft | null>('/workspaces/' + workspace + '/revisions/latest-initial')
 export const proposals = (workspace: string, cursor?: string) =>
-  api<Page<Proposal>>('/workspaces/' + workspace + '/proposals' + query(cursor))
-export const getProposal = (id: string) => api<Proposal>('/proposals/' + id)
+  api<Page<Proposal>>('/workspaces/' + workspace + '/proposals' + query(cursor)).then(page => ({ ...page, items: page.items.map(normalizeContractIds) }))
+export const getProposal = (id: string) => api<Proposal>('/proposals/' + id).then(normalizeContractIds)
 export const saveDirectDraft = (workspace: string, input: {
   expectedEpoch: number; expectedDraftVersion: number; amountWon: number; durationDays: number
   items: { draftItemId: string; text: string; scopeType: Scope }[]
@@ -98,16 +85,16 @@ export const prepareProposal = (workspace: string, draft: InitialDraft, key: str
   post<Proposal>('/workspaces/' + workspace + '/proposals', {
     candidateRevisionId: draft.revisionId, expectedEpoch: draft.stateEpoch,
     expectedDraftVersion: draft.rowVersion, expectedPreviewHash: draft.snapshotHash,
-  }, key)
+  }, key).then(normalizeContractIds)
 export const submitProposal = (proposal: Proposal, expiresAt: string, key: string) =>
   post<Proposal>('/proposals/' + proposal.proposalId + '/submit', {
     expectedCandidateRevisionId: proposal.revisionId, expectedCandidateRowVersion: proposal.candidateRowVersion,
     expectedEpoch: proposal.stateEpoch, expectedPreviewHash: proposal.snapshotHash, expiresAt, confirmAgreement: true,
-  }, key)
+  }, key).then(normalizeContractIds)
 export const decideProposal = (proposal: Proposal, action: 'accept' | 'reject' | 'withdraw', key: string) =>
   post<Proposal>('/proposals/' + proposal.proposalId + '/' + action, {
     snapshotHash: proposal.snapshotHash, expectedEpoch: proposal.stateEpoch, confirmAgreement: action === 'accept',
-  }, key)
+  }, key).then(normalizeContractIds)
 export const copyInitialDraft = (workspace: string, draft: InitialDraft, key: string) =>
   post<InitialDraft>('/workspaces/' + workspace + '/revisions/' + draft.revisionId + '/copy', {
     ...applicationBasis(draft), expectedEpoch: draft.stateEpoch,
