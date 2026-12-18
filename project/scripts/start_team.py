@@ -4,6 +4,7 @@ from getpass import getpass
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import signal
 import socket
@@ -74,6 +75,101 @@ def localhost_in_use(port: int) -> bool:
         return False
 
 
+def free_local_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def local_ai_command(env_file: Path, backend_env: dict[str, str], ai_project: Path) -> tuple[list[str], dict[str, str], str]:
+    model = backend_env.get("AI_LOCAL_OLLAMA_MODEL") or "qwen2.5:3b"
+    try:
+        with urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as response:
+            installed = {entry["name"] for entry in json.load(response)["models"]}
+    except (OSError, ValueError, KeyError):
+        raise SystemExit("로컬 AI를 사용하려면 Ollama를 먼저 실행해 주세요.") from None
+    if model not in installed:
+        raise SystemExit(f"Ollama에 {model} 모델을 설치해 주세요.")
+
+    executable = Path("Scripts/python.exe") if os.name == "nt" else Path("bin/python")
+    interpreters = (root / "ai-service/.venv" / executable for root in (ai_project, PROJECT, env_file.parent))
+    python = next((path for path in interpreters if path.is_file()), None)
+    if not python:
+        raise SystemExit("ai-service의 Python 가상환경과 의존성을 설치해 주세요.")
+
+    port = free_local_port()
+    origin = f"http://127.0.0.1:{port}"
+    token = secrets.token_urlsafe(32)
+    backend_env.update(AI_BASE_URL=origin, AI_SERVICE_TOKEN=token, AI_WORKER_ENABLED="true", AI_TIMEOUT_SECONDS="90")
+    ai_env = {key: value for key, value in os.environ.items()
+              if not key.startswith(("APP_SOCIAL_", "DB_", "V3_DB_", "MYSQL_", "JWT_"))}
+    ai_env.update(AI_SERVICE_TOKEN=token, AI_LOCAL_MODEL_PORT="11434", AI_LOCAL_OLLAMA_MODEL=model,
+                  AI_LOCAL_MODEL_TOKEN=secrets.token_urlsafe(32), AI_LOCAL_MODEL_TIMEOUT_SECONDS="75")
+    command = [str(python), "-B", "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)]
+    return command, ai_env, origin
+
+
+def wait_for_local_ai(process: subprocess.Popen, origin: str, logs: Path) -> None:
+    deadline = time.monotonic() + 20
+    while process.poll() is None and time.monotonic() < deadline:
+        try:
+            with urlopen(origin + "/health", timeout=2) as response:
+                if json.load(response)["status"] == "UP":
+                    return
+        except (OSError, ValueError, KeyError):
+            pass
+        time.sleep(0.25)
+    raise SystemExit(f"로컬 AI 서버 실행에 실패했습니다. 로그 위치 {logs}")
+
+
+def listener_pids(*filters: str) -> set[int]:
+    result = subprocess.run(["lsof", "-nP", *filters, "-sTCP:LISTEN", "-Fp"],
+                            capture_output=True, text=True)
+    if result.returncode not in (0, 1):
+        raise SystemExit("기존 서버의 실행 정보를 확인할 수 없습니다.")
+    return {int(line[1:]) for line in result.stdout.splitlines() if line.startswith("p")}
+
+
+def process_directory(pid: int) -> Path | None:
+    result = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"],
+                            capture_output=True, text=True)
+    paths = [Path(line[1:]).resolve() for line in result.stdout.splitlines() if line.startswith("n")]
+    return paths[0] if len(paths) == 1 else None
+
+
+def stop_previous_frontend(port: int, previous_project: Path) -> set[int]:
+    pids = listener_pids(f"-iTCP:{port}")
+    if len(pids) != 1:
+        raise SystemExit(f"localhost:{port}의 기존 프로세스를 한 개로 확인할 수 없습니다.")
+    pid = pids.pop()
+    if process_directory(pid) != (previous_project / "frontend-vue").resolve():
+        raise SystemExit("기존 딸깍 프런트 실행 경로가 일치하지 않습니다. 기존 서버를 직접 종료해 주세요.")
+    backend = (previous_project / "backend-java").resolve()
+    old_java = {java for java in listener_pids("-a", "-c", "java", "-iTCP")
+                if process_directory(java) == backend}
+    if len(old_java) > 1:
+        raise SystemExit("기존 딸깍 Java 실행이 여러 개입니다. 교체할 서버를 확인해 주세요.")
+    os.kill(pid, signal.SIGTERM)
+    return old_java
+
+
+def wait_for_previous_team(port: int, processes: list[subprocess.Popen], logs: Path, ready: str,
+                           previous_project: Path | None = None) -> None:
+    old_java: set[int] = set()
+    if previous_project:
+        print(f"{ready} 기존 localhost:{port} 딸깍을 최신 실행으로 교체합니다.", flush=True)
+        old_java = stop_previous_frontend(port, previous_project)
+    else:
+        print(f"{ready} 기존 localhost:{port} 서버를 실행한 터미널에서 Ctrl+C를 눌러 주세요.", flush=True)
+    deadline = time.monotonic() + 30 if previous_project else None
+    while localhost_in_use(port) or (old_java and old_java & listener_pids("-a", "-c", "java", "-iTCP")):
+        if any(process.poll() is not None for process in processes):
+            raise SystemExit(f"팀 서버가 종료되었습니다. 로그 위치 {logs}")
+        if deadline and time.monotonic() > deadline:
+            raise SystemExit("기존 딸깍 Java가 종료되지 않았습니다. 기존 실행을 종료한 후 다시 시작해 주세요.")
+        time.sleep(1)
+
+
 def wait_until_ready(origin: str, processes: list[subprocess.Popen], logs: Path,
                      *, frontend: bool = True, social_signup_test: bool = False) -> None:
     limit = time.monotonic() + 150
@@ -104,19 +200,36 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=5173, help="제공자에 등록한 localhost 포트")
     parser.add_argument("--wait-for-current", action="store_true",
                         help="새 Java가 준비된 후 기존 팀 서버의 종료를 기다림")
+    parser.add_argument("--replace-current-from", type=Path,
+                        help="확인한 기존 딸깍 프로젝트의 프런트 서버만 종료하고 교체 (lsof 필요)")
     parser.add_argument("--social-signup-test", action="store_true",
                         help="DRAFT 개발 환경에서 회원가입 화면의 소셜 가입을 활성화")
+    parser.add_argument("--local-ai", action="store_true",
+                        help="Ollama에 연결한 로컬 AI 서비스를 팀 서버와 함께 실행")
+    parser.add_argument("--ai-project", type=Path, default=PROJECT,
+                        help="기존 AI 서비스와 ai-preview가 있는 프로젝트 경로")
+    parser.add_argument("--storage-root", type=Path,
+                        help="기존 문서 및 AI 요청 파일을 보관하는 storage 디렉터리")
     args = parser.parse_args()
     env_file = args.env_file.expanduser().resolve()
     if not 1 <= args.port <= 65535:
         parser.error("포트는 1~65535 사이여야 합니다.")
     if not env_file.is_file():
         parser.error("기존 개발 DB의 .env 파일을 --env-file로 지정해 주세요.")
+    previous_project = args.replace_current_from.expanduser().resolve() if args.replace_current_from else None
+    if previous_project:
+        if not shutil.which("lsof") or not (previous_project / "frontend-vue/team/index.html").is_file():
+            parser.error("--replace-current-from에 실행 중인 딸깍 프로젝트 경로를 지정해 주세요.")
+        args.wait_for_current = True
     if localhost_in_use(args.port) and not args.wait_for_current:
         parser.error(f"localhost:{args.port}를 사용하는 기존 팀 서버를 종료한 후 실행해 주세요.")
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        java_port = probe.getsockname()[1]
+    ai_project = args.ai_project.expanduser().resolve()
+    if args.local_ai and not (ai_project / "ai-service/app/main.py").is_file():
+        parser.error("--ai-project에 기존 AI 프로젝트를 지정해 주세요.")
+    storage = args.storage_root.expanduser().resolve() if args.storage_root else None
+    if storage and not all((storage / name).is_dir() for name in ("private-documents", "ai-requests")):
+        parser.error("기존 private-documents 및 ai-requests 폴더가 있는 storage 경로를 지정해 주세요.")
+    java_port = free_local_port()
 
     origin = f"http://localhost:{args.port}"
     frontend = PROJECT / "frontend-vue"
@@ -125,6 +238,9 @@ def main() -> None:
     if not node or not vite.is_file():
         parser.error("Vue 실행에 필요한 Node.js와 frontend-vue 의존성을 설치해 주세요.")
     backend_env = java_environment(env_file, origin, java_port)
+    if storage:
+        backend_env.update(DOCUMENT_STORAGE_DIRECTORY=str(storage / "private-documents"),
+                           AI_SNAPSHOT_DIRECTORY=str(storage / "ai-requests"))
     frontend_env = {key: value for key, value in os.environ.items()
                     if not key.startswith(("APP_SOCIAL_", "DB_", "MYSQL_", "JWT_", "AI_SERVICE_"))}
     java_origin = f"http://127.0.0.1:{java_port}"
@@ -133,15 +249,17 @@ def main() -> None:
     processes: list[subprocess.Popen] = []
 
     try:
+        if args.local_ai:
+            command, ai_env, ai_origin = local_ai_command(env_file, backend_env, ai_project)
+            processes.append(start(command, ai_project / "ai-service", ai_env, logs / "ai.log"))
+            wait_for_local_ai(processes[-1], ai_origin, logs)
+        if args.wait_for_current and localhost_in_use(args.port) and backend_env["AI_WORKER_ENABLED"].lower() == "true":
+            # Both Java instances use the same AI job table. Start the new worker after the old server stops.
+            wait_for_previous_team(args.port, processes, logs, "새 Java에서 AI를 켭니다.", previous_project)
         processes.append(start(maven_command(env_file, args.social_signup_test), PROJECT / "backend-java", backend_env, logs / "java.log"))
         if args.wait_for_current and localhost_in_use(args.port):
             wait_until_ready(java_origin, processes, logs, frontend=False, social_signup_test=args.social_signup_test)
-            print(f"최신 Java 준비 완료. 기존 localhost:{args.port} 서버를 실행한 터미널에서 Ctrl+C를 눌러 주세요.",
-                  flush=True)
-            while localhost_in_use(args.port):
-                if processes[0].poll() is not None:
-                    raise SystemExit(f"팀 서버가 종료되었습니다. 로그 위치 {logs}")
-                time.sleep(1)
+            wait_for_previous_team(args.port, processes, logs, "최신 Java 준비 완료.", previous_project)
         processes.append(start([node, str(vite), "--host", "localhost", "--port", str(args.port), "--strictPort"],
                                frontend, frontend_env, logs / "vue.log"))
         wait_until_ready(origin, processes, logs, social_signup_test=args.social_signup_test)

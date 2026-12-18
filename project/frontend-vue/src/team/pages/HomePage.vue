@@ -146,16 +146,16 @@ onMounted(() => auth.member ? loadActions() : loadRecent())
 
 <style scoped>
 .public-home { max-width: 1180px; margin: 0 auto; display: grid; gap: clamp(28px, 3.5vw, 44px); }
-.landing-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: clamp(18px, 5vw, 68px); padding: clamp(24px, 4vw, 48px); background: #fff3e6; border: 1px solid #f2dec9; border-radius: 26px; }
+.landing-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: clamp(18px, 5vw, 68px); padding: clamp(24px, 4vw, 48px); background: var(--paper); border: 1px solid var(--border); border-radius: 20px; }
 .landing-copy h1 { font-size: clamp(36px, 4.7vw, 60px); font-weight: 830; letter-spacing: -.065em; line-height: 1.15; }
 .landing-copy h1 em { font-style: normal; color: #b94a0f; }
-.landing-copy p { max-width: 31rem; margin: 18px 0; font-size: clamp(15px, 1.6vw, 19px); line-height: 1.7; color: #534840; word-break: keep-all; }
+.landing-copy p { max-width: 31rem; margin: 18px 0; font-size: clamp(15px, 1.6vw, 19px); line-height: 1.7; color: var(--muted); word-break: keep-all; }
 .landing-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .landing-actions .button-link { min-height: 48px; padding: 10px 16px; }
-.landing-flow { border: 1px solid #efdfd2; background: #fff; box-shadow: 0 14px 36px #7f4b2310; padding: clamp(16px, 3vw, 28px); border-radius: 20px; }
+.landing-flow { border: 1px solid var(--border); background: var(--paper); padding: clamp(16px, 3vw, 28px); border-radius: 20px; }
 .flow-step { display: flex; align-items: center; gap: 14px; padding: 16px 0; }
 .flow-step + .flow-step { border-top: 1px solid var(--border); }
-.flow-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 12px; background: #fff3e6; color: #b94a0f; }
+.flow-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 12px; background: var(--soft); color: var(--primary); }
 .flow-step strong { font-size: 16px; }
 .flow-step p { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
 .landing-projects { display: grid; gap: 16px; }
