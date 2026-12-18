@@ -1891,7 +1891,7 @@
       "path": "/api/v1/members/me/invitations",
       "summary": "내 직접 초대 보낸함·받은함",
       "actor": "본인",
-      "preconditions": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
+      "preconditions": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 수락 전 수신자는 의뢰 상세를 조회할 수 없다. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
       "request": {
         "schema": null
       },
@@ -1940,7 +1940,7 @@
       "path": "/api/v1/invitations/{invitationId}",
       "summary": "직접 초대와 원문 확인",
       "actor": "발신자/수신자",
-      "preconditions": "초대 발신자·수신자만. 초대 당시 전체 의뢰·해시·기한·현재 유효 여부·수락 후 작업 공간 ID. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
+      "preconditions": "초대 발신자·수신자만 조회한다. 의뢰인 발신 및 개발자 응답으로 고정한다. 개발자는 수락 전 제목·초대자·역할과 응답에 필요한 정보만 조회하며 수락 후 동결된 의뢰 전문을 확인한다. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
       "request": {
         "schema": null
       },

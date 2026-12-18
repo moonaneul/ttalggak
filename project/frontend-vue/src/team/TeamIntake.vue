@@ -298,8 +298,12 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <span class="badge" :data-state="row.status">{{ states[row.status] ?? row.status }}</span>
           <p class="muted">응답 기한 {{ new Date(row.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
         </div>
-        <p>{{ row.draftSnapshot.brief }}</p>
-        <InvitationRequirements :items="row.draftSnapshot.items" />
+        <p class="muted">초대자 {{ row.senderNickname ?? '#' + row.senderId }} ({{ row.senderSide === 'DEVELOPER' ? '개발자' : '의뢰인' }}) · {{ row.entryMode === 'REGISTER_EXISTING' ? '기존 계약 등록' : '새 계약 협의' }}</p>
+        <template v-if="(row.senderId === auth.member?.memberId || row.status === 'ACCEPTED') && row.draftSnapshot.items">
+          <p>{{ row.draftSnapshot.brief }}</p>
+          <InvitationRequirements :items="row.draftSnapshot.items" />
+        </template>
+        <p v-else class="muted">의뢰 상세 내용은 초대를 수락한 뒤 확인할 수 있어요.</p>
         <RouterLink v-if="row.workspaceId" :to="{ name: 'initial-contract', params: { id: row.invitationId }, query: { workspace: row.workspaceId } }">계약 협의 열기</RouterLink>
         <template v-else-if="row.status === 'PENDING' && row.basisCurrent">
           <div v-if="box === 'RECEIVED'" class="actions">

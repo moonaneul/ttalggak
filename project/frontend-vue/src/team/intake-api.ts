@@ -19,7 +19,9 @@ export type IntakeDraft = DraftInput & DraftSummary & {
 }
 export type Invitation = {
   invitationId: string; senderId: string; recipientId: string; status: string; expiresAt: string
-  snapshotHash: string; basisCurrent: boolean; workspaceId: string | null; draftSnapshot: IntakeDraft
+  snapshotHash: string; basisCurrent: boolean; workspaceId: string | null
+  draftSnapshot: Pick<IntakeDraft, 'title'> & Partial<Omit<IntakeDraft, 'title'>>
+  senderSide?: 'CLIENT' | 'DEVELOPER'; senderNickname?: string | null; entryMode?: 'NEW_AGREEMENT' | 'REGISTER_EXISTING'
 }
 export type ContractItem = { postingItemId: string | null; replyId: string | null; requirementId: string; title: string; text: string; scopeType: Scope; draftItemId: string | null }
 export type InitialDraft = {

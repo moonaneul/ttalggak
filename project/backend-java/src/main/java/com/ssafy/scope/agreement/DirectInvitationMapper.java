@@ -3,8 +3,8 @@ import java.time.LocalDateTime;import java.util.List;
 import org.apache.ibatis.annotations.*;import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
 public interface DirectInvitationMapper {
- record Row(long id,long senderId,long recipientId,long draftId,String status,LocalDateTime expiresAt,long draftVersion,String snapshotJson,String snapshotHash,Long workspaceId,LocalDateTime dbNow) {}
- String SELECT="SELECT i.id,i.sender_id,i.recipient_id,i.draft_id,i.status,i.expires_at,b.draft_version,b.snapshot_json,b.snapshot_hash,w.id AS workspace_id,UTC_TIMESTAMP(6) AS db_now FROM invitations i JOIN direct_invitation_bases b ON b.invitation_id=i.id LEFT JOIN workspaces w ON w.source_invitation_id=i.id ";
+ record Row(long id,long senderId,long recipientId,long draftId,String status,LocalDateTime expiresAt,long draftVersion,String snapshotJson,String snapshotHash,Long workspaceId,LocalDateTime dbNow,String senderSide,String entryMode) {}
+ String SELECT="SELECT i.id,i.sender_id,i.recipient_id,i.draft_id,i.status,i.expires_at,b.draft_version,b.snapshot_json,b.snapshot_hash,w.id AS workspace_id,UTC_TIMESTAMP(6) AS db_now,i.sender_side,i.entry_mode FROM invitations i JOIN direct_invitation_bases b ON b.invitation_id=i.id LEFT JOIN workspaces w ON w.source_invitation_id=i.id ";
  @Select(SELECT+"WHERE i.id=#{id} AND i.kind='DIRECT'") Row find(long id);
  @Select(SELECT+"WHERE i.id=#{id} AND i.kind='DIRECT' FOR UPDATE") Row lock(long id);
  @Select(SELECT+"WHERE i.kind='DIRECT' AND ((#{box}='SENT' AND i.sender_id=#{actor}) OR (#{box}='RECEIVED' AND i.recipient_id=#{actor})) AND (#{cursor} IS NULL OR i.id<#{cursor}) ORDER BY i.id DESC LIMIT #{limit}") List<Row> list(@Param("actor")long actor,@Param("box")String box,@Param("cursor")Long cursor,@Param("limit")int limit);

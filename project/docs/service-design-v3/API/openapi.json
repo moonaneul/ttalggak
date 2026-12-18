@@ -13447,7 +13447,7 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
+        "description": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 수락 전 수신자는 의뢰 상세를 조회할 수 없다. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
         "x-requirements": [
           "FR-25"
         ],
@@ -13749,7 +13749,7 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "초대 발신자·수신자만. 초대 당시 전체 의뢰·해시·기한·현재 유효 여부·수락 후 작업 공간 ID. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
+        "description": "초대 발신자·수신자만 조회한다. 의뢰인 발신 및 개발자 응답으로 고정한다. 개발자는 수락 전 제목·초대자·역할과 응답에 필요한 정보만 조회하며 수락 후 동결된 의뢰 전문을 확인한다. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
         "x-requirements": [
           "FR-25"
         ],
@@ -38842,12 +38842,20 @@
             "pattern": "^[1-9][0-9]{0,18}$"
           },
           "draftId": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]{0,18}$"
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "수락 전 수신자에게는 null"
           },
           "draftVersion": {
-            "type": "integer",
-            "minimum": 0
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "수락 전 수신자에게는 null"
           },
           "status": {
             "type": "string",
@@ -38893,7 +38901,53 @@
             ]
           },
           "draftSnapshot": {
-            "$ref": "#/components/schemas/DraftView"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DraftView"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "발신자 및 수락한 참여자는 의뢰 전문, 수락 전 수신자는 제목만 열람"
+          },
+          "senderSide": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CLIENT",
+              "DEVELOPER",
+              null
+            ],
+            "description": "현재 발신 역할은 CLIENT로 유지"
+          },
+          "senderNickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entryMode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NEW_AGREEMENT",
+              "REGISTER_EXISTING",
+              null
+            ]
           }
         },
         "required": [

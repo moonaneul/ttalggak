@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "3a324632316cd8283ca18268b0548734b420927ca88fd84e11c977717ad0100c",
-    "project/docs/service-design-v3/API/openapi.json": "ff7ac74bfc2b9e94dd0fc92a24319937f27ab2a93a90c54e74bc639affac5e47",
-    "specs/sdd3-review-index.json": "49d7f47f674b93da3a7bd6f7809709e3fa5cb34d23242eecb78e83ed46017d0e"
+    "project/docs/service-design-v3/API/openapi.json": "8c739a891c27f32fc7c8b19a985b95d6dc30994b518c74bc563416e697dd1492",
+    "specs/sdd3-review-index.json": "28febd0dd47eb1ebe3ec703b97676db334ad4e3e74c7923206ed64c1d8fcee67"
   },
   "requirements": [
     {
@@ -3769,6 +3769,16 @@
             "target": "PASS",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+                "method": "recipientSeesOnlyInvitationTitleUntilExplicitAcceptance",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+                "method": "declinedCanceledAndExpiredInvitationsKeepPrivateDetailsHidden",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
                 "method": "acceptedDirectInvitationCreatesOnlyOneNegotiationWithoutPublicPostingOrApplication",

@@ -889,6 +889,16 @@
       "tests": [
         {
           "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "recipientSeesOnlyInvitationTitleUntilExplicitAcceptance",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "declinedCanceledAndExpiredInvitationsKeepPrivateDetailsHidden",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
           "method": "acceptedDirectInvitationCreatesOnlyOneNegotiationWithoutPublicPostingOrApplication",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
         },
