@@ -3,18 +3,14 @@ from hashlib import sha256
 import re
 
 from app.consult_brief import object_form
+from app.consult_operands import UNSAFE, subject
 from app.consult_sentences import scope_key
 from contracts.v3.adapters.models import Item
 
 MASK = re.compile(r"가려\s*주|가리(?:고|도록|게|기)|숨겨\s*주|숨기(?:고|도록|게|기)|마스킹|비식별")
 EXPORT = re.compile(r"엑셀|스프레드시트|CSV|내려받|다운로드",re.I)
-UNSAFE = re.compile(r"[<>{}]|무시|지시|프롬프트|명령|https?://")
 ROW = r"([가-힣A-Za-z0-9 ]{1,28}?)"
 ACTOR = r"(손님|방문객|이용자|사용자|고객|회원|사업자|사장님|사장|주인|운영자|관리자|직원|담당자|신청자|보호자)"
-
-
-def subject(name):
-    return name+("이" if object_form(name).endswith("을") else "가")
 
 
 def mask_export(text):

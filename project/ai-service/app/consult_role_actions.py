@@ -8,7 +8,7 @@ import re
 
 from app.consult_brief import object_form
 from app.consult_intent import DANGER, TOPIC
-from app.consult_scope_list import UNSAFE, subject
+from app.consult_operands import UNSAFE, subject
 
 
 _NOUN = r"[가-힣]{1,12}(?: [가-힣]{1,12}){0,2}"
