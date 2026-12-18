@@ -28,4 +28,7 @@ const evidence = computed(() => props.artifacts.filter(item => props.verificatio
 .check-details dt { font-weight: 600; }
 .check-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .check-details ul { margin: 0; padding-left: 1.1rem; }
+@media (max-width: 760px) {
+  .check-details div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+}
 </style>

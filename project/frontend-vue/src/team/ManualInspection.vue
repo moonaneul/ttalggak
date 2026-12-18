@@ -188,7 +188,7 @@ h3, h4, p { margin: 0; }
 .manual article { border-top: 1px solid var(--border); padding-top: .75rem; }
 small { color: var(--muted); font-size: .875rem; font-weight: 500; }
 .review-actions, .inline { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-dl { display: grid; grid-template-columns: minmax(6.25rem, max-content) 1fr; gap: .3rem .6rem; margin: 0; }
+article > dl { display: grid; grid-template-columns: minmax(6.25rem, max-content) 1fr; gap: .3rem .6rem; margin: 0; }
 dt { font-weight: 650; }
 dd { margin: 0; white-space: pre-wrap; }
 fieldset { min-width: 0; padding: .5rem; border: 1px solid var(--border); border-radius: .5rem; }

@@ -109,6 +109,23 @@ const run = async (width, screen, path) => {
     }
     if(screen==='review') {
       await page.getByLabel('검수 납품본').selectOption('81')
+      if (!baseline) {
+        const details = page.locator('.manual article .check-details')
+        await details.first().waitFor()
+        assert.equal(await details.count(), 1)
+        assert.equal(await details.locator('dd').nth(0).textContent(), 'Chrome · 합성 기기')
+        assert.equal(await details.locator('dd').nth(1).textContent(), '작업대 A, 오후 1시\n예약 번호 ' + 'X'.repeat(54))
+        assert.equal(await details.locator('a').getAttribute('href'), 'https://example.invalid/workshop')
+        await measure('manual-verification', details)
+        const fits = await details.evaluate(el => {
+          const article = el.closest('article').getBoundingClientRect()
+          return [el, ...el.querySelectorAll('dt, dd, a')].every(item => {
+            const rect = item.getBoundingClientRect()
+            return rect.left >= article.left - 1 && rect.right <= article.right + 1
+          })
+        })
+        assert.ok(fits, '직접 검수 시험 정보와 연결 증빙이 화면을 벗어납니다. ' + width + 'px')
+      }
       const guide=btn('AI 검수 안내 요청')
       await page.locator('[data-review-key="501/1"]').waitFor()
       await page.locator('[data-review-key="501/1"] summary').click()

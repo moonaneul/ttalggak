@@ -74,7 +74,13 @@ export async function mockTeam(page, options = {}) {
     notes: '대여 신청과 취소, 문자 알림을 확인해 주세요.', submittedAt: day(-1), accessConfirmedAt: day(0),
     deliveryHash: 'demo-delivery', evidenceEpoch: 1, stateEpoch: 6, basisCurrent: true, previousDeliveryId: null, corrections: [],
     artifacts: [{ artifactId: '91', label: '장비 대여 검수 자료', url: 'https://example.invalid/workshop' }],
-    checks: basis.contract.criteria.map(c => ({ criterionId: c.id, result: 'PASS', evidence: '테스트 계정으로 확인했습니다.' })),
+    checks: basis.contract.criteria.map((c, i) => ({
+      criterionId: c.id, result: 'PASS', evidence: '테스트 계정으로 확인했습니다.',
+      verification: i === 0 ? {
+        testEnvironment: 'Chrome · 합성 기기', testInput: '작업대 A, 오후 1시\n예약 번호 ' + 'X'.repeat(54),
+        evidenceArtifactIds: ['91'],
+      } : undefined,
+    })),
   }
   const inspection = { workspaceId: '1', inspectionId: '81', deliveryId: '71', revisionId: basis.revisionId, attemptNo: 1, rowVersion: 1,
     stateEpoch: 6, status: 'OPEN', basisCurrent: true, delivery, reviewDeadlineAt: day(5), helpRequestIds: [], correctionRequests: [],
