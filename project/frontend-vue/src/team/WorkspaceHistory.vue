@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { errorMessage, projectHistory, type HistoryEvent } from './policy-api'
+import { errorMessage, projectHistory, shareProjectProgress, type HistoryEvent } from './policy-api'
 import { historyRecordLink } from './dashboard-links'
 
-const props = defineProps<{ workspace: string; initiallyExpanded?: boolean }>()
+const props = defineProps<{ workspace: string; initiallyExpanded?: boolean; progressRevision?: string }>()
 const expanded = ref(!!props.initiallyExpanded)
 const items = ref<HistoryEvent[]>([])
 const cursor = ref<string | null>(null)
 const loading = ref(false)
 const error = ref('')
+const note = ref('')
+const saving = ref(false)
+const shareError = ref('')
+let attempt: { revision: string; note: string; key: string } | undefined
 const entries = computed(() => items.value.map(item => ({ item, link: historyRecordLink(props.workspace, item) })))
 const clock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short',
 })
 const labels: Record<string, string> = {
+  PROGRESS_SHARED: '개발 진행 상황 공유',
   WORKSPACE_OPENED: '계약 협의 시작', NEGOTIATION_CLOSED: '계약 협의 종료',
   CONTRACT_PROPOSED: '계약안 제출', CONTRACT_REJECTED: '계약안 거절',
   CONTRACT_WITHDRAWN: '계약안 철회', CONTRACT_STALE: '계약안 효력 종료',
@@ -49,6 +54,27 @@ async function load(more = false) {
   }
 }
 
+async function share() {
+  const revision = props.progressRevision
+  const text = note.value.trim()
+  if (!revision || !text || saving.value || loading.value) return
+  if (!attempt || attempt.revision !== revision || attempt.note !== text) {
+    attempt = { revision, note: text, key: crypto.randomUUID() }
+  }
+  saving.value = true
+  shareError.value = ''
+  try {
+    await shareProjectProgress(props.workspace, revision, text, attempt.key)
+    note.value = ''
+    attempt = undefined
+    await load()
+  } catch (cause) {
+    shareError.value = errorMessage(cause)
+  } finally {
+    saving.value = false
+  }
+}
+
 function toggle() {
   expanded.value = !expanded.value
   if (expanded.value) load()
@@ -61,9 +87,16 @@ onMounted(() => {
 <template>
   <div class="workspace-history">
     <button type="button" :aria-expanded="expanded" @click="toggle">
-      {{ expanded ? '진행 이력 접기' : '진행 이력 보기' }}
+      {{ expanded ? '진행 이력 접기' : progressRevision ? '진행 상황 공유 및 이력 보기' : '진행 이력 보기' }}
     </button>
     <section v-if="expanded" aria-label="프로젝트 진행 이력" :aria-busy="loading">
+      <form v-if="progressRevision" class="progress-form" @submit.prevent="share">
+        <label>현재 진행 상황
+          <textarea v-model="note" required maxlength="2000" rows="3" :disabled="saving" />
+        </label>
+        <button type="submit" class="primary" :disabled="saving || loading || !note.trim()">진행 상황 공유</button>
+        <p v-if="shareError" class="error" role="alert">{{ shareError }}</p>
+      </form>
       <div class="history-head">
         <small class="muted">최신순 (한국 시간)</small>
         <button type="button" :disabled="loading" @click="load()">이력 새로고침</button>
@@ -71,8 +104,9 @@ onMounted(() => {
       <ol v-if="entries.length">
         <li v-for="{ item, link } in entries" :key="item.eventId">
           <strong>{{ labels[item.kind] ?? '프로젝트 상태 변경' }}</strong>
-          <span v-if="item.sequenceNo != null" class="badge">{{ ['CONTRACT_CONFIRMED', 'CHANGE_CONFIRMED'].includes(item.kind) ? `v${item.sequenceNo}` : `${item.sequenceNo}차` }}</span>
+          <span v-if="item.sequenceNo != null" class="badge">{{ ['CONTRACT_CONFIRMED', 'CHANGE_CONFIRMED', 'PROGRESS_SHARED'].includes(item.kind) ? `v${item.sequenceNo}` : `${item.sequenceNo}차` }}</span>
           <time class="muted" :datetime="item.occurredAt">{{ clock.format(new Date(item.occurredAt)) }}</time>
+          <p v-if="item.kind === 'PROGRESS_SHARED' && item.note" class="progress-note">{{ item.note }}</p>
           <RouterLink v-if="link" :to="link.to" class="text-link">{{ link.text }}</RouterLink>
         </li>
       </ol>
@@ -89,6 +123,11 @@ onMounted(() => {
 
 <style scoped>
 .workspace-history { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+.progress-form { display: grid; gap: 8px; margin-top: 12px; }
+.progress-form label { display: grid; gap: 5px; }
+.progress-form textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.progress-form button { justify-self: start; }
+.progress-note { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
 .history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .history-head button { font-size: .84rem; padding: 5px 10px; }
 ol { list-style: none; padding: 0 0 0 6px; }

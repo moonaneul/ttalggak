@@ -301,6 +301,56 @@ class DeliveryHttpIntegrationTest {
  @Test void changedObservationsInvalidateGuideAndLateProviderResult()throws Exception{var a=changed();var i=reviewing(a);MODES.put(i.path("deliveryId").asLong(),"BLOCK");long run=guide(a,i);assertTrue(entered.await(4,TimeUnit.SECONDS));observe(a,i,"FAIL");release.countDown();assertTrue(guideResult(a,run,"STALE").path("result").isNull());}
  @Test void oldDeliveryAndInspectionCannotBeUsedAfterRedelivery()throws Exception{var a=changed();var first=reviewing(a);long old=guide(a,first);guideResult(a,old,"SUCCEEDED");var requested=corrections(a,observe(a,first,"FAIL"));var fresh=review(a,submitDelivery(a,delivery(a,requested.path("delivery"),fixEntries(requested))));assertFalse(data(a.flow().c().owner().call("GET",ip(first),null,null,false)).path("basisCurrent").asBoolean());error(a.flow().c().owner().call("POST",ip(first)+"/observations",observationBody(first,"PASS"),key(),true),409,"STALE_REVISION");guideResult(a,old,"STALE");assertTrue(fresh.path("basisCurrent").asBoolean());}
  @Test void newChangedContractRequiresFreshDeliveryAndCriteria()throws Exception{var a=changed();var old=corrections(a,observe(a,reviewing(a),"FAIL"));var current=current(a);var request=request(current);approve(current,sendChange(current,changeDraft(current,request,50000,2)));var newer=current(a);assertFalse(data(a.flow().c().owner().call("GET",ip(old),null,null,false)).path("basisCurrent").asBoolean());error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(a,old.path("delivery"),fixEntries(old)),key(),true),409,"STALE_REVISION");var latest=reviewing(newer);assertEquals(newer.agreement().path("revisionId"),latest.path("revisionId"));assertEquals(4,latest.path("criteria").size());}
+ private Map<String,Object> deliveryWithCheckDetails(Active a,JsonNode previous,List<Object> corrections,String label,List<Integer> indices) throws Exception {
+  var current=current(a);
+  var body=deliveryBody(current,previous,corrections);
+  body.put("artifacts",List.of(Map.of("label","납품 안내","url","https://example.test/site"),
+          Map.of("label",label,"url",label.equals("최초 캡처")?"https://example.test/evidence/first":"https://example.test/evidence/next")));
+  body.put("checks",current.agreement().path("contract").path("criteria").valueStream().map(c->Map.of(
+      "criterionId",c.path("id").asText(),"result","PASS","evidence","관찰 결과: 화면이 정상 표시되었습니다.",
+      "verification",Map.of("testEnvironment","Chrome 합성 시험","testInput",label,"evidenceArtifactIndices",indices))).toList());
+  return body;
+ }
+ @Test void criterionEvidenceIsBoundToEachDeliveryAndVisibleDuringReinspection() throws Exception {
+  var a=changed();
+  var client=a.flow().c().owner();
+  var developer=a.flow().c().developer();
+  String path=space(a.flow().offer())+"/deliveries";
+  error(developer.call("POST",path,deliveryWithCheckDetails(a,null,List.of(),"최초 캡처",List.of(2)),key(),true),400,"VALIDATION_FAILED");
+  error(developer.call("POST",path,deliveryWithCheckDetails(a,null,List.of(),"최초 캡처",List.of(1,1)),key(),true),400,"VALIDATION_FAILED");
+  var body=deliveryWithCheckDetails(a,null,List.of(),"최초 캡처",List.of(1));
+  String command=key();
+  var response=developer.call("POST",path,body,command,true);
+  assertEquals(201,response.statusCode(),response.body());
+  var draft=data(response);
+  assertEquals(draft,data(developer.call("POST",path,body,command,true)));
+  error(client.call("GET",dp(draft),null,null,false),404,"RESOURCE_NOT_FOUND");
+  var original=submitDelivery(a,draft);
+  var stored=data(client.call("GET",dp(original),null,null,false));
+  assertEquals(original.path("deliveryHash"),stored.path("deliveryHash"));
+  var first=stored.path("checks").get(0);
+  String firstArtifact=stored.path("artifacts").get(1).path("artifactId").asText();
+  assertEquals("Chrome 합성 시험",first.path("verification").path("testEnvironment").asText());
+  assertEquals("최초 캡처",first.path("verification").path("testInput").asText());
+  assertEquals(firstArtifact,first.path("verification").path("evidenceArtifactIds").get(0).asText());
+  assertEquals("관찰 결과: 화면이 정상 표시되었습니다.",first.path("evidence").asText());
+  var initial=review(a,original);
+  assertEquals(first.path("verification"),initial.path("delivery").path("checks").get(0).path("verification"));
+  var fixed=corrections(a,observe(a,initial,"FAIL"));
+  var replacement=developer.call("POST",path,deliveryWithCheckDetails(a,fixed.path("delivery"),fixEntries(fixed),"재납품 캡처",List.of(1)),key(),true);
+  assertEquals(201,replacement.statusCode(),replacement.body());
+  var next=review(a,submitDelivery(a,data(replacement)));
+  var newVerification=next.path("delivery").path("checks").get(0).path("verification");
+  assertEquals("재납품 캡처",newVerification.path("testInput").asText());
+  assertNotEquals(firstArtifact,newVerification.path("evidenceArtifactIds").get(0).asText());
+  assertEquals(next.path("delivery").path("artifacts").get(1).path("artifactId"),newVerification.path("evidenceArtifactIds").get(0));
+  var previous=data(client.call("GET",dp(original),null,null,false));
+  assertEquals(first.path("verification"),previous.path("checks").get(0).path("verification"));
+  assertEquals(original.path("deliveryHash"),previous.path("deliveryHash"));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update(
+      "UPDATE audit_events SET details_json=JSON_OBJECT() WHERE target_kind='DELIVERY' AND event_type='DELIVERY_DRAFT_CREATED' AND target_id=?",
+      original.path("deliveryId").asLong()));
+ }
  @Test void submittedDeliveryAndClientObservationsAreImmutableInDatabase()throws Exception{var a=changed();var i=observe(a,reviewing(a),"FAIL");assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("UPDATE deliveries SET notes='changed' WHERE id=?",i.path("deliveryId").asLong()));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("UPDATE deliveries SET basis_hash=? WHERE id=?","0".repeat(64),i.path("deliveryId").asLong()));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("UPDATE developer_checks SET evidence='changed' WHERE delivery_id=?",i.path("deliveryId").asLong()));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("UPDATE inspection_results SET actual_result='changed' WHERE inspection_id=?",i.path("inspectionId").asLong()));}
  @Test void wrongRoleWrongCriterionAndCrossDeliveryEvidenceCannotCreatePartialResults()throws Exception{var a=changed();var i=reviewing(a);error(a.flow().c().developer().call("POST",ip(i)+"/observations",observationBody(i,"PASS"),key(),true),403,"ACTION_NOT_ALLOWED");error(member().call("GET",ip(i),null,null,false),404,"RESOURCE_NOT_FOUND");var bad=new LinkedHashMap<String,Object>(observationBody(i,"PASS"));bad.put("observations",List.of(Map.of("criterionId","99999999","result","PASS","actualResult","성공","evidenceArtifactIds",List.of())));error(a.flow().c().owner().call("POST",ip(i)+"/observations",bad,key(),true),400,"VALIDATION_FAILED");assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM inspection_results WHERE inspection_id=?",Integer.class,i.path("inspectionId").asLong()));}
  @Test void missingCorrectionOrWrongWorkRequestCannotBeRedelivered()throws Exception{var a=changed();var i=corrections(a,observe(a,reviewing(a),"FAIL"));error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(current(a),i.path("delivery"),List.of()),key(),true),400,"VALIDATION_FAILED");var list=new ArrayList<Object>(fixEntries(i));var wrong=new LinkedHashMap<String,Object>((Map<String,Object>)list.get(0));wrong.put("workRequestId","99999999");error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(current(a),i.path("delivery"),List.of(wrong)),key(),true),400,"VALIDATION_FAILED");}

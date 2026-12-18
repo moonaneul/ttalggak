@@ -2,7 +2,8 @@
 import { ExternalLink, PackageCheck } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { advanceDelivery, ApiError, createDelivery, currentProject, getDelivery, listDeliveries, listInspections } from './change-api'
-import type { Agreement, Delivery, DeliveryInput, Inspection } from './change-api'
+import type { Agreement, Delivery, DeliveryCheckInput, DeliveryInput, Inspection } from './change-api'
+import DeliveryCheckDetails from './DeliveryCheckDetails.vue'
 import { developerCheckLabels as checkLabels } from './contract-format'
 
 const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean; showDelivery?: boolean }>()
@@ -17,7 +18,10 @@ const busy = ref(false)
 const ready = ref(false)
 const error = ref('')
 const message = ref('')
-const form = ref<DeliveryInput | null>(null)
+type DeliveryForm = Omit<DeliveryInput, 'checks'> & {
+  checks: (DeliveryCheckInput & { verification: NonNullable<DeliveryCheckInput['verification']> })[]
+}
+const form = ref<DeliveryForm | null>(null)
 const confirmed = ref(false)
 let attempt: { signature: string; key: string } | undefined
 
@@ -118,7 +122,10 @@ function startForm() {
     revisionId: props.agreement.revisionId, expectedEpoch: state.value.stateEpoch,
     previousDeliveryId: previous?.deliveryId ?? null, releaseRef: '', notes: '',
     artifacts: [{ label: '', url: '' }],
-    checks: props.agreement.contract.criteria.map(item => ({ criterionId: item.id, result: 'NOT_RUN', evidence: '' })),
+    checks: props.agreement.contract.criteria.map(item => ({
+      criterionId: item.id, result: 'NOT_RUN', evidence: '',
+      verification: { testEnvironment: '', testInput: '', evidenceArtifactIndices: [] },
+    })),
     corrections: fixes.map(({ criterionId, workRequestId }) => ({
       criterionId, workRequestId, correctionText: '', verificationText: '', evidenceArtifactIndex: null,
     })),
@@ -130,6 +137,11 @@ function dropArtifact(index: number) {
   const input = form.value
   if (!input) return
   input.artifacts.splice(index, 1)
+  for (const check of input.checks) {
+    check.verification.evidenceArtifactIndices = check.verification.evidenceArtifactIndices
+      .filter(assigned => assigned !== index)
+      .map(assigned => assigned > index ? assigned - 1 : assigned)
+  }
   for (const correction of input.corrections) {
     const assigned = correction.evidenceArtifactIndex
     if (assigned === index) correction.evidenceArtifactIndex = null
@@ -145,6 +157,14 @@ function create() {
     const body = {
       ...input, releaseRef: input.releaseRef.trim(), notes: input.notes.trim(),
       artifacts: input.artifacts.map(item => ({ label: item.label.trim(), url: item.url.trim() })),
+      checks: input.checks.map(check => ({
+        criterionId: check.criterionId, result: check.result, evidence: check.evidence.trim(),
+        verification: check.result === 'NOT_RUN' ? undefined : {
+          testEnvironment: check.verification.testEnvironment.trim(),
+          testInput: check.verification.testInput.trim(),
+          evidenceArtifactIndices: check.verification.evidenceArtifactIndices,
+        },
+      })),
     }
     await createDelivery(props.workspaceId, body, commandKey('draft', body))
     form.value = null
@@ -203,6 +223,13 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
           <span v-else>{{ artifact.label }}</span>
         </li>
       </ul>
+      <details v-if="active.checks.length">
+        <summary>항목별 자체 확인</summary>
+        <ul><li v-for="check in active.checks" :key="check.criterionId">
+          {{ criterionName(check.criterionId) }} — {{ checkLabels[check.result] }} {{ check.evidence }}
+          <DeliveryCheckDetails v-if="check.verification" :verification="check.verification" :artifacts="active.artifacts" />
+        </li></ul>
+      </details>
       <template v-if="canConfirm">
         <p class="muted">납품 링크가 열리는지 확인한 뒤 기록해 주세요.</p>
         <button class="primary" type="button" :disabled="busy" @click="deliver('access-confirmation', active)">납품본 접근 확인 기록</button>
@@ -224,6 +251,7 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
         <summary>자체 확인과 수정 내역</summary>
         <ul><li v-for="check in draft.checks" :key="check.criterionId">
           {{ criterionName(check.criterionId) }} — {{ checkLabels[check.result] }} {{ check.evidence }}
+          <DeliveryCheckDetails v-if="check.verification" :verification="check.verification" :artifacts="draft.artifacts" />
         </li></ul>
         <ul v-if="draft.corrections.length"><li v-for="fix in draft.corrections" :key="fix.workRequestId">
           {{ criterionName(fix.criterionId) }} — {{ fix.correctionText }} / {{ fix.verificationText }}
@@ -257,7 +285,20 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
           <legend>{{ criterionName(check.criterionId) }}</legend>
           <p>{{ agreement.contract.criteria[index]?.expectedResult }}</p>
           <label>자체 확인 결과<select v-model="check.result"><option v-for="(label, key) in checkLabels" :key="key" :value="key">{{ label }}</option></select></label>
-          <label>자체 확인 내용<textarea v-model="check.evidence" required maxlength="2000" rows="2"></textarea></label>
+          <template v-if="check.result !== 'NOT_RUN'">
+            <label>시험 환경<textarea v-model="check.verification.testEnvironment" required maxlength="1000" rows="2"></textarea></label>
+            <label>시험 입력<textarea v-model="check.verification.testInput" required maxlength="2000" rows="2"></textarea></label>
+          </template>
+          <label>{{ check.result === 'NOT_RUN' ? '미실행 사유' : '관찰 결과' }}
+            <textarea v-model="check.evidence" required maxlength="2000" rows="2"></textarea>
+          </label>
+          <fieldset v-if="check.result !== 'NOT_RUN'" class="fields">
+            <legend>항목에 연결할 증빙 (선택)</legend>
+            <label v-for="(artifact, evidenceIndex) in form.artifacts" :key="evidenceIndex" class="inline">
+              <input v-model="check.verification.evidenceArtifactIndices" type="checkbox" :value="evidenceIndex">
+              {{ artifact.label || '증빙 ' + (evidenceIndex + 1) }}
+            </label>
+          </fieldset>
         </fieldset>
         <fieldset v-for="fix in form.corrections" :key="fix.workRequestId" class="fields">
           <legend>수정 요청 {{ fix.workRequestId }} — {{ criterionName(fix.criterionId) }}</legend>
@@ -286,6 +327,13 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
           <a v-if="/^https?:\/\//i.test(artifact.url)" :href="artifact.url" target="_blank" rel="noopener noreferrer">{{ artifact.label }}</a>
           <span v-else>{{ artifact.label }}</span>
         </li></ul>
+        <details v-if="row.checks.length">
+          <summary>항목별 자체 확인 기록</summary>
+          <ul><li v-for="check in row.checks" :key="check.criterionId">
+            {{ criterionName(check.criterionId) }} — {{ checkLabels[check.result] }} {{ check.evidence }}
+            <DeliveryCheckDetails v-if="check.verification" :verification="check.verification" :artifacts="row.artifacts" />
+          </li></ul>
+        </details>
         <p v-if="row.submittedAt">제출 {{ displayDate(row.submittedAt) }} (한국 시간)</p>
       </article>
       <button v-if="cursor" type="button" :disabled="busy" @click="run(async () => {

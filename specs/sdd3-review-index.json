@@ -213,6 +213,11 @@
       "if_unexecuted": "NOT_RUN",
       "tests": [
         {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "developerProgressCanBeSharedAndReadOnlyByProjectParticipants",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
           "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
           "method": "rolesAndUnrelatedMembersCannotWriteOrReadFinancialData",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
@@ -234,6 +239,11 @@
       "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
       "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "progressUsesTheCurrentContractAndPreservesEarlierSharedHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
         {
           "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
           "method": "workspaceAccessIsScopedAndRestrictedUsersKeepExistingWork",
@@ -529,6 +539,11 @@
       "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
       "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "criterionEvidenceIsBoundToEachDeliveryAndVisibleDuringReinspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
         {
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",

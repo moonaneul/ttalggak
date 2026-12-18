@@ -12675,6 +12675,161 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/progress": {
+      "post": {
+        "operationId": "post_api_v1_workspaces_workspaceId_progress",
+        "summary": "개발 진행 상황 공유",
+        "tags": [
+          "기존 유지"
+        ],
+        "description": "개발 중인 확정 계약의 개발자가 진행 상황을 공유한다. 같은 프로젝트의 참여자가 진행 이력에서 열람하며 계약 버전과 함께 보존한다.",
+        "x-requirements": [
+          "FR-08"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P0",
+        "x-implementation-status": "IMPLEMENTED_WORKSPACE_PROGRESS",
+        "security": [
+          {
+            "SessionCookie": [],
+            "CsrfHeader": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 19
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "same actor+operation+key/body returns stored result; changed body=409"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "진행 상황 공유 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkspaceProgressShared"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED / CSRF_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STATE_CONFLICT / STALE_REVISION / IDEMPOTENCY_CONFLICT / IDEMPOTENCY_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceProgressInput"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/history": {
       "get": {
         "operationId": "get_api_v1_workspaces_workspaceId_history",
@@ -12684,7 +12839,8 @@
         ],
         "description": "현재 참여자에게 해당 프로젝트의 공동 업무 이력을 최신순으로 반환한다. 작성 중인 계약안과 납품본, 사유와 증빙 원문, 관리자 운영 기록은 제외한다. 보관하거나 종료해도 참여자는 조회할 수 있다.",
         "x-requirements": [
-          "FR-11"
+          "FR-11",
+          "FR-08"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
@@ -36428,6 +36584,64 @@
         ],
         "additionalProperties": false
       },
+      "DeliveryCheckVerificationInput": {
+        "type": "object",
+        "properties": {
+          "testEnvironment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "testInput": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "evidenceArtifactIndices": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 19
+            }
+          }
+        },
+        "required": [
+          "testEnvironment",
+          "testInput",
+          "evidenceArtifactIndices"
+        ],
+        "additionalProperties": false
+      },
+      "DeliveryCheckVerificationView": {
+        "type": "object",
+        "properties": {
+          "testEnvironment": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "testInput": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "evidenceArtifactIds": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        },
+        "required": [
+          "testEnvironment",
+          "testInput",
+          "evidenceArtifactIds"
+        ],
+        "additionalProperties": false
+      },
       "DeliveryCheckInput": {
         "type": "object",
         "properties": {
@@ -36442,6 +36656,9 @@
               "FAIL",
               "NOT_RUN"
             ]
+          },
+          "verification": {
+            "$ref": "#/components/schemas/DeliveryCheckVerificationInput"
           },
           "evidence": {
             "type": "string",
@@ -36628,6 +36845,9 @@
               "FAIL",
               "NOT_RUN"
             ]
+          },
+          "verification": {
+            "$ref": "#/components/schemas/DeliveryCheckVerificationView"
           },
           "evidence": {
             "type": "string",
@@ -39688,6 +39908,37 @@
         ],
         "additionalProperties": false
       },
+      "WorkspaceProgressInput": {
+        "type": "object",
+        "properties": {
+          "expectedRevisionId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "expectedRevisionId",
+          "note"
+        ],
+        "additionalProperties": false
+      },
+      "WorkspaceProgressShared": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId"
+        ],
+        "additionalProperties": false
+      },
       "WorkspaceHistoryEvent": {
         "type": "object",
         "properties": {
@@ -39726,7 +39977,8 @@
               "RECEIPT_DISPUTED",
               "SETTLEMENT_COMPLETED",
               "PROJECT_COMPLETED",
-              "PROJECT_CLOSED_EARLY"
+              "PROJECT_CLOSED_EARLY",
+              "PROGRESS_SHARED"
             ]
           },
           "occurredAt": {
@@ -39739,6 +39991,11 @@
               "null"
             ],
             "description": "계약 버전, 납품 차수 또는 검수 회차. 그 외에는 null"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "개발자가 직접 공유한 진행 내용"
           },
           "inspectionId": {
             "type": [

@@ -3,6 +3,9 @@ package com.ssafy.scope.agreement;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import com.ssafy.scope.draft.DraftHash;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,6 +45,38 @@ class InspectionReadinessTest {
         assertFalse(InspectionService.unresolvedHelp(mapper, List.of(open), observations));
         var blocked = new DeliveryMapper.Observation(21, 11, 31, "BLOCKED", "확인 어려움", "[]", 2);
         assertNotNull(InspectionService.acceptanceBlock(confirmed, criteria, Map.of(10L, passed, 11L, blocked), false));
+    }
+
+    @Test
+    void legacyDeliveryHashRemainsValidAndNewCheckDetailsAreBoundToIt() {
+        var mapper = mock(DeliveryMapper.class);
+        var row = delivery(null);
+        var checks = List.of(new DeliveryMapper.Check(20, 10, "PASS", "정상 작동"));
+        when(mapper.artifacts(row.id())).thenReturn(List.of(evidence));
+        when(mapper.checks(row.id())).thenReturn(checks);
+        when(mapper.corrections(row.id())).thenReturn(List.of());
+        var json = JsonMapper.builder().build();
+        var hashes = new DraftHash(json);
+        var service = new DeliveryService(mapper, null, null, null, null, null, hashes, json, null);
+        var legacy = new LinkedHashMap<String,Object>();
+        legacy.put("workspaceId",row.workspaceId());
+        legacy.put("revisionId",row.revisionId());
+        legacy.put("deliveryNo",row.deliveryNo());
+        legacy.put("releaseRef",row.releaseRef());
+        legacy.put("notes",row.notes());
+        legacy.put("previousDeliveryId",row.previousDeliveryId());
+        legacy.put("artifacts",List.of(evidence));
+        legacy.put("checks",checks);
+        legacy.put("corrections",List.of());
+        String oldHash = hashes.canonical(legacy);
+        assertEquals(oldHash,service.hash(row));
+        when(mapper.checkDetails(row.workspaceId(),row.submittedBy(),row.id()))
+                .thenReturn("{\"10\":{\"testEnvironment\":\"Chrome\",\"testInput\":\"합성 입력\",\"evidenceArtifactIds\":[\"30\"]}}");
+        String newHash = service.hash(row);
+        assertNotEquals(oldHash,newHash);
+        when(mapper.checkDetails(row.workspaceId(),row.submittedBy(),row.id()))
+                .thenReturn("{\"10\":{\"testEnvironment\":\"Chrome\",\"testInput\":\"다른 입력\",\"evidenceArtifactIds\":[\"30\"]}}");
+        assertNotEquals(newHash,service.hash(row));
     }
 
     private static AgreementMapper.Criterion criterion(long id, boolean required) {

@@ -381,7 +381,8 @@ function analyze() {
           <RouterLink :to="{ name: 'contract-copy', params: { workspaceId: selectedId, version: agreement.versionNo } }" class="button-link">
             계약 사본 보기
           </RouterLink>
-          <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId" />
+          <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId"
+            :progress-revision="selected?.mySide === 'DEVELOPER' && selected.phase === 'DEVELOPING' && !selected.archived ? agreement.revisionId : undefined" />
           <AgreementVersions :key="selectedId + ':' + agreement.revisionId" :workspace="selectedId"
             :current-id="agreement.revisionId" :busy="busy" @refresh="openProject(); refreshStage()" />
 

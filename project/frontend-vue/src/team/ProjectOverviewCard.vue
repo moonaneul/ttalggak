@@ -32,7 +32,8 @@ const destination = computed(() => projectLink(props.project))
     <details class="project-management" @toggle="showDetails = ($event.currentTarget as HTMLDetailsElement).open">
       <summary>이력과 관리</summary>
       <div v-if="showDetails" class="project-details">
-        <WorkspaceHistory v-if="project.phase !== 'NEGOTIATION_CLOSED'" :key="project.stateEpoch" :workspace="project.workspaceId" />
+        <WorkspaceHistory v-if="project.phase !== 'NEGOTIATION_CLOSED'" :key="project.stateEpoch" :workspace="project.workspaceId"
+          :progress-revision="project.mySide === 'DEVELOPER' && project.phase === 'DEVELOPING' && !project.archived ? project.currentRevisionId ?? undefined : undefined" />
         <PublicFeedback v-if="project.counterpartId" :member="project.counterpartId" label="상대방 프로필과 후기" />
         <FeedbackPanel v-if="project.phase === 'CLOSED_NORMAL' && !project.archived" :workspace="project.workspaceId" />
         <NegotiationClose v-if="!project.archived && project.phase === 'NEGOTIATING'"
