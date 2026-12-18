@@ -595,7 +595,7 @@
         }
       ],
       "owner": "AI·Java·Vue",
-      "next": "5173에서 실제 상담·추천·검수 안내 및 실패·수동 경로 확인. 수빈 최신 COMPARE 실모델 응답과 현재 Java 검증 호환 확인. 공동 통합 SHA의 실제 Qwen·브라우저·경합 검증 대기.",
+      "next": "5173에서 실제 상담·추천·검수 안내 및 실패·수동 경로 확인. 하늘 5681438과 수빈 71cc9a3의 신규 MySQL·Java·Vue 실제 Qwen COMPARE 시나리오 통과. 공동 통합 SHA의 전체 실제 모델·브라우저·경합 검증 대기.",
       "runtime_code": [
         "project/frontend-vue/src/team/TeamChange.vue",
         "project/frontend-vue/src/team/ReviewPanel.vue",
@@ -939,7 +939,7 @@
           "path": "project/docs/submission/README.md"
         }
       ],
-      "needs": "01+03~10의 제출용 schema.sql 생성 및 현재 실행 DB의 공통 테이블 68개 일치 확인. 신규 빈 DB에서 재현 검증 대기."
+      "needs": "01+03~10의 제출용 schema.sql과 기술 기준 데이터를 신규 빈 MySQL 8.4.13.1에 적용하고 68개 테이블, 69개 트리거, 176개 FK 및 실제 COMPARE 통합 시나리오 검증 통과. 최종 공동 통합 DB 대조 필요."
     },
     {
       "id": "A10",
