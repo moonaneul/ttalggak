@@ -229,3 +229,113 @@ def test_visibility_decision_retains_its_polarity(model, verb, result):
     with_answer(req, "q-detail", "참가자 명단을 " + verb, "네")
     _, decision = ok(req).result.suggested_items
     assert decision.state == "KNOWN" and decision.text == "참가자 명단을 " + result
+
+
+@pytest.mark.parametrize("question,reply,kind,state,terms", [
+    ("시간을 정해 두면 그때 공지가 자동으로 올라가게 할까요?", "네, 그게 좋아요.",
+     "FEATURE", "KNOWN", ("시간을 정해 두면", "공지", "자동으로 게시")),
+    ("시간을 정해 두면 그때 공지가 자동으로 올라가게 할까요?", "아뇨, 그건 빼고요.",
+     "FEATURE", "EXCLUDED", ("시간을 정해 두면", "공지", "자동으로 게시", "제외")),
+    ("독자가 마지막으로 읽던 회차를 기억해 둘까요?", "그건 아직 모르겠어요.",
+     "FEATURE", "UNDECIDED", ("독자가 마지막으로 읽던 회차를", "기억", "정해지지 않았습니다.")),
+    ("사진을 꼭 첨부해야 접수되게 할까요?", "없어도 돼요.",
+     "CONDITION", "KNOWN", ("사진을 첨부할 수", "사진 없이도 접수")),
+    ("전시 기록은 어떤 순서로 보여 드릴까요?", "다녀온 날 오래된 순이요.",
+     "CONDITION", "KNOWN", ("전시 기록", "다녀온 날", "오래된 것부터")),
+])
+@pytest.mark.parametrize("vote", ["N", "F", "X", "U"])
+def test_followup_role_is_local_to_the_saved_turn(model, question, reply, kind, state, terms, vote):
+    indexed_reply(model, vote + "F", question)
+    req = make_wire("이용 내역 확인")
+    with_answer(req, "q-detail", question, reply)
+    result = ok(req).result
+    base, decision = result.suggested_items
+    assert base.state == "KNOWN" and base.source_ids == ["draft-123-brief"]
+    assert (decision.kind, decision.state) == (kind, state)
+    assert decision.source_ids == [answer_source("q-detail")]
+    assert all(term in decision.text for term in terms)
+    assert decision.text.endswith(".") and reply.rstrip(".") not in decision.title + decision.text
+    assert not any(term in decision.text for term in ("전시 개최일", "등록일", "만든 날짜"))
+    assert result.excluded_item_keys == ([decision.item_key] if state == "EXCLUDED" else [])
+    assert not any(q.question_id in ("q-detail", "q-clarify_action") or decision.title in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("reply,state,expected", [
+    ("네, 그게 좋겠네요.", "KNOWN", "반드시 첨부해야 합니다."),
+    ("아니요.", "KNOWN", "영수증 없이도 제출할 수 있습니다."),
+    ("없어도 됩니다.", "KNOWN", "영수증 없이도 제출할 수 있습니다."),
+    ("아직 잘 모르겠습니다.", "UNDECIDED", "정해지지 않았습니다."),
+])
+def test_optional_field_does_not_reject_the_underlying_upload(model, reply, state, expected):
+    indexed_reply(model, "XF")
+    req = make_wire("경비 정산")
+    with_answer(req, "q-proof", "영수증을 반드시 첨부해야 제출할 수 있게 할까요?", reply)
+    result = ok(req).result
+    rule, = [i for i in result.suggested_items if i.source_ids == [answer_source("q-proof")]]
+    assert rule.kind == "CONDITION" and rule.state == state and expected in rule.text
+    assert "영수증" in rule.title and "제출" in rule.text
+    assert not result.excluded_item_keys
+
+
+@pytest.mark.parametrize("label,answer,name,terms", [
+    ("방문 기록은 어떤 순서로 보여 줄까요?", "방문일 최근 순이요.", "방문 기록", ("방문일", "최근")),
+    ("영수증 목록을 어떤 기준으로 정렬할까요?", "결제 금액 낮은 순으로요.", "영수증 목록", ("결제 금액", "낮은")),
+    ("참여자는 어떤 순서로 표시할까요?", "이름 가나다순으로 해주세요.", "참여자", ("이름", "가나다순")),
+    ("주문 내역은 어떻게 정렬할까요?", "주문일 내림차순입니다.", "주문 내역", ("주문일", "내림차순")),
+])
+def test_order_requires_a_verified_collection_and_the_users_criterion(model, label, answer, name, terms):
+    indexed_reply(model, "NF")
+    req = make_wire("카탈로그 검색")
+    with_answer(req, "q-sort", label, answer)
+    result = ok(req).result
+    order, = [i for i in result.suggested_items if i.source_ids == [answer_source("q-sort")]]
+    assert order.kind == "CONDITION" and order.state == "KNOWN"
+    assert "정렬" in order.title and name in order.text and all(t in order.text for t in terms)
+    assert order.text.endswith(".") and not result.excluded_item_keys
+
+
+@pytest.mark.parametrize("label,answer", [
+    ("공지 또는 일정을 자동으로 등록할까요?", "네, 그게 좋아요."),
+    ("주문 목록은 어떤 순서로 표시할까요?", "네, 좋아요."),
+    ("주문 목록은 어떤 순서로 표시할까요?", "오래된 순이요."),
+    ("주문 목록은 어떤 순서로 표시할까요?", "날짜 아니면 결제 금액이요."),
+    ("어떤 기능을 원하세요?", "다녀온 날 오래된 순이요."),
+    ("고객에게 푸시 알림을 보낼까요?", "없어도 돼요."),
+    ("문자와 이메일 중 어떤 방식으로 보낼까요?", "네, 그게 좋겠어요."),
+    ("신청 목록은 어떤 순서로 표시할까요?", "가능하면 최신 순이요."),
+    ("신청 목록은 어떤 순서로 표시할까요?", "결제일 또는 등록일 최신순이요."),
+    ("기한이 지나면 자동으로 삭제되게 할까요?", "네, 그게 좋습니다."),
+    ("이력을 저장하고 결제도 기억해 둘까요?", "네, 그게 좋아요."),
+    ("인원수가 올라가게 할까요?", "그게 좋아요."),
+    ("초대를 거절하지 않도록 할까요?", "그건 빼고요."),
+])
+def test_an_answer_alone_cannot_supply_an_unverified_action_order_or_choice(model, label, answer):
+    indexed_reply(model, "FF")
+    req = make_wire("차량 조회")
+    with_answer(req, "q-detail", label, answer)
+    result = ok(req).result
+    item, = result.suggested_items
+    assert item.source_ids == ["draft-123-brief"] and item.state == "KNOWN"
+    assert result.questions[0].question_id == "q-detail" and not result.excluded_item_keys
+
+
+@pytest.mark.parametrize("label,reply,kind,state,terms", [
+    ("수량이 기준을 넘으면 경고가 자동으로 발송되게 할까요?", "그게 좋습니다.",
+     "FEATURE", "KNOWN", ("수량이 기준을 넘으면", "경고가 자동으로 발송됩니다.")),
+    ("기한이 지나면 임시 저장본이 자동으로 삭제되게 할까요?", "아니요. 그건 빼고요.",
+     "FEATURE", "EXCLUDED", ("기한이 지나면", "임시 저장본이 자동으로 삭제", "제외")),
+    ("강사가 마지막으로 보던 영상을 기억해 놓을까요?", "아직 못 정했어요.",
+     "FEATURE", "UNDECIDED", ("강사가 마지막으로 보던 영상", "기억", "정해지지 않았습니다.")),
+    ("출근 내역은 어떤 순서로 보여 드릴까요?", "아직은 고민 중입니다.",
+     "CONDITION", "UNDECIDED", ("출근 내역", "정렬 기준", "정해지지 않았습니다.")),
+])
+def test_unrelated_business_events_and_sort_questions_keep_only_their_local_conditions(
+        model, label, reply, kind, state, terms):
+    indexed_reply(model, "N" * (reply.count(". ") + 1) + "F")
+    req = make_wire("직원 정보 조회")
+    with_answer(req, "q-detail", label, reply)
+    result = ok(req).result
+    main, decision = result.suggested_items
+    assert main.state == "KNOWN" and decision.source_ids == [answer_source("q-detail")]
+    assert (decision.kind, decision.state) == (kind, state)
+    assert all(token in decision.text for token in terms)

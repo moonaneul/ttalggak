@@ -7,6 +7,7 @@ import unicodedata
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_display import display_items
 from app.consult_intent import read_narrative
+from app.consult_brief import term, separate
 from app.consult_terms import split_decisions, classify, polish, decision_clauses
 from app.consult_rewrite import recover_actions, explicit_action, concrete_request
 
@@ -151,6 +152,12 @@ def commercial_proposals(quotes):
     proposals = []
     for ref, (text, _) in quotes.items():
         for statement in (part for span in CLAUSE_END.split(text) for part in split_decisions(span)):
+            contract = term(statement)
+            if contract:
+                key, amount = contract
+                proposals.append(Proposal(key=key, kind="CONDITION", state="KNOWN", title=amount,
+                    quote=statement.strip(), evidence=ref, existing_item_id=None))
+                continue
             for key, tag in CONDITION_TAGS.items():
                 statement = statement.strip()
                 match = tag.search(statement)
@@ -714,7 +721,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
         parts = [line] if (ref, line) in long_parts or MIXED_RESTRICTION.search(line) else decision_clauses(line)
         clauses.extend((tag, ref, part, len(parts) > 1) for part in parts if len(part) >= 2)
     for tag, ref, text, split in clauses:
-        if (standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
+        if (term(text) or standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
                 or any(text == old.text for old in by_key.values())):
             continue
         if (ref, text) in long_parts:
@@ -837,7 +844,14 @@ def analyze_consult(wire, model):
     for key, item in list(selected.items()):
         if reviewed_sources.intersection(item.source_ids):
             continue
-        clean = explicit_action(polish(item)) if key not in by_key and isinstance(draft, IndexedAnalysis) else item
+        contract = term(item.text) if key in COMMERCIAL else None
+        if contract and contract[0]==key and item.state=="KNOWN":
+            title, content = (("개발 예산", f"개발 예산은 {contract[1]} 이내입니다.") if key=="budget"
+                              else ("희망 완료일",f"희망 완료일은 {contract[1]}입니다."))
+            selected[key] = item.model_copy(update={"title":title,"text":content})
+            continue
+        origin = wire.payload.brief if quotes["brief"][1] in item.source_ids else ""
+        clean = explicit_action(polish(item, origin)) if key not in by_key and isinstance(draft, IndexedAnalysis) else item
         selected[key] = clean if clean is not item else render(item, by_key)
     combine_guest_view(selected, by_key)
     wording_sources = {sid: text for text, sid in quotes.values() if sid}
@@ -849,15 +863,24 @@ def analyze_consult(wire, model):
     unresolved = set()
     if isinstance(draft, IndexedAnalysis):
         unresolved = {key for key, item in selected.items() if unresolved_wording(item)}
+        # An incomplete sentence must not survive just because the classifier supplied a label.
+        for key, item in selected.items():
+            if key in COMMERCIAL or key in by_key or item.source_ids!=[quotes["brief"][1]]:
+                continue
+            if re.search(r"부탁드(?:려요|립니다)|(?:에만|다가|거든|싶어|좋겠어|했으면 해|할게|해 주세)요[.!~。]*$",
+                         item.text) or (len(item.title)>27 and item.title in item.text and re.search(
+                         r"기능을 제공합니다|사이트|웹페이지|해야 합니다",item.text)):
+                unresolved.add(key)
         for key in unresolved:
             selected.pop(key)
         grounded = not conflicts and not by_key and not META_DIRECTION.search(wire.payload.brief)
+        source = (separate(quotes["brief"][0]), quotes["brief"][1])
         if (grounded and not wire.payload.answers and not review.questions
-                and read_narrative(model, quotes["brief"], wire.context.draft_id, selected, by_key, unresolved)):
+                and read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved)):
             unresolved.clear()
             draft = draft.model_copy(update={"questions": []})
         elif (grounded and not wire.payload.answers and (unresolved or not selected)):
-            recovered = recover_actions(model, quotes["brief"], wire.context.draft_id, selected, by_key)
+            recovered = recover_actions(model, source, wire.context.draft_id, selected, by_key)
             for item in recovered:
                 selected[item.item_key] = item
             if recovered:
@@ -887,10 +910,11 @@ def analyze_consult(wire, model):
     has_action = any(i.kind == "FEATURE" and i.state == "KNOWN" for i in current.values())
     # Detail questions clarify a missing requirement; they must not ask the
     # client to enter actual product data or repeat the requested feature.
-    if has_action:
+    if has_action and not review.questions:
         questions = [q for q in questions if not (q.question_id=="q-detail" and re.search(
             r"(?:기능|서비스)(?:은|는|이|가) (?:무엇|어떤)|몇 (?:개|명|건)인지 (?:알려|적어)|"
-            r"(?:몇|얼마)인가요|어떤 작업을 하고|정확히 무슨|어떻게 구현",q.question))]
+            r"(?:몇|얼마)인가요|어떤 작업을 하고|정확히 무슨|어떻게 구현|어떻게 만들|어떤 부분이 바뀌었|"
+            r"어떤 기능을 어떻게|기능이 필요해요|기능이 필요하신|어떻게 남겨야",q.question))]
         if ("기록" in wire.payload.brief or "이력" in wire.payload.brief) and re.search(
                 r"어디까지|뭘|무엇을",wire.payload.brief) and not any(q.question_id=="q-detail" for q in questions):
             questions.insert(0,Question(question_id="q-detail",related_item_ids=[],
@@ -901,6 +925,12 @@ def analyze_consult(wire, model):
                      re.search(r"문자|메일|알림|알려|보내|발송", q.question))]
     constraints = [i for i in current.values() if i.kind == "CONDITION"
                    and i.item_key not in COMMERCIAL and i.state == "KNOWN"]
+    if (not current and not review.questions and not conflicts and not wire.payload.answers and
+            re.search(r"그거 있잖|덜 헤매|덜 헤맸|그런 거요|뭐가 필요한지",wire.payload.brief)):
+        questions = [Question(question_id="q-detail",related_item_ids=[],
+            question="누가 어떤 상황에서 무엇을 하려다 불편했나요?",
+            reason="불편한 상황을 알려 주시면 필요한 기능을 함께 정할 수 있어요."),
+            *(q for q in questions if q.question_id in COMMERCIAL or q.question_id in ("q-budget","q-delivery_date"))]
     if not has_action and constraints and not review.questions and not conflicts:
         # A new detail about an unnamed capability cannot satisfy the required
         # feature field. Ask for the missing action, keeping all supplied limits.

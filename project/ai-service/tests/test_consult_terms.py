@@ -10,10 +10,10 @@ from app.consult_terms import classify, decision_clauses, is_context, polish, sp
 from contracts.v3.adapters.models import Item
 
 
-def rewrite(text, state="KNOWN", key="scope_test", kind="FEATURE"):
+def rewrite(text, state="KNOWN", key="scope_test", kind="FEATURE", *, evidence=""):
     source = Item(item_key=key, item_id="draft-1", text=text, title=text, kind=kind,
                   state=state, source_ids=["brief-1"])
-    result = polish(source)
+    result = polish(source, evidence)
     assert result.model_copy(update={"text": text, "title": text}) == source
     assert source.text == text
     assert result.text.endswith(".") and result.title != result.text
@@ -263,3 +263,88 @@ def test_optional_prerequisite_does_not_reverse_the_required_outcome(waiver):
 def test_non_specific_deferral_and_retracted_limit_are_not_decisions():
     assert is_context("그건 더 생각해 볼게요.")
     assert is_context("최대 열 팀까지 받을까 했는데, 아니요.")
+
+
+# FR-27. Keep the initial action even when a follow-up about a separate
+# decision has a different tag. Do not infer a time, a writer or permissions.
+@pytest.mark.parametrize("tag", list("FCXUN"))
+def test_saved_work_and_publishing_are_separate(tag):
+    text = "교육 안내문을 미리 써서 보관하고 싶어요."
+    assert classify(text, tag) == "F"
+    item = rewrite(text)
+    assert item.title == "교육 안내문 작성 및 보관"
+    assert item.text == "교육 안내문을 미리 작성해 보관할 수 있어야 합니다."
+    assert "게시" not in item.text
+
+
+def test_collection_keeps_owner_and_destination_without_an_invented_sort_order():
+    text = "제가 다녀온 여행들 기록을 제 홈페이지에 모으고 싶어요."
+    assert classify(text, "U") == "F"
+    item = rewrite(text)
+    assert "여행 기록" in item.title and "홈페이지에 모을 수" in item.text
+    assert "다녀온" in item.text and "순서" not in item.text
+
+
+@pytest.mark.parametrize("medium", ["사이트", "홈페이지", "게시판"])
+def test_repeated_upload_is_a_user_action_not_an_undecided_site(medium):
+    text = f"제 그림을 한 장씩 올릴 {medium}{'이' if medium=='게시판' else '가'} 필요해요."
+    assert classify(text, "U") == "F"
+    item = rewrite(text)
+    assert "그림" in item.title and "한 장씩" in item.text and medium in item.text
+    assert "올릴 수 있어야 합니다." in item.text and "사이트 기능" not in item.text
+
+
+def test_photo_submission_remains_available_without_imposing_a_requirement():
+    text = "방문객이 불편한 곳을 사진으로 찍어서 웹에 개선 의견을 남길 수 있으면 합니다."
+    assert classify(text, "X") == "F"
+    item = rewrite(text)
+    assert all(s in item.text for s in ["방문객", "불편한 곳", "개선 의견", "사진", "웹", "첨부할 수"])
+    assert "필수" not in item.text and "반드시" not in item.text
+
+
+def test_deferred_addition_does_not_displace_a_concrete_view():
+    context = "조용히 책을 읽기 좋은 장소를 아는 분들이 좀 있거든요."
+    view = "그런 장소를 새로 온 분들도 온라인에서 볼 수 있으면 좋겠어요."
+    option = "평점까지 있어야 할지는 모르겠고요."
+    brief = " ".join([context, view, option])
+    assert [classify(s, "F") for s in (context, view, option)] == ["N", "F", "U"]
+    assert classify(view, "N") == "F"
+    item = rewrite(view, evidence=brief)
+    assert "조용히 책을 읽기 좋은 장소" in item.text
+    assert "새로 온 분들도" in item.text and "온라인" in item.text
+    assert "입력" not in item.text and "작성" not in item.text
+    choice = rewrite(option, "UNDECIDED", evidence=brief)
+    assert choice.title == "평점" and "정해지지" in choice.text
+
+
+@pytest.mark.parametrize("text", [
+    "교육 안내문은 보관하지 않을래요.", "낙서를 한 장씩 올릴지는 잘 모르겠어요.",
+    "공개 자료를 모으고 싶지 않아요.", "기록을 모으려 했는데 그건 취소할게요.",
+])
+def test_nonaffirmative_statements_are_not_new_capabilities(text):
+    assert classify(text, "U") != "F"
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("안내문을 보관하고 싶은데, 댓글까지 있어야 할지는 모르겠어요.", ["F", "U"]),
+    ("댓글이 필요할지는 모르겠고 안내문을 보관하고 싶어요.", ["U", "F"]),
+])
+def test_joined_positive_and_pending_clauses_keep_their_decisions(text, expected):
+    parts = decision_clauses(text)
+    assert [classify(s, "X") for s in parts] == expected
+    assert all(s in text for s in parts)
+    assert rewrite(parts[expected.index("U")], "UNDECIDED").title == "댓글"
+    assert rewrite(parts[expected.index("F")]).title == "안내문 보관"
+
+
+def test_no_antecedent_is_invented_for_a_different_or_distant_noun():
+    text = "그런 자료를 방문객도 웹에서 볼 수 있으면 좋겠어요."
+    original = Item(item_id="1", item_key="scope_verify", title=text, text=text, state="KNOWN",
+                    kind="FEATURE", source_ids=["brief"])
+    for prior in ["노래를 아는 사람이 있어요.", "참고 자료를 아는 사람이 있어요. 잠깐만요."]:
+        assert polish(original, prior + " " + text) is original
+
+
+def test_ownership_rewording_does_not_corrupt_a_word_ending_in_je():
+    item = rewrite("영수증을 결제 직후 보관하고 싶어요.")
+    assert item.text == "영수증을 결제 직후 보관할 수 있어야 합니다."

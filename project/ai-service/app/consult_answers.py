@@ -31,6 +31,7 @@ def answer_evidence(sources, question_id, answer):
 AFFIRM = re.compile(
     r"(?:(?:네+|예+|넵|응|맞아요|좋아요|그래요|그렇습니다|맞습니다)\s*[,!.~]?\s*)?"
     r"(?:그(?:랬|렇게\s*(?:했|됐|되었))으면\s*좋겠(?:어요|습니다)|"
+    r"(?:그게|그\s*방법이|그\s*방식이|그렇게\s*하는\s*게)\s*좋(?:아요|습니다|겠어요|겠습니다|겠네요)|"
     r"그렇게\s*(?:해\s*주(?:세요|시면\s*좋겠어요)|하면\s*좋겠어요)|부탁드려요)?[.!\s~]*"
 )
 # Classify the whole utterance. A named exception, alternative, or time limit
@@ -45,19 +46,20 @@ REQUIRED = re.compile(
     r"|(?:꼭|반드시)(?:이?요|(?:넣어|포함해|추가해|해)(?:주세요|줘요?)|해야(?:해요|합니다))?)[.!~。]*"
 )
 NOT_REQUIRED = re.compile(
-    NO_PREFIX + REFERENT + r"(?:필수(?:는|가)?아(?:니에요|니예요|닙니다)|선택사항(?:이에요|입니다))[.!~。]*"
+    NO_PREFIX + REFERENT + r"(?:필수(?:는|가)?아(?:니에요|니예요|닙니다)|선택사항(?:이에요|입니다)|"
+    r"없어도(?:돼요|되요|됩니다|괜찮아요|괜찮습니다))[.!~。]*"
 )
 IN_SCOPE = re.compile(
     YES_PREFIX + REFERENT + r"(?:넣어|포함해|추가해|지원해|진행해|해)(?:주세요|주시면좋겠어요|줘요?)[.!~。]*"
 )
 DECLINE = re.compile(
     r"(?:" + NO_WORD + r"|" + NO_PREFIX + REFERENT + r"(?:이번(?:엔|에는|에)|이번범위에서)?"
-    r"(?:(?:빼|제외해|생략해)(?:요|주세요|줘요?|주시면좋겠어요|도돼요)|뺄게요|"
+    r"(?:(?:빼|제외해|생략해)(?:요|고요|주세요|줘요?|주시면좋겠어요|도돼요)|뺄게요|"
     r"(?:제외|생략)(?:합니다|할게요)?|안(?:해|넣어|보내)(?:주셔|셔)?도(?:돼요|됩니다)|"
     r"필요(?:가|는)?없(?:어요|습니다)|필요하지않(?:아요|습니다)|하지말아주세요))[.!~。]*"
 )
 CONSIDERING = re.compile(
-    r"(?:(?:글쎄요|음+)[,，. …]*)?" + REFERENT + r"(?:아직|일단|우선|지금은)?(?:좀더|조금더|더|조금|좀|한번)?"
+    r"(?:(?:글쎄요|음+)[,，. …]*)?" + REFERENT + r"(?:아직[은도]?|일단|우선|지금은)?(?:좀더|조금더|더|조금|좀|한번)?"
     r"(?:(?:생각|고민|검토)(?:을|를)?(?:좀|더|좀더)?(?:해)?(?:볼게요|보겠습니다|봐야(?:겠어요|해요|합니다)|할게요|하겠습니다)|"
     r"(?:나중에|추후에?|다음에|이따가)(?:정|결정|선택|확정)(?:할게요|하겠습니다)|"
     r"(?:보류|유보)(?:할게요|하겠습니다|해주세요))[.!~。…]*"
@@ -82,7 +84,7 @@ CHOICE_FORM = (
 )
 DEFERRED_DECISION = re.compile(CHOICE_FORM)
 UNKNOWN = re.compile(
-    r"(?:그건|그건요|그부분은|그거는|그거요|그것은|그건아직|그문제는)?(?:아직|잘|지금은|저도|현재는)*"
+    r"(?:그건|그건요|그부분은|그거는|그거요|그것은|그건아직|그문제는)?(?:아직[은도]?|잘|지금은|저도|현재는)*"
     r"(?:(?:마음|의견|입장|생각|방향)(?:은|을|이|도))?(?:아직|잘)*"
     r"(?:모르겠(?:어요|습니다|는데요|네요|다|어)|몰라요?|"
     + CHOICE_FORM + r"(?:어요|습니다|는데요|네요|었어요|요|상태예요|상태입니다|어|다)?|"
@@ -162,6 +164,8 @@ FIELD_ACTION = re.compile(
     r"(?P<obligation>꼭|반드시|필수로|의무적으로)?\s*"
     r"(?P<action>입력|기재|작성|선택|첨부|제출|업로드)"
     r"(?P<ending>하(?:게|도록)\s*(?:할까요|해야\s*하나요)|해야\s*(?:하나요|합니까|할까요)|"
+    r"해야만?\s*(?P<gate>접수|제출|저장|완료|등록|신청|발송|예약|결제|진행|이용)"
+    r"\s*(?:(?:되|할\s*수\s*있)(?:게|도록)\s*할까요|할\s*수\s*있나요|되나요)|"
     r"(?:을|를|이|가|은|는)?\s*필수(?:인가요|입니까|로\s*할까요))"
 )
 
@@ -181,8 +185,14 @@ def field_obligation(question, required, no, unknown):
         return None
     action = field["action"]
     particle = "을" if "가" <= name[-1] <= "힣" and (ord(name[-1]) - 0xAC00) % 28 else "를"
-    key = "field_" + sha256(f"{subject}:{action}".encode()).hexdigest()[:14]
+    key = "field_" + sha256(f"{subject}:{action}{field['gate'] or ''}".encode()).hexdigest()[:14]
     title = f"{name} {action}"
+    if gate := field["gate"]:
+        if unknown:
+            return key, title + " 조건", f"{gate}할 때 {subject}{particle} 반드시 {action}해야 할지는 아직 정해지지 않았습니다."
+        if no:
+            return key, title + " 선택 사항", f"{subject}{particle} {action}할 수 있고, {name} 없이도 {gate}할 수 있습니다."
+        return key, title + " 필수", f"{gate}하려면 {subject}{particle} 반드시 {action}해야 합니다."
     if unknown:
         return key, title + " 조건", f"{subject}{particle} 반드시 {action}해야 할지는 아직 정해지지 않았습니다."
     if no:
@@ -221,7 +231,7 @@ ACTION_FORMS = {
     ("비공개할", "비공개하는", "비공개해"): ("비공개", "비공개로 설정하는", "비공개로 설정합니다"),
     ("비공개로 할", "비공개로 하는", "비공개로 해"): ("비공개", "비공개로 설정하는", "비공개로 설정합니다"),
 }
-for _noun in ("삭제", "보관", "복원", "복구", "공개", "복사", "이동", "갱신", "다운로드", "업로드",
+for _noun in ("삭제", "보관", "복원", "복구", "공개", "복사", "이동", "갱신", "다운로드", "업로드", "기억", "게시",
               "저장", "변환", "인쇄", "수정", "정렬", "분류", "통지"):
     ACTION_FORMS[(_noun + "할", _noun + "하는", _noun + "해")] = (_noun, _noun + "하는", _noun + "합니다")
 
@@ -248,6 +258,34 @@ UNBOUND_ACTION = re.compile(
     r"(?:^|\s)(?:그|이|저|해당)\s*(?:대상|항목|내용|것|기능)(?:[을를도])?(?:\s|$)|"
     r"^(?:지금|바로|자동으로|한꺼번에|일괄로?|미리|대신|먼저)$|[.!。]"
 )
+PASSIVE_OPERATION = re.compile(
+    r"(?:(?P<trigger>[\w ]{2,42}?(?:면|때|시|후|전))\s+(?:(?P<then>그때|그\s*시각에)\s+)?)?"
+    r"(?P<item>[\w ]{1,32}?)(?P<particle>[이가])\s*"
+    r"(?P<method>자동으로|자동|바로|즉시|한꺼번에|일괄로)?\s*"
+    r"(?P<verb>올라가|(?:게시|발송|등록|저장|접수|전송|공개|갱신|삭제|복원|보관)되)"
+    r"(?:게|도록)\s*할까요"
+)
+
+
+def passive_operation(match):
+    """Preserve the triggering event separately from the subject of a resulting action."""
+    item = match["item"].strip()
+    if UNBOUND_ACTION.search(item) or re.search(r"^(?:그|해당|이)?\s*(?:것|거|대상|항목|결과)$", item):
+        return None
+    verb = match["verb"]
+    if verb == "올라가":
+        # A price, score or ranking can rise too. Only a publication has this sense.
+        if not re.search(r"(?:글|게시물|공지|공지사항|공고|소식|안내문|기사|콘텐츠|포스팅)$", item):
+            return None
+        verb = "게시되"
+    trigger = match["trigger"] or ""
+    then = match["then"] or ""
+    if then and re.search(r"시간|시각|시점", trigger):
+        then = "지정한 시각에"
+    method = "자동으로" if match["method"] == "자동" else match["method"]
+    lead = " ".join(v for v in (trigger, then, item + match["particle"], method) if v)
+    title = " ".join(v for v in (trigger, item, (method or "").replace("자동으로", "자동"), verb[:-1]) if v)
+    return SingleAction(title, f"{lead} {verb}는", f"{lead} {verb[:-1]}됩니다.")
 
 
 def single_action(question):
@@ -256,6 +294,8 @@ def single_action(question):
     # '모두' can describe a batch of one named object, never a list of actions.
     if len(label) > 82 or AMBIGUOUS.search(re.sub(r"(?<=[을를])\s+모두(?=\s)", " 일괄", label)):
         return None
+    if passive := PASSIVE_OPERATION.fullmatch(label):
+        return passive_operation(passive)
     include = INCLUDE.fullmatch(label)
     capability = re.fullmatch(r"(.+?)\s*수\s*있(?:게|도록)\s*할까요", label)
     if include:
@@ -266,7 +306,7 @@ def single_action(question):
         stem = label[:-2].rstrip()
     else:
         return None
-    polite = re.search(r"\s*(?:드릴|줄)$", stem)
+    polite = re.search(r"\s*(?:드릴|줄|둘|놓을)$", stem)
     for (future, modifier, request), (noun, activity, predicate) in ACTION_FORMS.items():
         if include:
             suffix = modifier
@@ -301,6 +341,50 @@ def single_action(question):
 def pending_name(text):
     match = OPEN_CHOICE.search(text)
     return text[:match.start()].strip() if match and match.start() else None
+
+
+# A display order is a constraint on a collection. Neither the collection
+# nor a date field should be guessed from a bare "oldest first".
+ORDER_QUESTION = re.compile(
+    r"(?P<collection>[\w ]{2,40}?)(?:은|는|을|를)\s*"
+    r"(?:(?:어떤|무슨|어느)\s*(?:순서|기준|순)(?:으?로)|어떻게)\s*"
+    r"(?:정렬할|표시할|나열할|배치할|보여\s*(?:드릴|줄))까요[?？]?"
+)
+ORDER_REPLY = re.compile(
+    r"(?P<field>[\w ]{0,28}?)(?P<order>오래된|이른|빠른|늦은|높은|낮은|많은|적은|최근|최신|가나다|오름차|내림차)"
+    r"\s*순(?:서)?(?:으?로)?(?:이요|요|입니다|으로요|로요|\s*(?:해|보여|정렬해)\s*주세요)?[.!~。]*"
+)
+
+
+def order_rule(question, reply, unknown):
+    if not question:
+        return None
+    collection = question["collection"].strip()
+    if AMBIGUOUS.search(collection) or UNBOUND_ACTION.search(collection):
+        return None
+    key = "order_" + sha256(collection.encode()).hexdigest()[:14]
+    title = f"{collection} 정렬 기준"
+    if unknown:
+        return key, title, f"{title}은 아직 정해지지 않았습니다."
+    if not reply:
+        return None
+    field = re.sub(r"(?:[을를])?\s*기준(?:으로)?$", "", reply["field"].strip())
+    if len(field) > 1 and "가" <= field[-2] <= "힣":
+        suffix = "이" if (ord(field[-2]) - 0xAC00) % 28 else "가"
+        field = field.removesuffix(suffix)
+    mode = reply["order"]
+    if (not field or AMBIGUOUS.search(field) or UNBOUND_ACTION.search(field)
+            or re.search(r"미정|잘못|할지|말고|모르|이거나|혹은|먼저|다음|[이고]나|중에|그냥|순으로|"
+                         r"^(?:가장|제일|가능하면|되도록|가급적|그건|그것|저는|꼭|이왕이면|음+)$", field)):
+        return None
+    topic = "은" if "가" <= collection[-1] <= "힣" and (ord(collection[-1]) - 0xAC00) % 28 else "는"
+    if mode in {"가나다", "오름차", "내림차"}:
+        order = f"{field} 기준 {mode}순으로"
+    else:
+        particle = "이" if "가" <= field[-1] <= "힣" and (ord(field[-1]) - 0xAC00) % 28 else "가"
+        modifier = mode + "인" if mode in {"최근", "최신"} else mode
+        order = f"{field}{particle} {modifier} 것부터"
+    return key, title, f"{collection}{topic} {order} 표시합니다."
 
 
 def confirmed_feature(question):
@@ -346,6 +430,8 @@ class Reviewed:
         alternatives = re.match(r"^([\w ]{2,26}?)\s+(?:또는|아니면|혹은)\s+([\w ]{2,26}?)\s+중", original)
         if alternatives:
             prompt = f"‘{alternatives[1]}’와 ‘{alternatives[2]}’ 중 어느 기능을 포함할까요?"
+        elif re.search(r"정렬|순서|어떤\s*순", original):
+            prompt = "어떤 항목을 기준으로 어떤 순서로 표시할까요?"
         elif re.search(r"입력|첨부|제출|선택", original) and re.search(r"꼭|필수|반드시|해야", original):
             prompt = "어떤 항목이 필수이고 어떤 항목이 선택 사항인가요?"
         elif original and "취소" in original and re.search(r"언제|몇|며칠|기한", original):
@@ -409,11 +495,13 @@ def review_answers(answers, quotes, draft_id, blocked):
             yes = True
         unknown_cost = unpriced(compact)
         unknown = has_no_decision(compact) or unknown_cost
+        order_question = ORDER_QUESTION.fullmatch(question.strip())
+        order_reply = ORDER_REPLY.fullmatch(stripped)
         if REPLY_PREFIX.search(stripped) and not (yes or no or unknown or optional) and not FEATURE_WORD.search(stripped):
             review.handled.add(ref)
             review.clarify(answer, original=question)
             continue
-        if not (yes or no or price or period or capacity or interval or unknown or optional):
+        if not (yes or no or price or period or capacity or interval or unknown or optional or order_question or order_reply):
             continue
         review.handled.add(ref)
         key, kind, state = topic, "CONDITION", "KNOWN"
@@ -421,7 +509,14 @@ def review_answers(answers, quotes, draft_id, blocked):
             review.clarify(answer, original=question)
             continue
         scoped = topic not in {"budget", "delivery_date"} and not qualifier and not unknown_cost
-        if (scoped and (yes or no or unknown or optional)
+        if order_question or order_reply:
+            order = order_rule(order_question, order_reply, unknown) if scoped else None
+            if not order:
+                review.clarify(answer, original=question)
+                continue
+            key, title, summary = order
+            state = "UNDECIDED" if unknown else "KNOWN"
+        elif (scoped and (yes or no or unknown or optional)
                 and (rule := field_obligation(question, required or optional, no or optional, unknown))):
             key, title, summary = rule
             state = "UNDECIDED" if unknown else "KNOWN"

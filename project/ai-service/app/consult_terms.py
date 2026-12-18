@@ -25,7 +25,7 @@ _POSITIVE = r"(?:필수|필요|확정|포함)"
 _NEGATIVE = r"(?:제외|불필요|미포함|필요\s*없|안\s*넣)"
 _BOUNDARY = re.compile(
     rf"(?:{_PENDING}|{_POSITIVE}|{_NEGATIVE})(?:이고|인데|이지만|이며|하고|하지만|한데|하되|고|지만|는데|되)(?:요)?"
-    r"|빼(?:고|되|지만)|넣지\s*않(?:고|되|지만)"
+    r"|빼(?:고|되|지만)|넣지\s*않(?:고|되|지만)|(?:모르겠|좋겠)(?:고|는데)요?|싶(?:고|은데)요?"
 )
 _NEW_SUBJECT = re.compile(
     r"^(?:(?:그리고|대신|다만)\s+)?[^,.!?]{1,58}?(?:은|는|이|가|만|을|를|건|게)\s+"
@@ -49,9 +49,7 @@ _OMIT = re.compile(
     r"넣지\s*않(?:고|지만|겠습니다|을게요)|불필요(?:하고|합니다))"
 )
 _MUST = r"(?:(?:꼭|반드시|무조건)\s*)?(?:필수(?:예요|이에요|입니다|이고|인데|이지만|지만)?|필요(?:해요|합니다|하고|하지만))"
-_REQUIRED = re.compile(
-    r"(.{1,92}?)\s*(?:게|건|것[이은]|기능[이가은도]?)\s*" + _MUST
-)
+_REQUIRED = re.compile(r"(.{1,92}?)\s*(?:게|건|것[이은]|기능[이가은도]?)\s*" + _MUST)
 _NAMED = re.compile(
     r"([\w ·/]{1,40}?(?:\s*기능)?)(?:은|는|이|가)\s*"
     r"(필수(?:이고|인데|이지만|지만)|필요(?:하고|하지만)|(?:확정|포함)(?:입니다|이에요|이고|하고|합니다))"
@@ -80,6 +78,7 @@ _ACTION = re.compile(r"(.*?)(\w{2,15}하는|" + "|".join(_VERBS) + r")")
 _SELECTION = re.compile(r"(.+?)[을를]\s*(?:골라|선택해|선택해서)$")
 _RETRACTED = re.compile(r"(?:할까|려고|려|을까)\s*했(?:었)?는데요?[,，]?\s*(?:아니요?|취소할게요|그만둘게요)$")
 _ASIDE = re.compile(
+    r"[을를]\s*아는\s*(?:분|사람)들?이\s*(?:좀\s*)?있(?:거든요|어요|습니다)$|"
     r"(?:때가\s*많|자주\s*\w+|쓰)거든요$|(?:도|가|이)\s*꽤\s*있어요$|"
     r"(?:못\s*찾겠|잘\s*모르겠더라|헷갈리더라|불편하더라)(?:어요|습니다|고요)$|"
     r"(?:뭘|무엇을|어디까지|얼마나|어떻게).{0,42}?(?:지|지는|지도)\s*(?:저도\s*)?(?:잘\s*)?모르겠(?:네요|어요|습니다)$|"
@@ -102,9 +101,15 @@ _LIST = re.compile(
 )
 _ABILITY = re.compile(
     r"(.{1,104}?)\s+(만들|남길|붙일|되돌릴|쓸|받을|\w{2,12}할)\s*수\s*"
-    r"있(?:게\s*해\s*주세요|어야\s*(?:해요|합니다)|으면\s*좋겠(?:어요|습니다))"
+    r"있(?:게\s*해\s*주세요|어야\s*(?:해요|합니다)|으면\s*(?:합니다|좋겠(?:어요|습니다)))"
 )
 _OP_NAMES = {"만들": "작성", "남길": "기록", "쓸": "작성", "받을": "받기", "붙일": "추가", "되돌릴": "되돌리기"}
+_OPTION = re.compile(
+    r"([\w ]{1,36}?)(?:까지|도|은|는|이|가)\s*(?:있어야\s*할지|필요할지|있을지)(?:는|도)?\s*"
+    r"(?:아직\s*)?(?:잘\s*)?모르겠(?:고요?|는데요?|어요|습니다|네요)")
+_REFER = re.compile(
+    r"(?:그런|이런|그러한)\s*(\w{1,14})([을를])\s+(.{1,46}?)\s*(볼|조회할|확인할)\s*수\s*"
+    r"있(?:으면\s*좋겠(?:어요|습니다|고요?|는데요?)|어야\s*해요)")
 
 
 def split_decisions(text: str) -> list[str]:
@@ -121,7 +126,7 @@ def split_decisions(text: str) -> list[str]:
         if re.match(r"아직|더\s|다시\s|나중에", right):
             continue
         plain = _plain(right)
-        if _NEW_SUBJECT.match(right) or _OMIT.fullmatch(plain) or _DEFER.fullmatch(plain):
+        if _NEW_SUBJECT.match(right) or _OMIT.fullmatch(plain) or _DEFER.fullmatch(plain) or _OPTION.fullmatch(plain):
             return [text[:boundary.end()].strip(), *split_decisions(right)]
     return [text]
 
@@ -205,6 +210,20 @@ def _spoken(text):
     """Render only a matched predicate. Preserve the complete input and restrictions."""
     if _NEGATIVE_MODAL.search(text):
         return None
+    if m := re.fullmatch(r"([\w ]{1,52}?)([을를])\s+([\w ]{0,36}?)(보관하|모으|간직하)고\s*싶(?:어요|습니다|은데요?|고요?)", text):
+        obj, post, how, verb = m.groups()
+        obj = re.sub(r"들\s+(기록|내역)$", r" \1", obj.removeprefix("제가 "))
+        action, stem = ("모으기", "모을") if verb == "모으" else (verb[:-1], verb[:-1] + "할")
+        if re.search(r"써서|작성해", how):
+            action = "작성 및 " + action
+        how = re.sub(r"(?<!\S)제\s+", "본인의 ", how.replace("써서", "작성해"))
+        return obj + " " + action, f"{obj}{post} {how}{stem} 수 있어야 합니다."
+    if m := re.fullmatch(r"([\w ]{1,46}?)([을를])\s+([\w ]{0,24}?)(올릴|게시할|등록할)\s*"
+                         r"(사이트|웹사이트|홈페이지|게시판|페이지|앱)[이가]\s*필요(?:해요|합니다|하고요?)", text):
+        noun, post, unit, op, place = m.groups()
+        title = noun.removeprefix("제 ") + " " + unit + ("올리기" if op == "올릴" else op.removesuffix("할"))
+        noun = re.sub(r"^제\s+", "본인의 ", noun)
+        return title, f"{place}에서 {noun}{post} {unit}{op} 수 있어야 합니다."
     if pairs := [m for m in _LIST.finditer(text) if _noun_pair(m)]:
         end = re.search(r"(\w{2,12})해\s*주세요$", text)
         if end and ACTION.fullmatch(end[1]):
@@ -222,6 +241,11 @@ def _spoken(text):
         return noun + " 받기", m[1] + " 받을 수 있어야 합니다."
     if m := _ABILITY.fullmatch(text):
         phrase, verb = m.groups()
+        photo = re.fullmatch(r"(.{1,22}?[이가은는])\s+(.{1,44}?[을를])\s*사진으로\s*(?:찍어|촬영해)(?:서)?\s*"
+                             r"(.{1,24}?에)\s+(.{1,30}?)[을를]", phrase)
+        if photo and verb == "남길":
+            actor, obj, place, name = photo.groups()
+            return name + " 등록 및 사진 첨부", f"{actor} {place} {name}{particle(name, '을를')} 남길 때 {obj} 촬영한 사진을 첨부할 수 있어야 합니다."
         op = _OP_NAMES.get(verb, verb.removesuffix("할"))
         if ACTION.fullmatch(op) and verb not in _OP_NAMES:
             return None  # Keep the existing renderer for standard catalog actions.
@@ -289,11 +313,11 @@ def classify(text: str, tag: str) -> str:
         return "C"
     if POLICY.search(plain) or WAIVED_PREREQUISITE.search(plain):
         return tag
-    if _DEFER.fullmatch(plain):
+    if _DEFER.fullmatch(plain) or _OPTION.fullmatch(plain):
         return "U"
     if _OMIT.fullmatch(plain):
         return "X"
-    if _EXPORT.fullmatch(plain) or _capability(plain) or _NAMED.fullmatch(plain) or _spoken(plain):
+    if _EXPORT.fullmatch(plain) or _capability(plain) or _NAMED.fullmatch(plain) or _spoken(plain) or _REFER.fullmatch(plain):
         return "F"
     if MANDATORY.fullmatch(plain) and not re.search(r"않|제외|금지|안\s|없이|없어도|미정|불필요", plain):
         return "F"
@@ -317,7 +341,7 @@ def _commercial(key, text):
     return None
 
 
-def _wording(item, text):
+def _wording(item, text, source):
     if item.item_key in {"budget", "delivery_date"}:
         return _commercial(item.item_key, text) if item.state == "KNOWN" else None
     if not item.item_key.startswith("scope_"):
@@ -326,7 +350,7 @@ def _wording(item, text):
         return _condition(text)
     if item.kind != "FEATURE":
         return None
-    if item.state == "UNDECIDED" and (decision := _DEFER.fullmatch(text)):
+    if item.state == "UNDECIDED" and (decision := _DEFER.fullmatch(text) or _OPTION.fullmatch(text)):
         topic = decision[1].strip()
         if topic.endswith(" 여부"):
             return topic.removesuffix(" 여부"), f"{topic}는 아직 정해지지 않았습니다."
@@ -342,6 +366,12 @@ def _wording(item, text):
             return noun, f"이번 작업 범위에서 ‘{noun}’ 항목을 제외합니다."
     if item.state != "KNOWN":
         return None
+    # A demonstrative may refer only to a matching noun in the preceding source sentence.
+    if (ref := _REFER.fullmatch(text)) and source.count(item.text) == 1:
+        previous = re.split(r"(?<=[.!?。])\s+", source.partition(item.text)[0].strip())[-1]
+        prior = re.fullmatch(r"(?:여기\s+)?([\w ]{1,54})[을를]\s*아는\s*(?:분|사람)들?이\s*(?:좀\s*)?있(?:거든요|어요|습니다)[.!。]?", previous)
+        if prior and prior[1].split()[-1] == ref[1] and not _NEGATIVE_MODAL.search(previous):
+            return prior[1] + " 조회", f"{ref[3]} {prior[1]}{ref[2]} {ref[4]} 수 있어야 합니다."
     if capability := _capability(text) or _spoken(text):
         return capability
     if named := _NAMED.fullmatch(text):
@@ -356,9 +386,9 @@ def _wording(item, text):
     return None
 
 
-def polish(item: Item) -> Item:
+def polish(item: Item, source: str = "") -> Item:
     """Return the original instance on unsupported input so other renderers can try."""
-    if len(item.text) <= 320 and (words := _wording(item, _plain(item.text))):
+    if len(item.text) <= 320 and (words := _wording(item, _plain(item.text), source)):
         title, body = words
         if 1 <= len(title) <= 80 and len(body) <= 800:
             return item.model_copy(update={"title": title, "text": body})
