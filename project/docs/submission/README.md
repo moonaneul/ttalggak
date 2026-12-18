@@ -26,7 +26,7 @@ mysql -u root -p ddalkkak_submission < project/docs/implementation/02_profile/�
 
 거래 후기 시연을 포함하는 테스트 환경에서는 `project/docs/implementation/16_feedback/demo.sql`도 별도로 적용한다. 이 시연용 추가 테이블은 정식 운영 스키마에 자동 적용하지 않는다. 기존 실제 개발 DB에서 제출 스키마의 68개 테이블과 시연 후기 테이블 1개를 확인했다. 신규 빈 MySQL에 대한 통합 재현은 실행 결과를 별도로 기록한다.
 
-실제 실행 DB의 읽기 전용 메타데이터에서 공통 68개 테이블, 660개 컬럼, 외래 키 제약 176개를 확인했다. [ERD 원본](ERD.mmd)과 [스키마 사전](schema-inventory.json)은 해당 관계 및 컬럼을 담고 있으며 최종 ERD PDF 갱신에 사용한다.
+실제 실행 DB의 읽기 전용 메타데이터에서 공통 68개 테이블, 660개 컬럼, 외래 키 제약 176개를 확인했다. [ERD 원본](ERD.mmd)과 [스키마 사전](schema-inventory.json)은 해당 관계 및 컬럼을 담고 있다. [최신 ERD PDF](ERD.pdf)는 업무별 관계도, 전체 컬럼 사전, 외래 키 목록을 38쪽에 수록했다. PDF 생성 시 테이블·외래 키 수를 확인하고 페이지 수와 테이블 이름의 텍스트 추출을 검증했다. 공동 통합판의 DB가 확정되면 다시 대조한다.
 
 실행 환경의 DB 접속 정보, AI 토큰, 소셜 앱 키는 로컬 환경에서 입력한다. 제출 파일에는 구조와 승인된 기준 데이터만 포함한다.
 
@@ -60,7 +60,7 @@ mysql -u root -p ddalkkak_submission < project/docs/implementation/02_profile/�
 | --- | --- | --- |
 | A01 | 요구사항 정의서 | 최신 확정 정책과 구현 API/인수 조건 갱신 |
 | A02 | 유스케이스 다이어그램 | 실제 화면·역할·권한으로 갱신 |
-| A03 | ERD | 현재 68개 테이블·176개 FK의 [ERD 원본](ERD.mmd) 작성, 최종 PDF 갱신 |
+| A03 | ERD | 현재 68개 테이블·176개 FK의 [ERD PDF](ERD.pdf) 38쪽 생성 완료, 공동 통합 DB 대조 |
 | A04 | WBS | 완료된 일정과 잔여 담당 갱신 |
 | A05 | Gantt Chart | 공동 통합, 실측, 최종 제출 일정 확정 |
 | A06 | 화면 설계서 | 실제 구현된 최신 화면 및 화면 이동 갱신 |

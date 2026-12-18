@@ -155,7 +155,7 @@ SSAFY16 광주4 · **4팀 신수빈·문하늘** · 2026-12-07 기준
 | (6) 전체·주요 화면 설계 | [36개 화면 설계](06_%E1%84%92%E1%85%AA%E1%84%86%E1%85%A7%E1%86%AB_%E1%84%89%E1%85%A5%E1%86%AF%E1%84%80%E1%85%A8%E1%84%89%E1%85%A5.pdf) |
 | (7) DB Modeling ERD | [62개 테이블 ERD](07_DB_ERD.pdf) |
 
-최종 제출의 공식 기능 및 산출물 점검표와 신규 DB 설치용 [schema.sql](project/docs/submission/schema.sql)은 [최종 제출 준비](project/docs/submission/README.md)에 있습니다.
+최종 제출의 공식 기능 및 산출물 점검표, 최신 [68개 테이블 ERD PDF](project/docs/submission/ERD.pdf)와 신규 DB 설치용 [schema.sql](project/docs/submission/schema.sql)은 [최종 제출 준비](project/docs/submission/README.md)에 있습니다.
 
 ## 9. 데이터와 현재 구현
 

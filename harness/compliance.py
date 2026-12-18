@@ -1,5 +1,5 @@
 """SSAFY trace integrity and final-submission readiness are different gates."""
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 import re
 
@@ -18,26 +18,34 @@ MODEL_REPORTS = {
 }
 
 
-def current_runtime_proof(repo, head, run_dir=None, groups=None):
-    """Require exact-head full-run results and the model/browser assertions behind each group."""
+def current_run(repo, head, run_dir=None, groups=None):
+    """Resolve an exact-head full run inside the local evidence directory."""
     if not head:
-        return []
+        return None, set()
     if run_dir is None:
         previous = state_dir(repo)/'tests-full.json'
         if not previous.is_file():
-            return []
+            return None, set()
         report = read_json(previous)
         if not (report['head']==head==report.get('end_head') and report.get('tree_clean') and report.get('all_pass')):
-            return []
+            return None, set()
         directory = report.get('report_dir')
         if not directory:
-            return []
+            return None, set()
         run_dir = Path(directory)
         groups = report['results']
     run_dir=Path(run_dir).resolve()
     if (state_dir(repo)/'test-runs').resolve() not in run_dir.parents:
-        return []
+        return None, set()
     passing={x['name'] for x in groups or [] if x['status']=='PASS'}
+    return run_dir, passing
+
+
+def current_runtime_proof(repo, head, run_dir=None, groups=None):
+    """Require exact-head full-run results and the model/browser assertions behind each group."""
+    run_dir, passing = current_run(repo, head, run_dir, groups)
+    if run_dir is None:
+        return []
     verified=[]
     for name,(filename,count) in MODEL_REPORTS.items():
         path=run_dir/filename
@@ -50,6 +58,49 @@ def current_runtime_proof(repo, head, run_dir=None, groups=None):
             verified.append({'group':name,'report':str(path),'head':head,'tested_cases':count,
                              'live_model_calls':record.get('model_http_calls_ok',0),'chrome':True})
     return verified
+
+
+def current_basic_proof(repo, head, run_dir=None, groups=None):
+    """Collect passing Java test classes from the current full DB and Vue test run."""
+    run_dir, passing = current_run(repo, head, run_dir, groups)
+    if run_dir is None or not {'runner-java-core-stub', 'java-default', 'vue-types', 'vue-build', 'vue-browser'} <= passing:
+        return set()
+    proofs = {'runner-java-core-stub': 'java-core-cases.json', 'java-default': 'java-default-cases.json'}
+    observed = defaultdict(set)
+    passed = defaultdict(set)
+    for group, filename in proofs.items():
+        path = run_dir/filename
+        if not path.is_file() or group not in passing:
+            return set()
+        cases = read_json(path)['cases']
+        if any(case['status'] in {'FAIL', 'ERROR'} for case in cases):
+            return set()
+        for case in cases:
+            name = case['class'].rsplit('.', 1)[-1]
+            observed[name].add(case['method'])
+            if case['status'] == 'PASS':
+                passed[name].add(case['method'])
+    return {name for name, methods in observed.items() if methods and methods == passed[name]}
+
+
+def reviewed_artifact_matches(repo, head, row):
+    """Permit a status-only manifest commit after the artifact was verified."""
+    file = row.get('final_artifact', '')
+    reviewed = row.get('verified_git_sha', '')
+    if not isinstance(file, str) or not file or not isinstance(reviewed, str) or not re.fullmatch(r'[0-9a-f]{40}', reviewed) or not head:
+        return False
+    path = Path(file)
+    if path.is_absolute() or '..' in path.parts or not (repo/path).is_file():
+        return False
+    if git(repo, 'rev-parse', '--verify', f'{reviewed}^{{commit}}', check=False) != reviewed:
+        return False
+    if reviewed != head:
+        changed = set(git(repo, 'diff', '--name-only', reviewed, head, check=False).splitlines())
+        if changed - {MANIFEST}:
+            return False
+    verified_blob = git(repo, 'rev-parse', '--verify', f'{reviewed}:{path.as_posix()}', check=False)
+    current_blob = git(repo, 'hash-object', '--', path.as_posix(), check=False)
+    return bool(verified_blob and verified_blob == current_blob)
 
 
 def pinia_usage(repo, team):
@@ -106,8 +157,10 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
         if row['status'] not in STATES or not row['requirements'] or any(x not in specs for x in row['requirements']):
             errors.append(row['id']+': status or FR/AC linkage invalid')
         row['acceptance_ids']=[ac['id'] for req in row['requirements'] if req in specs for ac in specs[req]['acceptance_criteria']]
-    runtime=current_runtime_proof(repo,head,run_dir,groups) if run_head in {None,head} else []
+    clean = not git(repo, 'status', '--porcelain', check=False)
+    runtime=current_runtime_proof(repo,head,run_dir,groups) if clean and run_head in {None,head} else []
     full_model_proof=len(runtime)==len(MODEL_REPORTS)
+    basic_proof = current_basic_proof(repo,head,run_dir,groups) if full_model_proof else set()
     for row in content['features']:
         ident=row['id']
         if row['mandatory'] is not True or not row['checks'] or any(c['status'] not in STATES for c in row['checks']):
@@ -129,6 +182,9 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
             row['evidence']=runtime
             for check in row['checks']:
                 check['status']='PASS'
+        elif ident!='F1310' and all(check['status']=='PASS' for check in row['checks']) and row['tests'] and {Path(path).stem for path in row['tests']} <= basic_proof:
+            row['status']='PASS'
+            row['evidence']={'head':head, 'java_test_classes':sorted({Path(path).stem for path in row['tests']})}
         elif row['status']=='PASS':
             # A hand-edited status alone cannot enable submission.
             errors.append(f'{ident}: PASS needs validated runtime evidence')
@@ -142,7 +198,7 @@ def evaluate(repo, *, mode='development', run_dir=None, run_head=None, groups=No
             row['status']='MISSING'
         if row['status']=='READY':
             file=row.get('final_artifact')
-            if not file or row.get('verified_git_sha')!=head or not evidence_path({'path':file}):
+            if not clean or not file or not reviewed_artifact_matches(repo,head,row):
                 row['status']='INCOMPLETE'
             elif row['id']=='A14' and not re.fullmatch(r'Final_(?:[^_]+_){4}[^_.]+\.zip',Path(file).name):
                 row['status']='INCOMPLETE'

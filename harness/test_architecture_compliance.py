@@ -106,3 +106,71 @@ class ComplianceFixtures(unittest.TestCase):
             payload=read_json(run/'java-races.json')
             write_json(run/'java-races.json',{**payload,'vue_chrome_verified':False})
             self.assertEqual(len(compliance.current_runtime_proof(repo,'a')),2)
+
+    def test_basic_feature_evidence_needs_current_database_and_vue_groups(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo=Path(folder)
+            run=repo/'.harness/test-runs/fixture'
+            groups=[{'name':name,'status':'PASS'} for name in ('runner-java-core-stub','java-default','vue-types','vue-build','vue-browser')]
+            write_json(run/'java-core-cases.json',{'cases':[{'class':'fixture.PostingHttpIntegrationTest','method':'posting','status':'PASS'}]})
+            write_json(run/'java-default-cases.json',{'cases':[{'class':'fixture.AccessPolicyTest','method':'access','status':'PASS'},{'class':'fixture.SkippedTest','method':'skipped','status':'SKIP'}]})
+            summary={'all_pass':True,'tree_clean':True,'head':'a','end_head':'a','report_dir':str(run),'results':groups}
+            write_json(repo/'.harness/tests-full.json',summary)
+            self.assertEqual(compliance.current_basic_proof(repo,'a'),{'PostingHttpIntegrationTest','AccessPolicyTest'})
+            self.assertFalse(compliance.current_basic_proof(repo,'b'))
+            write_json(run/'java-core-cases.json',{'cases':[{'class':'fixture.PostingHttpIntegrationTest','method':'posting','status':'PASS'}, {'class':'fixture.PostingHttpIntegrationTest','method':'another','status':'SKIP'}]})
+            self.assertEqual(compliance.current_basic_proof(repo,'a'),{'AccessPolicyTest'})
+            write_json(repo/'.harness/tests-full.json',{**summary,'results':groups[:-1]})
+            self.assertFalse(compliance.current_basic_proof(repo,'a'))
+            write_json(repo/'.harness/tests-full.json',summary)
+            write_json(run/'java-core-cases.json',{'cases':[{'class':'fixture.PostingHttpIntegrationTest','method':'posting','status':'FAIL'}]})
+            self.assertFalse(compliance.current_basic_proof(repo,'a'))
+
+    def test_feature_pass_requires_complete_cases_and_policy_checks(self):
+        classes = {'DraftHttpIntegrationTest', 'PostingHttpIntegrationTest', 'LifecycleHttpIntegrationTest'}
+        original_git = compliance.git
+
+        def clean_git(repo, *args, **kwargs):
+            if args == ('status', '--porcelain'):
+                return ''
+            return original_git(repo, *args, **kwargs)
+
+        real_reports = [{'group': name} for name in compliance.MODEL_REPORTS]
+        with patch('compliance.git', side_effect=clean_git), patch('compliance.current_runtime_proof', return_value=real_reports), patch('compliance.current_basic_proof', return_value=classes):
+            report = compliance.evaluate(ROOT)
+        rows = {r['id']: r['status'] for r in report['features']}
+        self.assertEqual(rows['F1301'], 'PASS')
+        self.assertEqual(rows['F1304'], 'PARTIAL')
+        self.assertEqual(rows['F1305'], 'PARTIAL')
+        self.assertFalse(report['submission_ready'])
+
+    def test_reviewed_artifact_allows_only_status_manifest_to_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo=Path(folder)
+            artifact=repo/'schema.sql'
+            artifact.write_text('CREATE TABLE sample (id INT);')
+            reviewed, head = 'a'*40, 'b'*40
+            row={'final_artifact':'schema.sql','verified_git_sha':reviewed}
+
+            def calls(*args, **kwargs):
+                command=args[1:]
+                if command==('rev-parse','--verify',f'{reviewed}^{{commit}}'):
+                    return reviewed
+                if command==('rev-parse','--verify',f'{reviewed}:schema.sql'):
+                    return 'schema-blob'
+                if command==('hash-object','--','schema.sql'):
+                    return 'schema-blob'
+                if command==('diff','--name-only',reviewed,head):
+                    return compliance.MANIFEST
+                raise AssertionError(command)
+
+            with patch('compliance.git',side_effect=calls):
+                self.assertTrue(compliance.reviewed_artifact_matches(repo,head,row))
+
+            def source_changed(*args, **kwargs):
+                if args[1:]==('diff','--name-only',reviewed,head):
+                    return 'project/backend-java/src/Service.java'
+                return calls(*args, **kwargs)
+
+            with patch('compliance.git',side_effect=source_changed):
+                self.assertFalse(compliance.reviewed_artifact_matches(repo,head,row))

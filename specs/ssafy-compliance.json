@@ -823,10 +823,13 @@
           "path": "project/docs/submission/ERD.mmd"
         },
         {
+          "path": "project/docs/submission/ERD.pdf"
+        },
+        {
           "path": "project/docs/submission/schema-inventory.json"
         }
       ],
-      "needs": "기존 제출 PDF를 실제 DB 기준 공통 68개 테이블, 660개 컬럼, 176개 FK의 ERD 원본 및 스키마 사전으로 갱신할 필요."
+      "needs": "실제 DB 기준 공통 68개 테이블, 660개 컬럼, 176개 FK의 ERD PDF 38쪽 생성 및 검증 완료. 공동 통합판 DB와 최종 대조 필요."
     },
     {
       "id": "A04",
