@@ -1581,15 +1581,16 @@
     {
       "method": "POST",
       "path": "/api/v1/reports",
-      "summary": "공개 공고 신고 접수",
+      "summary": "공고·회원 신고 접수",
       "actor": "로그인 회원",
-      "preconditions": "공개 공고의 버전과 신고 사유를 기록한다. 같은 회원의 미처리 신고가 있으면 기존 접수 번호를 반환한다.",
+      "preconditions": "공개 공고 또는 공개 프로필·공동 프로젝트에서 확인 가능한 회원의 신고와 선택 증빙 링크를 기록한다.",
       "request": {
         "targetKind": "POSTING",
         "targetId": "30",
         "expectedPostingRevisionId": "5",
         "reasonCode": "SPAM",
-        "description": ""
+        "description": "",
+        "evidenceUrl": "https://example.test/evidence"
       },
       "response": {
         "data": "PostingReportReceipt"
@@ -1609,10 +1610,17 @@
     {
       "method": "GET",
       "path": "/api/v1/admin/reports",
-      "summary": "관리자 공고 신고 목록",
+      "summary": "관리자 신고 목록",
       "actor": "관리자",
-      "preconditions": "활성 관리자에게 공고 신고 내용과 처리 사유를 최신 접수순으로 반환한다.",
-      "request": {},
+      "preconditions": "공고·회원·후기 신고의 내용 및 관련 조치 이력을 관리자에게 반환한다.",
+      "request": {
+        "query": [
+          "status",
+          "targetKind",
+          "cursor",
+          "limit"
+        ]
+      },
       "response": {
         "data": "AdminPostingReportPage"
       },
@@ -1631,7 +1639,7 @@
     {
       "method": "POST",
       "path": "/api/v1/admin/reports/{reportId}/resolve",
-      "summary": "관리자 공고 신고 처리 기록",
+      "summary": "관리자 신고 처리 기록",
       "actor": "관리자",
       "preconditions": "활성 관리자가 안내 조치 사유를 기록한다. 신고 상태와 조치 기록은 같은 트랜잭션에서 저장한다.",
       "request": {
@@ -1683,13 +1691,14 @@
       "path": "/api/v1/admin/restrictions",
       "summary": "계정·공고 제한 및 해제",
       "actor": "관리자",
-      "preconditions": "활성 관리자가 운영 제한 또는 해제 사유를 기록한다. 신규 거래를 제한하며, 해제 후 모집을 자동으로 재개하지 않는다.",
+      "preconditions": "활성 관리자가 운영 제한 또는 해제 사유를 기록한다. 신규 거래를 제한하며, 해제 후 모집을 자동으로 재개하지 않는다. 신고 번호를 지정하면 해당 신고 대상과 일치하는지 검사하고 조치 이력을 연결한다.",
       "request": {
         "targetKind": "MEMBER",
         "targetId": "31",
         "expectedStatus": "ACTIVE",
         "newStatus": "RESTRICTED",
-        "reason": "운영 검토 결과"
+        "reason": "운영 검토 결과",
+        "reportId": "42"
       },
       "response": {
         "data": "RestrictionChangeResult"
@@ -1882,7 +1891,7 @@
       "path": "/api/v1/members/me/invitations",
       "summary": "내 직접 초대 보낸함·받은함",
       "actor": "본인",
-      "preconditions": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
+      "preconditions": "box=RECEIVED(기본)/SENT. cursor 양수, limit1~50. 수락 전 수신자는 의뢰 상세를 조회할 수 없다. 공고 지원 요청 보관함은 /members/me/support-invitations로 별도 조회.",
       "request": {
         "schema": null
       },
@@ -1931,7 +1940,7 @@
       "path": "/api/v1/invitations/{invitationId}",
       "summary": "직접 초대와 원문 확인",
       "actor": "발신자/수신자",
-      "preconditions": "초대 발신자·수신자만. 초대 당시 전체 의뢰·해시·기한·현재 유효 여부·수락 후 작업 공간 ID. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
+      "preconditions": "초대 발신자·수신자만 조회한다. 의뢰인 발신 및 개발자 응답으로 고정한다. 개발자는 수락 전 제목·초대자·역할과 응답에 필요한 정보만 조회하며 수락 후 동결된 의뢰 전문을 확인한다. 초안 변경/보관/공고 등록 시 이전 초대는 수락 불가. 만료 자동 승낙 없음.",
       "request": {
         "schema": null
       },

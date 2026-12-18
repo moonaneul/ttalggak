@@ -113,13 +113,13 @@ const feedbackPath = (workspace: string) => '/workspaces/' + encodeURIComponent(
 export const readFeedback = (workspace: string) => request<FeedbackView>(feedbackPath(workspace))
 export const submitFeedback = (workspace: string, input: FeedbackInput, key: string) =>
   mutate<FeedbackView>(feedbackPath(workspace), 'POST', input, key)
-export const reportFeedback = (workspace: string, reason: string, key: string) =>
-  mutate<FeedbackView>(feedbackPath(workspace) + '/report', 'POST', { reason }, key)
+export const reportFeedback = (workspace: string, reason: string, key: string, evidenceUrl?: string) =>
+  mutate<FeedbackView>(feedbackPath(workspace) + '/report', 'POST', { reason, evidenceUrl }, key)
 
 export type PublishedFeedback = FeedbackText & { feedbackId: string }
 export type FeedbackProfile = Page<PublishedFeedback> & { headline: string; bio: string }
 const profileFeedbackPath = (member: string) => '/developer-profiles/' + encodeURIComponent(member) + '/feedback'
 export const profileFeedback = (member: string, cursor?: string | null) =>
   request<FeedbackProfile>(profileFeedbackPath(member) + '?limit=10' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''))
-export const reportProfileFeedback = (member: string, id: string, reason: string, key: string) =>
-  mutate<boolean>(profileFeedbackPath(member) + '/' + encodeURIComponent(id) + '/report', 'POST', { reason }, key)
+export const reportProfileFeedback = (member: string, id: string, reason: string, key: string, evidenceUrl?: string) =>
+  mutate<boolean>(profileFeedbackPath(member) + '/' + encodeURIComponent(id) + '/report', 'POST', { reason, evidenceUrl }, key)

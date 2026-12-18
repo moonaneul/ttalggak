@@ -55,7 +55,7 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         ok(owner.call("POST",path,first,ownerKey,true));
         error(owner.call("POST",path,second,ownerKey,true),409,"IDEMPOTENCY_CONFLICT");
         error(owner.call("POST",path,first,key(),true),409,"STATE_CONFLICT");
-        var report=Map.of("reason","PRIVACY");
+        var report=Map.of("reason","PRIVACY","evidenceUrl","https://example.test/review");
         error(dev.call("POST",path+"/report",report,key(),true),404,"RESOURCE_NOT_FOUND");
         error(owner.call("POST",path+"/report",report,key(),true),404,"RESOURCE_NOT_FOUND");
         var both=dev.call("POST",path,second,devKey,true);
@@ -82,6 +82,26 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         assertFalse(read(owner,path).path("reported").asBoolean());
         assertEquals(snapshot,read(dev,base+"/completion"));
         assertFalse(read(dev,base+"/history").toString().contains("꼼꼼"));
+        long feedbackId=jdbc.queryForObject("SELECT id FROM project_feedback WHERE workspace_id=? AND author_id=?",Long.class,
+                f.offer().path("workspaceId").asLong(),owner.id);
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM reports WHERE target_kind='REVIEW' AND target_id=? AND reporter_id=?",
+                Integer.class,feedbackId,dev.id));
+        long operatorId=member().id;
+        String login=jdbc.queryForObject("SELECT login_id FROM members WHERE id=?",String.class,operatorId);
+        jdbc.update("UPDATE members SET account_type='ADMIN',auth_version=auth_version+1 WHERE id=?",operatorId);
+        var operator=new Browser();
+        operator.token();
+        ok(operator.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));
+        operator.token();
+        var item=read(operator,"/admin/reports?targetKind=REVIEW").path("items").valueStream()
+                .filter(row->row.path("targetId").asLong()==feedbackId).findFirst().orElseThrow();
+        assertEquals("https://example.test/review",item.path("evidenceUrl").asText());
+        assertEquals("안내가 꼼꼼했어요.",item.path("reviewText").asText());
+        assertEquals(Long.toString(owner.id),item.path("restrictionTargetId").asText());
+        ok(operator.call("POST","/admin/reports/"+item.path("reportId").asText()+"/resolve",
+                Map.of("resolution","GUIDANCE","reason","후기 확인"),key(),true));
+        assertFalse(item.has("workspaceId"));
+        assertEquals(404,operator.call("GET",base+"/agreement",null,null,false).statusCode());
     }
 
     private List<JsonNode> feedbackNotices(Browser viewer, String eventKey) throws Exception {
@@ -162,10 +182,13 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         var reason=Map.of("reason","ABUSE");
         var reportKey=key();
         error(viewer.call("POST",client+"/"+id+"/report",reason,key(),true),404,"RESOURCE_NOT_FOUND");
+        error(owner.call("POST",developer+"/"+id+"/report",reason,key(),true),404,"RESOURCE_NOT_FOUND");
         ok(viewer.call("POST",developer+"/"+id+"/report",reason,reportKey,true));
         ok(viewer.call("POST",developer+"/"+id+"/report",reason,reportKey,true));
         assertEquals(0,read(viewer,developer).path("items").size());
         assertTrue(read(dev,path).path("received").isNull());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM reports WHERE target_kind='REVIEW' AND target_id=? AND reporter_id=?",
+                Integer.class,Long.parseLong(id),viewer.id));
         assertEquals(1,read(viewer,client).path("items").size());
         ok(owner.call("POST",path+"/report",reason,key(),true));
         assertEquals(0,read(viewer,client).path("items").size());

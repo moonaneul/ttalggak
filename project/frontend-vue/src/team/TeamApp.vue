@@ -221,7 +221,7 @@ onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status:
         <p v-if="auth.notice && !auth.member && !route.meta.guestOnly" class="message" role="status">{{ auth.notice }}</p>
         <nav v-if="admin && route.meta.adminOnly && route.name !== 'admin'" class="operations" aria-label="관리 메뉴">
           <RouterLink to="/admin" class="text-link">관리자 홈</RouterLink>
-          <RouterLink to="/admin/reports" class="text-link">공고 신고 관리</RouterLink>
+          <RouterLink to="/admin/reports" class="text-link">신고 관리</RouterLink>
           <RouterLink to="/admin/restrictions" class="text-link">계정·공고 제한 관리</RouterLink>
         </nav>
         <RouterView v-if="route.meta.public || auth.member" :key="route.meta.guestOnly ? route.fullPath : [route.fullPath, auth.member?.memberId, auth.member?.accountType].join('|')" />

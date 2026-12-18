@@ -99,7 +99,7 @@ const pageTitles: Record<string, string> = {
   '/signup/local': '회원가입', '/signup': '테스트 회원가입', '/account': '회원정보',
   '/postings': '내 공고', '/postings/new': '공고 작성', '/postings/:id': '공고 상세',
   '/notifications': '알림', '/change': '프로젝트 작업 공간', '/projects': '프로젝트 작업 공간',
-  '/admin/reports': '공고 신고 관리',
+  '/admin/reports': '신고 관리',
   '/admin/restrictions': '계정·공고 제한 관리',
   '/intake': '의뢰 초안', '/profile': '개발자 프로필', '/mypage': '내 할 일',
   '/recruitment': '공고 탐색', '/applications': '내 지원', '/requests': '받은 지원 요청',

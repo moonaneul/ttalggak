@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { errorMessage } from '../policy-api'
-import { adminReports, recordReportGuidance, reportReasons, reportStatuses, type AdminReport, type ReportStatus } from '../report-api'
+import { adminReports, recordReportGuidance, reportReasons, reportStatuses, reportKinds, type AdminReport, type ReportStatus, type ReportKind } from '../report-api'
 
 const items = ref<AdminReport[]>([])
 const status = ref<ReportStatus | ''>('RECEIVED')
+const kind = ref<ReportKind | ''>('')
+const actionLabels: Record<string,string> = { REPORT_GUIDANCE: '안내', TRADE_RESTRICTED: '거래 제한', TRADE_RESTRICTION_RELEASED: '제한 해제' }
 const cursor = ref<string | null>(null)
 const busy = ref(false)
 const error = ref('')
@@ -15,7 +17,7 @@ const clock = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle:
 let attempt: { body: string; key: string } | undefined
 
 async function fetchPage(more = false) {
-  const page = await adminReports(status.value, more ? cursor.value ?? undefined : undefined)
+  const page = await adminReports(status.value, more ? cursor.value ?? undefined : undefined, kind.value)
   items.value = more ? [...items.value, ...page.items] : page.items
   cursor.value = page.nextCursor
 }
@@ -54,8 +56,7 @@ async function resolve(item: AdminReport) {
     openReport.value = ''
     attempt = undefined
     notice.value = `신고 #${item.reportId}의 처리 기록을 저장했어요.`
-    if (status.value && status.value !== 'RESOLVED') items.value = items.value.filter(row => row.reportId !== item.reportId)
-    else Object.assign(item, { status: 'RESOLVED', resolution: 'GUIDANCE', resolutionReason: detail })
+    await fetchPage()
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -67,11 +68,17 @@ onMounted(() => load())
 </script>
 
 <template>
-  <header class="page-head"><h1>공고 신고 관리</h1><button type="button" :disabled="busy" @click="load()">새로고침</button></header>
+  <header class="page-head"><h1>신고 관리</h1><button type="button" :disabled="busy" @click="load()">새로고침</button></header>
   <label class="report-filter">처리 상태
     <select v-model="status" :disabled="busy" @change="load()">
       <option value="">전체</option>
       <option v-for="(label, code) in reportStatuses" :key="code" :value="code">{{ label }}</option>
+    </select>
+  </label>
+  <label class="report-filter">신고 대상
+    <select v-model="kind" :disabled="busy" @change="load()">
+      <option value="">전체</option>
+      <option v-for="(label, code) in reportKinds" :key="code" :value="code">{{ label }}</option>
     </select>
   </label>
   <p v-if="notice" role="status">{{ notice }}</p>
@@ -81,18 +88,27 @@ onMounted(() => load())
   <ul v-if="items.length" class="report-list">
     <li v-for="item in items" :key="item.reportId" class="panel fields">
       <div class="actions">
-        <h2>{{ item.postingTitle ?? '공고 #' + item.targetId }}</h2>
+        <h2>{{ item.postingTitle ?? item.targetLabel ?? reportKinds[item.targetKind] + ' #' + item.targetId }}</h2>
         <span class="badge">{{ reportStatuses[item.status] }}</span>
       </div>
-      <p class="muted">신고 #{{ item.reportId }} · 공고 #{{ item.targetId }}<template v-if="item.postingRevisionId"> · 접수 당시 공고 기록 #{{ item.postingRevisionId }}</template></p>
+      <p class="muted">신고 #{{ item.reportId }} · {{ reportKinds[item.targetKind] }} #{{ item.targetId }}<template v-if="item.postingRevisionId"> · 접수 당시 공고 기록 #{{ item.postingRevisionId }}</template></p>
       <time :datetime="item.createdAt">{{ clock.format(new Date(item.createdAt)) }}</time>
       <p>{{ reportReasons[item.reasonCode] ?? item.reasonCode }}</p>
       <p v-if="item.description" class="preserve">{{ item.description }}</p>
-      <template v-if="item.resolution === 'GUIDANCE'">
+      <p v-if="item.reviewText" class="preserve">신고된 후기 내용: {{ item.reviewText }}</p>
+      <a v-if="item.evidenceUrl && /^https?:\/\//i.test(item.evidenceUrl)" :href="item.evidenceUrl" target="_blank" rel="noopener noreferrer">신고 증빙 열기</a>
+      <ul v-if="item.actions?.length" class="fields">
+        <li v-for="(action, index) in item.actions" :key="index">
+          <strong>{{ actionLabels[action.actionCode] ?? action.actionCode }}</strong>
+          <time :datetime="action.createdAt"> {{ clock.format(new Date(action.createdAt)) }}</time>
+          <p class="preserve">{{ action.reason }}</p>
+        </li>
+      </ul>
+      <template v-if="item.resolution === 'GUIDANCE' && !item.actions?.length">
         <p>안내 조치 기록됨</p>
         <p v-if="item.resolutionReason" class="preserve">{{ item.resolutionReason }}</p>
       </template>
-      <form v-else-if="openReport === item.reportId" class="fields" @submit.prevent="resolve(item)">
+      <form v-else-if="item.status !== 'RESOLVED' && openReport === item.reportId" class="fields" @submit.prevent="resolve(item)">
         <label>안내 조치 사유<textarea v-model="reason" rows="3" maxlength="500" required :disabled="busy" /></label>
         <div class="actions">
           <button type="submit" :disabled="busy || !reason.trim()">처리 기록 저장</button>
@@ -100,7 +116,7 @@ onMounted(() => load())
         </div>
       </form>
       <button v-else-if="item.status !== 'RESOLVED'" type="button" :disabled="busy" @click="open(item)">안내 조치 기록</button>
-      <RouterLink :to="{ name: 'admin-restrictions', query: { kind: 'POSTING', id: item.targetId } }" class="text-link">공고 제한 상태 확인</RouterLink>
+      <RouterLink v-if="item.restrictionTargetId" :to="{ name: 'admin-restrictions', query: { kind: item.restrictionTargetKind, id: item.restrictionTargetId, reportId: item.reportId } }" class="text-link">{{ item.restrictionTargetKind === 'MEMBER' ? '회원' : '공고' }} 제한·해제 확인</RouterLink>
     </li>
   </ul>
   <button v-if="cursor" type="button" :disabled="busy" @click="load(true)">신고 더 보기</button>

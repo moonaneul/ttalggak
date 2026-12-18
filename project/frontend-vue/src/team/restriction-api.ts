@@ -12,9 +12,9 @@ export function restrictionTarget(targetKind: RestrictionKind, targetId: string)
   return request<RestrictionTarget>('/admin/restrictions?' + new URLSearchParams({ targetKind, targetId }))
 }
 
-export function changeRestriction(target: RestrictionTarget, reason: string, key: string) {
+export function changeRestriction(target: RestrictionTarget, reason: string, key: string, reportId?: string) {
   return mutate<Result>('/admin/restrictions', 'POST', {
     targetKind: target.targetKind, targetId: target.targetId, expectedStatus: target.status,
-    newStatus: target.status === 'RESTRICTED' ? 'ACTIVE' : 'RESTRICTED', reason,
+    newStatus: target.status === 'RESTRICTED' ? 'ACTIVE' : 'RESTRICTED', reason, reportId,
   }, key)
 }

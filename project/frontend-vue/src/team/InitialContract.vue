@@ -313,8 +313,11 @@ function copy() {
     <p v-if="invitation && !workspace">개발자가 초대를 수락하면 계약 협의를 열 수 있어요.</p>
     <section v-if="workspace && invitation" class="account-panel">
       <h2>{{ invitation.draftSnapshot.title }}</h2>
-      <p class="preserve">{{ invitation.draftSnapshot.brief }}</p>
-      <InvitationRequirements :items="invitation.draftSnapshot.items" open />
+      <p class="muted">초대자 {{ invitation.senderNickname ?? '#' + invitation.senderId }} ({{ invitation.senderSide === 'DEVELOPER' ? '개발자' : '의뢰인' }})</p>
+      <template v-if="(sender || invitation.status === 'ACCEPTED') && invitation.draftSnapshot.items">
+        <p class="preserve">{{ invitation.draftSnapshot.brief }}</p>
+        <InvitationRequirements :items="invitation.draftSnapshot.items" open />
+      </template>
       <RouterLink class="button-link primary" v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
       <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
     </section>

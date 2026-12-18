@@ -154,6 +154,64 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void paymentDisputeDoesNotTellDeveloperToConfirmReplacedRecord()throws Exception{var r=ready(false);var s=pay(r,open(r),3210000,null);String old=s.path("payments").get(0).path("paymentRecordId").asText();s=received(r,s,"DISPUTE","입금일을 확인해 주세요.");has(r.a().flow().c().owner(),r.a().flow(),"myTasks","CORRECT_PAYMENT");s=pay(r,s,3210000,old);has(r.a().flow().c().developer(),r.a().flow(),"myTasks","CONFIRM_RECEIPT");}
  @Test void restrictedActorCanReadButDoesNotGetEnabledWriteActions()throws Exception{var f=flow();jdbc.update("UPDATE members SET status='RESTRICTED' WHERE id=?",f.c().owner().id);var g=group(f.c().owner(),f);assertFalse(g.path("myTasks").get(0).path("canAct").asBoolean());assertFalse(g.path("notices").isEmpty());assertEquals(1,projects(f.c().owner(),"").path("items").size());}
 
+ @Test void memberAndPostingReportsRetainEvidenceAndLinkedAdministratorActions() throws Exception {
+    var a=active();
+    var flow=a.flow();
+    var client=flow.c().owner();
+    var developer=flow.c().developer();
+    var outsider=member();
+    var posting=posting(client);
+    String target=Long.toString(client.id);
+    var report=Map.of("targetKind","MEMBER","targetId",target,"reasonCode","ABUSE","description","합성 회원 신고",
+            "evidenceUrl","https://example.test/member");
+    error(outsider.call("POST","/reports",report,key(),true),404,"RESOURCE_NOT_FOUND");
+    error(client.call("POST","/reports",report,key(),true),404,"RESOURCE_NOT_FOUND");
+    var received=developer.call("POST","/reports",report,key(),true);
+    assertEquals(201,received.statusCode(),received.body());
+    String reportId=data(received).path("reportId").asText();
+    assertEquals(reportId,data(developer.call("POST","/reports",report,key(),true)).path("reportId").asText());
+    var postingReport=Map.of("targetKind","POSTING","targetId",posting.path("postingId").asText(),"reasonCode","SPAM",
+            "expectedPostingRevisionId",posting.path("postingRevisionId").asText(),"evidenceUrl","https://example.test/posting");
+    var postReceipt=developer.call("POST","/reports",postingReport,key(),true);
+    assertEquals(201,postReceipt.statusCode(),postReceipt.body());
+    String postReportId=data(postReceipt).path("reportId").asText();
+    assertEquals(403,developer.call("GET","/admin/reports",null,null,false).statusCode());
+    long operatorId=member().id;
+    String login=jdbc.queryForObject("SELECT login_id FROM members WHERE id=?",String.class,operatorId);
+    jdbc.update("UPDATE members SET account_type='ADMIN',auth_version=auth_version+1 WHERE id=?",operatorId);
+    var operator=new Browser();
+    operator.token();
+    ok(operator.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));
+    operator.token();
+    var pending=data(operator.call("GET","/admin/reports?targetKind=MEMBER&status=RECEIVED",null,null,false)).path("items").valueStream()
+            .filter(item->item.path("reportId").asText().equals(reportId)).findFirst().orElseThrow();
+    assertEquals("https://example.test/member",pending.path("evidenceUrl").asText());
+    assertEquals("MEMBER",pending.path("restrictionTargetKind").asText());
+    var wrong=Map.of("targetKind","MEMBER","targetId",Long.toString(developer.id),"expectedStatus","ACTIVE","newStatus","RESTRICTED",
+            "reason","잘못된 대상","reportId",reportId);
+    error(operator.call("POST","/admin/restrictions",wrong,key(),true),400,"VALIDATION_FAILED");
+    var restrict=Map.of("targetKind","MEMBER","targetId",target,"expectedStatus","ACTIVE","newStatus","RESTRICTED",
+            "reason","신고 처리 제한","reportId",reportId);
+    String actionKey=key();
+    var restriction=operator.call("POST","/admin/restrictions",restrict,actionKey,true);
+    ok(restriction);
+    assertEquals(data(restriction),data(operator.call("POST","/admin/restrictions",restrict,actionKey,true)));
+    ok(operator.call("POST","/admin/restrictions",Map.of("targetKind","MEMBER","targetId",target,"expectedStatus","RESTRICTED",
+            "newStatus","ACTIVE","reason","신고 처리 해제","reportId",reportId),key(),true));
+    var handled=data(operator.call("GET","/admin/reports?targetKind=MEMBER&status=RESOLVED",null,null,false)).path("items").valueStream()
+            .filter(item->item.path("reportId").asText().equals(reportId)).findFirst().orElseThrow();
+    assertEquals("RESTRICTION",handled.path("resolution").asText());
+    assertEquals(List.of("TRADE_RESTRICTED","TRADE_RESTRICTION_RELEASED"),handled.path("actions").valueStream().map(item->item.path("actionCode").asText()).toList());
+    assertEquals(List.of("신고 처리 제한","신고 처리 해제"),handled.path("actions").valueStream().map(item->item.path("reason").asText()).toList());
+    ok(operator.call("POST","/admin/reports/"+postReportId+"/resolve",Map.of("resolution","GUIDANCE","reason","안내 기록"),key(),true));
+    var handledPosting=data(operator.call("GET","/admin/reports?targetKind=POSTING&status=RESOLVED",null,null,false)).path("items").valueStream()
+            .filter(item->item.path("reportId").asText().equals(postReportId)).findFirst().orElseThrow();
+    assertEquals("https://example.test/posting",handledPosting.path("evidenceUrl").asText());
+    assertEquals("GUIDANCE",handledPosting.path("resolution").asText());
+    assertEquals("안내 기록",handledPosting.path("actions").get(0).path("reason").asText());
+    assertEquals(404,operator.call("GET",space(flow.offer())+"/agreement",null,null,false).statusCode());
+ }
+
  @Test void adminRestrictionPreservesExistingWorkAndReleaseKeepsRecruitmentPaused() throws Exception {
     var active = active();
     var flow = active.flow();

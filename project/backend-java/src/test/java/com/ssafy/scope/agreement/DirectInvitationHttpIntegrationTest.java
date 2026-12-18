@@ -102,6 +102,43 @@ class DirectInvitationHttpIntegrationTest extends AgreementFlowFixture {
  @Test void expiredInvitationCannotCreateWorkspace()throws Exception{var c=invitation();jdbc.update("UPDATE invitations SET expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?",c.invitation().path("invitationId").asLong());assertEquals("EXPIRED",data(c.developer().call("GET",inv(c.invitation()),null,null,false)).path("status").asText());error(c.developer().call("POST",inv(c.invitation())+"/accept",inviteDecision(c.invitation()),key(),true),409,"STATE_CONFLICT");assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM workspaces WHERE source_invitation_id=?",Integer.class,c.invitation().path("invitationId").asLong()));}
  @Test void changedDraftRejectsAcceptanceAndNewInvitationKeepsOriginalSnapshot()throws Exception{var c=invitation();var b=draftBody();b.put("expectedVersion",1);b.put("title","새 의뢰 내용");var x=c.owner().call("PATCH","/drafts/"+c.draft().path("draftId").asText(),b,key(),true);ok(x);error(c.developer().call("POST",inv(c.invitation())+"/accept",inviteDecision(c.invitation()),key(),true),409,"STALE_REVISION");var fresh=c.owner().call("POST","/drafts/"+c.draft().path("draftId").asText()+"/direct-invitations",inviteBody(c.developer(),data(x)),key(),true);assertEquals(201,fresh.statusCode(),fresh.body());assertEquals("CANCELED",data(c.owner().call("GET",inv(c.invitation()),null,null,false)).path("status").asText());assertEquals(c.draft(),data(c.owner().call("GET",inv(c.invitation()),null,null,false)).path("draftSnapshot"));}
  @Test void acceptedDraftCannotBeEditedOrPublishedAndBothMembersCanReadFrozenScope()throws Exception{var c=invitation();accept(c);var b=draftBody();b.put("expectedVersion",1);error(c.owner().call("PATCH","/drafts/"+c.draft().path("draftId").asText(),b,key(),true),409,"DRAFT_NOT_EDITABLE");error(c.owner().call("POST","/postings",Map.of("draftId",c.draft().path("draftId").asText(),"expectedDraftVersion",1,"recruitDeadline",java.time.OffsetDateTime.now().plusDays(5).toString(),"confirmPublicContent",true),key(),true),409,"DRAFT_NOT_EDITABLE");assertEquals(c.draft(),data(c.developer().call("GET",inv(c.invitation()),null,null,false)).path("draftSnapshot"));}
+ @Test void recipientSeesOnlyInvitationTitleUntilExplicitAcceptance() throws Exception {
+  var c=invitation();
+  var sender=data(c.owner().call("GET",inv(c.invitation()),null,null,false));
+  assertEquals(c.draft(),sender.path("draftSnapshot"));
+  assertEquals("CLIENT",sender.path("senderSide").asText());
+  assertEquals("NEW_AGREEMENT",sender.path("entryMode").asText());
+  var preview=data(c.developer().call("GET",inv(c.invitation()),null,null,false));
+  assertEquals(c.draft().path("title"),preview.path("draftSnapshot").path("title"));
+  assertEquals(1,preview.path("draftSnapshot").size());
+  assertTrue(preview.path("draftId").isNull());
+  assertTrue(preview.path("draftVersion").isNull());
+  assertEquals(sender.path("senderNickname"),preview.path("senderNickname"));
+  assertEquals(sender.path("snapshotHash"),preview.path("snapshotHash"));
+  var list=data(c.developer().call("GET","/members/me/invitations?box=RECEIVED",null,null,false));
+  assertEquals(preview,list.path("items").get(0));
+  var accepted=accept(c);
+  assertEquals(c.draft(),accepted.path("draftSnapshot"));
+  assertEquals(c.draft(),data(c.developer().call("GET",inv(c.invitation()),null,null,false)).path("draftSnapshot"));
+ }
+
+ @Test void declinedCanceledAndExpiredInvitationsKeepPrivateDetailsHidden() throws Exception {
+  var c=invitation();
+  String command=key();
+  var decline=c.developer().call("POST",inv(c.invitation())+"/decline",inviteDecision(c.invitation()),command,true);
+  ok(decline);
+  assertEquals(1,data(decline).path("draftSnapshot").size());
+  assertEquals(data(decline),data(c.developer().call("POST",inv(c.invitation())+"/decline",inviteDecision(c.invitation()),command,true)));
+  assertEquals(c.draft(),data(c.owner().call("GET",inv(c.invitation()),null,null,false)).path("draftSnapshot"));
+  var canceled=invitation();
+  ok(canceled.owner().call("POST",inv(canceled.invitation())+"/cancel",inviteDecision(canceled.invitation()),key(),true));
+  assertEquals(1,data(canceled.developer().call("GET",inv(canceled.invitation()),null,null,false)).path("draftSnapshot").size());
+  var expired=invitation();
+  jdbc.update("UPDATE invitations SET expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?",expired.invitation().path("invitationId").asLong());
+  var expiredPreview=data(expired.developer().call("GET",inv(expired.invitation()),null,null,false));
+  assertEquals("EXPIRED",expiredPreview.path("status").asText());
+  assertEquals(1,expiredPreview.path("draftSnapshot").size());
+ }
  @Test void otherMembersCannotReadOrAcceptAndSenderCannotAccept()throws Exception{var c=invitation();var other=member();error(other.call("GET",inv(c.invitation()),null,null,false),404,"RESOURCE_NOT_FOUND");error(other.call("POST",inv(c.invitation())+"/accept",inviteDecision(c.invitation()),key(),true),404,"RESOURCE_NOT_FOUND");error(c.owner().call("POST",inv(c.invitation())+"/accept",inviteDecision(c.invitation()),key(),true),403,"ACTION_NOT_ALLOWED");}
  @Test void duplicateInvitationAndSelfInvitationAreRejected()throws Exception{var c=invitation();error(c.owner().call("POST","/drafts/"+c.draft().path("draftId").asText()+"/direct-invitations",inviteBody(c.developer(),c.draft()),key(),true),409,"STATE_CONFLICT");var d=makeDraft(c.owner());error(c.owner().call("POST","/drafts/"+d.path("draftId").asText()+"/direct-invitations",inviteBody(c.owner(),d),key(),true),400,"VALIDATION_FAILED");}
  @Test void declineAndCancelAllowNewInvitation()throws Exception{var c=invitation();ok(c.developer().call("POST",inv(c.invitation())+"/decline",inviteDecision(c.invitation()),key(),true));var x=c.owner().call("POST","/drafts/"+c.draft().path("draftId").asText()+"/direct-invitations",inviteBody(c.developer(),c.draft()),key(),true);assertEquals(201,x.statusCode());ok(c.owner().call("POST",inv(data(x))+"/cancel",inviteDecision(data(x)),key(),true));error(c.developer().call("POST",inv(data(x))+"/accept",inviteDecision(data(x)),key(),true),409,"STATE_CONFLICT");}

@@ -8,6 +8,7 @@ import { getRecommendation } from '../recommendations/matching-api'
 import { leavePortfolio } from '../recommendations/useCandidateReturn'
 import { onProfileReturn, watchPublicVersions } from '../recommendations/profileUpdates'
 import PortfolioSupportRequest from '../PortfolioSupportRequest.vue'
+import PostingReport from '../PostingReport.vue'
 import ExperienceCard from '../ExperienceCard.vue'
 import { canStartTrade } from '../access'
 import { useAuthStore } from '../auth-store'
@@ -152,6 +153,8 @@ onUnmounted(() => { sequence++ })
         </ul>
         <PortfolioSupportRequest v-if="canRequest" :member-id="memberId" :directory-query="directoryQuery"
           :initial-posting="requestPostingId" :initially-open="route.query.request === 'yes'" />
+        <PostingReport v-if="!applicationId && auth.member?.accountType === 'USER' && auth.member.memberId !== memberId && profile.isPublic && profile.matchingOptIn"
+          :key="memberId" :member-id="memberId" />
       </section>
       <section class="portfolio-projects" aria-labelledby="portfolio-projects-title">
         <h2 id="portfolio-projects-title">작업 프로젝트</h2>

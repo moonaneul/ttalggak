@@ -34,9 +34,10 @@ class ReportController {
 
     @GetMapping("/admin/reports")
     ApiResponse<ReportService.Page> page(@RequestParam(required = false) ReportService.Status status,
+            @RequestParam(required = false) ReportService.Kind targetKind,
             @RequestParam(required = false) Long cursor, @RequestParam(defaultValue = "20") int limit,
             HttpServletRequest request) {
-        return ApiResponse.of(service.page(status, cursor, limit), request);
+        return ApiResponse.of(service.page(status, targetKind, cursor, limit), request);
     }
 
     @PostMapping("/admin/reports/{reportId}/resolve")

@@ -4,6 +4,7 @@ import com.ssafy.scope.common.ApiException;
 import com.ssafy.scope.common.IdempotentCommands;
 import com.ssafy.scope.matching.MatchingAccess;
 import com.ssafy.scope.profile.ProfileService;
+import com.ssafy.scope.report.ReportService;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -22,14 +23,16 @@ public class ProfileFeedbackService {
     private final MatchingAccess access;
     private final IdempotentCommands commands;
     private final JsonMapper json;
+    private final ReportService reports;
 
     public ProfileFeedbackService(ProfileService profiles, FeedbackMapper rows, MatchingAccess access,
-                                  IdempotentCommands commands, JsonMapper json) {
+                                  IdempotentCommands commands, JsonMapper json, ReportService reports) {
         this.profiles = profiles;
         this.rows = rows;
         this.access = access;
         this.commands = commands;
         this.json = json;
+        this.reports = reports;
     }
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
@@ -53,6 +56,9 @@ public class ProfileFeedbackService {
         return commands.run(actor, "PROFILE_FEEDBACK_REPORT", key, List.of(member, feedback, input),
                 Boolean.class, () -> {
                     if (rows.reportPublished(member, feedback, actor, input.reason()) != 1) throw ApiException.hidden();
+                    var target = rows.reportedPublic(feedback, actor);
+                    if (target == null) throw ApiException.hidden();
+                    reports.recordReview(actor, target.id(), target.authorId(), target.body(), input.reason(), input.evidenceUrl());
                     return true;
                 });
     }

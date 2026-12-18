@@ -27,9 +27,10 @@ class RestrictionServiceTest {
     private final AccessPolicy access = mock(AccessPolicy.class);
     private final MemberMapper members = mock(MemberMapper.class);
     private final RestrictionMapper rows = mock(RestrictionMapper.class);
+    private final ReportMapper reports = mock(ReportMapper.class);
     private final IdempotentCommands commands = mock(IdempotentCommands.class);
     private final JsonMapper json = JsonMapper.builder().build();
-    private final RestrictionService service = new RestrictionService(access, members, rows, commands, json);
+    private final RestrictionService service = new RestrictionService(access, members, rows, reports, commands, json);
 
     @BeforeEach
     void runCommandBodies() {
@@ -45,10 +46,10 @@ class RestrictionServiceTest {
         when(rows.updateMember(31, "RESTRICTED", "ACTIVE")).thenReturn(1);
         when(rows.pauseMemberRecruitment(31)).thenReturn(2);
 
-        var restricted = service.change(new RestrictionService.Change(MEMBER, "31", ACTIVE, RESTRICTED, "  제한 사유  "), "restrict");
+        var restricted = service.change(new RestrictionService.Change(MEMBER, "31", ACTIVE, RESTRICTED, "  제한 사유  ", null), "restrict");
         assertEquals(RESTRICTED, restricted.target().status());
         assertEquals(2, restricted.pausedOrExpiredPostingCount());
-        var released = service.change(new RestrictionService.Change(MEMBER, "31", RESTRICTED, ACTIVE, "해제 사유"), "release");
+        var released = service.change(new RestrictionService.Change(MEMBER, "31", RESTRICTED, ACTIVE, "해제 사유", null), "release");
         assertEquals(ACTIVE, released.target().status());
         assertEquals(0, released.pausedOrExpiredPostingCount());
 
@@ -57,12 +58,12 @@ class RestrictionServiceTest {
         order.verify(access).requireAdmin(true);
         order.verify(rows).updateMember(31, "ACTIVE", "RESTRICTED");
         order.verify(rows).pauseMemberRecruitment(31);
-        order.verify(rows).audit(eq(11L), eq("MEMBER"), eq(31L), eq("TRADE_RESTRICTED"), eq("제한 사유"),
+        order.verify(rows).audit(eq(11L), isNull(), eq("MEMBER"), eq(31L), eq("TRADE_RESTRICTED"), eq("제한 사유"),
                 eq("{\"restrictionStatus\":\"ACTIVE\"}"), after.capture());
         assertEquals(2, json.readTree(after.getValue()).path("pausedOrExpiredPostingCount").asInt());
         order.verify(access).requireAdmin(true);
         order.verify(rows).updateMember(31, "RESTRICTED", "ACTIVE");
-        order.verify(rows).audit(eq(11L), eq("MEMBER"), eq(31L), eq("TRADE_RESTRICTION_RELEASED"),
+        order.verify(rows).audit(eq(11L), isNull(), eq("MEMBER"), eq(31L), eq("TRADE_RESTRICTION_RELEASED"),
                 eq("해제 사유"), anyString(), anyString());
         verifyNoMoreInteractions(rows);
     }
@@ -78,7 +79,7 @@ class RestrictionServiceTest {
         assertEquals("PAUSED", service.change(postChange(ACTIVE, RESTRICTED), "restrict").target().postingStatus());
         assertEquals("EXPIRED", service.change(postChange(RESTRICTED, ACTIVE), "release").target().postingStatus());
         assertEquals("MATCHED", service.change(
-                new RestrictionService.Change(POSTING, "32", ACTIVE, RESTRICTED, "합성 검토"), "matched").target().postingStatus());
+                new RestrictionService.Change(POSTING, "32", ACTIVE, RESTRICTED, "합성 검토", null), "matched").target().postingStatus());
         verifyNoInteractions(members);
     }
 
@@ -119,8 +120,22 @@ class RestrictionServiceTest {
         verify(access, never()).requireAdmin(true);
     }
 
+    @Test
+    void restrictionLinksAndResolvesOnlyTheMatchingReport() {
+        when(reports.lock(60)).thenReturn(new ReportMapper.DecisionBasis("REVIEW",100,"31","RECEIVED",null));
+        when(members.lock(31)).thenReturn(member("ACTIVE"));
+        when(rows.updateMember(31,"ACTIVE","RESTRICTED")).thenReturn(1);
+        when(reports.resolve(60,"RESTRICTION")).thenReturn(1);
+        assertEquals(400,assertThrows(ApiException.class,()->service.change(
+                new RestrictionService.Change(MEMBER,"32",ACTIVE,RESTRICTED,"다른 대상","60"),"bad")).status);
+        assertEquals(RESTRICTED,service.change(
+                new RestrictionService.Change(MEMBER,"31",ACTIVE,RESTRICTED,"신고 조치","60"),"good").target().status());
+        verify(rows).audit(eq(11L),eq(60L),eq("MEMBER"),eq(31L),eq("TRADE_RESTRICTED"),eq("신고 조치"),anyString(),anyString());
+        verify(reports).resolve(60,"RESTRICTION");
+    }
+
     private static RestrictionService.Change postChange(RestrictionService.Status previous, RestrictionService.Status next) {
-        return new RestrictionService.Change(POSTING, "30", previous, next, "합성 검토");
+        return new RestrictionService.Change(POSTING, "30", previous, next, "합성 검토", null);
     }
 
     private static RestrictionMapper.Posting posting(String status, boolean restricted, boolean expired) {

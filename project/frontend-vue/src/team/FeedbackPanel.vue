@@ -63,9 +63,9 @@ function submit() {
   const input = { body: body.value.trim(), tags: [...tags.value], confirmProfileSharing: true as const }
   return run(() => submitFeedback(props.workspace, input, commandKey(input)))
 }
-function report(reason: string) {
+function report(reason: string, evidenceUrl?: string) {
   if (props.readOnly || !data.value?.received || !reason) return
-  return run(() => reportFeedback(props.workspace, reason, commandKey({ reason })))
+  return run(() => reportFeedback(props.workspace, reason, commandKey({ reason, evidenceUrl }), evidenceUrl))
 }
 </script>
 

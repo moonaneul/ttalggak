@@ -8,6 +8,8 @@ const route = useRoute()
 const identifiers = /^[1-9][0-9]{0,18}$/
 const kind = ref<RestrictionKind>(route.query.kind === 'POSTING' ? 'POSTING' : 'MEMBER')
 const id = ref(typeof route.query.id === 'string' && identifiers.test(route.query.id) ? route.query.id : '')
+const reportId = computed(() => typeof route.query.reportId === 'string' && identifiers.test(route.query.reportId)
+  && route.query.kind === kind.value && route.query.id === id.value ? route.query.reportId : undefined)
 const target = ref<RestrictionTarget>()
 const reason = ref('')
 const busy = ref(false)
@@ -40,13 +42,13 @@ async function apply() {
   const selected = target.value
   const detail = reason.value.trim()
   if (busy.value || !selected || !detail) return
-  const body = JSON.stringify([selected.targetKind, selected.targetId, selected.status, detail])
+  const body = JSON.stringify([selected.targetKind, selected.targetId, selected.status, detail, reportId.value])
   if (attempt?.body !== body) attempt = { body, key: crypto.randomUUID() }
   busy.value = true
   error.value = ''
   notice.value = ''
   try {
-    const result = await changeRestriction(selected, detail, attempt.key)
+    const result = await changeRestriction(selected, detail, attempt.key, reportId.value)
     target.value = result.target
     const count = result.pausedOrExpiredPostingCount
     if (result.target.status === 'ACTIVE') {
@@ -74,6 +76,7 @@ onMounted(() => { if (id.value) void lookup() })
 
 <template>
   <header class="page-head"><h1>계정·공고 제한 관리</h1></header>
+  <p v-if="reportId" class="muted">신고 #{{ reportId }}에 연결된 조치 · <RouterLink :to="{ name: 'admin-reports' }">신고 목록</RouterLink></p>
   <form class="panel fields restriction-form" @submit.prevent="lookup">
     <div class="restriction-fields">
       <label>대상 종류<select v-model="kind" :disabled="busy"><option value="MEMBER">계정</option><option value="POSTING">공고</option></select></label>
