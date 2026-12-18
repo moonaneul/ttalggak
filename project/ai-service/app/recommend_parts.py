@@ -82,7 +82,7 @@ def condition_label(part, multiple):
     end = _ENDING.search(text)
     if end and _independent(text[:end.start()]):
         text = text[:end.start()].rstrip()
-    return text[:150] + ("…" if len(text) > 150 else "") if text else part.item.title
+    return text or part.item.title
 
 
 def format_matches(member, matched, parts, alternative):
@@ -101,12 +101,17 @@ def format_matches(member, matched, parts, alternative):
                 continue
             label = ("관련 구현 기록" if direct else
                      "검색된 구현 기록 (확인 필요)" if pair is alternative else "유사 구현 기록")
-            reasons.append(f"{name} · {label} · «{pair.excerpt}»")
+            # The ranking window is bounded. Display the exact containing source
+            # sentence when it is unambiguous, without changing the score or ID.
+            clauses = [line.strip() for line in re.split(r"(?<=[.!?])\s+|\n+", pair.evidence.text)
+                       if pair.excerpt in line]
+            quote = clauses[0] if len(clauses) == 1 else pair.excerpt
+            reasons.append(f"{name} · {label} · «{quote}»")
             citations.append(pair.evidence.source_id)
             used.extend(part.item.source_ids)
         (matched_ids if complete else unverified).append(group[0].item.item_id)
     for name in list(dict.fromkeys(pending))[:5]:
-        reasons.append(f"확인 필요 · ‘{name}’에서 맡은 역할과 구현 범위를 설명해 주세요.")
+        reasons.append(f"확인 필요 · ‘{name}’ 관련 작업에서 개발자가 맡은 역할과 구현 범위를 확인해 주세요.")
     citations = list(dict.fromkeys(citations))
     candidate = Match(member_id=member, matched_item_ids=matched_ids, unverified_item_ids=unverified,
                       reasons=reasons, source_ids=citations)

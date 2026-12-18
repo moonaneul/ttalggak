@@ -55,7 +55,7 @@ async function apply() {
       const requiresReopen = result.target.targetKind === 'MEMBER'
         || ['PAUSED', 'EXPIRED'].includes(result.target.postingStatus ?? '')
       notice.value = requiresReopen
-        ? '제한을 해제했어요. 모집을 다시 열려면 공고에서 새 마감일을 지정해 주세요.'
+        ? '제한을 해제했어요. 공고 작성자가 새 마감일을 지정하면 다시 모집할 수 있어요.'
         : '제한을 해제했어요.'
     } else {
       notice.value = count > 0
@@ -84,6 +84,7 @@ onMounted(() => { if (id.value) void lookup() })
         <input v-model="id" inputmode="numeric" maxlength="19" required :disabled="busy" />
       </label>
     </div>
+    <small v-if="id && !identifiers.test(id.trim())" role="alert">번호는 0으로 시작하지 않는 숫자로 최대 19자리까지 입력해 주세요.</small>
     <button type="submit" :disabled="busy || !identifiers.test(id.trim())">대상 확인</button>
   </form>
   <p v-if="notice" role="status">{{ notice }}</p>

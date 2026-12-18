@@ -3,7 +3,7 @@ import type { IntakeDraft, RequestItem } from './intake-api'
 export type Suggestion = Pick<RequestItem, 'title' | 'text' | 'kind' | 'state'> & {
   item_id: string; item_key: string; source_ids: string[]
 }
-export type SourceLines = { label: string; text: string }[]
+export type SourceLines = { label: string; text: string; original?: string }[]
 
 export function commercialTerm(key: string | null) {
   return key === 'budget' || key === 'delivery_date'
@@ -31,10 +31,16 @@ const indirect: Record<string, string> = {
 export function presentQuestion(value: string) {
   if (internal.test(value)) return { label: '이 질문의 원문을 확인할 수 없어요. 다시 상담해 주세요.', canAnswer: false }
   const text = value.trim()
-  if (/[?？]$/.test(text)) return { label: text, canAnswer: true }
+  // Some existing requests are complete sentences even without a question mark.
+  if (/(?:주세요|주십시오|부탁드립니다|부탁드려요|바랍니다|알려줘요)[.。!?？]?$/u.test(text))
+    return { label: /[.。!?？]$/u.test(text) ? text : text + '.', canAnswer: true }
+  if (text.length > 2 && /[?？]$/u.test(text) && !/(?:거나|또는|그리고|혹은|예를 들어|[’'"»]나|[,，:：]|[…]|\.{2,})\s*[?？]$/u.test(text))
+    return { label: text, canAnswer: true }
   const stem = text.split(/(?:[,，:：]\s*|\s+|\s*[(（]\s*)(?:예를\s*들(?:어|면)|가령|예(?:시)?\s*[:：])/u, 1)[0]
     .trim().replace(/[,，.。?？]+$/u, '').trim()
   if (stem.length >= 3 && !/[?？\n]/u.test(stem)) {
+    if (/(?:주세요|주십시오|부탁드립니다|부탁드려요|바랍니다)$/u.test(stem))
+      return { label: stem + '.', canAnswer: true }
     if (/(?:나요|까요|가요|세요|죠|지요|어요|아요|해요|예요|이에요|니까)$/u.test(stem)) {
       return { label: stem + '?', canAnswer: true }
     }
@@ -48,7 +54,10 @@ export function presentQuestion(value: string) {
 }
 
 export function questionReason(value: string) {
-  return internal.test(value) ? '' : value
+  const reason = value.trim()
+  if (internal.test(reason) || reason === '현재 의뢰에서 함께 정할 내용입니다.') return ''
+  if (reason.endsWith('’') && reason.includes('‘') && reason.includes('정해지지 않았어요.')) return reason
+  return /(?:다|요|죠|니다|[.。!?？])$/u.test(reason) && !/(?:…|\.{2,})$/u.test(reason) ? reason : ''
 }
 
 function unsupportedReply(value: string) {
@@ -99,7 +108,11 @@ export async function consultationSources(draft: IntakeDraft) {
       const source = 'answer-' + hex
       if (seen.has(source)) { sources.delete(source); return }
       seen.add(source)
-      sources.set(source, [{ label: '상담 질문', text: a.questionText }, { label: '내 답변', text: a.answerText }])
+      const display = presentQuestion(a.questionText)
+      sources.set(source, [
+        { label: '상담 질문', text: display.label, original: display.label !== a.questionText ? a.questionText : undefined },
+        { label: '내 답변', text: a.answerText },
+      ])
     }))
   }
   return sources

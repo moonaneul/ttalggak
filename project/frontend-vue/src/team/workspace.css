@@ -14,6 +14,7 @@
 }
 .team-app :where(input,select,textarea,button) { letter-spacing: inherit; }
 .team-app .skip { position: fixed; top: 4px; left: 4px; z-index: 100; }
+.team-app .skip:not(:focus) { clip-path:inset(50%); pointer-events:none; }
 .team-app .app-layout, .team-app .app-layout.anonymous { display: block; max-width: 1248px; }
 .team-app .app-layout .app-content { min-height: 65vh; padding: 32px 0 60px; min-width: 0; }
 .team-app .app-content > main { min-height: auto; }

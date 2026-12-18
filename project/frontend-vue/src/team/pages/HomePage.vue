@@ -102,7 +102,7 @@ async function loadActions() {
         to,
       }] : []
     })).slice(0, 3)
-    hasMore.value = Boolean(nextCursor)
+    hasMore.value = Boolean(nextCursor) || items.some(group => group.myTasks.length > 0)
   } catch {
     taskError.value = true
   } finally {
@@ -171,7 +171,7 @@ onMounted(refresh)
         </RouterLink>
       </li>
     </ul>
-    <p v-else class="muted">{{ hasMore ? '전체 할 일에서 다음 항목을 확인할 수 있어요.' : '지금 바로 처리할 일이 없어요.' }}</p>
+    <p v-else class="muted">{{ hasMore ? '지금 바로 열 수 있는 항목이 없어요. 전체 할 일 보기에서 자세한 내용을 확인해 주세요.' : '지금 바로 처리할 일이 없어요.' }}</p>
   </section>
   <div class="project-filter" role="group" aria-label="프로젝트 목록 선택">
     <button :aria-pressed="!archived" :disabled="busy" @click="load(false)"><FolderOpen :size="18" aria-hidden="true"/>내 프로젝트</button>

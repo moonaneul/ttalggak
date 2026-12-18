@@ -143,6 +143,7 @@ async function download(item: AttachedDocument) {
       <label>PDF 또는 UTF-8 TXT, 최대 10MiB
         <input ref="picker" type="file" accept=".pdf,.txt" :disabled="busy" @change="selectFile">
       </label>
+      <p v-if="file" class="selected-name" role="status">선택한 파일 · {{ file.name }}</p>
       <label class="document-checkbox">
         <input v-model="ownerAiAllowed" type="checkbox" :disabled="busy" @change="resetUploadKey">
         파일의 AI 사용 허용
@@ -193,6 +194,7 @@ async function download(item: AttachedDocument) {
 .document-upload { padding: 14px; border-radius: 10px; background: var(--soft); gap: 14px; align-items: end; margin: 14px 0; }
 .document-upload label:first-child { flex: 1 1 250px; }
 .document-upload input[type=file] { border-color: #71839e; max-width: 100%; padding: 8px; text-overflow: ellipsis; }
+.selected-name { flex-basis:100%; min-width:0; overflow-wrap:anywhere; margin:0; }
 .document-upload input::file-selector-button { border: 1px solid #71839e; border-radius: 6px; padding: 6px 10px; background: var(--soft); color: var(--ink); cursor: pointer; }
 .document-upload .document-checkbox { padding-block: 10px; }
 .document-panel ul { margin: 0; padding: 0; list-style: none; }

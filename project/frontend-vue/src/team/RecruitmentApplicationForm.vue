@@ -20,6 +20,7 @@ defineEmits<{ submit: []; close: [] }>()
 
     <fieldset v-if="answers.length" class="application-scope">
       <legend>요구사항별 제안</legend>
+      <p class="muted">견적에 들어가는 작업은 ‘포함’, 조건을 더 정해야 할 작업은 ‘협의’, 맡지 않을 작업은 ‘제외’를 선택하세요.</p>
       <div class="scope-grid">
         <fieldset v-for="(row, index) in answers" :key="row.itemId" class="scope-item">
           <legend>{{ items[index]?.title }}</legend>
@@ -42,7 +43,7 @@ defineEmits<{ submit: []; close: [] }>()
 
     <div class="form-grid">
       <label>작업 계획<textarea v-model.trim="form.workPlan" required maxlength="4000" rows="3"></textarea></label>
-      <label>추가 비용 조건<textarea v-model.trim="form.additionalCosts" required maxlength="4000" rows="3"></textarea></label>
+      <label>추가 비용 조건<textarea v-model.trim="form.additionalCosts" placeholder="어떤 경우에 비용이 더 드는지 적어 주세요. 추가 비용이 없다면 ‘없음’으로 적어 주세요." required maxlength="4000" rows="3"></textarea></label>
     </div>
     <label v-if="requiresConfirmation" class="check">
       <input v-model="confirmed" type="checkbox" required> 최신 공고의 조건과 작성한 제안을 확인했습니다.
@@ -73,7 +74,7 @@ defineEmits<{ submit: []; close: [] }>()
 .scope-item legend { padding: 0 4px; font-size: 14px; font-weight: 650; }
 .application-footer, .application-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .application-footer { justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--line); }
-.scope-source { background: var(--soft); padding: 12px; white-space: pre-wrap; border-radius: 8px; color: var(--reading); font-size: 14px; }
+.scope-source { background: var(--soft); padding: 12px; white-space: pre-wrap; overflow-wrap:anywhere; border-radius: 8px; color: var(--reading); font-size: 14px; }
 .scope-item legend { max-width: 100%; overflow-wrap: anywhere; }
 .application-footer strong { color: var(--blue-dark); }
 @media (max-width: 540px) {

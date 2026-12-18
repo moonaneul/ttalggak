@@ -63,7 +63,8 @@ watch([error, message, loading], () => {
             <label>사용 기술 검색 <input v-model="skillQuery" placeholder="예: Java, Vue" maxlength="100" @keydown.enter.prevent="findSkills"></label>
             <button class="button" type="button" :disabled="searching" @click="findSkills">기술 검색</button>
             <p v-if="skillError" role="alert" class="account-error">{{ skillError }}</p>
-            <p v-if="skillResults?.length === 0" role="status">검색 결과가 없어요.</p>
+            <p v-if="draft.skills.length >= 50" role="status">기술은 최대 50개까지 등록할 수 있어요. 추가하려면 선택한 기술 중 하나를 먼저 제거해 주세요.</p>
+            <p v-if="skillResults?.length === 0" role="status">일치하는 기술이 없어요. 검색어를 줄이거나 다른 이름으로 찾아보세요.</p>
             <ul v-if="skillResults?.length" class="skill-list" aria-label="기술 검색 결과">
               <li v-for="skill in skillResults" :key="skill.skillId">
                 <button class="button" type="button" :disabled="selected(skill.skillId) || draft.skills.length >= 50"
@@ -117,7 +118,7 @@ watch([error, message, loading], () => {
           <form v-if="editorOpen" class="experience-editor" @submit.prevent="submitExperience">
             <h3>{{ editing ? '프로젝트 수정' : '프로젝트 추가' }}</h3>
             <fieldset :disabled="busy || stale" class="profile-fields">
-              <p class="profile-note">프로젝트 저장은 이 작업 한 건에만 적용돼요. 기본 정보는 따로 저장해 주세요.</p>
+              <p class="profile-note">여기서는 이 프로젝트만 저장해요. 소개와 기술을 바꿨다면 위에서 프로필도 저장해 주세요.</p>
               <label>프로젝트명 <input ref="titleField" v-model="experience.title" required maxlength="160"></label>
               <label>담당 역할 <input v-model="experience.roleName" required maxlength="120"></label>
               <label>구현 내용 <textarea v-model="experience.summary" placeholder="예: 예약 가능 시간을 표시하고 중복 예약을 막았습니다." required maxlength="4000" rows="4"></textarea></label>

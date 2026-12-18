@@ -374,6 +374,8 @@ def test_question_does_not_emit_unlinked_item_reference(model):
     ("예약 가능 시간은 언제인지, 예를 들면 오전이나", "예약 가능 시간은 언제인가요?"),
     ("어떤 기능이 필요한가요？", "어떤 기능이 필요한가요?"),
     ("알림을 보낼까요", "알림을 보낼까요?"),
+    ("어떤 기능이 필요한지 알려 주세요.", "어떤 기능이 필요한지 알려 주세요."),
+    ("수정할 수 있는 사람을 적어 주세요", "수정할 수 있는 사람을 적어 주세요."),
     ("알림을 보낼까요?", "알림을 보낼까요?"),
     ("가" * 47 + "원하시나요", "의뢰 내용 중 더 자세히 설명하고 싶은 부분은 무엇인가요?"),
     ("문자나 이메일 중 어느 쪽을 사용하길 원하시",
@@ -672,3 +674,46 @@ def test_explicit_no_excludes_without_losing_other_terms(model):
     assert exclusion.state == "EXCLUDED" and result.excluded_item_keys == [exclusion.item_key]
     assert budget.state == "UNDECIDED" and budget.item_key == "budget"
     assert "개발자의 견적 제안" in budget.text and "예산은 미정" in budget.text
+
+
+
+def test_one_unbroken_string_is_not_used_as_a_cut_off_heading(model):
+    draft, _ = model
+    draft.clear()
+    draft.update(tags="F", question="")
+    value = "단일문자열" * 23
+    item, = ok(make_wire(value)).result.suggested_items
+    assert item.title == "요청 내용" and item.text == value
+    assert item.source_ids == ["draft-123-brief"]
+
+
+def test_long_consultation_line_preserves_whole_sentence_and_conditions(model):
+    text = "예약한 고객이 " + "원하는 날짜와 시간대 및 방문 인원을 " * 17 + "확인하고, 신청 내역을 직접 조회할 수 있어야 합니다."
+    draft, _ = model
+    draft.clear()
+    draft.update(tags="FF", question="")
+    result = ok(make_wire(text)).result
+    item, = result.suggested_items
+    assert item.text == text and item.title in text and len(item.title) < 44
+    assert item.source_ids == ["draft-123-brief"]
+    repeated = make_wire(text)
+    repeated["payload"]["known_items"] = [item.model_dump()]
+    assert ok(repeated).result.suggested_items == []
+
+
+def test_disagreeing_long_sentence_tags_ask_for_split_instead_of_fragments(model):
+    text = "예약 기능 " + "상세 항목 " * 64 + "기본 제공"
+    draft, _ = model
+    draft.clear()
+    draft.update(tags="FC", question="")
+    result = ok(make_wire(text)).result
+    assert result.suggested_items == []
+    assert any(q.question_id == "q-long_request" for q in result.questions)
+
+
+def test_long_source_question_does_not_get_clipped_in_clarification(model):
+    req = make_wire()
+    with_answer(req, "q-detail", "어떤 항목의 " + "이용 조건과 " * 22 + "제한을 변경하나요?", "네")
+    result = ok(req).result
+    q = next(q for q in result.questions if q.question_id == "q-detail")
+    assert q.question.endswith("?") and "이전 답변" in q.reason and "이용 조건과" not in q.reason

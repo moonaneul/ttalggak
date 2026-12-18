@@ -118,7 +118,7 @@ async function send() {
     <button v-if="selected && !help && !loading && !stale" type="button" :disabled="locked" @click="load()">다시 시도</button>
     <p v-if="stale">최신 검수 내용을 불러온 뒤 확인해 주세요.</p>
     <template v-if="help">
-      <strong>{{ !help.basisCurrent ? '이전 요청' : help.status === 'OPEN' ? '개발자 답변 대기' : '답변 도착' }}</strong>
+      <strong>{{ !help.basisCurrent ? '이전 요청' : help.status === 'CLOSED' ? '종료된 요청' : help.status === 'OPEN' ? '개발자 답변 대기' : '답변 도착' }}</strong>
       <ul>
         <li v-for="item in row.criteria.filter(c => help?.criterionIds.includes(c.criterionId))" :key="item.criterionId">
           {{ item.title }} — {{ item.method }}
@@ -133,7 +133,7 @@ async function send() {
         <p>{{ reply.evidenceText }}</p>
       </article>
       <button v-if="help.nextCursor" type="button" :disabled="locked || stale" @click="load(true)">답변 더 보기</button>
-      <p v-if="client && help.basisCurrent && help.responses.length">직접 다시 확인한 뒤 위 항목의 ‘결과 기록’에서 저장해 주세요. 답변만으로는 검수가 완료되지 않아요.</p>
+      <p v-if="client && writable && help.basisCurrent && help.status !== 'CLOSED' && help.responses.length">직접 다시 확인한 뒤 위 항목의 ‘결과 기록’에서 저장해 주세요. 답변만으로는 검수가 완료되지 않아요.</p>
       <form v-if="canReply" @submit.prevent="send">
         <label>따라 할 방법<textarea v-model="instructions" required maxlength="2000" rows="3" :disabled="locked" /></label>
         <label>증빙 설명<textarea v-model="evidence" required maxlength="2000" rows="3" :disabled="locked" /></label>

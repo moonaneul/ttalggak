@@ -205,6 +205,8 @@
   .team-app .header-actions { gap: 2px; }
   .team-app .form-grid { grid-template-columns: 1fr; }
   .team-app .notice { flex-wrap: wrap; gap: 10px; }
+  .team-app .notice > div { flex-basis: calc(100% - 18px); }
+  .team-app .notice > button { margin-inline-start: 18px; }
   .team-app .app-header { gap: 6px; padding-inline: 12px; }
   .team-app .header-actions .header-link { padding: 7px 5px; font-size: 13px; }
   .team-app .header-actions .guest-reference { display: none; }

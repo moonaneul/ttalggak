@@ -61,8 +61,10 @@ export function useProfileEditor() {
     stale.value ||= ['STALE_REVISION', 'POLICY_CHANGED', 'IDEMPOTENCY_EXPIRED'].includes(failure?.code ?? '')
     error.value = stale.value ? '프로필이나 안내가 바뀌었어요. 최신 정보를 다시 불러와 주세요.' : ({
       ACTION_NOT_ALLOWED: '일반 회원으로 로그인하면 프로필을 관리할 수 있어요.',
-      VALIDATION_FAILED: '입력값을 확인해 주세요. 포트폴리오는 http 또는 https 주소를 입력해 주세요.',
-      NEW_TRADE_NOT_ALLOWED: '현재 계정 상태에서는 추천 참여 또는 신규 작업 가능을 켤 수 없어요.',
+      VALIDATION_FAILED: editorOpen.value
+        ? '프로젝트명, 담당 역할과 구현 내용을 확인해 주세요. 포트폴리오 링크는 http 또는 https로 시작해야 해요.'
+        : '한 줄 소개와 개발 분야를 입력하고 선택한 기술을 확인해 주세요.',
+      NEW_TRADE_NOT_ALLOWED: '현재 계정으로는 AI 추천 참여와 새 작업 가능을 켤 수 없어요. 두 설정을 끄고 다시 저장해 주세요.',
       RESOURCE_NOT_FOUND: '선택한 작업 경험을 찾을 수 없어요. 프로필을 다시 불러와 주세요.',
       CSRF_INVALID: '요청을 확인하지 못했어요. 다시 시도해 주세요.',
     } as Record<string, string>)[failure?.code ?? ''] ?? '요청을 완료하지 못했어요. 다시 시도해 주세요.'

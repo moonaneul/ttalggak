@@ -6,6 +6,7 @@ import unicodedata
 
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 
+from app.consult_sentences import SENTENCES, card_title, restore_sentences, scope_key
 from app.consult_prompt import INSTRUCTIONS, QUESTION_LIMIT, IntakeAnalysis, Proposal, complete_question
 from app.consult_answers import (
     OTHER_TIME, answer_evidence, confirmed_feature, merge_replies, pending_name, review_answers,
@@ -184,21 +185,6 @@ def explicit_exclusions(quotes, model_items, by_key):
     return proposals
 
 
-def guest_access_proposals(quotes, model_items):
-    for ref, (text, _) in quotes.items():
-        for clause in CLAUSE_END.split(text):
-            clause = clause.strip()
-            if not GUEST_ACCESS.match(clause) or META_DIRECTION.search(clause) or len(clause) > 320:
-                continue
-            model = next((item for item in model_items if item.evidence == ref
-                          and item.kind == "CONDITION" and item.quote in clause), None)
-            yield Proposal(
-                key=model.key if model else "guest_access", kind="CONDITION", state="KNOWN",
-                title=clause[:80], quote=clause, evidence=ref,
-                existing_item_id=model.existing_item_id if model else None,
-            )
-
-
 def remove_general_site_card(draft, brief, by_key):
     clauses = [clause for part in CLAUSE_END.split(brief) if (clause := part.strip())]
     if (WORKFLOW.search(brief)
@@ -278,7 +264,7 @@ def guest_access_proposals(quotes, model_items):
                           and item.kind == "CONDITION" and item.quote in clause), None)
             yield Proposal(
                 key=model.key if model else "guest_access", kind="CONDITION", state="KNOWN",
-                title=clause[:80], quote=clause, evidence=ref,
+                title=card_title(clause), quote=clause, evidence=ref,
                 existing_item_id=model.existing_item_id if model else None,
             )
 
@@ -341,21 +327,25 @@ def candidate_items(wire, draft, quotes, fixed, by_key, wire_answers):
             quote = matches[0]
             warnings.add("CONSULT_QUOTE_RECOVERED_FROM_SOURCE")
         mentions = [clause.strip() for clause in CLAUSE_END.split(quote) if title and title in clause]
-        if len(mentions) == 1:
+        if len(mentions) == 1 and proposal.key != scope_key(quote):
             quote = mentions[0]
         if META_DIRECTION.search(quote):
             warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
             continue
         if not title or title not in quote:
-            title = quote[:80].strip()
+            title = card_title(quote)
             warnings.add("CONSULT_ITEM_TITLE_FROM_QUOTE")
-        qualifier = quote[quote.index(title) + len(title):]
+        # A single uninterrupted token may have no readable title. Its full source stays in the body.
+        qualifier = quote[quote.index(title) + len(title):] if title in quote else quote
         if proposal.state == "KNOWN" and not MIXED_RESTRICTION.search(quote) and (NEGATED.search(qualifier)
                                           or (proposal in draft.items and UNCERTAIN.search(qualifier))):
             warnings.add("CONSULT_UNGROUNDED_ITEM_OMITTED")
             continue
         current = by_id.get(proposal.existing_item_id)
-        stored = by_key.get(proposal.key) or by_title.get(normalized(title))
+        stored = by_key.get(proposal.key)
+        # An extracted short noun can describe multiple unrelated long requests.
+        if not stored and title in quote and not (proposal.key == scope_key(quote) and title != quote):
+            stored = by_title.get(normalized(title))
         if proposal.existing_item_id is not None and (
             current is None or current.item_key != proposal.key or stored not in (None, current)
         ):
@@ -428,7 +418,7 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
         )
         questions[key] = Question(
             question_id=f"q-{key}", related_item_ids=[current[key].item_id] if key in current else [],
-            question=f"{topic}에 서로 다른 내용이 있습니다. 어느 내용을 이번 초안의 기준으로 할까요?",
+            question=f"‘{topic}’에 대한 설명이 서로 달라요. 어느 내용을 초안에 반영할까요?",
             reason="의뢰 설명, 저장된 초안 또는 답변에서 서로 다른 내용을 확인했습니다.",
         )
 
@@ -447,7 +437,12 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
                         question="방문 몇 시간 전까지 취소할 수 있나요?",
                         reason="예약 취소를 허용할 시간을 알려 주세요.")
                 continue
-            name = pending_name(item.title) or item.title
+            name = pending_name(item.text) or pending_name(item.title) or item.title
+            if len(name) > 80 or UNCERTAIN.search(name):
+                questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
+                                          question="이 항목에서 이번 작업에 포함할 기능은 무엇인가요?",
+                                          reason=f"다음 요청의 범위가 아직 정해지지 않았어요. ‘{item.text}’")
+                continue
             questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
                                       question=f"이번 범위에 ‘{name}’ 기능을 포함할까요?",
                                       reason="이 기능을 포함할지 아직 정해지지 않았습니다.")
@@ -479,7 +474,7 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
         questions[key] = Question(
             question_id=f"q-{key}", related_item_ids=[current[k].item_id for k in dict.fromkeys(
                 follow_up.related_keys) if k in current],
-            question=label, reason="현재 의뢰에서 함께 정할 내용입니다.",
+            question=label, reason="답변을 저장한 뒤 다시 상담하면 이 내용을 반영해 초안을 제안해요.",
         )
 
     for key, (_, _, label) in COMMERCIAL.items():
@@ -487,7 +482,7 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
                 and f"q-{key}" not in answered and key not in answered
                 and normalized(label) not in saved_questions):
             questions[key] = Question(question_id=f"q-{key}", related_item_ids=[],
-                                      question=label, reason="의뢰에 구체적인 값이 없습니다.")
+                                      question=label, reason="아직 정하지 않았다면 협의 가능한지 알려 주세요.")
     return list(questions.values())
 
 
@@ -517,7 +512,7 @@ def intake_units(quotes):
     """Construct the exact source spans before applying the inference budget."""
     units = []
     for ref, (text, _) in quotes.items():
-        for clause in re.split(r"(?<=[.!?。])\s+|[\r\n]+", text):
+        for clause in SENTENCES.split(text):
             if not clause.strip() or META_DIRECTION.search(clause):
                 continue
             # Preserve the source span rather than trusting a generated quote.
@@ -600,8 +595,8 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
             tag = "F"
         elif tag == "X":
             tag = "U"
-        title = text[:44].strip()
-        key = "scope_" + sha256(text.encode()).hexdigest()[:14]
+        title = card_title(text)
+        key = scope_key(text)
         proposals.append(Proposal(key=key,kind="CONDITION" if tag=="C" else "FEATURE",
             state={"X":"EXCLUDED","U":"UNDECIDED"}.get(tag,"KNOWN"),title=title,
             quote=text,evidence=ref,existing_item_id=None))
@@ -636,9 +631,16 @@ def analyze_consult(wire, model):
     specified.update(i.item_key for i in review.items if i.item_key in COMMERCIAL)
     if len(units) > 12:
         warnings.add("CONSULT_SCOPE_SAMPLED")
+    clarify_long = restore_sentences(selected, quotes, by_key)
     draft, selected = deduplicate_cards(draft, selected, by_key)
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
                                 {a.question_id: a.answer_text for a in wire.payload.answers}, saved_questions, warnings)
+    if clarify_long and not any(q.question_id == "q-long_request" for q in questions):
+        questions.append(Question(
+            question_id="q-long_request", related_item_ids=[],
+            question="긴 요청을 기능별로 한 문장씩 나눠 적어 주실 수 있나요?",
+            reason="한 문장 안에서 작업 범위를 구분하기 어려워 해당 문장을 초안에 넣지 않았어요.",
+        ))
     if review.questions:
         questions = [*review.questions.values(), *(q for q in questions if q.question_id not in review.questions)]
     sources = list(dict.fromkeys(sid for item in selected.values() for sid in item.source_ids))

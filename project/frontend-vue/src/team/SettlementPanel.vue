@@ -99,7 +99,7 @@ async function run(work: () => Promise<void>, success?: string) {
     error.value = ({
       STALE_REVISION: '정산 또는 프로젝트 기준이 바뀌었어요. 최신 상태를 다시 확인해 주세요.',
       STATE_CONFLICT: '정산 상태가 바뀌었어요. 최신 상태와 수령 확인 기록을 확인해 주세요.',
-      UNFINISHED_WORK_REQUESTS: '변경 요청 탭에서 미처리 요청을 해결하거나 취소한 뒤 완료해 주세요.',
+      UNFINISHED_WORK_REQUESTS: '‘변경 협의’에서 남은 요청을 처리하거나 취소한 다음 프로젝트 완료를 기록해 주세요.',
       SUMMARY_TOO_LARGE: '완료 이력의 크기를 확인해야 해요. 프로젝트는 완료 처리되지 않았어요.',
       VALIDATION_FAILED: '금액, 지급일, 증빙 링크 또는 재확인 사유를 확인해 주세요.',
     } as Record<string, string>)[code] ?? '요청을 처리하지 못했어요. 기록을 확인하거나 다시 시도해 주세요.'
@@ -229,7 +229,7 @@ function closeProject() {
       </div>
       <button type="button" :disabled="busy" @click="run(load)">정산 상태 새로고침</button>
     </header>
-    <p class="muted">외부에서 이루어진 지급과 상대방의 수령 확인을 기록하는 화면이에요. 실제 송금은 별도로 진행해 주세요.</p>
+    <p class="muted">실제 송금은 별도로 진행해 주세요. 의뢰인이 지급 내역을 기록하면 개발자가 실제 받은 금액과 대조해 수령 여부를 확인해요.</p>
     <p v-if="busy" role="status" class="muted">정산 상태를 확인하는 중…</p>
     <p v-if="message" role="status" class="message">{{ message }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -280,6 +280,7 @@ function closeProject() {
       </p>
       <form v-if="canPay" class="payment-entry fields" @submit.prevent="pay">
         <h3>외부 지급 기록</h3>
+        <p v-if="disputes.length" class="muted">개발자가 재확인을 요청했어요. 아래에서 보완할 기록을 선택하고 실제 지급 내역을 다시 적어 주세요.</p>
         <label v-if="disputes.length">보완할 지급 기록
           <select v-model="replacement" required>
             <option value="">선택</option>
@@ -299,11 +300,13 @@ function closeProject() {
         <label class="inline"><input v-model="receiptAcknowledged" type="checkbox"> {{ won(pending.amountWon) }}을 실제로 수령했어요.</label>
         <button class="primary" type="button" :disabled="busy || !receiptAcknowledged" @click="receipt('CONFIRM')">수령 확인 기록</button>
         <form class="fields" @submit.prevent="receipt('DISPUTE')">
+          <p class="muted">받은 금액이 다르거나 입금이 확인되지 않으면 사유를 적어 재확인을 요청하세요.</p>
           <label>재확인 사유<textarea v-model="reason" required maxlength="900" rows="2"></textarea></label>
           <button type="submit" :disabled="busy || !reason.trim()">재확인 요청</button>
         </form>
       </div>
       <div v-if="completeReady" class="fields">
+        <p class="muted">개발자가 계약 금액 전액을 받았다고 확인했어요. 정산을 마친 뒤 프로젝트 완료를 따로 기록해 주세요.</p>
         <label class="inline"><input v-model="finishAcknowledged" type="checkbox"> 계약 총액의 수령 확인 기록을 검토했어요.</label>
         <button class="primary" type="button" :disabled="busy || !finishAcknowledged" @click="finish">정산 완료 기록</button>
       </div>

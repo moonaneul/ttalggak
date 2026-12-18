@@ -36,9 +36,10 @@ const reviewBlock = computed(() => {
   if (!delivery) return ''
   if (!delivery.artifacts.length) return '납품 증빙을 등록해 주세요.'
   const required = props.agreement.contract.criteria.filter(criterion => criterion.isRequired)
-  if (!required.length || required.some(criterion => !delivery.checks.some(
+  if (!required.length) return '계약에 필수 검수 항목이 없어요. 계약의 검수 기준을 확인해 주세요.'
+  if (required.some(criterion => !delivery.checks.some(
     check => check.criterionId === criterion.id && check.result === 'PASS' && check.evidence.trim(),
-  ))) return '필수 항목을 모두 정상으로 확인한 납품본으로 검수를 요청해 주세요.'
+  ))) return '필수 항목마다 자체 확인 결과를 ‘정상’으로 기록하고 관찰 결과를 적은 납품본을 제출해야 검수를 요청할 수 있어요.'
   return ''
 })
 const canRequest = computed(() => canOpenReview.value && !reviewBlock.value)
@@ -47,7 +48,8 @@ const canConfirm = computed(() => ready.value && !props.archived && props.side =
 
 function criterionName(id: string) {
   const criterion = props.agreement.contract.criteria.find(item => item.id === id)
-  return props.agreement.contract.items.find(item => item.requirementId === criterion?.requirementId)?.name ?? '검수 기준 ' + id
+  const item = props.agreement.contract.items.find(item => item.requirementId === criterion?.requirementId)
+  return item?.name || item?.title || '검수 기준 ' + id
 }
 
 function displayDate(value: string) {
@@ -232,10 +234,11 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
         </li></ul>
       </details>
       <template v-if="canConfirm">
-        <p class="muted">납품 링크가 열리는지 확인한 뒤 기록해 주세요.</p>
+        <p class="muted">먼저 납품 링크가 열리는지 확인한 뒤 기록해 주세요. 접근 확인과 검수 합격은 별도 단계예요.</p>
         <button class="primary" type="button" :disabled="busy" @click="deliver('access-confirmation', active)">납품본 접근 확인 기록</button>
       </template>
       <p v-if="canOpenReview && reviewBlock" class="muted">{{ reviewBlock }}</p>
+      <p v-if="canRequest && (form || draft)" class="muted">{{ form ? '작성 중인 초안을 닫거나 저장한 뒤 납품본을 제출해 주세요.' : '저장한 초안을 제출한 뒤 검수를 요청할 수 있어요.' }}</p>
       <button v-if="canRequest" class="primary" type="button" :disabled="busy || !!form || !!draft"
               @click="deliver('request-review', active)">의뢰인에게 검수 요청</button>
     </section>
@@ -271,8 +274,8 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
     <form v-if="form" class="fields" @submit.prevent="create">
       <h3>{{ form.previousDeliveryId ? '새 차수 납품 초안' : '첫 납품 초안' }}</h3>
       <fieldset :disabled="busy || !canCreate || state?.stateEpoch !== form.expectedEpoch" class="fields">
-        <label>릴리스 또는 빌드 식별자<input v-model="form.releaseRef" required maxlength="120"></label>
-        <label>제출 안내<textarea v-model="form.notes" required maxlength="2000" rows="3"></textarea></label>
+        <label>릴리스 또는 빌드 식별자<input placeholder="예) 예약 사이트 v1.2.0" v-model="form.releaseRef" required maxlength="120"></label>
+        <label>제출 안내<textarea placeholder="납품 링크에서 무엇을 어떻게 확인하면 되는지 적어 주세요." v-model="form.notes" required maxlength="2000" rows="3"></textarea></label>
         <p>납품 링크에는 비밀번호나 접근 토큰을 넣지 마세요.</p>
         <fieldset v-for="(artifact, index) in form.artifacts" :key="index" class="fields">
           <legend>증빙 {{ index + 1 }}</legend>
@@ -284,7 +287,7 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
         <h4>개발자 자체 확인</h4>
         <fieldset v-for="(check, index) in form.checks" :key="check.criterionId" class="fields">
           <legend>{{ criterionName(check.criterionId) }}</legend>
-          <p>{{ agreement.contract.criteria[index]?.expectedResult }}</p>
+          <p class="preserve"><strong>예상 결과</strong> {{ agreement.contract.criteria[index]?.expectedResult }}</p>
           <label>자체 확인 결과<select v-model="check.result"><option v-for="(label, key) in checkLabels" :key="key" :value="key">{{ label }}</option></select></label>
           <template v-if="check.result !== 'NOT_RUN'">
             <label>시험 환경<textarea v-model="check.verification.testEnvironment" required maxlength="1000" rows="2"></textarea></label>

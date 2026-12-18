@@ -91,6 +91,10 @@ const run = async (width, screen, path) => {
     if(screen==='compare') {
       await btn('제출 제안 비교 열기').click()
       await page.locator('[data-result=NEEDS_CONFIRMATION]').waitFor()
+      const table = page.getByRole('region', { name:'공고 요구사항별 제안 비교표' })
+      if (width <= 640) assert.ok(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+      await table.locator('summary').first().click()
+      await table.getByText('지원서 답변 · 입출고 이력', {exact:true}).first().waitFor()
       await measure('matrix',page.locator('.comparison'))
     }
     if(screen==='change') {

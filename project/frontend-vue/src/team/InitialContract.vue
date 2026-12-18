@@ -28,6 +28,10 @@ const application = ref<Application>()
 const offer = ref<Offer | null>()
 const replies = ref<Thread[]>([])
 const choices = ref<Record<string,string>>({})
+function selectedReply(item: InitialDraft['items'][number]) {
+  const replyId = choices.value[item.requirementId]
+  return replies.value.find(t => t.itemId === item.postingItemId && t.latestReply?.replyId === replyId)?.latestReply
+}
 const invitation = ref<Invitation | null>(null)
 const draft = ref<InitialDraft | null>(null)
 const proposal = ref<Proposal | null>(null)
@@ -67,7 +71,7 @@ const stage = computed(() => {
   if (stale.value) return '최신 계약 확인 필요'
   if (proposal.value) {
     if (proposal.value.status === 'PENDING' && proposal.value.canAccept) return '계약안 확인 필요'
-    return labels[proposal.value.status] ?? proposal.value.status
+    return labels[proposal.value.status] ?? '상태 확인 필요'
   }
   if (!workspace.value || phase.value !== 'NEGOTIATING') return ''
   if (!sender.value) return '계약안 도착 대기'
@@ -340,14 +344,23 @@ function copy() {
               포함할 답변
               <select v-model="choices[item.requirementId]" @change="scopeEdited = true">
                 <option value="">원래 지원 범위 사용</option>
-                <option v-for="t in replies.filter(t => t.itemId === item.postingItemId)" :key="t.threadId" :value="t.latestReply!.replyId">
-                  {{ t.latestReply!.proposedTerm }} (+{{ won(t.latestReply!.additionalAmountWon) }}, +{{ t.latestReply!.additionalDays }}일)
+                <option v-for="(t, index) in replies.filter(t => t.itemId === item.postingItemId)" :key="t.threadId" :value="t.latestReply!.replyId">
+                  답변 {{ index + 1 }} · 추가 {{ won(t.latestReply!.additionalAmountWon) }} · {{ t.latestReply!.additionalDays }}일
                 </option>
               </select>
             </label>
+            <div v-if="selectedReply(item)" class="reply-preview">
+              <strong>개발자 답변</strong>
+              <p class="preserve">{{ selectedReply(item)?.answer }}</p>
+              <strong>계약에 포함할 내용</strong>
+              <p class="preserve">{{ selectedReply(item)?.proposedTerm }}</p>
+              <p>추가 금액 {{ won(selectedReply(item)!.additionalAmountWon) }} · 추가 기간 {{ selectedReply(item)?.additionalDays }}일</p>
+            </div>
+            <p v-else-if="item.scopeType === 'DEFERRED' && !replies.some(t => t.itemId === item.postingItemId)" class="muted">
+              이 항목에 반영할 답변이 없어요. ‘지원자 확인’에서 개발자에게 작업 범위를 확인해 주세요.
+            </p>
           </div>
-          <p v-if="draft.items.some(i => i.scopeType === 'DEFERRED')">미정 항목은 지원자의 답변을 선택해 범위를 확정해 주세요.</p>
-          <p v-if="scopeEdited">범위를 저장한 뒤 검수와 지급 조건을 다시 입력해 주세요.</p>
+          <p v-if="scopeEdited">선택한 답변을 반영한 뒤 검수와 지급 조건을 다시 입력해 주세요.</p>
         </template>
         <button v-if="!draft || scopeEdited" class="button primary" :disabled="busy">{{ draft ? '선택한 답변 반영' : '지원서로 계약 초안 만들기' }}</button>
       </form>
@@ -395,11 +408,16 @@ function copy() {
         <label>검수 환경<textarea v-model="item.environmentNote" rows="2" maxlength="2000" required></textarea></label>
       </fieldset>
       <button class="button primary" type="submit" :disabled="busy || scopeEdited">검수와 지급 조건 저장</button>
-      <p v-if="scopeEdited">바꾼 금액과 작업 범위를 먼저 저장해 주세요.</p>
+      <p v-if="scopeEdited && !selected">바꾼 금액과 작업 범위를 먼저 저장해 주세요.</p>
+      <p v-else-if="scopeEdited">위에서 ‘선택한 답변 반영’을 눌러 계약 범위를 먼저 저장해 주세요.</p>
+      <p v-else-if="termsEdited">변경한 조건을 저장하면 전체 계약안을 미리 볼 수 있어요.</p>
       <p v-else-if="draft.terms.supplement && !termsEdited">저장한 조건으로 전체 계약안을 미리 볼 수 있어요.</p>
       <button v-if="draft.terms.supplement" class="button" type="button" :disabled="busy || scopeEdited || termsEdited" @click="prepare">저장된 계약안 미리보기</button>
     </form>
-    <p v-else-if="mayEdit && draft">미정 항목을 포함 또는 제외로 저장한 뒤 검수 기준을 작성해 주세요.</p>
+    <p v-else-if="mayEdit && draft && draft.items.some(item => item.scopeType === 'DEFERRED')">
+      {{ selected ? '미정 항목의 답변을 선택해 계약에 반영하면 검수 기준을 작성할 수 있어요.' : '미정 항목을 포함 또는 제외로 저장한 뒤 검수 기준을 작성해 주세요.' }}
+    </p>
+    <p v-else-if="mayEdit && draft && !criteria.length">검수 기준을 작성하려면 계약에 포함할 작업이 하나 이상 필요해요.</p>
     <section v-if="proposal" class="account-panel">
       <ContractPreview :proposal="proposal" />
       <p v-if="proposal.status === 'PENDING' && sender" class="muted">상대방이 이 계약안에 동의하면 계약이 확정돼요.</p>
@@ -439,6 +457,10 @@ function copy() {
 .source-grid h3, .scope-row h3 { font-size: 16px; margin-bottom: 6px; }
 .scope-row { border-top: 1px solid var(--line); padding-top: 16px; }
 .scope-row label { margin-top: 10px; }
+.scope-row, .scope-row label, .scope-row select { min-width: 0; max-width: 100%; }
+.reply-preview { background: var(--soft); margin-top: 10px; padding: 14px; border-radius: 10px; }
+.reply-preview p { margin: 4px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply-preview p:last-child { margin-bottom: 0; }
 .initial-page .contract-grid > :not(label, .contract-term) { grid-column: 1 / -1; }
 .contract-term { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .contract-grid > h3 { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 8px; }

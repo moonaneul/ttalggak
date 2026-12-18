@@ -9,7 +9,7 @@ import FeedbackPanel from './FeedbackPanel.vue'
 import WorkspaceHistory from './WorkspaceHistory.vue'
 import NegotiationClose from './NegotiationClose.vue'
 import { phaseName, type DashboardProject, type NegotiationResult } from './policy-api'
-import { projectLink } from './dashboard-links'
+import { projectLink, taskLabel } from './dashboard-links'
 
 const props = defineProps<{ project: DashboardProject; busy: boolean }>()
 defineEmits<{ move: [DashboardProject]; closed: [NegotiationResult] }>()
@@ -28,7 +28,7 @@ const destination = computed(() => projectLink(props.project))
       <div v-if="project.agreedAmountWon != null"><dt>계약 총액</dt><dd>{{ project.agreedAmountWon.toLocaleString('ko-KR') }}원</dd></div>
       <div v-if="project.durationDays != null"><dt>기간</dt><dd>{{ project.durationDays }}일</dd></div>
     </dl>
-    <p v-if="!project.archived && project.nextAction" class="project-next"><small>{{ project.nextAction.canAct ? '다음 할 일' : '진행 상황' }}</small>{{ project.nextAction.label }}</p>
+    <p v-if="!project.archived && project.nextAction" class="project-next"><small>{{ project.nextAction.canAct ? '다음 할 일' : '진행 상황' }}</small>{{ taskLabel(project.nextAction) }}</p>
     <p v-if="!project.archived && project.nextAction?.blockedReason" class="muted">{{ project.nextAction.blockedReason }}</p>
     <details class="project-management" @toggle="showDetails = ($event.currentTarget as HTMLDetailsElement).open">
       <summary>이력과 관리</summary>

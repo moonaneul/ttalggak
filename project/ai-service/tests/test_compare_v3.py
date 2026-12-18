@@ -230,3 +230,13 @@ def test_two_days_before_and_twenty_four_hours_are_distinct(monkeypatch):
     row = route_result(make_wire([("수강 취소", a, "INCLUDED", b)]))["result"]["findings"][0]
     assert row["status"] == "CONFLICT"
     assert a in row["explanation"] and b in row["explanation"]
+
+
+
+def test_long_proposal_quotes_do_not_lose_exception_or_cutoff(monkeypatch):
+    classifications(monkeypatch, [])
+    a = "수강 등록을 마친 경우 " * 15 + "개강 24시간 전까지만 취소할 수 있습니다."
+    b = "전화로 본인 확인을 마친 경우 " * 20 + "개강 이틀 전까지만 취소할 수 있습니다."
+    row = route_result(make_wire([("수강 취소", a, "INCLUDED", b)]))["result"]["findings"][0]
+    assert row["status"] == "CONFLICT"
+    assert a in row["explanation"] and b in row["explanation"]

@@ -344,7 +344,12 @@ onMounted(async () => {
             <p class="preserve">{{ t.question }}</p>
             <button v-if="owner && canWrite && t.basisCurrent && t.status === 'OPEN'" class="danger-outline question-cancel"
               type="button" @click="cancelQuestion(application, t)">질문 취소</button>
-            <p v-if="t.latestReply">{{ t.latestReply.answer }} / {{ t.latestReply.proposedTerm }} / 추가 {{ money(t.latestReply.additionalAmountWon) }}, {{ t.latestReply.additionalDays }}일</p>
+            <div v-if="t.latestReply" class="fields">
+              <div><strong>개발자 답변</strong><p class="preserve">{{ t.latestReply.answer }}</p></div>
+              <div><strong>계약에 제안한 조건</strong><p class="preserve">{{ t.latestReply.proposedTerm }}</p></div>
+              <p>추가 금액 {{ money(t.latestReply.additionalAmountWon) }} · 추가 기간 {{ t.latestReply.additionalDays }}일</p>
+              <small>제안한 조건은 계약 협의에서 양쪽이 확인한 뒤 확정할 수 있어요.</small>
+            </div>
             <template v-if="!owner && t.basisCurrent && !t.latestReply && t.status !== 'CANCELED'">
               <button v-if="reply.threadId !== t.threadId" class="button" @click="reply = { threadId: t.threadId, answer: '', proposedTerm: '', additionalAmountWon: 0, additionalDays: 0 }">답변 작성</button>
               <form v-else @submit.prevent="answer(application, t)">
@@ -356,7 +361,10 @@ onMounted(async () => {
               </form>
             </template>
           </article>
-          <p v-if="unresolved.length && application.status === 'SUBMITTED' && !offer?.workspaceId">계약 전에 질문과 답변으로 범위를 결정해 주세요. 미정 항목 — {{ unresolved.map(i => i.title).join(', ') }}</p>
+          <div v-if="unresolved.length && application.status === 'SUBMITTED' && !offer?.workspaceId">
+            <p>{{ owner ? '선정 요청을 보내려면 아래 항목에 대해 지원자에게 질문하고 답변을 받아 주세요.' : '아래 항목은 작업 범위를 더 정해야 해요. 의뢰인이 보낸 질문이 있으면 답변해 주세요.' }}</p>
+            <ul><li v-for="item in unresolved" :key="item.itemId">{{ item.title }}</li></ul>
+          </div>
           <details v-if="owner && application.postingRevisionId === current.postingRevisionId && (!offer?.workspaceId || offer.basisCurrent) && ['SUBMITTED','ACCEPTED'].includes(application.status)" class="question-form">
             <summary>지원자에게 질문하기</summary>
           <form @submit.prevent="ask(application)">

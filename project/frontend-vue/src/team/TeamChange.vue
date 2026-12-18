@@ -109,7 +109,7 @@ const canRequest = computed(() => selected.value?.mySide === 'CLIENT' && selecte
 function timing(text: string) {
   return Array.from(new Set(text.match(/(?:방문|예약|수업|행사)?\s*(?:전날|당일|다음\s*날|이틀\s*전|\d+\s*(?:시간|분|일)\s*(?:전|후))|(?:추가\s*)?(?:\d+|한|두|세)\s*(?:회|번|통)|추가\s*(?:문자|발송)/g)?.map(word => word.trim())))
 }
-const scopeLabel = { INCLUDED: '포함', EXCLUDED: '제외', DEFERRED: '보류' }
+const scopeLabel = { INCLUDED: '포함', EXCLUDED: '제외', DEFERRED: '미정' }
 const stages = [
   ['NEGOTIATING', '계약'], ['DEVELOPING', '개발'], ['REVIEWING', '검수'], ['REVIEW_ACCEPTED', '정산'], ['CLOSED_NORMAL', '완료'],
 ]
@@ -142,7 +142,7 @@ const citations = computed(() => {
   return (job.value?.result?.source_ids ?? []).map(id => {
     const item = basis.contract.items.find(item => id === prefix + '-requirement-' + item.requirementId)
     const criterion = basis.contract.criteria.find(criterion => id === prefix + '-criterion-' + criterion.id)
-    return { id, text: item?.description ?? criterion?.expectedResult ?? id }
+    return { id, text: item?.description || criterion?.expectedResult || '이 번호에 해당하는 계약 원문을 찾지 못했어요.' }
   })
 })
 
@@ -302,7 +302,7 @@ function analyze() {
       if (latest.status !== 'PENDING' && latest.status !== 'RUNNING') return
       await new Promise(resolve => setTimeout(resolve, 800))
     }
-    if (!pending.signal.aborted) error.value = '아직 처리 중입니다. 다시 조회할 수 있습니다.'
+    if (!pending.signal.aborted) error.value = '아직 분석 중이에요. 잠시 후 ‘분석 결과 확인’을 눌러 주세요.'
   })
 }
 </script>
@@ -345,7 +345,7 @@ function analyze() {
           <span v-if="selected.counterpartNickname" class="counterpart"><PersonMark :name="selected.counterpartNickname" :size="28"/>{{ selected.mySide === 'CLIENT' ? '개발자' : '의뢰인' }} · {{ selected.counterpartNickname }}</span></div>
         <div class="contract-meta">
           <span><FileText :size="16" aria-hidden="true"/>현행 계약 <b>v{{ agreement.versionNo }}</b></span>
-          <span v-if="agreement.contract.amountWon != null"><Wallet :size="16" aria-hidden="true"/>계약금 <b>{{ won(agreement.contract.amountWon) }}</b></span>
+          <span v-if="agreement.contract.amountWon != null"><Wallet :size="16" aria-hidden="true"/>계약 총액 <b>{{ won(agreement.contract.amountWon) }}</b></span>
           <span v-if="agreement.contract.durationDays != null"><CalendarDays :size="16" aria-hidden="true"/>개발 기간 <b>{{ agreement.contract.durationDays }}일</b></span>
           <span><PackageCheck :size="16" aria-hidden="true"/>결과물
             <button v-if="selected.currentDeliveryId" type="button" class="summary-link" @click="jumpTo('delivery')">납품본 확인 <ChevronRight :size="14" aria-hidden="true"/></button>
@@ -376,7 +376,7 @@ function analyze() {
             <li v-for="item in agreement.contract.items" :key="item.requirementId">
               <strong>{{ item.name || item.title }}</strong>
               <span v-if="item.scopeType" class="badge" :class="{ outside: item.scopeType !== 'INCLUDED' }">{{ scopeLabel[item.scopeType] }}</span>
-              <p>{{ item.description }}</p>
+              <p class="preserve">{{ item.description }}</p>
               <span class="time-word" v-for="word in timing(item.description)" :key="word">{{ word }}</span>
             </li>
           </ul>
@@ -407,7 +407,7 @@ function analyze() {
             <button class="primary" type="submit" :disabled="busy || !description.trim()">변경 요청 등록</button>
           </form>
           <template v-else-if="canRequest && request">
-            <div class="request-copy"><small>요청 #{{ request.workRequestId }}</small><p>{{ request.description }}</p>
+            <div class="request-copy"><small>요청 #{{ request.workRequestId }}</small><p class="preserve">{{ request.description }}</p>
               <span class="time-word" v-for="word in timing(request.description)" :key="word">{{ word }}</span>
               <p class="muted">양측이 변경안에 동의할 때까지 현행 계약이 유지돼요.</p>
             </div>
@@ -416,7 +416,7 @@ function analyze() {
             <p v-if="!policy">AI 이용 안내를 불러오지 못했어요. 프로젝트를 다시 선택해 주세요.</p>
             <label class="inline" v-if="policy"><input v-model="consent" type="checkbox" :disabled="busy"> 이 요청의 AI 검토에 동의합니다.</label>
             <button class="primary" v-if="policy && job?.status !== 'SUCCEEDED'" type="button"
-                    :disabled="busy || !consent" @click="analyze">{{ job?.status === 'FAILED' ? '분석 재시도' : 'AI 분석 요청' }}</button>
+                    :disabled="busy || !consent" @click="analyze">{{ job?.status === 'FAILED' ? '분석 재시도' : job?.status === 'PENDING' || job?.status === 'RUNNING' ? '분석 결과 확인' : 'AI 분석 요청' }}</button>
           </template>
           <p v-else-if="selected.archived">보관함에서 프로젝트를 복구한 뒤 다시 확인해 주세요.</p>
           <p v-else-if="selected.phase !== 'DEVELOPING'">새 변경 요청은 개발 중에만 작성할 수 있어요. 기존 요청과 개정 기록은 변경 협의에서 확인하세요.</p>
@@ -425,14 +425,14 @@ function analyze() {
             <h3><Sparkles :size="18" aria-hidden="true"/>AI 검토 의견</h3>
             <p v-if="job.status === 'PENDING' || job.status === 'RUNNING'">계약 기준을 비교하고 있습니다.</p>
             <p v-else-if="job.status === 'STALE'">기준이 변경되었습니다. 현재 계약을 다시 확인해 주세요.</p>
-            <p v-else-if="job.status === 'FAILED'">AI 검토를 완료하지 못했습니다. 요청은 등록되어 있으며 수동으로 협의할 수 있습니다.</p>
+            <p v-else-if="job.status === 'FAILED'">AI 검토를 완료하지 못했습니다. 요청은 등록되어 있으며 수동으로 협의할 수 있습니다. ‘변경 협의’에서 요청을 선택해 주세요.</p>
             <div v-else-if="job.result" class="fields">
               <h4 :data-classification="job.result.classification_candidate">{{ labels[job.result.classification_candidate] }}</h4>
-              <p>{{ job.result.explanation }}</p>
+              <p class="preserve">{{ job.result.explanation }}</p>
               <strong v-if="citations.length">현행 계약 근거</strong>
               <ul v-if="citations.length" aria-label="현행 계약 근거">
                 <li v-for="citation in citations" :key="citation.id">
-                  {{ citation.text }}
+                  <span class="preserve">{{ citation.text }}</span>
                   <details><summary>근거 번호 확인</summary><small>{{ citation.id }}</small></details>
                 </li>
               </ul>
@@ -459,6 +459,7 @@ function analyze() {
                        :show-delivery="linkedProject && route.query.section === 'delivery'" @review-changed="refreshReview" @delivery-changed="refreshPhase" />
       <ReviewPanel id="work-inspection" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
                      :client="selected.mySide === 'CLIENT'" :archived="selected.archived || closed" :initial-inspection="openedInspection"
+                     :agreement="agreement"
                      :initial-help="linkedProject ? routeId(route.query.help) : undefined"
                      :show-current="!openedInspection && linkedProject && linkedSection() === 'inspection'"
                      @inspection-updated="reviewRefreshAfterDecision" />
@@ -479,6 +480,7 @@ function analyze() {
 
 <style scoped src="./project-stage.css"></style>
 <style scoped>
+.preserve { white-space: pre-wrap; overflow-wrap: anywhere; }
 .contract-details summary { cursor: pointer; color: var(--blue-dark); font-weight: 650; }
 .contract-details[open] { display: grid; gap: 12px; }
 .contract-meta .summary-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--blue-dark); font-weight: 650; }

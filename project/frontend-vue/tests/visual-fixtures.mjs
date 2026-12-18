@@ -106,7 +106,7 @@ export async function mockTeam(page, options = {}) {
   const inquiries = []
   const draft = { ...postings[0], draftId: '31', editable: true, consultationAnswers: [], scopeHash: 'demo-draft' }
   const consult = job('601', { suggested_items: items.map(item => ({ item_id: item.itemId, title: item.title, text: item.text, state: 'KNOWN',
-    source_ids: ['draft-31'] })), questions: [{ question_id: 'q1', question: '입출고 내역을 누가 수정할 수 있나요?', reason: '사용자별 권한이 정해지지 않았어요.' }] })
+    source_ids: ['draft-31-item-' + item.itemId] })), questions: [{ question_id: 'q1', question: '입출고 내역을 누가 수정할 수 있나요?', reason: '사용자별 권한이 정해지지 않았어요.' }] })
   let recommendation = options.emptyStart ? null : job('301', null)
   const unexpected = []
   await page.route('**/api/v1/**', async route => {
@@ -163,7 +163,7 @@ export async function mockTeam(page, options = {}) {
         applicationVersion: 1, basisCurrent: true, job: job('71' + id, { findings: app.answers.map(a => ({
           item_id: a.itemId, status: a.state === 'DISCUSS' ? 'NEEDS_CONFIRMATION' : 'INCLUDED',
           explanation: a.state === 'DISCUSS' ? '재고 갱신 시점은 제안에서 확정하지 않았어요.' : '제출한 내용에 포함돼요.',
-          question: a.state === 'DISCUSS' ? '수량이 변경되는 즉시 반영되나요?' : null, source_ids: ['application-' + id + '-answer-' + a.itemId],
+          question: a.state === 'DISCUSS' ? '수량이 변경되는 즉시 반영되나요?' : null, source_ids: ['application-' + app.applicationRevisionId + '-item-' + a.itemId],
         })) }) })
     }
     if (path === '/developer-profile-versions' && method === 'GET') {

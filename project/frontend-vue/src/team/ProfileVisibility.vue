@@ -15,21 +15,21 @@ const visible = computed(() => isPublic.value && matchingOptIn.value)
     <h3 id="profile-settings">공개와 추천 설정</h3>
     <div>
       <label class="account-check"><input v-model="isPublic" type="checkbox" aria-describedby="public-note">프로필 공개</label>
-      <p id="public-note">소개와 기술, 저장한 프로젝트와 포트폴리오 링크를 다른 로그인 회원에게 보여 줘요.</p>
+      <p id="public-note">아래의 AI 추천 참여도 함께 켜면 로그인한 다른 회원에게 소개, 기술, 프로젝트와 포트폴리오 링크가 보여요.</p>
     </div>
     <div>
       <label class="account-check"><input v-model="matchingOptIn" type="checkbox" aria-describedby="matching-note">AI 추천 참여</label>
-      <p id="matching-note">의뢰와 맞는 경험을 찾을 때 내 프로필을 사용해요. 다른 회원의 프로필 조회에도 이 동의가 필요해요.</p>
+      <p id="matching-note">의뢰 내용에 맞는 개발자를 찾을 때 AI가 내 프로필과 작업 경험을 참고해요.</p>
     </div>
     <div>
       <label class="account-check"><input v-model="available" type="checkbox" aria-describedby="work-note">새 작업 가능</label>
-      <p id="work-note">새 의뢰를 받을 수 있을 때 선택해 주세요. 세 항목과 계정 상태를 확인해 추천 후보를 정해요.</p>
+      <p id="work-note">새 의뢰를 받을 수 있을 때 선택하세요. 추천 후보가 되려면 세 항목을 모두 켜고 계정에 거래 제한이 없어야 해요.</p>
     </div>
     <p role="status" class="privacy-state">
       <component :is="visible ? Eye : EyeOff" :size="18" aria-hidden="true"/>
       <span>
         <strong>{{ visible ? '저장하면 다른 회원이 조회할 수 있어요.' : '저장하면 다른 회원에게 보이지 않아요.' }}</strong>
-        <template v-if="!visible">공개와 추천 참여를 모두 켜야 해요.</template>
+        <template v-if="!visible">프로필을 공개하려면 프로필 공개와 AI 추천 참여를 모두 켜 주세요.</template>
         <template v-else-if="demo">공개된 후기와 태그도 함께 보여요.</template>
       </span>
     </p>

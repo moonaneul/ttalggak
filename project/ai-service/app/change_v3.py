@@ -165,7 +165,7 @@ def analyze_change(request, model, rows, citations):
         classification_candidate=CLASSIFICATIONS.get(draft["classification"], "NEEDS_CLARIFICATION"),
         related_requirement_ids=draft["related_requirement_ids"],
         explanation=draft["answer"],
-        questions=(["기존 기능의 오류와 새로 요청한 작업을 나누어 각각 확인해 주세요."] if mixed
+        questions=(["기존 기능에서 어떤 문제가 발생했나요? 새로 추가할 작업은 무엇인가요?"] if mixed
                    else draft["questions"]),
         price_delta=None,
         source_ids=sources,
@@ -185,7 +185,7 @@ def failure(request, code, status, *, retryable=False):
         "schema_version": VERSION, "request_id": request.request_id, "task": request.task,
         "context_echo": request.context, "status": "ERROR", "result": None,
         "used_source_ids": [], "warnings": [],
-        "error": {"code": code, "message": "AI 검토를 완료하지 못했습니다. 수동 협의가 가능합니다.",
+        "error": {"code": code, "message": "AI 검토를 마치지 못했습니다. 상대방과 직접 협의할 수 있습니다.",
                   "retryable": retryable},
     })
     return JSONResponse(status_code=status, content=response.model_dump(mode="json"))

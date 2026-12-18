@@ -88,27 +88,28 @@ onMounted(() => load())
   <ul v-if="items.length" class="report-list">
     <li v-for="item in items" :key="item.reportId" class="panel fields">
       <div class="actions">
-        <h2>{{ item.postingTitle ?? item.targetLabel ?? reportKinds[item.targetKind] + ' #' + item.targetId }}</h2>
-        <span class="badge">{{ reportStatuses[item.status] }}</span>
+        <h2>{{ item.postingTitle ?? item.targetLabel ?? (reportKinds[item.targetKind] ?? '신고 대상') + ' #' + item.targetId }}</h2>
+        <span class="badge">{{ reportStatuses[item.status] ?? '처리 상태 확인 필요' }}</span>
       </div>
-      <p class="muted">신고 #{{ item.reportId }} · {{ reportKinds[item.targetKind] }} #{{ item.targetId }}<template v-if="item.postingRevisionId"> · 접수 당시 공고 기록 #{{ item.postingRevisionId }}</template></p>
+      <p class="muted">신고 #{{ item.reportId }} · {{ reportKinds[item.targetKind] ?? '신고 대상' }} #{{ item.targetId }}<template v-if="item.postingRevisionId"> · 접수 당시 공고 기록 #{{ item.postingRevisionId }}</template></p>
       <time :datetime="item.createdAt">{{ clock.format(new Date(item.createdAt)) }}</time>
-      <p>{{ reportReasons[item.reasonCode] ?? item.reasonCode }}</p>
+      <p>{{ reportReasons[item.reasonCode] ?? '신고 사유를 확인할 수 없어요.' }}</p>
       <p v-if="item.description" class="preserve">{{ item.description }}</p>
       <p v-if="item.reviewText" class="preserve">신고된 후기 내용: {{ item.reviewText }}</p>
       <a v-if="item.evidenceUrl && /^https?:\/\//i.test(item.evidenceUrl)" :href="item.evidenceUrl" target="_blank" rel="noopener noreferrer">신고 증빙 열기</a>
       <ul v-if="item.actions?.length" class="fields">
         <li v-for="(action, index) in item.actions" :key="index">
-          <strong>{{ actionLabels[action.actionCode] ?? action.actionCode }}</strong>
+          <strong>{{ actionLabels[action.actionCode] ?? '관리 조치' }}</strong>
           <time :datetime="action.createdAt"> {{ clock.format(new Date(action.createdAt)) }}</time>
           <p class="preserve">{{ action.reason }}</p>
         </li>
       </ul>
       <template v-if="item.resolution === 'GUIDANCE' && !item.actions?.length">
-        <p>안내 조치 기록됨</p>
+        <p>안내 조치를 기록했어요.</p>
         <p v-if="item.resolutionReason" class="preserve">{{ item.resolutionReason }}</p>
       </template>
       <form v-else-if="item.status !== 'RESOLVED' && openReport === item.reportId" class="fields" @submit.prevent="resolve(item)">
+        <p class="muted">안내 조치를 기록해도 회원이나 공고에 제한이 적용되지는 않아요.</p>
         <label>안내 조치 사유<textarea v-model="reason" rows="3" maxlength="500" required :disabled="busy" /></label>
         <div class="actions">
           <button type="submit" :disabled="busy || !reason.trim()">처리 기록 저장</button>

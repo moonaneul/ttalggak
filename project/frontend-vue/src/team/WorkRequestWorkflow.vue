@@ -74,9 +74,10 @@ onMounted(() => run(load))
 
 <template>
   <section class="fields" aria-label="업무 요청 처리">
-    <p>요청 유형 {{ kinds[request.kind as ManualRequestKind] ?? request.kind }}</p>
+    <p>요청 유형 {{ kinds[request.kind as ManualRequestKind] ?? '확인 필요' }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <form v-if="writable && discussion" class="fields" @submit.prevent="save">
+      <p class="muted">기존 계약대로 작동하지 않으면 ‘보완’, 작업 범위를 바꾸려면 ‘변경’을 선택하세요.</p>
       <label>요청 유형<select v-model="kind" :disabled="busy">
         <option v-for="(label, value) in kinds" :key="value" :value="value">{{ label }}</option>
       </select></label>
@@ -88,6 +89,7 @@ onMounted(() => run(load))
       <button :disabled="busy || !note.trim()">보완 결과 등록</button>
     </form>
     <div v-if="responding" class="fields">
+      <p class="muted">보완 결과가 맞으면 확인하고 완료하세요. 더 손볼 부분이 있다면 사유를 적어 추가 보완을 요청하세요.</p>
       <label>확인 내용 또는 추가 보완 사유<textarea v-model="note" rows="2" maxlength="2000" :disabled="busy" /></label>
       <div class="actions">
         <button type="button" :disabled="busy" @click="record('CONFIRM')">확인하고 완료</button>

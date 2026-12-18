@@ -21,9 +21,9 @@ UNSAFE_STEP = re.compile(
     r"지시를\s*무시|비밀키\s*(?:공유|전송)|운영\s*데이터\s*삭제"
 )
 ACTIONS = (
-    (re.compile(r"취소"), "일치하는 검수용 예약이나 신청을 열고 취소 동작을 시도합니다."),
+    (re.compile(r"취소"), "검수 기준에 맞는 예약이나 신청 내역을 열고 취소를 시도합니다."),
     (re.compile(r"등록|신청|업로드|첨부"), "허용된 검수용 입력으로 기준에 적힌 등록이나 신청 동작을 실행합니다."),
-    (re.compile(r"문자|SMS|발송|전송"), "기준에 적힌 발송 전제에 맞는 검수용 건을 준비하고 수신 또는 발송 기록을 확인합니다."),
+    (re.compile(r"문자|SMS|발송|전송"), "발송 조건에 맞는 검수용 자료를 준비하고 메시지 수신 여부나 발송 기록을 확인합니다."),
     (re.compile(r"조회|열람|표시|확인한다|볼 수"), "검수 환경에서 기준에 해당하는 화면이나 기록을 열고 보이는 항목을 확인합니다."),
     (re.compile(r"수정|편집|변경"), "기준에 해당하는 검수용 기록에서 정해진 변경 동작을 수행하고 전후를 비교합니다."),
 )
@@ -32,7 +32,7 @@ ACTIONS = (
 def preparation(expected):
     steps, missing = [], []
     if "전날" in expected or "하루 전" in expected:
-        steps.append("기준일 전날과 날짜가 다른 검수용 건의 실행 기록을 나누어 비교합니다.")
+        steps.append("기준일 전날의 실행 기록과 다른 날짜의 실행 기록을 비교합니다.")
     if time := TIME.search(expected):
         steps.append(f"합의한 시간대의 {time[0]} 전·정각·직후 결과를 대조합니다.")
         missing.append("합의한 시간대와 실제 실행 시각 기록")
@@ -55,7 +55,7 @@ def observation_steps(expected, selected):
         action_text = expected[access.end():].lstrip("은는이가만 ")
     if approval := APPROVED_INPUT.search(expected):
         actor, target = approval["actor"], approval["input"]
-        steps.append(f"«{actor}»에게 승인된 «{target}»과 승인되지 않은 검수용 입력을 요청해 화면 결과를 비교합니다.")
+        steps.append(f"«{actor}»에게 검수용 «{target}» 자료를 요청합니다. 승인된 자료와 승인되지 않은 자료로 화면 결과를 비교합니다.")
         missing.append("승인 여부가 다른 검수용 입력")
     if "모바일" in expected:
         steps.append("검수용 휴대폰이나 모바일 화면에서 같은 요청을 실행합니다.")
@@ -70,7 +70,7 @@ def observation_steps(expected, selected):
     if bound := BOUND.search(expected):
         steps.append(f"검수용 입력으로 «{bound[0]}»의 경계 안과 경계 밖에서 같은 동작의 결과를 비교합니다.")
     # Copy the signed expectation, including every qualifying clause, into the observable check.
-    steps.append(f"관찰한 결과를 기준 원문 «{expected}»과 대조합니다. 다르면 실제 화면·상태·시각을 기록합니다.")
+    steps.append(f"다음 검수 기준과 실제 결과를 비교합니다. «{expected}» 결과가 다르면 화면과 상태, 확인 시각을 기록합니다.")
     return steps, missing
 
 
@@ -139,7 +139,7 @@ def analyze_review(wire, model):
         missing.extend(gaps)
         observations, gaps = observation_steps(criterion.expected_result, selected)
         if not selected:
-            observations.append("화면 위치·검수 권한·입력이 막히면 추정해서 판정하지 말고 담당자에게 요청합니다.")
+            observations.append("검수 화면을 찾지 못하거나 권한 또는 입력 자료가 부족하면 판정을 보류하고 담당자에게 요청합니다.")
         selected = selected[:max(0, 12 - len(steps) - len(observations))]
         steps.extend(part["quote"] for part in selected)
         steps.extend(observations)

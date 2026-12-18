@@ -153,12 +153,17 @@ function revoke(id: string) {
       <p class="muted">긴 의뢰는 일부만 분석될 수 있어요. 금액과 기한, 제외할 기능을 원문과 비교해 주세요.</p>
       <form v-if="job.result.questions.length" class="fields" @submit.prevent="save('answer')">
         <h3>추가 질문</h3>
-        <label v-for="q in questions" :key="q.question_id">{{ q.label }}
-          <small v-if="q.reason && q.canAnswer">{{ q.reason }}</small>
-          <textarea v-model="answers[q.question_id]" maxlength="2000" :disabled="!q.canAnswer"></textarea>
-        </label>
-        <p>답변을 저장하면 현재 제안은 만료돼요. 저장 후 다시 상담해 주세요.</p>
-        <button class="button" :disabled="!pendingAnswers">답변 저장</button>
+        <template v-for="q in questions" :key="q.question_id">
+          <label v-if="q.canAnswer">{{ q.label }}
+            <small v-if="q.reason">{{ q.reason }}</small>
+            <textarea v-model="answers[q.question_id]" maxlength="2000"></textarea>
+          </label>
+          <p v-else class="reply-warning">{{ q.label }}</p>
+        </template>
+        <template v-if="questions.some(q => q.canAnswer)">
+          <p>답변을 저장하면 지금 보이는 제안은 만료돼요. 저장 후 ‘다시 상담하기’를 눌러 새 제안을 받아 주세요.</p>
+          <button class="button" :disabled="!pendingAnswers">답변 저장</button>
+        </template>
       </form>
       <form v-if="cards.length" class="fields" @submit.prevent="save('apply')">
         <h3>초안에 넣을 항목</h3>
@@ -187,7 +192,10 @@ function revoke(id: string) {
             <div v-for="source in item.source_ids" :key="source" class="consult-evidence">
               <dl v-if="sources.has(source)">
                 <template v-for="line in sources.get(source)" :key="line.label">
-                  <dt>{{ line.label }}</dt><dd>{{ line.text }}</dd>
+                  <dt>{{ line.label }}</dt>
+                  <dd>{{ line.text }}
+                    <details v-if="line.original"><summary>저장 당시 질문 원문</summary>{{ line.original }}</details>
+                  </dd>
                 </template>
               </dl>
               <p v-else>원문과 연결할 수 없어요. 위에서 저장한 의뢰와 답변을 확인해 주세요.</p>
@@ -203,7 +211,8 @@ function revoke(id: string) {
           <button class="button primary" :disabled="!selectedItems.length || pendingAnswers">선택 항목만 초안에 반영</button>
         </template>
       </form>
-      <p v-else>새로 제안된 항목이 없어요. 기존 항목을 확인해 주세요.</p>
+      <p v-else-if="questions.some(q => q.canAnswer)">새로 제안된 항목이 없어요. 추가 질문에 답하거나 ‘의뢰 항목 추가’로 필요한 기능을 직접 적어 주세요.</p>
+      <p v-else>새로 제안된 항목이 없어요. ‘의뢰 항목 추가’로 기능을 직접 적거나, 누가 어떤 일을 할 수 있어야 하는지 의뢰 내용에 적고 저장한 뒤 다시 상담해 주세요.</p>
     </template>
     <button v-if="job && job.status !== 'STALE'" class="button" @click="revoke(job.aiRunId)">이 상담 동의 철회</button>
     <template v-if="policy && !waiting">
@@ -216,7 +225,8 @@ function revoke(id: string) {
 
 <style scoped>
 .original-brief { background:#fff; border:1px solid var(--line); padding:12px 14px; border-radius:10px; }
-.original-brief p { white-space:pre-wrap; overflow-wrap:anywhere; max-height:14rem; overflow:auto; }
+.original-brief p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.consult-panel :is(label,small,dt,dd,.consult-title,.consult-text) { white-space:pre-wrap; overflow-wrap:anywhere; word-break:keep-all; }
 .original-brief summary { cursor:pointer; font-weight:700; }
 .consult-panel { background:#f0f5ff; padding:18px; margin:0; border:1px solid #d4e1ff; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
 .consult-panel legend { display:flex; align-items:center; gap:7px; padding:0 7px; color:var(--blue-dark); font-size:1.1rem; font-weight:750; }

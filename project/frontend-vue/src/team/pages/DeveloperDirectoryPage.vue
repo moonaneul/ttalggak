@@ -17,7 +17,10 @@ const cursor = ref<string | null>(null)
 const busy = ref(true)
 const error = ref('')
 
+const retryMore = ref(false)
+
 async function load(more = false) {
+  retryMore.value = more
   busy.value = true
   error.value = ''
   try {
@@ -51,7 +54,7 @@ onMounted(load)
   <p v-if="busy" role="status" class="muted">개발자를 불러오는 중…</p>
   <div v-if="error" class="error">
     <p role="alert">{{ error }}</p>
-    <button type="button" :disabled="busy" @click="load(rows.length > 0)">다시 불러오기</button>
+    <button type="button" :disabled="busy" @click="load(retryMore)">다시 불러오기</button>
   </div>
   <section v-if="!busy && !error && !rows.length" class="panel empty">
     <UsersRound :size="28" aria-hidden="true" />

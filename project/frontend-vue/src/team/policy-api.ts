@@ -1,4 +1,4 @@
-import { request, mutate } from './session-api-client'
+import { request, mutate, userMessage } from './session-api-client'
 import type { RequestItem } from './intake-api'
 import type { ContractEntry, DashboardAction } from './change-api'
 export type PostingItem = RequestItem & { itemId: string; itemKey: string }
@@ -100,7 +100,10 @@ export const changePassword = (currentPassword: string, newPassword: string) => 
 export const profile = () => request<Profile | null>('/members/me/profile')
 export const saveProfile = (input: unknown, key: string) => mutate<Profile>('/members/me/profile', 'PUT', input, key)
 export const profilePolicy = () => request<{ version: string; publicNotice: string; recommendationNotice: string }>('/developer-profile-policy')
-export const errorMessage = (error: unknown) => error instanceof Error ? error.message : '요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+export function errorMessage(error: unknown) {
+  if (error instanceof Error && error.name === 'TimeoutError') return '응답이 늦어지고 있어요. 처리 결과를 확인한 뒤 다시 시도해 주세요.'
+  return userMessage(error instanceof Error ? error.message : null)
+}
 export const phaseName = (phase: string) => ({ NEGOTIATING: '계약 협의 중', DEVELOPING: '개발 진행 중', REVIEWING: '검수 중', REVIEW_ACCEPTED: '정산 진행 중', CLOSED_NORMAL: '완료', CLOSED_EARLY: '종료', NEGOTIATION_CLOSED: '협의 종료' } as Record<string, string>)[phase] ?? '진행 상태 확인 필요'
 export const postingState = (state: string) => ({ OPEN: '모집 중', CANCELED: '모집 취소', EXPIRED: '모집 마감', MATCHED: '모집 완료', PAUSED: '모집 일시중지', DRAFT: '작성 중' } as Record<string, string>)[state] ?? '상태 확인 필요'
 

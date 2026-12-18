@@ -201,7 +201,12 @@ function noticeLink(row: Notice): { to: RouteLocationRaw; label: string } | unde
   }
 }
 const entries = computed(() => rows.value.map(row => ({ row, link: noticeLink(row) })))
-const date = (value: string) => new Date(value).toLocaleString('ko-KR')
+function date(value: string) {
+  const time = new Date(value)
+  return value && Number.isFinite(time.getTime())
+    ? time.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
+    : '알림 시각을 확인할 수 없어요.'
+}
 async function run(kind: 'load' | 'read', work: () => Promise<void>) {
   if (busy.value) return
   operation.value = kind
@@ -254,6 +259,7 @@ onMounted(() => load())
       <button type="button" :disabled="busy" @click="load()">새로고침</button>
     </div>
   </div>
+  <p v-if="batchReadLimit && rows.length" class="muted">모두 읽음은 지금 불러온 알림에만 적용돼요. 할 일과 응답 상태는 바뀌지 않아요.</p>
   <p v-if="error" role="alert" class="error">{{ error }}</p>
   <p v-if="operation === 'load'" role="status">알림을 확인하는 중…</p>
   <p v-else-if="operation === 'read'" role="status">읽음 처리 중…</p>
@@ -279,4 +285,7 @@ onMounted(() => load())
 <style scoped>
 .notice .text-link + .text-link { margin-inline-start: 12px; }
 .notice > button { flex-shrink: 0; }
+@media (max-width: 480px) {
+  .notice .text-link + .text-link { display: block; margin-inline-start: 0; }
+}
 </style>

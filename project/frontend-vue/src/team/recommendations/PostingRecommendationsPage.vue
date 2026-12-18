@@ -88,12 +88,9 @@ function itemTitle(itemId: string) {
   return generic && item.text?.trim() ? item.text.trim() : title || '제목 없는 항목'
 }
 function filterName(itemId: string) {
-  const label = Array.from(itemTitle(itemId))
-  if (label.length <= 32) return label.join('')
-  const prefix = label.slice(0, 30).join('')
-  const all = posting.value?.items ?? []
-  const same = all.filter(other => itemTitle(other.itemId).startsWith(prefix))
-  return prefix + '…' + (same.length > 1 ? ' (' + (same.findIndex(x => x.itemId === itemId) + 1) + ')' : '')
+  const label = itemTitle(itemId)
+  const same = (posting.value?.items ?? []).filter(other => itemTitle(other.itemId) === label)
+  return label + (same.length > 1 ? ' (' + (same.findIndex(x => x.itemId === itemId) + 1) + ')' : '')
 }
 
 const query = ref('')
@@ -156,7 +153,7 @@ function closeRequest(member: string) {
         <div class="result-summary">
           <div>
             <h2 id="results-title">추천 후보 {{ result.developers.length }}명</h2>
-            <p class="muted">추천 대상 {{ result.eligibleCandidateCount }}명 중 {{ result.consideredCandidateCount }}명을 분석 후보로 골랐어요. AI는 선별한 경험 원문을 검토했어요.</p>
+            <p class="muted">추천 대상 {{ result.eligibleCandidateCount }}명 중 {{ result.consideredCandidateCount }}명의 작업 경험을 공고와 비교했어요.</p>
           </div>
           <label class="rec-search"><Search :size="18" aria-hidden="true"/><input v-model="query" type="search" aria-label="추천 후보 검색" placeholder="이름, 기술, 경험 검색"></label>
         </div>
@@ -212,15 +209,19 @@ function closeRequest(member: string) {
             </footer>
           </article>
         </div>
-        <p class="muted scope-note">연관 항목은 일부 작업만 해당할 수 있어요. 추가 확인 항목은 지원 요청에서 개발자에게 직접 물어보세요.</p>
+        <p v-if="matches.length" class="muted scope-note">‘연관 항목’은 개발자의 경험과 일부라도 겹치는 요구사항이에요. ‘추가 확인 항목’은 지원을 요청할 때 개발자에게 직접 물어보세요.</p>
       </section>
 
     <p v-if="pending" class="panel" role="status">AI가 이 공고의 요구 항목에 맞는 개발자를 찾고 있어요.</p>
     <template v-else>
       <p v-if="job?.status === 'FAILED'" class="error" role="status">{{ failureMessage }} 공고의 지원자와 공개 프로필은 계속 확인할 수 있어요.</p>
       <p v-else-if="job?.status === 'STALE'" class="message">공고나 후보 정보가 바뀌었어요. 최신 기준으로 추천을 다시 실행해 주세요.</p>
-      <p v-else-if="job?.status === 'SUCCEEDED' && !result.developers.length" class="panel">추천 대상 {{ result.eligibleCandidateCount }}명 중 {{ result.consideredCandidateCount }}명을 추천 분석 후보로 골랐어요.
-        검토한 경험에서 공고와 일치하는 근거를 찾지 못했어요. 아래에서 개발자 ID로 공개 프로필을 직접 조회할 수 있어요.</p>
+      <p v-else-if="!checking && job?.status === 'SUCCEEDED' && !result.developers.length" class="panel" role="status">
+        <template v-if="!result.eligibleCandidateCount">지금 이 공고에 추천할 수 있는 개발자가 없어요.</template>
+        <template v-else-if="!result.consideredCandidateCount">공고와 비교할 수 있는 작업 경험을 찾지 못했어요.</template>
+        <template v-else>현재 공개된 작업 경험에서 공고와 일치하는 근거를 찾지 못했어요.</template>
+        아래에서 개발자 ID로 공개 프로필을 직접 조회할 수 있어요.
+      </p>
       <p v-if="!canManage" class="muted">모집 중인 공고에서 추천과 지원 요청을 진행할 수 있어요.</p>
       <section v-else-if="policy" class="panel fields">
         <h2>{{ job ? '추천 다시 실행' : 'AI 추천 받기' }}</h2>
@@ -228,7 +229,7 @@ function closeRequest(member: string) {
         <details><summary>추천 데이터 이용 안내</summary><p>{{ policy.content }}</p></details>
         <label class="check"><input v-model="consent" type="checkbox">개발자 추천을 위한 데이터 이용에 동의합니다.</label>
         <div class="actions">
-          <button type="button" class="primary" :disabled="!consent || busy" @click="(!candidateDraft || confirmDiscard('추천을 다시 실행할까요?')) && start()">AI 추천 실행</button>
+          <button type="button" class="primary" :disabled="!consent || busy || checking" @click="(!candidateDraft || confirmDiscard('추천을 다시 실행할까요?')) && start()">AI 추천 실행</button>
           <button v-if="job?.status === 'SUCCEEDED'" type="button" :disabled="busy" @click="(!candidateDraft || confirmDiscard('추천 동의를 철회할까요?')) && revoke()">이 추천 동의 철회</button>
         </div>
       </section>
@@ -278,7 +279,7 @@ function closeRequest(member: string) {
 .rec-search svg { position:absolute; left:13px; color:var(--muted); }
 .rec-search input { padding:10px 12px 10px 39px; font-weight:450; }
 .item-filters { flex-wrap:wrap; margin-bottom:14px; gap:7px; }
-.item-filters button { padding:6px 12px; font-size:14px; min-height:35px; }
+.item-filters button { padding:6px 12px; font-size:14px; min-height:35px; max-width:100%; height:auto; white-space:normal; text-align:left; word-break:keep-all; }
 .item-filters button[aria-pressed=true] { background:#eaf0ff; border-color:#9cb9ff; color:var(--blue-dark); }
 .item-filters span { margin-left:auto; }
 .candidate-gallery { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:16px; align-items:stretch; }

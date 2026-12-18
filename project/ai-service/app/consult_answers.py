@@ -121,14 +121,14 @@ class Reviewed:
     def clarify(self, answer, *, original=""):
         qid = answer["question_id"]
         prompt = {
-            "q-budget": "희망 예산을 정하셨나요? 금액이 없으면 견적을 받아보고 싶다고 적어 주세요.",
-            "q-delivery_date": "개발을 마치고 싶은 시기나 협의 가능 여부를 알려 주세요.",
-        }.get(qid, "어떤 기능을 어떻게 사용하고 싶은지 구체적으로 적어 주세요.")
+            "q-budget": "희망 예산은 얼마인가요? 아직 정하지 않았다면 견적을 요청하시겠어요?",
+            "q-delivery_date": "언제까지 개발을 마치면 될까요? 일정은 협의할 수 있나요?",
+        }.get(qid, "어떤 기능을 어떻게 사용하고 싶으세요?")
         self.questions[qid] = Question(
             question_id=qid, related_item_ids=[],
             question=prompt,
-            reason=(f"‘{original[:120]}’에 대한 답변만으로는 요청 범위를 정하기 어려워요."
-                    if original else "짧은 답변과 연결할 요청을 확인하지 못했어요."),
+            reason=("이전 답변만으로는 요청 범위를 정하기 어려워요. 원하는 내용을 구체적으로 적어 주세요."
+                    if original else "이전 질문과 답변을 연결할 수 없어요. 원하는 내용을 다시 적어 주세요."),
         )
 
 
@@ -187,7 +187,7 @@ def review_answers(answers, quotes, draft_id, blocked):
                 key = "feature_" + sha256(title.encode()).hexdigest()[:14]
             kind = "FEATURE"
             if no:
-                state, summary = "EXCLUDED", f"‘{title}’은 이번 범위에서 제외합니다."
+                state, summary = "EXCLUDED", f"이번 작업 범위에서 ‘{title}’ 항목을 제외합니다."
         elif price:
             key, state, title = "budget", "UNDECIDED", "예상 비용 문의"
             summary = "예산은 미정이며 개발자의 견적 제안을 희망합니다."

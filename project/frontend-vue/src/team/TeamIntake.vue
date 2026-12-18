@@ -13,7 +13,7 @@ import type { DraftInput, IntakeDraft, Invitation, RequestItem } from './intake-
 
 import CompletionDate from './CompletionDate.vue'
 import ConsultPanel from './ConsultPanel.vue'
-import { commercialTerm, requirementLabel } from './consultation-items'
+import { commercialTerm } from './consultation-items'
 const consulting = ref(false)
 const pendingAnswers = ref(false)
 const opened = ref(0)
@@ -172,8 +172,10 @@ function save() {
     budgetAmountWon: form.value.budgetMode === 'AMOUNT' ? form.value.budgetAmountWon : null,
     desiredCompletionDate: form.value.deadlineMode === 'DATE' ? form.value.desiredCompletionDate : null,
   }
-  if (!input.title || !input.brief || input.items.some(item => !item.title || (item.state === 'KNOWN' && !item.text))) {
-    error.value = '의뢰 제목과 내용, 각 항목의 이름과 정해진 내용을 작성해 주세요.'
+  const incomplete = input.items.findIndex(item => !item.title || (item.state === 'KNOWN' && !item.text))
+  if (!input.title || !input.brief || incomplete !== -1) {
+    error.value = !input.title ? '의뢰 제목을 입력해 주세요.' : !input.brief ? '의뢰 내용을 입력해 주세요.'
+      : '의뢰 항목 ' + (incomplete + 1) + (input.items[incomplete].title ? '의 내용을 입력해 주세요.' : '의 이름을 입력해 주세요.')
     return
   }
   return run(async () => {
@@ -186,6 +188,7 @@ function save() {
 }
 const deadline = ref('')
 const confirmed = ref(false)
+const hasPublicFeature = computed(() => draft.value?.items.some(item => item.kind === 'FEATURE' && item.state !== 'EXCLUDED'))
 watch([draft, dirty, deadline], () => { confirmed.value = false })
 function publishDraft() {
   const selected = draft.value
@@ -202,7 +205,7 @@ function publishDraft() {
         query: { from: 'directory', q: directoryQuery, request: 'yes', requestPosting: posting.postingId } })
       return
     }
-    message.value = '공고를 등록했어요. 공개 모집의 내 공고에서 지원자를 확인하세요.'
+    message.value = '공고를 등록했어요. ‘내 공고’에서 지원자를 확인해 주세요.'
     await loadDrafts()
   })
 }
@@ -225,7 +228,8 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
     const updated = await decideInvitation(row, action, key(action, [row.invitationId, row.snapshotHash]))
     invitations.value = invitations.value.map(item => item.invitationId === updated.invitationId ? updated : item)
     pending = undefined
-    message.value = updated.workspaceId ? '초대를 수락했어요. 이제 계약을 협의할 수 있어요.' : '초대 상태를 기록했어요.'
+    message.value = updated.workspaceId ? '초대를 수락했어요. 이제 계약을 협의할 수 있어요.'
+      : action === 'cancel' ? '보낸 초대를 취소했어요.' : action === 'decline' ? '초대를 거절했어요.' : '초대를 수락했어요.'
   })
 }
 </script>
@@ -254,11 +258,11 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
         </li>
       </ul>
       <button v-if="draftCursor && (showAllDrafts || drafts.length <= previewCount)" class="button" type="button" :disabled="busy" @click="showAllDrafts = true; run(() => loadDrafts(true))">초안 더 보기</button>
-      <p v-if="editing && !form.items.length">제목과 의뢰 내용을 저장하면 AI 상담을 시작할 수 있어요. 직접 의뢰 항목을 추가해도 돼요.</p>
+      <p v-if="editing && !form.items.length && draft?.editable && !dirty">‘AI 상담으로 이동’을 눌러 기능을 추천받거나 ‘의뢰 항목 추가’로 직접 작성해 주세요.</p>
       <button v-if="canWrite && editing && draft?.editable && !dirty && !stale" type="button" class="consult-shortcut" @click="focusConsult"><Sparkles :size="16" aria-hidden="true"/>AI 상담으로 이동</button>
       <form v-if="editing" class="draft-body" @submit.prevent="save">
         <fieldset :disabled="!canWrite || busy || consulting || pendingAnswers || stale || draft?.editable === false">
-          <p class="muted">제목과 의뢰 내용을 적어 주세요. 예산과 희망일은 협의할 수 있어요. 공개 모집을 시작하려면 기능을 하나 이상 추가하세요.</p>
+          <p v-if="!draft" class="muted">제목과 의뢰 내용을 저장하면 AI 상담을 시작할 수 있어요. 예산과 희망 완료일은 나중에 정해도 돼요.</p>
           <label>의뢰 제목<input ref="draftTitle" placeholder="예) 레스토랑 메뉴와 예약 웹사이트" v-model="form.title" required maxlength="160"></label>
           <label>의뢰 내용<textarea v-model="form.brief" placeholder="예를 들어 손님이 메뉴를 보고 테이블을 예약하면, 제가 예약을 승인하고 싶어요. 결제는 매장에서만 해요." required maxlength="4000" rows="3"></textarea></label>
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
@@ -267,7 +271,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <CompletionDate v-if="form.deadlineMode === 'DATE'" :key="opened" v-model="form.desiredCompletionDate" label="희망 완료일" required />
           <fieldset v-for="(item,index) in form.items" :key="index">
             <legend>의뢰 항목 {{ index + 1 }}</legend>
-            <small v-if="commercialTerm(item.itemKey)">{{ requirementLabel(item.itemKey, item.kind) }} · {{ item.itemKey === 'budget' ? '금액' : '완료일' }}은 위에서 별도로 정할 수 있어요.</small>
+            <small v-if="commercialTerm(item.itemKey)">{{ item.itemKey === 'budget' ? '희망 예산은 위의 ‘예산 방식’에서 금액을 직접 입력할 수 있어요.' : '희망 개발 기간과 별개로 위의 ‘희망 납기’에서 완료일을 정할 수 있어요.' }}</small>
             <label>항목 이름<input placeholder="예) 날짜와 시간 선택" v-model="item.title" required maxlength="160"></label>
             <label>항목 종류<select v-model="item.kind"><option value="FEATURE">기능</option><option value="CONDITION">조건</option></select></label>
             <label v-if="!commercialTerm(item.itemKey)">이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
@@ -275,6 +279,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
             <label>항목 내용<textarea :placeholder="item.kind === 'FEATURE' ? '어떤 기능이 어떻게 동작하면 좋을지 적어 주세요.' : '예산이나 일정처럼 지켜야 할 조건을 적어 주세요.'" v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
             <button v-if="form.items.length > 0" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
           </fieldset>
+          <small v-if="form.items.length >= 50">의뢰 항목은 50개까지 저장할 수 있어요. 기존 항목을 합치거나 지운 뒤 추가해 주세요.</small>
           <button class="button" type="button" :disabled="form.items.length >= 50" @click="form.items.push(blankItem())">의뢰 항목 추가</button>
           <button class="button primary" type="submit" :disabled="!!draft && !dirty">의뢰 초안 저장</button>
         </fieldset>
@@ -295,9 +300,11 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <form v-if="canWrite && editing && draft?.editable && draft.items.length && publishMode === 'public'" @submit.prevent="publishDraft">
         <fieldset :disabled="busy || consulting || pendingAnswers || !!dirty || stale">
           <legend>공개 모집</legend>
+          <p v-if="!dirty && !hasPublicFeature" class="muted">공고를 등록하려면 ‘의뢰 항목 추가’에서 기능을 하나 이상 저장해 주세요. ‘제외’로 표시한 기능은 모집 대상에 들어가지 않아요.</p>
           <label>모집 마감 (현지 시각)<input v-model="deadline" type="datetime-local" required></label>
+          <small>개발자의 지원을 언제까지 받을지 정해 주세요. 희망 완료일은 작업을 마치고 싶은 날짜예요.</small>
           <label><input v-model="confirmed" type="checkbox" required> 닉네임과 저장한 의뢰 내용, 예산, 희망 완료일을 공개합니다. 연락처 등 개인 정보가 없는지 확인했어요.</label>
-          <button class="button primary" :disabled="!confirmed">공고 등록</button>
+          <button class="button primary" :disabled="!confirmed || !hasPublicFeature">공고 등록</button>
         </fieldset>
       </form>
       <RouterLink class="text-link" :to="{ name: 'recruitment' }">공개 모집과 내 공고 보기</RouterLink>
@@ -306,6 +313,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
         <fieldset :disabled="busy || consulting || pendingAnswers || !!dirty || stale">
           <legend>개발자 직접 초대</legend>
           <label>개발자 로그인 아이디<input v-model="invitee" required maxlength="100" autocomplete="off"></label>
+          <small>개발자가 로그인할 때 쓰는 아이디를 입력해 주세요. 상대가 초대를 수락하면 계약 협의를 시작할 수 있어요.</small>
           <button class="button primary" type="submit">저장한 초안으로 초대</button>
         </fieldset>
         <p v-if="dirty">변경 내용을 저장한 뒤 초대할 수 있어요.</p>

@@ -95,7 +95,7 @@ async function submit() {
             :aria-invalid="!!error && problem === 'login'" :aria-describedby="error && problem === 'login' ? 'register-login-error' : 'registerpage-help-1'"
             @invalid="invalid('login', '영문 소문자, 숫자, 밑줄로 4~20자를 입력해 주세요.')" @input="clear('login')"></label>
           <p v-if="error && problem === 'login'" role="alert" id="register-login-error" class="account-error">{{ error }}</p>
-          <small id="registerpage-help-1">영문 소문자·숫자·밑줄 4~20자. 가입 후에는 바꿀 수 없어요.</small>
+          <small id="registerpage-help-1">영문 소문자, 숫자, 밑줄을 사용해 4~20자로 입력해 주세요. 가입 후에는 바꿀 수 없어요.</small>
         </div>
         <div>
           <label>닉네임<input ref="nicknameField" v-model="nickname" minlength="2" maxlength="20"
@@ -110,7 +110,7 @@ async function submit() {
             minlength="12" maxlength="72" autocomplete="new-password" @input="clear('password')"
             :aria-invalid="!!error && problem === 'password'" :aria-describedby="error && problem === 'password' ? 'register-password-error' : 'registerpage-help-2'" />
           <p v-if="error && problem === 'password'" id="register-password-error" role="alert" class="account-error">{{ error }}</p>
-          <small id="registerpage-help-2">12자 이상, UTF-8 기준 72바이트 이하</small>
+          <small id="registerpage-help-2">12자 이상으로 입력해 주세요. 한글 한 글자는 보통 3바이트이며 전체는 72바이트까지 가능해요.</small>
         </div>
       </section>
       <section class="panel fields">

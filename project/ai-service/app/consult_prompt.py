@@ -23,6 +23,8 @@ def complete_question(text: str) -> str:
     stem = _EXAMPLE.split(text.strip(), maxsplit=1)[0].strip().rstrip(",，.。?？").strip()
     limit = max(QUESTION_LIMIT, len(text))  # Legacy follow-ups may already be longer.
     if not re.search(r"[?？\n]", stem) and len(stem) >= 3:
+        if re.search(r"(?:주세요|주십시오|부탁드립니다|부탁드려요|바랍니다)$", stem) and len(stem) < limit:
+            return stem + "."
         if _QUESTION_END.search(stem) and len(stem) < limit:
             return stem + "?"
         # A request for details may use an indirect question before an example.

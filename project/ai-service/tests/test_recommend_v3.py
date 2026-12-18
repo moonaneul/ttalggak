@@ -437,3 +437,19 @@ def test_reusing_submission_evidence_for_search_requires_its_own_action(
     assert ("feature-1" in row["unverified_item_ids"]) != expected
     if not expected:
         assert any("확인 필요" in text and "검색" in text for text in row["reasons"])
+
+
+
+def test_recommendation_displays_the_containing_sentence_only(wire):
+    from app.recommend_v3 import Pair, Evidence
+    from app.recommend_parts import Part, format_matches
+
+    item = RecommendRequest.model_validate(wire).payload.posting.items[0]
+    part = Part(item, 0, len(item.text))
+    text = "고객 본인을 확인한 뒤 " * 22 + "예약 결과를 조회할 수 있게 구현했습니다."
+    proof = Evidence("7", "experience-7-v1", text + " 다른 내용입니다.", "테스트")
+    pair = Pair(part, proof, text[160:380], 1)
+    result, _ = format_matches("7", {part.key: (pair, True)}, [[part]], None)
+    assert text in result.reasons[0]
+    assert "다른 내용입니다" not in result.reasons[0]
+    assert result.source_ids == [proof.source_id]

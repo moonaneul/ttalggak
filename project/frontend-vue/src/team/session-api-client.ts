@@ -2,8 +2,20 @@ export type Member = { memberId: string; loginId: string; nickname: string; acco
 export type LogoutScope = 'CURRENT' | 'ALL'
 type Mode = 'JWT' | 'COOKIE' | null
 type Envelope<T> = { data: T; error?: { code: string; message?: string } }
+// Keep codes for control flow, but never show an internal code or a stack trace as the message.
+export function userMessage(value: unknown, status = 0) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (status < 500 && /[가-힣]/u.test(text) && !/\b(?:[A-Z]+_){1,}[A-Z]+\b|\/api\/|Exception\b|<html\b/.test(text)) return text
+  if (status === 401) return '로그인 정보를 확인한 뒤 다시 시도해 주세요.'
+  if (status === 403) return '현재 계정으로는 이 작업을 할 수 없어요. 로그인한 계정을 확인해 주세요.'
+  if (status === 404) return '요청한 내용을 찾을 수 없어요. 목록에서 다시 확인해 주세요.'
+  if (status === 409) return '다른 변경 사항이 있어요. 최신 내용을 확인한 뒤 다시 시도해 주세요.'
+  if (status === 400 || status === 422) return '입력한 내용과 필수 항목을 다시 확인해 주세요.'
+  if (status === 429) return '요청이 많아 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
+  return '처리 결과를 확인하지 못했어요. 연결 상태와 저장 여부를 확인한 뒤 다시 시도해 주세요.'
+}
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message = code) { super(message) }
+  constructor(public status: number, public code: string, message?: string) { super(userMessage(message, status)) }
 }
 let access: string | null = null
 let expiresAt = 0
@@ -37,7 +49,7 @@ function rawResponse(path: string, init: RequestInit = {}) {
 }
 async function readEnvelope<T>(response: Response): Promise<T> {
   const envelope = await response.json().catch(() => null) as Envelope<T> | null
-  if (!response.ok || !envelope || !('data' in envelope)) throw new ApiError(response.status, envelope?.error?.code ?? 'SERVICE_UNAVAILABLE', envelope?.error?.message ?? '연결을 확인하고 다시 시도해 주세요.')
+  if (!response.ok || !envelope || typeof envelope !== 'object' || !('data' in envelope)) throw new ApiError(response.status, envelope?.error?.code ?? 'SERVICE_UNAVAILABLE', envelope?.error?.message)
   return envelope.data
 }
 async function raw<T>(path: string, init: RequestInit = {}): Promise<T> {

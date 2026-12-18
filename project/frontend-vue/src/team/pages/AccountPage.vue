@@ -91,7 +91,7 @@ onMounted(load)
         <h2>기본 정보</h2>
         <div>
           <label>로그인 아이디<input :value="auth.member?.loginId" readonly aria-describedby="accountpage-help-1"></label>
-          <small id="accountpage-help-1">가입한 아이디와 인증 식별자는 바꿀 수 없어요.</small>
+          <small id="accountpage-help-1">가입할 때 정한 아이디는 바꿀 수 없어요.</small>
         </div>
         <form class="fields" @submit.prevent="saveNickname">
           <label>닉네임<input v-model="nickname" minlength="2" maxlength="20" autocomplete="nickname" required></label>
@@ -109,14 +109,14 @@ onMounted(load)
           <div>
             <PasswordField ref="newPasswordField" v-model="newPassword" field-id="new-password" label="새 비밀번호"
               autocomplete="new-password" minlength="12" maxlength="72" aria-describedby="new-password-rule" />
-            <small id="new-password-rule">12자 이상, UTF-8 기준 72바이트 이하</small>
+            <small id="new-password-rule">12자 이상으로 입력해 주세요. 한글 한 글자는 보통 3바이트이며 전체는 72바이트까지 가능해요.</small>
           </div>
           <PasswordField ref="repeatPasswordField" v-model="passwordAgain" field-id="repeat-password" label="새 비밀번호 확인" autocomplete="new-password" />
           <small>변경하면 로그인한 모든 기기에서 다시 로그인해야 해요.</small>
           <p v-if="area === 'password' && error" role="alert" class="error">{{ error }}</p>
           <button :disabled="busy">{{ busy && area === 'password' ? '변경 중…' : '비밀번호 변경' }}</button>
         </form>
-        <p v-else-if="canPassword === false" class="muted">소셜 로그인 전용 계정은 로그인한 인증 제공자에서 비밀번호를 관리해 주세요.</p>
+        <p v-else-if="canPassword === false" class="muted">소셜 로그인 전용 계정의 비밀번호는 가입에 사용한 카카오나 네이버에서 변경해 주세요.</p>
         <p v-else class="muted">비밀번호 설정을 확인하는 중…</p>
       </section>
     </div>
@@ -126,13 +126,14 @@ onMounted(load)
           <h2>개발자 프로필</h2>
           <RouterLink to="/profile" class="text-link">기술과 경험 관리</RouterLink>
         </div>
-        <p v-if="savedProfile" class="muted">저장된 상태 · {{ savedProfile.isPublic ? '공개' : '비공개' }} · {{ savedProfile.matchingOptIn ? '추천 동의' : '추천 미동의' }} · {{ savedProfile.availableForNewWork ? '새 작업 가능' : '새 작업 중지' }}</p>
+        <p v-if="savedProfile" class="muted">저장된 상태 · {{ savedProfile.isPublic && savedProfile.matchingOptIn ? '공개' : '나만 보기' }} · {{ savedProfile.matchingOptIn ? '추천 동의' : '추천 미동의' }} · {{ savedProfile.availableForNewWork ? '새 작업 가능' : '새 작업을 받지 않음' }}</p>
         <form class="fields" @submit.prevent="saveIntroduction">
           <label>한 줄 소개<input v-model="headline" maxlength="120" required></label>
           <label>활동 분야<input v-model="field" maxlength="40" required></label>
           <label>소개<textarea v-model="bio" maxlength="4000" rows="5"></textarea></label>
           <p v-if="savedProfile?.skills.length" class="muted">등록한 기술 · {{ savedProfile.skills.map(x => x.name).join(', ') }}</p>
           <div class="privacy-options">
+            <p v-if="isPublic !== matching" class="muted">다른 회원에게 프로필을 보여 주려면 프로필 공개와 AI 추천 동의를 모두 선택하고 저장해 주세요.</p>
             <p id="visibility-help" class="muted">{{ policy?.publicNotice }}</p>
             <label class="check"><input v-model="isPublic" type="checkbox" aria-describedby="visibility-help">프로필 공개</label>
             <p id="recommendation-help" class="muted">{{ policy?.recommendationNotice }}</p>

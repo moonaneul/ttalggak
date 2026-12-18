@@ -184,6 +184,8 @@ export async function verifyConsultSuggestions(page, origin) {
       { question_id: 'q-scope', question: '어떤 기능이 필요하세요?', reason: '짧은 답변만으로는 범위를 정하기 어려워요.' },
       { question_id: 'q-game', question: "어떤 게임의 느낌을 원하시는지, 예를 들어 '아이템을 수집하고 스킬을 키우는 심플한 RPG'나",
         reason: '현재 의뢰에서 함께 정할 내용입니다.' },
+      { question_id: 'q-access', question: '수정할 수 있는 사람을 알려 주세요.', reason: '권한을 확인해야 합니다.' },
+      { question_id: 'q-bad', question: '직접 결제하거나?', reason: '이전 질문' },
     ],
   }
   await page.reload()
@@ -212,6 +214,11 @@ export async function verifyConsultSuggestions(page, origin) {
   const game = panel.getByRole('textbox', { name: /^어떤 게임의 느낌을 원하시나요\?/ })
   assert.doesNotMatch(await panel.innerText(), /심플한 RPG|원하시는지, 예를 들어/)
   assert.ok(await game.isEditable())
+  assert.ok(await panel.getByRole('textbox', {name: /수정할 수 있는 사람을 알려 주세요\./}).isEditable())
+  assert.ok(await panel.getByText(/이전 질문이 중간에 끊겼어요/).isVisible())
+  assert.equal(await panel.getByRole('textbox').count(), 3)
+  assert.doesNotMatch(await panel.innerText(), /직접 결제하거나\?|현재 의뢰에서 함께 정할 내용입니다/)
+  await measure(page, panel.locator('form').first(), 'consult-questions', 320)
   await game.fill('차분한 분위기의 게임을 원해요.')
   assert.ok(await panel.getByRole('button', { name: '답변 저장' }).isEnabled())
   assert.ok(await apply.isDisabled())

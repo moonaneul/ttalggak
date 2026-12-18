@@ -8,7 +8,7 @@ const itemTitles = computed(() => new Map(
 ))
 const scheduleLabels: Record<string,string> = {
   taxType: '세금 기준', startMode: '착수 방식', startDate: '착수일', deliveryDueDate: '납품 예정일',
-  reviewDays: '검수 기간(일)', recheckDays: '재검수 기간(일)', reviewStartRule: '검수 기산점', explicitReviewDate: '검수 시작일',
+  reviewDays: '검수 기간(일)', recheckDays: '재검수 기간(일)', reviewStartRule: '검수 시작 조건', explicitReviewDate: '검수 시작일',
 }
 function scheduleValue(name: string, value: string | number) {
   if (name === 'taxType') return labels[String(value) + '_TAX'] ?? labels[value] ?? value
@@ -29,7 +29,7 @@ function decisionActor(proposal: Proposal | ConfirmedVersion, actorId: string) {
   <h2 v-if="'versionNo' in proposal">{{ current ? '현행 계약' : '확정 계약' }} v{{ proposal.versionNo }}</h2>
   <h2 v-else>전체 계약안</h2>
   <p>의뢰인 회원 #{{ proposal.contract.parties.clientId }} · 개발자 회원 #{{ proposal.contract.parties.developerId }}</p>
-  <p class="contract-summary">{{ 'status' in proposal ? labels[proposal.status] ?? proposal.status : '확정' }} · {{ won(proposal.contract.amountWon) }} · 작업 기간 {{ proposal.contract.durationDays }}일</p>
+  <p class="contract-summary">{{ 'status' in proposal ? labels[proposal.status] ?? '상태 확인 필요' : '확정' }} · {{ won(proposal.contract.amountWon) }} · 작업 기간 {{ proposal.contract.durationDays }}일</p>
   <p v-if="'confirmedAt' in proposal">확정 시각 <time :datetime="proposal.confirmedAt">{{ dateTime(proposal.confirmedAt) }}</time> (한국 시간)</p>
   <p v-if="'expiresAt' in proposal && proposal.expiresAt">응답 기한 {{ dateTime(proposal.expiresAt) }} (한국 시간)</p>
   <h3>계약 작업 범위</h3>
@@ -69,9 +69,10 @@ function decisionActor(proposal: Proposal | ConfirmedVersion, actorId: string) {
   <component :is="copy ? 'section' : 'details'">
     <h3 v-if="copy">계약 해시와 양측 동의 기록</h3>
     <summary v-else>{{ 'versionNo' in proposal ? '계약 해시와 양측 동의 기록' : '계약안 식별 정보와 응답 기록' }}</summary>
+    <p class="muted">계약 해시는 양측이 같은 계약 내용을 확인했는지 대조할 때 쓰는 값이에요.</p>
     <p>계약 해시 <code>{{ proposal.snapshotHash }}</code></p>
     <p v-for="(item,index) in proposal.decisions" :key="index">
-      {{ labels[item.action] ?? item.action }} · {{ decisionActor(proposal, item.actorId) }} · <time :datetime="item.createdAt">{{ dateTime(item.createdAt) }}</time> (한국 시간)
+      {{ labels[item.action] ?? '계약 응답' }} · {{ decisionActor(proposal, item.actorId) }} · <time :datetime="item.createdAt">{{ dateTime(item.createdAt) }}</time> (한국 시간)
     </p>
   </component>
 </template>
@@ -92,6 +93,7 @@ dt { color: var(--muted); font-size: 14px; }
   dl, .scope-list dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   dd + dt { margin-top: 8px; }
 }
+dd, code { overflow-wrap: anywhere; }
 dd { margin: 0; white-space: pre-wrap; }
 pre { overflow: auto; max-height: 18rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

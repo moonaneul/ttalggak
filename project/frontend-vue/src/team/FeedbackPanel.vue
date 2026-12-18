@@ -36,7 +36,7 @@ async function run(action: () => Promise<FeedbackView>) {
   } catch (e) {
     if (e instanceof ApiError && [401, 403, 404].includes(e.status)) data.value = null
     error.value = e instanceof ApiError && e.status === 404
-      ? '시연용 후기 설정과 프로젝트 참여 상태를 확인해 주세요.' : errorMessage(e)
+      ? '후기를 불러오지 못했어요. 이 프로젝트에 참여한 계정인지 확인하고 ‘후기 새로고침’을 눌러 주세요.' : errorMessage(e)
   } finally {
     busy.value = false
   }
@@ -79,7 +79,7 @@ function report(reason: string, evidenceUrl?: string) {
       <p v-if="busy" role="status">후기를 확인하고 있어요.</p>
       <button v-if="!busy && (error || data?.mine)" type="button" @click="refresh">후기 새로고침</button>
       <form v-if="data && !data.mine && !readOnly" @submit.prevent="submit">
-        <p>두 사람 모두 제출하면 서로의 후기를 볼 수 있어요.</p>
+        <p>두 사람 모두 후기를 제출하면 서로의 후기를 볼 수 있어요. 제출 후에는 수정할 수 없어요.</p>
         <fieldset :disabled="busy">
           <legend>함께 일하며 좋았던 점 (선택, 최대 3개)</legend>
           <div class="tags">

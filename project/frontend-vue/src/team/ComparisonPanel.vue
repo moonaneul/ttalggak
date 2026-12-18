@@ -54,6 +54,29 @@ const current = (row: Column) => row.analysis?.basisCurrent && row.application?.
 const finding = (row: Column, item: string) => current(row) && row.analysis?.job?.status === 'SUCCEEDED'
   ? row.analysis.job.result?.findings.find(value => value.item_id === item) : undefined
 
+// Match the source families emitted by PostingAiScopeBuilder and ComparisonInputBuilder.
+// Related records must belong to this revision before showing a requirement title.
+function sourceLabel(row: Column, source: string) {
+  const app = row.application
+  if (!app || !current(row)) return '현재 공고와 지원서를 다시 확인해 주세요.'
+  const posting = 'posting-' + props.posting.postingRevisionId + '-'
+  const application = 'application-' + app.applicationRevisionId + '-'
+  const names: Record<string, string> = {
+    [posting + 'title']: '공고 제목', [posting + 'brief']: '공고 설명',
+    [posting + 'budget']: '공고 예산', [posting + 'deadline']: '공고 희망 완료일',
+    [application + 'plan']: '지원서의 작업 계획', [application + 'costs']: '지원서의 추가 비용 조건',
+    [application + 'terms']: '지원서의 견적과 일정',
+  }
+  if (Object.hasOwn(names, source)) return names[source]
+  const item = props.posting.items.find(i => source === posting + 'item-' + i.itemId || source === application + 'item-' + i.itemId)
+  if (item) {
+    if (source.startsWith(posting)) return '공고 요구사항 · ' + item.title
+    if (answer(row, item.itemId)) return '지원서 답변 · ' + item.title
+  }
+  if (/^clarification-\d+-reply-\d+-(?:question|answer|term|meta)$/.test(source))
+    return '지원서에서 주고받은 질문과 답변을 확인해 주세요.'
+  return '이 근거는 현재 화면에서 찾을 수 없어요. 지원서 원문을 확인해 주세요.'
+}
 function operationKey(operation: string, body: unknown) {
   const signature = JSON.stringify([operation, body])
   if (pending?.signature !== signature) pending = { signature, key: crypto.randomUUID() }
@@ -175,7 +198,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
         <details><summary>AI 제안 분석 안내</summary><p>{{ policy.content }}</p></details>
         <label class="account-check"><input v-model="consent" type="checkbox"> 선택한 제안의 분석 요청에 동의합니다.</label>
       </template>
-      <p v-if="columns.length" class="muted">제출한 원문과 AI의 확인 질문을 함께 보세요. 답변이 없는 항목은 제외 조건과 구분하세요. <span class="swipe-hint">표를 옆으로 밀어 다른 제안을 확인할 수 있어요.</span></p>
+      <p v-if="columns.length" class="muted">‘미기재’는 답변이 비어 있다는 뜻이에요. 개발자가 작업에서 빼겠다고 밝힌 항목은 ‘명시 제외’로 표시해요. <span class="swipe-hint">표를 옆으로 밀어 다른 제안을 확인할 수 있어요.</span></p>
       <div v-if="columns.length" class="matrix" role="region" tabindex="0" aria-label="공고 요구사항별 제안 비교표">
         <table>
           <thead><tr><th scope="col">공고 요구사항</th><th v-for="row in columns" :key="row.applicant.applicationId" scope="col">
@@ -184,8 +207,8 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
               <p>{{ row.application.quoteAmountWon.toLocaleString('ko-KR') }}원 · {{ row.application.durationDays }}일</p>
               <button class="button" type="button" :disabled="busy" @click="emit('inspect', row.application.applicationId)">지원서 원문 열기</button>
               <p v-if="row.error" role="status">{{ row.error }}</p>
-              <p v-else-if="!current(row)" role="status">현재 공고와 다시 대조해 주세요.</p>
-              <p v-else-if="row.analysis?.job" role="status">{{ labels[row.analysis.job.status] }}<span v-if="row.analysis.job.error"> · {{ row.analysis.job.error.message }}</span></p>
+              <p v-else-if="!current(row)" role="status">공고나 지원서가 바뀌었어요. 최신 지원서 원문을 확인해 주세요.</p>
+              <p v-else-if="row.analysis?.job" role="status">{{ labels[row.analysis.job.status] }}<span v-if="row.analysis.job.error"> · 분석 결과를 불러올 수 없어요. 지원서 원문을 확인하거나 다시 분석해 주세요.</span></p>
               <button v-if="canWrite && current(row) && !isPending(row)" class="button primary" type="button" :disabled="busy || !consent || !policy" @click="start(row)">
                 {{ row.analysis?.job ? '다시 분석' : '제안 분석 요청' }}
               </button>
@@ -204,10 +227,15 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
                   <strong :data-result="finding(row, item.itemId)!.status">{{ labels[finding(row, item.itemId)!.status] }}</strong>
                   <p>{{ finding(row, item.itemId)!.explanation }}</p>
                   <p v-if="finding(row, item.itemId)!.question"><strong>확인 질문</strong> {{ finding(row, item.itemId)!.question }}</p>
-                  <details><summary>참고한 근거</summary><p>{{ finding(row, item.itemId)!.source_ids.join(' · ') }}</p></details>
+                  <details v-if="finding(row, item.itemId)!.source_ids.length">
+                    <summary>참고한 근거</summary>
+                    <p v-for="source in finding(row, item.itemId)!.source_ids" :key="source">{{ sourceLabel(row, source) }}</p>
+                  </details>
                 </template>
+                <p v-else-if="current(row) && row.analysis?.job?.status === 'SUCCEEDED'" class="muted">이 항목에는 AI 분석 결과가 없어요. 공고와 지원서 원문을 직접 비교해 주세요.</p>
               </template>
-              <p v-else-if="row.application">이전 공고에 제출한 지원서</p>
+              <p v-else-if="row.application">이전 공고에 제출한 지원서라 현재 요구사항과 비교할 수 없어요.</p>
+              <p v-else>지원서를 불러오지 못했어요.</p>
             </td>
           </tr></tbody>
         </table>
@@ -255,5 +283,19 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
 }
 .cell-link { display:none; }
 @media(max-width:800px) { .cell-link { display:block; font-size:13px; color:var(--blue-dark); font-weight:700; margin:0 0 8px; overflow-wrap:anywhere; } }
-@media(max-width:460px){.matrix th:first-child { position:static; }.matrix :is(td,th:not(:first-child)) { min-width:205px; }}
+/* At phone widths, each requirement and the competing offers share one column. */
+@media(max-width:640px) {
+  .swipe-hint { display:none; }
+  .matrix table, .matrix thead, .matrix tbody, .matrix tr,
+  .matrix tr > :is(th,td), .matrix tr > th:first-child {
+    display:block; width:100%; min-width:0; max-width:none; position:static;
+  }
+  .matrix tr > *+* { border-left:none; }
+  .matrix thead tr > th:first-child { display:none; }
+  .matrix tbody tr > th:first-child { background:#e6efff; color:var(--ink); }
+  .matrix th small { color:var(--reading); line-height:1.6; }
+  .matrix :is(th, td) { white-space:normal; overflow-wrap:anywhere; }
+  .matrix .button { max-width:100%; }
+  .cell-link { font-size:14px; }
+}
 </style>

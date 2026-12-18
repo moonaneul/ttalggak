@@ -2,6 +2,34 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { ContractEntry, DashboardAction, Project, TaskGroup } from './change-api'
 import { negotiationLink, type HistoryEvent } from './policy-api'
 
+const waitingLabels: Record<string, string> = {
+  RESPOND_DIRECT_INVITATION: '직접 초대에 대한 응답을 기다리고 있어요.',
+  SUBMIT_APPLICATION: '보낸 지원 요청에 대한 응답을 기다리고 있어요.',
+  RESPOND_SELECTION_OFFER: '선정 요청에 대한 응답을 기다리고 있어요.',
+  CONFIRM_DELIVERY_ACCESS: '의뢰인이 납품 사이트에 접속할 수 있는지 확인할 차례예요.',
+  INSPECT_DELIVERY: '의뢰인의 납품 검수를 기다리고 있어요.',
+  ACCEPT_INSPECTION: '의뢰인의 검수 완료를 기다리고 있어요.',
+  REQUEST_CORRECTION: '의뢰인의 검수 결과를 기다리고 있어요.',
+  PROVIDE_REVIEW_HELP: '개발자의 설명이나 증빙을 기다리고 있어요.',
+  RECHECK_AFTER_HELP: '의뢰인이 보완 자료를 다시 확인할 차례예요.',
+  PREPARE_CONTRACT: '의뢰인이 계약안을 작성해 보낼 차례예요.',
+  REVIEW_CONTRACT: '개발자가 계약안을 검토하고 응답할 차례예요.',
+  PREPARE_CHANGE: '상대방이 변경 계약안을 작성해 보낼 차례예요.',
+  REVIEW_CHANGE: '상대방이 변경 계약안을 검토하고 응답할 차례예요.',
+  DEVELOP_AND_DELIVER: '개발자가 계약에 따라 작업하고 납품할 차례예요.',
+  FINISH_DELIVERY: '개발자가 납품본을 완성해 제출할 차례예요.',
+  REDELIVER: '개발자가 수정 요청을 반영해 다시 납품할 차례예요.',
+  REQUEST_REVIEW: '개발자가 납품본 검수를 요청할 차례예요.',
+  CONFIRM_RECEIPT: '개발자가 대금을 받았는지 확인할 차례예요.',
+}
+
+export function taskLabel(task: DashboardAction, waiting = false) {
+  if (task.canAct || task.blockedReason) return task.label
+  const prefix = /^(의뢰인|개발자) 처리 대기 · /
+  if (!waiting && !prefix.test(task.label)) return task.label
+  return waitingLabels[task.code] ?? ('상대방이 할 일 · ' + task.label.replace(prefix, ''))
+}
+
 const recordId = /^[1-9][0-9]{0,18}$/
 
 function initialContractRoute(workspace: string, entry?: ContractEntry | null, action?: DashboardAction | null): RouteLocationRaw | undefined {

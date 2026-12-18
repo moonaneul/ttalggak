@@ -122,7 +122,8 @@ function save() {
     <label>변경 유형<select v-model="form.requestKind">
       <option value="CHANGE">계약 범위 변경</option><option value="CORRECTION">기존 범위 오류 수정 (무상)</option>
     </select></label>
-    <label>판단 사유<textarea v-model.trim="form.classificationReason" required maxlength="2000"></textarea></label>
+    <label>판단 사유<textarea placeholder="어떤 계약 조건을 근거로 이 유형을 선택했는지 적어 주세요." v-model.trim="form.classificationReason" required maxlength="2000"></textarea></label>
+    <p class="muted">기존 계약에 비해 달라지는 값만 입력하세요. 그대로면 0, 이틀 단축이면 -2를 입력하세요.</p>
     <label v-if="form.requestKind === 'CHANGE'">금액 증감 (원, 감액은 음수)<input v-model.number="form.amountDeltaWon" type="number" required></label>
     <label>기간 증감 (일, 단축은 음수)<input v-model.number="form.durationDeltaDays" type="number" required></label>
     <label v-if="form.requestKind === 'CHANGE'" class="inline">

@@ -91,7 +91,7 @@ function toggle(event: Event) {
         <h3>검수 기록</h3>
         <p v-if="!inspections.length" class="muted">이 계약에 연결된 검수 기록이 없어요.</p>
         <article v-for="row in inspections" :key="row.inspectionId" class="fields record">
-          <strong>{{ row.attemptNo }}차 검수 · {{ inspectionStatusLabels[row.status] ?? row.status }}</strong>
+          <strong>{{ row.attemptNo }}차 검수 · {{ inspectionStatusLabels[row.status] ?? '상태 확인 필요' }}</strong>
           <span>{{ row.delivery.deliveryNo }}차 납품 · {{ row.delivery.releaseRef }}</span>
           <RouterLink :to="{ name: 'projects', query: { workspace: workspaceId, inspection: row.inspectionId } }" class="text-link">검수 상세 기록 보기</RouterLink>
         </article>

@@ -56,7 +56,7 @@ async function submit() {
   const docs = policy.value
   if (!docs || busy.value) return
   if (nickname.value.trim().length < 2 || nicknameError.value) {
-    nicknameError.value ||= '닉네임을 공백 제외 2자 이상 입력해 주세요.'
+    nicknameError.value ||= '닉네임은 앞뒤 공백 없이 2~20자로 입력해 주세요.'
     nicknameField.value?.focus()
     return
   }
@@ -142,17 +142,17 @@ async function cancel() {
           <input v-model="loginId" required pattern="[a-z0-9_]{4,20}" autocomplete="username"
             aria-describedby="signup-id-help">
         </label>
-        <small id="signup-id-help">영문 소문자, 숫자, 밑줄로 4~20자</small>
+        <small id="signup-id-help">영문 소문자, 숫자, 밑줄을 사용해 4~20자로 입력해 주세요.</small>
         <PasswordField v-model="password" label="비밀번호" field-id="signup-password"
           minlength="12" autocomplete="new-password" aria-describedby="signup-password-help" />
-        <small id="signup-password-help">12자 이상, UTF-8 기준 72바이트 이하</small>
+        <small id="signup-password-help">12자 이상으로 입력해 주세요. 한글 한 글자는 보통 3바이트이며 전체는 72바이트까지 가능해요.</small>
       </template>
       <label>딸깍 닉네임
         <input ref="nicknameField" v-model="nickname" :aria-invalid="!!nicknameError" required minlength="2" maxlength="20" autocomplete="nickname"
           :aria-describedby="nicknameError ? 'nickname-error' : 'signup-nickname-help'">
       </label>
       <p v-if="nicknameError" id="nickname-error" class="account-error" role="alert">{{ nicknameError }}</p>
-      <small id="signup-nickname-help" class="signup-note">다른 회원과 겹치지 않는 2~20자. 공고와 프로젝트에서 표시될 수 있어요.</small>
+      <small id="signup-nickname-help" class="signup-note">중복되지 않는 닉네임을 2~20자로 입력해 주세요. 공고와 프로젝트에서 다른 회원에게 보일 수 있어요.</small>
       <details><summary>이용약관 보기</summary><p>{{ policy.terms.content }}</p></details>
       <label class="account-check"><input v-model="termsAgreed" required type="checkbox"> 이용약관에 동의합니다.</label>
       <details><summary>개인정보처리방침 보기</summary><p>{{ policy.privacy.content }}</p></details>

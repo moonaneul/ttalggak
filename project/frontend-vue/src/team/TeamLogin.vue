@@ -22,15 +22,15 @@ const failed = ref(false)
 const links = computed(() => !signup.value ? socialProviders
   : providers.value?.testSignupEnabled ? socialProviders.filter(provider => providers.value?.[provider.statusKey]) : [])
 const callbackError = computed(() => ({
-  denied: '소셜 인증이 취소되거나 제공자가 접근을 거절했어요.',
+  denied: '소셜 로그인이 취소되었거나 승인을 받지 못했어요. 다시 시도하거나 아이디로 로그인해 주세요.',
   session: '같은 브라우저 탭에서 소셜 로그인을 다시 시작해 주세요.',
   configuration: '지금은 소셜 로그인을 사용할 수 없어요. 아이디로 로그인하거나 잠시 후 다시 시도해 주세요.',
   token: '로그인을 완료하지 못했어요. 소셜 로그인을 다시 시작해 주세요.',
   rejected_code: '인증 코드가 거절됐어요. 로그인 버튼을 눌러 다시 시도해 주세요.',
   token_request: '소셜 계정 확인이 지연되고 있어요. 잠시 후 로그인 버튼을 다시 눌러 주세요.',
   provider_unavailable: '소셜 로그인 제공자가 일시적으로 응답하지 않아요. 잠시 후 다시 시도해 주세요.',
-  profile: '가입에 필요한 이용자 식별자를 받지 못했어요.',
-  network: '딸깍 서버에서 인증 제공자에 연결할 수 없어요.',
+  profile: '소셜 계정을 확인하지 못했어요. 해당 계정으로 다시 인증해 주세요.',
+  network: '소셜 로그인 서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.',
   account: '현재 이 딸깍 계정으로 로그인할 수 없어요.',
   failed: '소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.',
   expired: '가입 요청이 만료됐어요. 회원가입을 다시 시작해 주세요.',
@@ -68,7 +68,7 @@ onMounted(loadProviders)
       <button type="button" @click="loadProviders">다시 확인</button>
     </div>
     <p v-else-if="!signup && links.some(provider => !providers?.[provider.statusKey])" class="muted" role="status">
-      {{ links.filter(provider => !providers?.[provider.statusKey]).map(provider => provider.name).join('·') }} 로그인은 이 서버에서 꺼져 있어요.
+      {{ links.filter(provider => !providers?.[provider.statusKey]).map(provider => provider.name).join('·') }} 로그인은 현재 사용할 수 없어요. 아이디와 비밀번호로 로그인해 주세요.
     </p>
   </section>
 </template>

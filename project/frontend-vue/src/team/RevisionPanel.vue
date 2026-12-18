@@ -69,6 +69,10 @@ const status: Record<string,string> = {
   WAITING: '요청 등록', DISCUSSING: '협의 중', IN_PROGRESS: '계약 반영', CANCELED: '요청 취소',
   AWAITING_CHECK: '의뢰인 확인 대기', DONE: '완료',
 }
+function targetName(id: string) {
+  const item = props.agreement.contract.items.find(item => item.requirementId === id)
+  return item?.name || item?.title || '계약 항목 #' + id
+}
 let attempt: { signature: string; key: string } | undefined
 function key(...values: unknown[]) {
   const signature = JSON.stringify(values)
@@ -184,10 +188,22 @@ onMounted(() => act(load))
       <label v-if="requests.length">변경 요청 선택
         <select v-model="selected" @change="chooseRequest">
           <option v-for="r in requests" :key="r.workRequestId" :value="r.workRequestId">
-            {{ status[r.status] ?? r.status }} · {{ r.description.slice(0,50) }}
+            요청 #{{ r.workRequestId }} · {{ status[r.status] ?? '상태 확인 필요' }}
           </option>
         </select>
       </label>
+      <details v-if="requests.length > 1 && !requestEdit" class="request-list">
+        <summary>요청 내용 목록 보기</summary>
+        <button v-for="r in requests" :key="r.workRequestId" type="button" :aria-pressed="selected === r.workRequestId"
+          @click="selected = r.workRequestId; chooseRequest()">
+          <strong>요청 #{{ r.workRequestId }} · {{ status[r.status] ?? '상태 확인 필요' }}</strong>
+          <span>{{ r.description }}</span>
+        </button>
+      </details>
+      <div v-if="request && !requestEdit" class="request-overview">
+        <strong>선택한 요청 내용</strong>
+        <p class="preserve">{{ request.description }}</p>
+      </div>
       <article v-if="historical" class="fields">
         <RevisionComparison :key="historical.proposalId + ':' + historical.snapshotHash" :revision="historical" :agreement="agreement" />
         <ContractPreview :proposal="historical" />
@@ -200,7 +216,7 @@ onMounted(() => act(load))
           <fieldset v-if="agreement.contract.items.length" class="fields">
             <legend>관련 계약 항목 (선택)</legend>
             <label v-for="item in agreement.contract.items" :key="item.requirementId" class="inline">
-              <input v-model="requestEdit.targetRequirementIds" type="checkbox" :value="item.requirementId"> {{ item.name }}
+              <input v-model="requestEdit.targetRequirementIds" type="checkbox" :value="item.requirementId"> {{ item.name || item.title || '계약 항목' }}
             </label>
           </fieldset>
           <div class="actions">
@@ -209,11 +225,10 @@ onMounted(() => act(load))
           </div>
         </form>
         <template v-else>
-          <p class="preserve">{{ request.description }}</p>
           <p v-if="request.desiredBy" class="muted">희망 처리일 {{ request.desiredBy }}</p>
           <ul v-if="request.targetRequirementIds.length" aria-label="관련 계약 항목">
             <li v-for="id in request.targetRequirementIds" :key="id">
-              {{ agreement.contract.items.find(item => item.requirementId === id)?.name ?? '계약 항목 #' + id }}
+              {{ targetName(id) }}
             </li>
           </ul>
           <p v-if="!closed && request.baseRevisionId !== agreement.revisionId" class="muted">이 요청은 이전 계약을 기준으로 작성됐어요.</p>
@@ -229,6 +244,7 @@ onMounted(() => act(load))
           :key="request.workRequestId + ':' + request.rowVersion" :request="request" :client="client"
           :writable="workflowWritable" @updated="emit('requestUpdated', request.workRequestId); act(load)" @busy="workflowBusy = $event" />
         <template v-if="canDraft">
+          <p v-if="!editing && !counterSource" class="muted">금액이나 일정, 작업 범위를 바꾸려면 개정안을 작성하세요. 상대방이 동의하면 새 계약이 적용돼요.</p>
           <button v-if="!editing" type="button" @click="editing = true; consent = false">{{ counterSource ? '수정안 작성' : '개정안 작성' }}</button>
           <RevisionDraftForm v-else :agreement="agreement" :counter-seed="counterSeed" :counter-proposal-id="counterSource?.proposalId"
             @save="create(request, $event)" @cancel="reset" />
@@ -252,7 +268,7 @@ onMounted(() => act(load))
           </template>
         </article>
         <details v-for="prior in versions.slice(1)" :key="prior.proposalId">
-          <summary>이전 개정안 #{{ prior.proposalId }} {{ labels[prior.status] ?? prior.status }}</summary>
+          <summary>이전 개정안 #{{ prior.proposalId }} {{ labels[prior.status] ?? '상태 확인 필요' }}</summary>
           <ContractPreview :proposal="prior" />
         </details>
       </template>
@@ -261,6 +277,11 @@ onMounted(() => act(load))
 </template>
 
 <style scoped>
+.request-list button { width: 100%; display: grid; gap: .3rem; text-align: left; height: auto; margin-top: .5rem; }
+.request-list button[aria-pressed=true] { border-color: var(--primary); }
+.request-list span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.request-overview { min-width: 0; padding: .85rem; border-radius: .6rem; background: var(--soft); }
+.request-overview p { margin: .4rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 fieldset { min-width: 0; padding: 0; border: 0; }
 select, input:not([type=checkbox]), textarea { width: 100%; min-width: 0; padding: .6rem; font: inherit; }
 label { display: grid; gap: .4rem; }

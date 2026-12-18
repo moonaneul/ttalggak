@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowRight, ClipboardCheck, Clock3 } from 'lucide-vue-next'
 import { ApiError, projectList, taskList } from './change-api'
 import { useAuthStore } from './auth-store'
-import { projectLink, taskRoute, waitingTaskRoute } from './dashboard-links'
+import { projectLink, taskLabel, taskRoute, waitingTaskRoute } from './dashboard-links'
 import { phaseName } from './policy-api'
 import TaskDeadline from './TaskDeadline.vue'
 
@@ -41,18 +41,6 @@ function useDashboardList<T>(fetchPage: (cursor?: string) => Promise<{ items: T[
 const { items: tasks, cursor: taskCursor, busy: tasksBusy, failed: tasksFailed, load: loadTasks } = useDashboardList(taskList)
 const { items: projects, cursor: projectCursor, busy: projectsBusy, failed: projectsFailed, load: loadProjects } = useDashboardList(projectList)
 const projectRows = computed(() => projects.value.map(project => ({ project, link: projectLink(project) })))
-
-const waitingLabels: Record<string, string> = {
-  RESPOND_DIRECT_INVITATION: '직접 초대에 대한 응답을 기다리고 있어요',
-  SUBMIT_APPLICATION: '보낸 지원 요청에 대한 응답을 기다리고 있어요',
-  RESPOND_SELECTION_OFFER: '선정 요청에 대한 응답을 기다리고 있어요',
-  CONFIRM_DELIVERY_ACCESS: '의뢰인의 납품본 접근 확인을 기다리고 있어요',
-  INSPECT_DELIVERY: '의뢰인의 납품 검수를 기다리고 있어요',
-  ACCEPT_INSPECTION: '의뢰인의 검수 완료를 기다리고 있어요',
-  REQUEST_CORRECTION: '의뢰인의 검수 결과를 기다리고 있어요',
-  PROVIDE_REVIEW_HELP: '개발자의 설명이나 증빙을 기다리고 있어요',
-  RECHECK_AFTER_HELP: '의뢰인의 보완 자료 재확인을 기다리고 있어요',
-}
 
 const sections = computed(() => [
   {
@@ -110,7 +98,7 @@ onMounted(async () => {
                 <span class="badge">{{ group.mySide === 'CLIENT' ? '의뢰' : '개발' }}</span>
                 <span>{{ group.title }}</span>
               </span>
-              <strong>{{ section.id === 'waiting' ? (waitingLabels[task.code] ?? task.label) : task.label }}</strong>
+              <strong>{{ taskLabel(task, section.id === 'waiting') }}</strong>
               <TaskDeadline :task="task" />
               <small v-if="task.blockedReason">{{ task.blockedReason }}</small>
             </span>
@@ -141,7 +129,7 @@ onMounted(async () => {
             {{ project.mySide === 'CLIENT' ? '의뢰인' : '개발자' }}
           </span>
           <strong>{{ project.title }}</strong>
-          <span v-if="project.nextAction && project.phase !== 'NEGOTIATION_CLOSED'">{{ project.nextAction.label }}</span>
+          <span v-if="project.nextAction && project.phase !== 'NEGOTIATION_CLOSED'">{{ taskLabel(project.nextAction) }}</span>
         </div>
         <RouterLink v-if="link" :to="link.to" class="button-link">{{ link.text }}</RouterLink>
       </li>

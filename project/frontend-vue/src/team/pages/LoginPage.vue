@@ -25,7 +25,7 @@ async function submit() {
       route.query.social === 'not_registered' ? '/account' : target ?? dashboard(type))
   }
   catch (e) {
-    error.value = e instanceof ApiError && e.status < 500 ? errorMessage(e) : '로그인에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
+    error.value = e instanceof ApiError && e.status < 500 ? errorMessage(e) : '로그인 서버에 연결하지 못했어요. 잠시 후 비밀번호를 다시 입력해 주세요.'
     await nextTick()
     passwordField.value?.focus()
   }
@@ -44,7 +44,7 @@ async function submit() {
     </div>
     <section class="auth-card panel">
       <h1>내 작업을 이어가세요</h1>
-      <p v-if="adminEntry" class="muted">관리자 계정으로 로그인하면 요청하신 관리 화면으로 이동해요.</p>
+      <p v-if="adminEntry" class="muted">관리자 계정으로 로그인하면 관리 화면으로 이동해요. 일반 회원으로 로그인하면 내 작업이 열려요.</p>
       <p v-else-if="returnPath(router, route.query.next)" class="muted">로그인하면 방금 선택한 화면으로 돌아가요.</p>
       <p v-else class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
       <p v-if="auth.notice && !error" role="status" class="message">{{ auth.notice }}</p>

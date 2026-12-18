@@ -2,13 +2,13 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { ListChecks, Sparkles } from 'lucide-vue-next'
 import { ApiError, getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
-import type { Guide, Inspection, Job, Policy } from './change-api'
+import type { Agreement, Guide, Inspection, Job, Policy } from './change-api'
 import { inspectionStatusLabels, labels } from './contract-format'
 import ManualInspection from './ManualInspection.vue'
 
 const props = defineProps<{
   workspaceId: string; client: boolean; archived: boolean; initialInspection: string | null
-  initialHelp?: string; showCurrent?: boolean
+  initialHelp?: string; showCurrent?: boolean; agreement?: Agreement
 }>()
 const emit = defineEmits<{ inspectionUpdated: [] }>()
 const panel = ref<HTMLElement>()
@@ -241,14 +241,14 @@ function guide() {
   <section ref="panel" class="review fields" tabindex="-1" aria-labelledby="review-title">
     <h2 id="review-title"><ListChecks :size="22" aria-hidden="true" />계약 기준 검수</h2>
     <p v-if="info" role="alert">{{ info }}</p>
-    <p v-if="!inspections.length && !busy && !info">등록된 검수 기록이 없습니다.</p>
+    <p v-if="!inspections.length && !busy && !info">등록된 검수 기록이 없습니다.<template v-if="!archived"> 개발자가 납품본을 제출하고 검수를 요청하면 여기에서 확인할 수 있어요.</template></p>
     <button v-if="!inspections.length && info" type="button" :disabled="busy" @click="act(load)">검수 목록 다시 불러오기</button>
     <div v-if="choices.length" class="inspection-select">
       <label for="review-delivery">검수 납품본</label>
       <select id="review-delivery" v-model="selected" :disabled="startingGuide || manualBusy" @change="openInspection">
         <option value="">납품본 선택</option>
         <option v-for="row in choices" :key="row.inspectionId" :value="row.inspectionId">
-          납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차 · {{ inspectionStatusLabels[row.status] ?? row.status }}
+          납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차 · {{ inspectionStatusLabels[row.status] ?? '상태 확인 필요' }}
         </option>
       </select>
     </div>
@@ -258,7 +258,7 @@ function guide() {
     <template v-if="current">
       <div class="review-overview">
         <div>
-          <strong>계약 리비전 {{ current.revisionId }} · 납품 {{ current.delivery.deliveryNo }}차 · 검수 {{ current.attemptNo }}차</strong>
+          <strong><template v-if="agreement?.revisionId === current.revisionId">확정 계약 v{{ agreement.versionNo }} · </template>납품 {{ current.delivery.deliveryNo }}차 · 검수 {{ current.attemptNo }}차</strong>
         </div>
         <span v-if="current.criteria.length" class="review-progress">
           정상 {{ current.criteria.filter(item => item.result === 'PASS').length }} / {{ current.criteria.length }}개
@@ -305,11 +305,12 @@ function guide() {
         <template v-else>
           <h3>AI 검수 절차 초안</h3>
           <p class="guide-state">실행 전 · 합격 판정 전</p>
+          <p class="muted">AI는 검수 방법을 제안해요. 실제 결과는 의뢰인이 납품본을 직접 확인한 뒤 ‘직접 검수’에서 기록해요.</p>
           <article v-for="(item, index) in job.result.guide_items" :key="item.criterion_id"
                    :data-review-key="job.aiRunId + '/' + item.criterion_id">
             <h4><span class="sequence">{{ index + 1 }}</span>{{ current.criteria.find(row => row.criterionId === item.criterion_id)?.title || '확인할 항목' }}</h4>
-            <ol><li v-for="step in item.steps" :key="step">{{ step }}</li></ol>
-            <p class="expectation"><strong>예상 결과</strong>{{ item.expected_result }}</p>
+            <ol><li v-for="(step, i) in item.steps" :key="i" class="preserve">{{ step }}</li></ol>
+            <p class="expectation"><strong>예상 결과</strong><span class="preserve">{{ item.expected_result }}</span></p>
             <details v-if="item.source_ids.length">
               <summary>근거 번호 확인</summary>
               <small>{{ item.source_ids.join(', ') }}</small>
@@ -322,6 +323,7 @@ function guide() {
               </dl>
             </details>
           </article>
+          <h4 v-if="job.result.missing_environment.length">추가로 확인할 환경과 증빙</h4>
           <ul v-if="job.result.missing_environment.length" aria-label="추가로 확인할 환경과 증빙">
             <li v-for="missing in job.result.missing_environment" :key="missing">{{ missing }}</li>
           </ul>
@@ -351,6 +353,7 @@ function guide() {
 .sequence { flex: none; display: grid; place-items: center; min-width: 25px; height: 25px; border-radius: 50%; background: var(--blue-light); color: var(--blue-dark); font-size: 14px; }
 .guide-result ol { padding-left: 1.35rem; margin: .8rem 0; line-height: 1.7; }
 .expectation { display: flex; gap: .75rem; background: var(--soft); border-radius: 8px; padding: .8rem 1rem; margin: 0 0 .75rem; }
+.guide-result .preserve { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .expectation strong { flex: none; color: var(--blue-dark); }
 .review summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--blue-dark); }
 .review small { display: block; overflow-wrap: anywhere; }

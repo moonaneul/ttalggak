@@ -1,9 +1,9 @@
 export const termInputs = [
-  { key: 'paymentClause', label: '지급 조건', hint: '지급 시점과 방법, 선금이나 잔금이 있다면 각각의 조건' },
-  { key: 'additionalCosts', label: '추가 비용 기준', hint: '호스팅·도메인·유료 서비스 비용 부담과 추가 작업 승인 절차' },
-  { key: 'sourceCodeClause', label: '소스코드와 자료 인도 조건', hint: '인도할 파일과 운영 자료, 저작권 귀속·이용 범위, 제3자 라이선스' },
-  { key: 'defectSupportClause', label: '오류 대응 조건', hint: '하자 보완 범위, 지원 기간과 연락 방법' },
-  { key: 'cancellationClause', label: '중도 종료 조건', hint: '종료 통보 방식, 완료분 정산과 자료 인도·반환 기준' },
+  { key: 'paymentClause', label: '지급 조건', hint: '언제, 어떻게 지급할지 적어 주세요. 선금과 잔금은 각각의 지급 조건을 적어 주세요.' },
+  { key: 'additionalCosts', label: '추가 비용 기준', hint: '호스팅과 도메인 등 별도 비용을 누가 부담하고 추가 작업은 어떻게 승인할지 적어 주세요.' },
+  { key: 'sourceCodeClause', label: '소스코드와 자료 인도 조건', hint: '넘겨줄 파일과 운영 자료, 저작권자, 이용 범위와 외부 자료의 사용 조건을 적어 주세요.' },
+  { key: 'defectSupportClause', label: '오류 대응 조건', hint: '어떤 오류를 언제까지 고쳐 줄지, 어디로 연락하면 되는지 적어 주세요.' },
+  { key: 'cancellationClause', label: '중도 종료 조건', hint: '중도 종료를 알리는 방법과 완료한 작업의 정산 기준, 자료를 넘기거나 돌려주는 방법을 적어 주세요.' },
 ] as const
 export const labels: Record<string, string> = {
   DRAFT: '제출 전', PENDING: '상대 확인 대기', APPROVED: '양측 확인 완료', REJECTED: '거절됨',

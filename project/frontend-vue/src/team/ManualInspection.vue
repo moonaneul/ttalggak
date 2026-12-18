@@ -38,7 +38,7 @@ const deliveryArtifacts = computed(() => {
 })
 const failed = computed(() => props.row.criteria.filter(item => ['FAIL', 'RECHECK'].includes(item.result)))
 const acceptanceBlock = computed(() => props.row.acceptanceBlockReason
-  || (!props.row.delivery.accessConfirmedAt ? '납품 탭에서 자료 접근 확인을 기록해 주세요.' : ''))
+  || (!props.row.delivery.accessConfirmedAt ? '‘납품’에서 링크를 열어 보고 ‘납품본 접근 확인 기록’을 눌러 주세요.' : ''))
 const canAccept = computed(() => !acceptanceBlock.value && !failed.value.length
   && props.row.criteria.every(item => !item.required || item.result === 'PASS'))
 
@@ -99,10 +99,11 @@ function record() {
 
 <template>
   <div class="manual fields">
-    <h3>직접 검수 <span class="badge" :data-state="row.status === 'OPEN' ? 'REVIEWING' : row.status">{{ inspectionStatusLabels[row.status] ?? row.status }}</span></h3>
+    <h3>직접 검수 <span class="badge" :data-state="row.status === 'OPEN' ? 'REVIEWING' : row.status">{{ inspectionStatusLabels[row.status] ?? '상태 확인 필요' }}</span></h3>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="stale" type="button" @click="emit('refresh')">최신 검수 불러오기</button>
+    <p v-if="writable && !editor" class="muted">아래 항목마다 예상 결과와 실제 동작을 비교하고 ‘결과 기록’을 눌러 주세요.</p>
     <ul v-if="deliveryArtifacts.length" aria-label="납품 증빙">
       <li v-for="artifact in deliveryArtifacts" :key="artifact.artifactId">
         <a v-if="/^https?:\/\//i.test(artifact.url)" :href="artifact.url" target="_blank" rel="noopener noreferrer">{{ artifact.label }}</a>
@@ -145,6 +146,8 @@ function record() {
           <label>검수 결과
             <select v-model="editor.result"><option v-for="(label, code) in results" :key="code" :value="code">{{ label }}</option></select>
           </label>
+          <p v-if="['BLOCKED', 'EVIDENCE_PENDING'].includes(editor.result)" class="muted">확인하기 어려운 이유를 적고 저장하면 아래 ‘검수 도움’에서 개발자에게 방법이나 증빙을 요청할 수 있어요.</p>
+          <p v-else-if="['FAIL', 'RECHECK'].includes(editor.result)" class="muted">예상과 다른 점을 적고 저장하세요. 아래에서 수정할 항목을 모아 개발자에게 보낼 수 있어요.</p>
           <label>직접 확인한 내용
             <textarea v-model="editor.actualResult" rows="3" maxlength="2000" :required="editor.result !== 'UNCHECKED'"></textarea>
           </label>
@@ -168,12 +171,14 @@ function record() {
     <template v-if="writable">
       <form v-if="failed.length" class="fields" @submit.prevent="save('changes-request',
         { criterionIds: failed.map(item => item.criterionId), message: correction.trim() }, '수정 요청을 보냈어요.')">
-        <p>문제 발견·재확인 항목 {{ failed.length }}개를 수정 요청에 포함해요.</p>
+        <p>‘문제 발견’ 또는 ‘재확인 필요’로 저장한 {{ failed.length }}개 항목을 함께 보냅니다.</p>
+        <ul><li v-for="item in failed" :key="item.criterionId">{{ item.title }}</li></ul>
         <label>수정 요청 내용<textarea v-model="correction" required maxlength="2000" rows="3" :disabled="busy || stale || !!editor"></textarea></label>
         <button type="submit" :disabled="busy || stale || !!editor || !correction.trim()">수정 요청 보내기</button>
       </form>
       <form v-else-if="canAccept" class="fields"
         @submit.prevent="confirmAcceptance && save('accept', { confirmAcceptance: true }, '검수를 합격 처리했어요.')">
+        <p class="muted">합격 처리하면 검수가 끝나고 의뢰인이 정산을 시작할 수 있어요.</p>
         <label class="inline"><input v-model="confirmAcceptance" type="checkbox" :disabled="busy || stale || !!editor"> 계약의 필수 항목을 직접 확인했어요.</label>
         <button type="submit" :disabled="busy || stale || !!editor || !confirmAcceptance">검수 합격 처리</button>
       </form>
