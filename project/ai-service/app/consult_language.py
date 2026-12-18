@@ -309,7 +309,7 @@ def missing_detail(text):
         return "어떤 정보를 기준으로 검색할 수 있어야 하나요?"
     if "메뉴" in text and not re.search(r"가격|이름|사진", text):
         return "메뉴에 어떤 정보를 표시할까요?"
-    if "조회" in text and not re.search(r"상세|항목|목록|표시|허용하지|열람|전용|에게는", text):
+    if "조회" in text and not re.search(r"상세|항목|목록|표시|허용하지|열람|전용|에게는|(?:시간|시각|일시|날짜|금액|가격|잔액|수량|건수)[을를]\s*조회", text):
         return "조회 결과에 어떤 정보를 표시할까요?"
     return ""
 

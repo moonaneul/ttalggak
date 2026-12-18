@@ -6,7 +6,10 @@ An unmatched or mixed construction falls through to the ordinary consultation fl
 import re
 from app.consult_composition import operational, triggered
 
-PROJECT = r"(?:홈페이지|웹\s*사이트|서비스|프로그램|웹|앱|사이트|시스템|이번\s*(?:의뢰|작업|개발))"
+PROJECT = r"(?:홈페이지|웹\s*사이트|웹\s*페이지|페이지|서비스|프로그램|웹|앱|사이트|시스템|이번\s*(?:의뢰|작업|개발))"
+BUILD_COST = re.compile(
+    rf"(?:이\s*)?{PROJECT}(?:을|를)?\s*(?:만드는데|만드는\s*데|제작하는\s*데|개발하는\s*데)\s*"
+    r"(?:쓸|사용할|투입할)\s*(?:돈|예산|비용)은\s*([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)(?:입니다|이에요|예요)?[.!。]?")
 MONEY = re.compile(
     rf"^(?:이\s*)?{PROJECT}(?:을|를|의)?\s*(?:만드는|제작하는|개발하는|구축하는|고치는|수정하는|제작|개발|수정|구축)\s*"
     r"(?:덴|데는|데|비용|비용은|비는|에는|에|은|는)?\s*(?:최대\s*)?([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)"
@@ -29,7 +32,7 @@ STATED_BUDGET = re.compile(rf"{PROJECT}\s*예산(?:은|이)?\s*"
 
 
 def term(text):
-    for key,pattern in (("budget",MONEY),("budget",CAP),("budget",STATED_BUDGET),
+    for key,pattern in (("budget",MONEY),("budget",CAP),("budget",STATED_BUDGET),("budget",BUILD_COST),
                         ("delivery_date",WHEN),("delivery_date",DEADLINE)):
         m=pattern.fullmatch(text.strip())
         if m:

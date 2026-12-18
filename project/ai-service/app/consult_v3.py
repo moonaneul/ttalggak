@@ -8,7 +8,8 @@ from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Questio
 from app.consult_display import display_items
 from app.consult_clarification import clarification
 from app.consult_intent import read_narrative
-from app.consult_brief import term, separate, object_form, STATED_BUDGET
+from app.consult_narration import restore_workflow
+from app.consult_brief import term, separate, object_form, STATED_BUDGET, BUILD_COST
 from app.consult_composition import action as affirmative_clause, qualify
 from app.consult_terms import split_decisions, classify, polish, decision_clauses
 from app.consult_rewrite import recover_actions, explicit_action, concrete_request
@@ -534,6 +535,12 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
                     questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
                         question=cutoff_question, reason="취소를 허용할 기한을 알려 주세요.")
                 continue
+            # Leave an explicit deferral next to the confirmed action. Asking
+            # the identical yes/no decision immediately loses the client's answer.
+            if (isinstance(draft, IndexedAnalysis) and any(i.kind=="FEATURE" and i.state=="KNOWN"
+                                                          for i in current.values())
+                    and re.search(r"아직|미정|고민|정해지지",item.text)):
+                continue
             name = pending_name(item.text) or pending_name(item.title) or item.title
             if len(name) > 80 or UNCERTAIN.search(name):
                 questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
@@ -848,7 +855,7 @@ def analyze_consult(wire, model):
             continue
         contract = term(item.text) if key in COMMERCIAL else None
         if contract and contract[0]==key and item.state=="KNOWN":
-            budget_tail = "입니다." if STATED_BUDGET.fullmatch(item.text.strip()) else " 이내입니다."
+            budget_tail = "입니다." if any(p.fullmatch(item.text.strip()) for p in (STATED_BUDGET,BUILD_COST)) else " 이내입니다."
             title, content = (("개발 예산", f"개발 예산은 {contract[1]}{budget_tail}") if key=="budget"
                               else ("희망 완료일",f"희망 완료일은 {contract[1]}입니다."))
             selected[key] = item.model_copy(update={"title":title,"text":content})
@@ -889,11 +896,12 @@ def analyze_consult(wire, model):
             draft=draft.model_copy(update={"questions": []})
         grounded = not missing_intent and not conflicts and not by_key and not META_DIRECTION.search(wire.payload.brief)
         source = (separate(quotes["brief"][0]), quotes["brief"][1])
-        missing_action = (review.items and not remaining and unresolved and not any(
+        missing_action = (review.items and not remaining and not any(
             i.kind == "FEATURE" and i.state == "KNOWN" and source[1] in i.source_ids for i in selected.values()
         ))
-        if (grounded and (not wire.payload.answers or missing_action) and not review.questions
-                and read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved)):
+        if (grounded and not review.questions and (not wire.payload.answers or missing_action)
+                and (restore_workflow(model,source,wire.context.draft_id,selected,unresolved)
+                     or read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved))):
             unresolved.clear()
             draft = draft.model_copy(update={"questions": []})
         elif (grounded and not wire.payload.answers and (unresolved or not selected)):
@@ -930,6 +938,11 @@ def analyze_consult(wire, model):
     sources = list(dict.fromkeys(sources + [sid for ids in conflicts.values() for sid in ids]))
     current = {**by_key, **selected}
     has_action = any(i.kind == "FEATURE" and i.state == "KNOWN" for i in current.values())
+    if (not has_action and not conflicts and isinstance(draft, IndexedAnalysis) and not review.questions
+            and re.fullmatch(r"[^.?!]{2,36}[은는]\s*(?:아직\s*)?미정(?:입니다|이에요|이예요|예요)?[.]?",wire.payload.brief.strip())
+            and not re.search(r"할지|넣을지|여부|예산|기한|취소",wire.payload.brief)):
+        # Asking for a starting point is useful even when another decision is deferred.
+        questions=[q for q in questions if "기능을 포함할까요" not in q.question]
     # Detail questions clarify a missing requirement; they must not ask the
     # client to enter actual product data or repeat the requested feature.
     if has_action and not review.questions:
@@ -947,7 +960,7 @@ def analyze_consult(wire, model):
                      re.search(r"문자|메일|알림|알려|보내|발송", q.question))]
     constraints = [i for i in current.values() if i.kind == "CONDITION"
                    and i.item_key not in COMMERCIAL and i.state == "KNOWN"]
-    if (not current and not review.questions and not conflicts and not wire.payload.answers and
+    if (not current and not (isinstance(draft, IndexedAnalysis) and missing_intent) and not review.questions and not conflicts and not wire.payload.answers and
             re.search(r"그거 있잖|덜 헤매|덜 헤맸|그런 거요|뭐가 필요한지",wire.payload.brief)):
         questions = [Question(question_id="q-detail",related_item_ids=[],
             question="누가 어떤 상황에서 무엇을 하려다 불편했나요?",

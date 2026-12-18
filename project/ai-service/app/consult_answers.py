@@ -464,6 +464,7 @@ def schedule_reply(compact):
 
 def review_answers(answers, quotes, draft_id, blocked):
     from app.consult_followup import constraint
+    from app.consult_reply_scope import scoped_condition
     review = Reviewed()
     for answer in answers:
         ref = answer["ref"]
@@ -496,8 +497,10 @@ def review_answers(answers, quotes, draft_id, blocked):
             yes = True
         unknown_cost = unpriced(compact)
         unknown = has_no_decision(compact) or unknown_cost
-        if topic=="detail" and not (price or schedule or unknown_cost or qualifier):
-            association=constraint(question,stripped,positive=yes,negative=no,pending=unknown)
+        if topic=="detail" and not (price or schedule or unknown_cost):
+            association = scoped_condition(question, stripped, pending=unknown)
+            if association is None and not qualifier:
+                association = constraint(question, stripped, positive=yes, negative=no, pending=unknown)
             if association:
                 review.handled.add(ref)
                 key="scope_"+sha256(question.strip().encode()).hexdigest()[:14]
