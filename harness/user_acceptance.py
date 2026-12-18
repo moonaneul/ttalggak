@@ -71,21 +71,32 @@ def verify(report, manifest, criteria, head):
     require(len({plan[k]['role'] for k in subjects}) >= 2, 'multiple personas required')
     require(len(outputs) == len({r['id'] for r in outputs}), 'duplicate outputs')
     results = {r['id']: r for r in outputs}
+    require(set(results) == set(plan), 'missing or unexpected output for fixed plan')
     require(set(independent['reviews']) == subjects and subjects <= results.keys(), 'missing held-out review')
+    if all(report['conditions']['FR-27-AC0'+i]['status'] == 'PASS' for i in '12'):
+        for key in plan:
+            if plan[key].get('input', {}).get('task') == 'CONSULT':
+                output = results[key]
+                require(output['http'] == 200 and output['pair'] is True and output['result'],
+                        'invalid consultation regression '+key)
     for key in subjects:
         opinion, output = independent['reviews'][key], results[key]
         require(opinion['status'] in STATES and opinion['observed'].strip(), 'missing rationale '+key)
         if opinion['status'] == 'PASS':
             require(output['http'] == 200 and output['pair'] is True and output['result'], 'no valid result '+key)
+            require(output.get('mode') == 'rules' or
+                    (output.get('mode') == 'inference' and output.get('inference_build')), 'unidentified engine '+key)
     require(any(results[k].get('mode') == 'inference' and results[k].get('inference_build')
                 for k in subjects), 'no model evidence')
     if any(r['status'] != 'PASS' for r in independent['reviews'].values()):
         require(not all(report['conditions']['FR-27-AC0'+i]['status'] == 'PASS' for i in '12'),
                 'unresolved consultation failures')
     reached = counts['PASS'] >= 94
+    independent_failures = sorted(k for k, v in independent['reviews'].items() if v['status'] == 'FAIL')
     return dict(head=head, counts=dict(counts), total=104, required=94, target_reached=reached,
                 all_conditions_passed=counts['PASS'] == 104, technical_pass=full['all_pass'], independent_count=len(subjects), proof_files=len(hashes),
-                gate_pass=reached and full['all_pass'] is True and counts['FAIL'] == 0,
+                gate_pass=reached and full['all_pass'] is True and counts['FAIL'] == 0 and not independent_failures,
+                independent_failures=independent_failures,
                 unverified=[k for k, v in report['conditions'].items() if v['status'] != 'PASS'],
                 scope='User acceptance review. Submission and operational approval are separate.')
 

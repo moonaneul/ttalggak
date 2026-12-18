@@ -16,6 +16,7 @@ const sent = route.query.box === 'sent'
 const action = sent ? 'cancel' : 'decline'
 const listQuery = { ...(sent ? { box: 'sent' } : {}), ...(postingId ? { posting: postingId } : {}) }
 const rows = ref<SupportRequest[]>([])
+const createdAt = ref<string | null>(null)
 const titles = ref<Record<string, string>>({})
 const cursor = ref<string | null>(null)
 const busy = ref(false)
@@ -40,18 +41,20 @@ function load(more = false) {
   confirming.value = editing.value = ''
   if (!more) {
     rows.value = []
+    createdAt.value = null
     titles.value = {}
     cursor.value = null
   }
   return run(async () => {
     let page: Page<SupportRequest>
     if (requestId) {
-      const request = await getSupportRequest(requestId)
+      const { request, createdAt: stamp } = await getSupportRequest(requestId)
       const participant = sent ? request.senderId : request.recipientId
-      if (participant !== auth.member?.memberId || (postingId && request.postingId !== postingId)) {
+      if (request.invitationId !== requestId || participant !== auth.member?.memberId || (postingId && request.postingId !== postingId)) {
         error.value = '이 지원 요청을 열 수 없어요.'
         return
       }
+      createdAt.value = stamp
       page = { items: [request], nextCursor: null }
     } else {
       page = await getSupportRequests(sent ? 'SENT' : 'RECEIVED', more ? cursor.value ?? undefined : undefined, postingId)
@@ -130,6 +133,9 @@ onMounted(() => load())
       <h2>{{ titles[row.postingId] ?? '현재 열 수 없는 공고' }}</h2>
       <p v-if="sent && row.recipientNickname" class="muted">받는 개발자 · {{ row.recipientNickname }}</p>
       <p>{{ row.message }}</p>
+      <p v-if="requestId && createdAt" class="muted">발송 시각 <time :datetime="createdAt">{{ new Date(createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</time> (한국 시간)</p>
+      <p v-else-if="requestId" class="muted">발송 시각을 확인하지 못했어요. 새로고침해 주세요.</p>
+      <RouterLink v-else :to="{ name: 'support-requests', query: { ...listQuery, request: row.invitationId } }" class="text-link">발송 시각 확인</RouterLink>
       <p class="muted">응답 기한 {{ new Date(row.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
       <small v-if="row.responseHours">설정한 응답 시간은 {{ row.responseHours }}시간이에요. 모집이 먼저 끝나면 요청도 마감돼요.</small>
       <small v-if="isPending(row)">아직 지원서가 제출되지 않았어요. 지원 후 선정과 계약은 별도로 진행해요.</small>

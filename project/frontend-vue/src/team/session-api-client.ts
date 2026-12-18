@@ -128,6 +128,12 @@ async function authenticated<T>(path: string, init: RequestInit, send: (path: st
 export function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return authenticated(path, init, raw<T>)
 }
+export function requestWithHeaders<T>(path: string) {
+  return authenticated(path, {}, async (url, init) => {
+    const response = await rawResponse(url, init)
+    return { data: await readEnvelope<T>(response), headers: response.headers }
+  })
+}
 export function downloadBlob(path: string): Promise<Blob> {
   return authenticated(path, {}, async (url, init) => {
     const response = await rawResponse(url, init)

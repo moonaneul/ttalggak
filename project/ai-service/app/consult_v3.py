@@ -5,6 +5,7 @@ import re
 import unicodedata
 
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
+from app.consult_display import display_items
 
 from app.consult_sentences import (
     SENTENCES, card_title, long_classifications, model_sentences, restore_sentences, scope_key, span_tags,
@@ -13,8 +14,8 @@ from app.consult_language import (
     background, clarify_detail, combine_guest_view, missing_detail, requested, scoped_clauses, render, unresolved_wording,
 )
 from app.consult_predicate import (
-    GUEST_ACCESS, LIMIT as CUTOFF, OPERATING_LIMIT, POLICY, WAIVED_PREREQUISITE,
-    resolve_access_object, resolve_joined_object,
+    ACCESS_ONLY, GUEST_ACCESS, LIMIT as CUTOFF, OPERATING_LIMIT, POLICY, WAIVED_PREREQUISITE,
+    resolve_access_actions, resolve_access_object, resolve_joined_object, resolve_output_fields,
 )
 from app.consult_prompt import QUESTION_LIMIT, IndexedAnalysis, IntakeAnalysis, Proposal, complete_question
 from app.consult_answers import (
@@ -156,10 +157,11 @@ def commercial_proposals(quotes):
                 clause = statement[match.start(): match.start() + 320].strip()
                 values = condition_values(key, clause)
                 has_duration = key == "delivery_date" and DURATION.search(clause)
-                if not values and not has_duration and not (UNCERTAIN.search(clause) or NEGOTIABLE.search(clause)):
+                if not values and not has_duration and not (UNCERTAIN.search(clause)
+                        or DEFERRED_DECISION.search(clause) or NEGOTIABLE.search(clause)):
                     continue
                 state = "UNDECIDED" if (not (values or has_duration) or len(values) > 1
-                                        or UNCERTAIN.search(clause)) else "KNOWN"
+                                        or UNCERTAIN.search(clause) or DEFERRED_DECISION.search(clause)) else "KNOWN"
                 proposals.append(Proposal(key=key, kind="CONDITION", state=state, title=match[0],
                                           quote=clause, evidence=ref, existing_item_id=None))
     return proposals
@@ -326,7 +328,7 @@ def candidate_items(wire, draft, quotes, fixed, by_key, wire_answers):
             warnings.add("CONSULT_ITEM_TITLE_FROM_QUOTE")
         # A single uninterrupted token may have no readable title. Its full source stays in the body.
         qualifier = quote[quote.index(title) + len(title):] if title in quote else quote
-        local_condition = (MIXED_RESTRICTION.search(quote) or GUEST_ACCESS.match(quote)
+        local_condition = (MIXED_RESTRICTION.search(quote) or GUEST_ACCESS.match(quote) or ACCESS_ONLY.fullmatch(quote)
                            or POLICY.search(quote) or WAIVED_PREREQUISITE.search(quote))
         if proposal.state == "KNOWN" and not local_condition and (
                 NEGATED.search(qualifier) or (proposal in draft.items and UNCERTAIN.search(qualifier))):
@@ -553,7 +555,7 @@ def standalone_terms(text):
     """Only suppress a generated card if the entire source is commercial terms."""
     parts = [part.strip() for part in CLAUSE_END.split(text) if part.strip()]
     return bool(parts) and all(
-        any(tag.match(part) and (condition_values(key, part) or
+        any(tag.match(part) and (condition_values(key, part) or DEFERRED_DECISION.search(part) or
             (key == "delivery_date" and DURATION.search(part))) and not WORKFLOW.search(part)
             for key, tag in CONDITION_TAGS.items())
         for part in parts
@@ -669,14 +671,15 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
         if pending and confirmed_feature(f"이번 범위에 ‘{pending}’ 기능을 포함할까요?"):
             tag = "U"
         if tag == "N" and not (ACTION_CLAUSE.search(text) or NEGATED.search(text) or UNCERTAIN.search(text)
-                               or requested(text) or GUEST_ACCESS.match(text) or POLICY.search(text) or split
+                               or requested(text) or GUEST_ACCESS.match(text) or ACCESS_ONLY.fullmatch(text)
+                               or POLICY.search(text) or split
                                or DEFERRED_DECISION.search(text) or OPERATING_LIMIT.search(text)
                                or re.search(r"\d+\s*명", text) or CUTOFF.search(text)):
             continue
         if ref == "brief" and CANCELLATION_QUESTION.search(text) and any(
                 CANCELLATION_ANSWER.fullmatch(answer["text"].strip()) for answer in prompt["answers"]):
             continue
-        if (MIXED_RESTRICTION.search(text) or GUEST_ACCESS.match(text)
+        if (MIXED_RESTRICTION.search(text) or GUEST_ACCESS.match(text) or ACCESS_ONLY.fullmatch(text)
                 or POLICY.search(text) or WAIVED_PREREQUISITE.search(text)):
             tag = "C"
         elif DEFERRED_DECISION.search(text):
@@ -744,8 +747,11 @@ def analyze_consult(wire, model):
                 for key, item in selected.items()}
     combine_guest_view(selected, by_key)
     wording_sources = {sid: text for text, sid in quotes.values() if sid}
+    resolve_access_actions(selected, by_key)
+    resolve_output_fields(selected, wording_sources, by_key)
     resolve_access_object(selected, wording_sources)
     resolve_joined_object(selected, wording_sources, by_key)
+    display_items(selected, by_key, remaining, quotes)
     unresolved = set()
     if isinstance(draft, IndexedAnalysis):
         unresolved = {key for key, item in selected.items() if unresolved_wording(item)}
@@ -771,13 +777,40 @@ def analyze_consult(wire, model):
         questions = [*review.questions.values(), *(q for q in questions if q.question_id not in review.questions)]
     sources = list(dict.fromkeys(sid for item in selected.values() for sid in item.source_ids))
     sources = list(dict.fromkeys(sources + [sid for ids in conflicts.values() for sid in ids]))
-    if not review.questions and not any(i.state == "KNOWN" and i.item_key not in COMMERCIAL
-                                        for i in (*selected.values(), *by_key.values())) and all(
+    current = {**by_key, **selected}
+    has_action = any(i.kind == "FEATURE" and i.state == "KNOWN" for i in current.values())
+    constraints = [i for i in current.values() if i.kind == "CONDITION"
+                   and i.item_key not in COMMERCIAL and i.state == "KNOWN"]
+    if not has_action and constraints and not review.questions and not conflicts:
+        # A new detail about an unnamed capability cannot satisfy the required
+        # feature field. Ask for the missing action, keeping all supplied limits.
+        questions = [q for q in questions if q.question_id != "q-detail"]
+    if not review.questions and not has_action and all(
         q.question_id in {"q-budget", "q-delivery_date"} for q in questions
     ):
+        prompt = "이 서비스에서 사용자가 어떤 일을 할 수 있어야 하나요?"
+        if constraints:
+            prompt = ("이 이용 조건으로 어떤 기능을 사용할 수 있어야 하나요?"
+                      if any(GUEST_ACCESS.match(i.text) for i in constraints)
+                      else "정해 주신 조건을 어떤 기능에 적용하면 될까요?")
         questions.append(Question(question_id="q-primary_action", related_item_ids=[],
-                                  question="이 서비스에서 사용자가 어떤 일을 할 수 있어야 하나요?",
-                                  reason="확인할 수 있는 기능이 아직 없습니다."))
+                                  question=prompt, reason="공고를 게시하려면 기능을 한 가지 이상 정해야 합니다."))
+    if "DRAFT_EXCLUSION_REQUIRES_EDIT" in warnings:
+        reason = "제외한 기능과 요청이 겹쳐 기존 제외 설정을 유지했습니다. 변경하려면 초안에서 해당 항목의 범위를 직접 수정해 주세요."
+        primary = next((q for q in questions if q.question_id == "q-primary_action"), None)
+        if primary:
+            primary.reason = reason
+            primary.question = "이미 제외된 항목을 빼고 어떤 기능을 구현할까요?"
+        elif not has_action or "q-exclusion_conflict" not in {a.question_id for a in wire.payload.answers}:
+            questions.insert(0, Question(
+                question_id="q-exclusion_conflict", related_item_ids=[],
+                question="현재 제외한 항목 외에 포함할 기능이 더 있나요?", reason=reason,
+            ))
+    if any(i.title.endswith("인원 확인") for i in selected.values()):
+        for q in questions:
+            if q.question == "의뢰 내용 중 더 자세히 설명하고 싶은 부분은 무엇인가요?":
+                q.question = "신청 인원을 누가 확인할 수 있어야 하나요?" if any(
+                    "신청 인원" in i.title for i in selected.values()) else "인원을 누가 확인할 수 있어야 하나요?"
     if any(not item.source_ids for item in selected.values()):
         warnings.add("CONSULT_QUOTE_HAS_NO_SOURCE_ID")
     result = ConsultResult(

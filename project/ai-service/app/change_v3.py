@@ -26,7 +26,7 @@ from contract_target import guard_contract_target
 from fr22_scope_matching import SCOPE_MATCHING, check_output_medium
 from pipeline import ask_local_json, ask_model
 from app.model_gateway import V3_LOCAL, model_route
-from app.compare_v3 import InvalidCompareBasis, analyze_compare, prepare_compare
+from app.compare_v3 import InvalidCompareBasis, analyze_compare, prepare_compare, verified_text
 from app.consult_v3 import InvalidConsultBasis, analyze_consult
 from app.review_v3 import analyze_review
 from app.recommend_v3 import InvalidRecommendBasis, analyze_recommend, recommendation_basis, shortlist
@@ -109,6 +109,14 @@ def evidence_for(request: ChangeRequest):
         s.source_id: s for s in request.sources
         if s.role == "CURRENT_CONFIRMED" and s.kind in {"AGREEMENT", "CRITERION", "EVIDENCE"}
     }
+    # Inline fields use their own Unicode range. EVIDENCE uses a document
+    # range, already checked against the excerpt by the v3 Source validator.
+    for source in allowed.values():
+        if source.kind != "EVIDENCE":
+            try:
+                verified_text(source)
+            except InvalidCompareBasis as exc:
+                raise InvalidBasis from exc
     rows, citations, versions = [], {}, set()
 
     def add(key, item, text, ids, scope):
@@ -117,8 +125,6 @@ def evidence_for(request: ChangeRequest):
             source = allowed.get(source_id)
             if source is None or source.text not in (None, text):
                 continue
-            if source.text is not None and hashlib.sha256(text.encode()).hexdigest() != source.content_hash:
-                raise InvalidBasis
             versions.add(source.version)
             source_ids.append(source_id)
         if not source_ids or not text.strip():

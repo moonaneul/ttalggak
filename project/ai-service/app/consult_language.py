@@ -5,7 +5,9 @@ and never changes the source, scope key or the user's saved title.
 """
 import re
 
-from app.consult_answers import AFFIRM, DECLINE, DEFERRED_DECISION, UNKNOWN, pending_name
+from app.consult_answers import (
+    AFFIRM, DECLINE, DEFERRED_DECISION, INCOMPLETE_TOPIC, has_no_decision, pending_name, unpriced,
+)
 from app.consult_predicate import (
     DEFERRED, GUEST, MANDATORY, MINIMUM, OPERATING_LIMIT, POLICY, REQUEST, ROLE_ONLY, SCREEN, VAGUE,
     object_action, particle, structured_request,
@@ -45,9 +47,10 @@ SEARCH_FIELD = re.compile(r"(?:기준|필터|조건|분류|검색어|(?:\w{1,24}
 def background(text):
     """A response particle can qualify a following sentence, but is never an action."""
     stripped = FILLER.sub("", text).strip()
+    compact = re.sub(r"\s+", "", stripped)
     return bool(not stripped or AFFIRM.fullmatch(stripped) or DECLINE.fullmatch(stripped)
                 or NO_ACTION.fullmatch(stripped) or VAGUE.fullmatch(stripped)
-                or UNKNOWN.fullmatch(re.sub(r"\s+", "", stripped)) or NO_SUBJECT.match(stripped))
+                or has_no_decision(compact) or unpriced(compact) or NO_SUBJECT.match(stripped))
 
 
 def scoped_clauses(text):
@@ -282,7 +285,9 @@ def unresolved_wording(item):
     dangling = re.compile(r"(?:하고|받고|또는|아니면|그리고|거나|할지|[,，:])$")
     colloquial = re.compile(r"(?:좋겠어요|싶어요|싶은데요|싶습니다|주세요|해줘요?|원해요?|주실래요|모르겠는데요|해줬으면\s*해요)$")
     title, body = (value.strip().rstrip(".!。~") for value in (item.title, item.text))
-    if item.kind == "FEATURE" and title == body and not SCOPE.search(body):
+    if title == body and not SCOPE.search(body) and not re.search(r"\d|최대|최소", body):
+        return True
+    if item.state == "UNDECIDED" and INCOMPLETE_TOPIC.search(title) and not SCOPE.search(title):
         return True
     return bool(dangling.search(title) or dangling.search(body) or colloquial.search(title)
                 or colloquial.search(body) or (title == body and len(body) > 18 and " " in body))
@@ -341,7 +346,7 @@ def clarify_detail(question, known):
         return missing_detail(known)
     if re.search(r"형식|기준|항목|범위|조건", question) and question.endswith("주세요."):
         return question
-    if re.search(r"표시하지|허용하지|열람 제한|공개하지", known):
+    if re.search(r"표시하지|허용하지|열람 제한|공개하지|포함하지", known):
         return ""
     if "입력하면" in known and re.search(r"알려|입력해|몇|얼마|원하시", question):
         return missing_detail(known)

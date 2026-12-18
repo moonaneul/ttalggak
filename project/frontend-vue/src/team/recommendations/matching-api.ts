@@ -1,6 +1,6 @@
 import type { Job, Policy } from '../change-api'
 import type { Page } from '../policy-api'
-import { mutate, request } from '../session-api-client'
+import { mutate, request, requestWithHeaders } from '../session-api-client'
 
 export type Candidate = {
   memberId: string
@@ -66,8 +66,15 @@ export function getSupportRequests(box: 'RECEIVED' | 'SENT', cursor?: string, po
   return request<Page<SupportRequest>>('/members/me/support-invitations?' + query)
 }
 
-export const getSupportRequest = (id: string) =>
-  request<SupportRequest>('/support-invitations/' + encodeURIComponent(id))
+export async function getSupportRequest(id: string) {
+  const { data, headers } = await requestWithHeaders<SupportRequest>('/support-invitations/' + encodeURIComponent(id))
+  const stamp = headers.get('Invitation-Created-At')
+  // A deadline may be capped or adjusted. Never derive a send time from it.
+  const valid = stamp && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(stamp)
+    && Number.isFinite(Date.parse(stamp)) && new Date(stamp).toISOString().slice(0, 19) === stamp.slice(0, 19)
+  const createdAt = valid ? stamp : null
+  return { request: data, createdAt }
+}
 
 export const decideSupportRequest = (invitation: SupportRequest, action: 'decline' | 'cancel', key: string) =>
   mutate<SupportRequest>('/support-invitations/' + encodeURIComponent(invitation.invitationId) + '/' + action, 'POST', {

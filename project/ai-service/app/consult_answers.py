@@ -39,17 +39,50 @@ REPLY_PREFIX = re.compile(r"^(?:네+|예+|넵|응|아니요|아니오|아뇨)(?:
 HEADCOUNT = re.compile(r"(?P<prefix>최대|최소|정원)?\s*(?P<n>\d[\d,]*)\s*명(?:까지|으로|입니다|으로\s*제한|이요|요)?[.!。]?$")
 CAPACITY = re.compile(r"신청\s*인원|인원\s*제한|정원|몇\s*명|참여\s*가능\s*인원|인원수|최대\s*인원")
 INTERVAL = re.compile(r"(\d{1,3})\s*(시간|분|일)\s*(이내|안|전까지|전|후)(?:입니다|이에요|요)?[.!。]?$")
-DEFERRED_DECISION = re.compile(
-    r"(?:(?:아직|지금은)\s*)?(?:(?:결정|확정|정)하지\s*(?:않|못)|(?:확정|결정)되지\s*않|"
-    r"정해지지\s*않|(?:못|안)\s*(?:정했|결정했|확정했))"
+# Distinguish an undecided choice from a refusal to deliver the feature.
+# The same decision may be a verb (정하지 못했다), a noun plus an auxiliary
+# (결정을 못 했다), or a passive form (선택이 안 됐다).
+CHOICE = r"(?:결정|확정|선택|판단)"
+CHOICE_FORM = (
+    r"(?:(?:아직|지금은|현재는|여태)\s*)?(?:"
+    + CHOICE + r"(?:을|를|은|는|이|가|도)?\s*(?:(?:아직|잘)\s*)?"
+    r"(?:(?:안|못)\s*(?:했|하겠|해|함|내렸|내리겠|내려|됐|되었|된)|"
+    r"(?:하|내리|되)지\s*(?:않았|못했|못하겠|못해|않은|않음|못한))|"
+    r"(?:안|못)\s*(?:" + CHOICE + r"|정)(?:했|해|하겠|한)|"
+    r"(?:정하|정해지)지\s*(?:않았|못했|못하겠|못해|않은|않음|못한)|"
+    r"(?:안|못)\s*(?:정해졌|골랐|고르겠))"
 )
+DEFERRED_DECISION = re.compile(CHOICE_FORM)
 UNKNOWN = re.compile(
-    r"(?:그건|그건요|그부분은|그거는|그거요)?(?:아직|잘|지금은|저도|현재는)*"
+    r"(?:그건|그건요|그부분은|그거는|그거요|그것은|그건아직|그문제는)?(?:아직|잘|지금은|저도|현재는)*"
     r"(?:(?:마음|의견|입장|생각|방향)(?:은|을|이|도))?(?:아직|잘)*"
-    r"(?:모르겠(?:어요|습니다|는데요)|몰라요|(?:못|안)(?:정했|결정했|확정했)(?:어요|습니다)|"
-    r"(?:결정|확정|정)하지(?:않았|못했)(?:어요|습니다|는데요)|(?:정해지|결정되|확정되)지않았(?:어요|습니다)|"
-    r"(?:미정|고민중|검토중|보류)(?:입니다|이에요|예요)?)[.!~]*"
+    r"(?:모르겠(?:어요|습니다|는데요|네요|다|어)|몰라요?|"
+    + CHOICE_FORM + r"(?:어요|습니다|는데요|네요|었어요|요|상태예요|상태입니다|어|다)?|"
+    r"(?:미정|고민중|검토중|보류)(?:입니다|이에요|예요)?)[.!~。…]*"
 )
+REASON_END = r"(?:이라서?|라서|여서|어서|아서|해서|워서|와서|돼서|느라|때문에|니까|보니|탓에|인데)"
+EXPLANATION = re.compile(r"^[^.!?。]{1,45}?" + REASON_END + r"[,，]?")
+UNKNOWN_COST = re.compile(
+    r"(?:(?:예산|비용|금액|개발비|가격)(?:은|는|이|을|도)?)?(?:얼마(?:나|정도|쯤)?"
+    r"(?:가|를)?(?:드는지|들지|들어가는지|들어갈지|드는지도|필요한지|인지|일지)(?:도|는)?|"
+    r"(?:예산|비용|금액|개발비|가격)(?:은|는|이|을|도)?)"
+)
+INCOMPLETE_TOPIC = re.compile(
+    r"(?:" + REASON_END + r"|인지는|지도|건지|인걸|어려워|했는데|하니까|하다가)$|"
+    r"^(?:그건|그걸|그거|아직|좀|처음|처음이|저도|저는|글쎄요?|음+|어+|모르겠|결정|선택|마음|방향|생각|의견)$"
+)
+
+
+def has_no_decision(compact):
+    if UNKNOWN.fullmatch(compact):
+        return True
+    context = EXPLANATION.match(compact)
+    return bool(context and UNKNOWN.fullmatch(compact[context.end():]))
+
+
+def unpriced(compact):
+    subject = UNKNOWN_COST.match(compact)
+    return bool(subject and has_no_decision(compact[subject.end():]))
 PRICE_QUESTION = re.compile(
     r"(?:얼마(?:나|정도|쯤|가|정도나)?(?:드|들|나오|인가|예요|일까|할까|정도일|정도예|입니까)|"
     r"(?:예상)?(?:견적|개발비|비용|가격|예산)(?:은|는|을|이|이얼마|좀)?(?:어느정도|알고싶|알려|문의|궁금|부탁|받고싶|이궁금|얼마|어떻게되))"
@@ -199,7 +232,8 @@ def review_answers(answers, quotes, draft_id, blocked):
         qualifier = QUALIFIED.fullmatch(stripped)
         if qualifier:
             yes = True
-        unknown = UNKNOWN.fullmatch(compact)
+        unknown_cost = unpriced(compact)
+        unknown = has_no_decision(compact) or unknown_cost
         if REPLY_PREFIX.search(stripped) and not (yes or no) and not FEATURE_WORD.search(stripped):
             review.handled.add(ref)
             review.clarify(answer, original=question)
@@ -226,11 +260,17 @@ def review_answers(answers, quotes, draft_id, blocked):
                 state, summary = "EXCLUDED", f"이번 작업 범위에서 ‘{title}’ 항목을 제외합니다."
         elif unknown:
             state = "UNDECIDED"
+            if unknown_cost:
+                if topic != "budget" and not re.search("비용|예산|개발비|견적|가격", question):
+                    review.clarify(answer, original=question)
+                    continue
+                key = topic = "budget"
             if topic not in {"budget", "delivery_date"}:
                 tentative = confirmed_feature(question)
                 proposed = re.fullmatch(r"(.{1,42}?)(?:도|은|는|을|를)?\s*(?:받을|할|제공할|쓸|지원할)까요[?？]?", question)
                 if tentative:
-                    title = re.sub(r"(?:도|을|를)?\s*보내는 기능$", " 발송", tentative[0])
+                    title = re.sub(r"(?:도|을|를)?\s*(?:보내는|발송하는) 기능$", " 발송", tentative[0])
+                    title = title.strip() or tentative[0]
                 elif proposed and not AMBIGUOUS.search(proposed[1]) and FEATURE_WORD.search(proposed[1]):
                     title = proposed[1]
                 else:

@@ -27,8 +27,8 @@ public interface MatchingMapper {
         """)
     List<SearchRow> searchPage(@Param("posting") long posting,@Param("owner") long owner,@Param("after") long after,
                   @Param("version") String version,@Param("publicHash") String publicHash,@Param("aiHash") String aiHash);
-    record InvitationRow(long id,long senderId,long recipientId,long postingId,Long postingRevisionId,Long aiRunId,String message,int responseHours,LocalDateTime expiresAt,String status,long rowVersion,String recipientNickname) {}
-    String INV_COLUMNS="SELECT id,sender_id,recipient_id,posting_id,posting_revision_id,ai_run_id,message,response_hours,expires_at,status,row_version, ";
+    record InvitationRow(long id,long senderId,long recipientId,long postingId,Long postingRevisionId,Long aiRunId,String message,int responseHours,LocalDateTime expiresAt,LocalDateTime createdAt,String status,long rowVersion,String recipientNickname) {}
+    String INV_COLUMNS="SELECT id,sender_id,recipient_id,posting_id,posting_revision_id,ai_run_id,message,response_hours,expires_at,created_at,status,row_version, ";
     String INV_FROM=" FROM invitations WHERE kind='SUPPORT' ";
     String INV=INV_COLUMNS+"NULL AS recipient_nickname"+INV_FROM;
     String INV_VIEW=INV_COLUMNS + """

@@ -15,12 +15,13 @@ GUEST = (r"(?:(?:로그인|회원\s*가입|가입|등록)(?:을)?\s*(?:없이|�
          r"비회원(?:도|은|이)?|회원이\s*아니(?:어도|라도)|" + UNREGISTERED + r")")
 GUEST_ACCESS = re.compile(
     r"^(?:[^.!?]{1,45}\s+)?" + GUEST + r"\s*[^.!?]{0,60}?"
-    r"(?:(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)\s*수\s*있|"
+    r"(?:(?:볼|조회할|확인할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)\s*수\s*있|"
     r"보게\s*해|조회가\s*가능|(?:보|조회하|열람하|확인하|검색하|다운로드하)고\s*싶)"
 )
+ACCESS_ONLY = re.compile(GUEST + r"\s*(?:(?:이용|접근)\s*)?(?:가능|허용)?(?:해요|합니다|해야\s*합니다)?[.!。~]?")
 WAIVED_PREREQUISITE = re.compile(
     r"[^.!?]{1,45}(?:없이|하지\s*않아도|안\s*해도)\s*[^.!?]{0,55}?"
-    r"(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)"
+    r"(?:볼|조회할|확인할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)"
     r"\s*수\s*있(?:게|어야|으면)"
 )
 HIDDEN_FIELD = r"(?:표시|노출|공개|포함|기재|출력|수록)"
@@ -102,6 +103,8 @@ def restriction(text):
 
 def structured_request(text):
     """Derive a title and a statement from an explicit trigger, output or access mode."""
+    if ACCESS_ONLY.fullmatch(text) and (gate := re.match(GUEST, text)):
+        return "이용 자격 조건", f"{gate[0]} 이용할 수 있어야 합니다."
     if (denied := restriction(text)):
         return denied
     if match := OUTPUT.fullmatch(text):
@@ -242,3 +245,70 @@ def resolve_joined_object(items, sources, saved):
                 "title": f"{obj} {group} {action}",
                 "text": f"{prefix}{obj}{case} {group}로 {action}할 수 있어야 합니다.",
             })
+
+
+NAMED_CAPABILITY = re.compile(
+    r"(?P<object>[\w·+.-]+)(?:을|를)\s*(?:직접\s*)?"
+    r"(?:볼|조회할|확인할|열람할|신청할|예약할|등록할|검색할|주문할|다운로드할|제출할|이용할)"
+    r"\s*수\s*있(?:어야|도록|게|습니다)"
+)
+EXPORT = re.compile(
+    r"(?P<format>엑셀|xlsx|csv|스프레드시트|파일|보고서|명단)\s*(?:파일)?"
+    r"[^.!?。;\n]{0,40}?(?:다운로드|저장|추출|내보내|내보낼|내려받|받고|받아|출력)", re.I
+)
+FIELD_NAME = re.compile(
+    r"(?:(?:[\w· -]{0,25}?)(?:(?:전화|휴대폰|핸드폰|팩스|연락|주문|접수)\s*번호|연락처|이메일(?:\s*주소)?|주소|이름|성명|생년월일|"
+    r"식별자|아이디|사번|학번|우편번호|주민등록번호|금액|단가|수량|메모|비고|생일|계좌번호)|"
+    r"[\w· -]{1,26}?\s*(?:필드|컬럼|열))"
+)
+
+
+def resolve_output_fields(items, sources, saved):
+    """Scope an omitted data field to the immediately preceding export.
+
+    Only use one source and an included export. Never reinterpret an independently
+    excluded feature, such as messaging, or a prior saved exclusion.
+    """
+    for key, omitted in list(items.items()):
+        if key in saved or omitted.state != "EXCLUDED" or len(omitted.source_ids) != 1:
+            continue
+        field = omitted.title.strip()
+        if not FIELD_NAME.fullmatch(field):
+            continue
+        if not any(item.kind == "FEATURE" and item.state == "KNOWN"
+                   and item.source_ids == omitted.source_ids and EXPORT.search(item.text)
+                   for item in items.values()):
+            continue
+        source = sources.get(omitted.source_ids[0], "")
+        # Adjacency matters when an intake contains several unrelated operations.
+        matches = list(re.finditer(EXPORT.pattern + r"[^.!?。;\n]{0,30}?[.!?。;\n,，]+\s*"
+                                   + re.escape(field) + r"(?:은|는|을|를)\s*(?:제외|빼)", source, re.I))
+        if len(matches) != 1:
+            continue
+        typed = re.search(r"엑셀|xlsx|csv|스프레드시트", matches[0][0], re.I)
+        fmt = typed[0] if typed else matches[0]["format"]
+        surface = fmt if fmt in {"파일", "보고서", "명단"} else f"{fmt} 파일"
+        if fmt.lower() in {"엑셀", "xlsx", "csv", "스프레드시트"} and not field.endswith(("열", "필드", "컬럼")):
+            field += " 열"
+        items[key] = omitted.model_copy(update={
+            "title": f"{surface} {field} 제외", "kind": "CONDITION", "state": "KNOWN",
+            "text": f"{surface}에는 {field}{particle(field, '을를')} 포함하지 않습니다.",
+        })
+
+
+def resolve_access_actions(items, saved):
+    """A named operation remains a feature even if no login or prepayment is required.
+
+    The actor and permission stay in its text. An unqualified permission such as
+    '로그인 없이 볼 수 있어야 합니다' cannot supply a missing business action.
+    """
+    for key, item in list(items.items()):
+        if key in saved or item.kind != "CONDITION" or item.state != "KNOWN":
+            continue
+        if not (GUEST_ACCESS.match(item.text) or WAIVED_PREREQUISITE.search(item.text)):
+            continue
+        if POLICY.search(item.text) or re.search(r"금지|허용하지|제외|미정|불가", item.text):
+            continue
+        named = NAMED_CAPABILITY.search(item.text)
+        if named and named["object"] not in {"기능", "정보", "이것", "내용", "항목", "그것", "것"}:
+            items[key] = item.model_copy(update={"kind": "FEATURE"})

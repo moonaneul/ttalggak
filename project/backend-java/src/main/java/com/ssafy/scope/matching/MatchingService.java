@@ -50,14 +50,18 @@ public class MatchingService {
             return invitation(rows.invitation(id));
         });
     }
+    // Internal projection only. The public invitation body stays identical on all routes.
+    record InvitationDetail(Invitation invitation, Instant createdAt) {}
     @Transactional(isolation=Isolation.READ_COMMITTED)
-    public Invitation getInvitation(long id) {
+    public InvitationDetail getInvitation(long id) {
         var actor = access.actor(false);
         var request = party(id, actor.id());
-        if (!"PENDING".equals(request.status())) return invitation(request);
-        access.posting(request.postingId(), null, false);
-        rows.expireOne(id);
-        return invitation(rows.invitation(id));
+        if ("PENDING".equals(request.status())) {
+            access.posting(request.postingId(), null, false);
+            rows.expireOne(id);
+            request = party(id, actor.id());
+        }
+        return new InvitationDetail(invitation(request), request.createdAt().toInstant(ZoneOffset.UTC));
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public InvitationPage invitations(String box, Long postingId, Long cursor, int limit) {

@@ -26,8 +26,8 @@ class AcceptanceTest(unittest.TestCase):
         (self.root/name).write_bytes(content)
         return dict(file=name, sha256=hashlib.sha256(content).hexdigest())
 
-    def run_gate(self):
-        plan = self.artifact('inputs', {k:{'role':k} for k in self.reviews})
+    def run_gate(self, extra_inputs=None):
+        plan = self.artifact('inputs', {k:{'role':k} for k in self.reviews} | (extra_inputs or {}))
         output = self.artifact('observed', b'\n'.join(json.dumps(dict(id=k, result=['x'], http=200,
             pair=True, mode='inference', inference_build='test')).encode() for k in self.reviews))
         self.record['independent'] = self.artifact('review', dict(
@@ -67,6 +67,12 @@ class AcceptanceTest(unittest.TestCase):
     def test_broken_sentence_cannot_pass(self):
         self.reviews['B'].update(status='FAIL', observed='unfinished question')
         self.assertRaises(ValueError, self.run_gate)
+        self.rows['FR-27-AC02'].update(status='PARTIAL', remaining='question')
+        self.assertFalse(self.run_gate()['gate_pass'])
+
+    def test_regression_cannot_disappear(self):
+        self.assertRaisesRegex(ValueError, 'missing or unexpected output', self.run_gate,
+                               {'original': {'input': {'task': 'CONSULT'}}})
 
     def test_open_failure_is_not_release(self):
         self.rows['FR-01-AC01'].update(status='FAIL', remaining='bug')
