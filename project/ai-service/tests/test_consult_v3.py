@@ -979,10 +979,87 @@ def test_screen_intent_and_no_activity_intent_are_distinct(model):
     assert item.text == "강사가 화면에서 신청 내역을 확인할 수 있어야 합니다."
 
 
-def test_long_source_links_continuations_and_uses_the_whole_explicit_predicate(model):
+@pytest.mark.parametrize("tags", ["F", "NU"])
+def test_long_source_links_continuations_and_uses_the_whole_explicit_predicate(model, tags):
     text = "담당자가 내역을 검색할 때 " + "품명, 수량, 기한, " * 25 + "출력 결과를 저장할 수 있어야 합니다."
     assert 320 < len(text) < 640
-    indexed_reply(model, "NU")
+    indexed_reply(model, tags)
     item, = ok(make_wire(text)).result.suggested_items
     assert item.text == text and item.state == "KNOWN"
-    assert model[1][0][0]["same_sentence_indices"] == [[0, 1]]
+    assert model[1][0][0]["brief"]["text"] == "0. " + text
+
+
+def test_long_sentence_between_short_requests_keeps_independent_evidence_and_status(model):
+    long = "관리자가 계약을 검색할 때 " + "만료일, 요청자, 내역, " * 31 + "결과를 저장할 수 있어야 합니다."
+    assert 320 < len(long) < 640
+    brief = "거래처 등록. " + long + " 푸시 알림은 제외해 주세요."
+    indexed_reply(model, "FFX")
+    result = ok(make_wire(brief)).result
+    assert len(result.suggested_items) == 3
+    assert [i.text for i in result.suggested_items if i.state == "KNOWN" and len(i.text) > 320] == [long]
+    excluded, = [i for i in result.suggested_items if i.state == "EXCLUDED"]
+    assert excluded.title == "푸시 알림"
+    assert model[1][0][0]["brief"]["text"] == "0. 거래처 등록.\n1. " + long + "\n2. 푸시 알림은 제외해 주세요."
+
+
+@pytest.mark.parametrize("actor", ["숙박객이", "입주자는", "조합원만", "요양보호사가"])
+def test_recommendation_does_not_duplicate_actor_or_ask_for_a_runtime_preference(model, actor):
+    indexed_reply(model, "F", "어떤 계절이 가장 좋아요?")
+    result = ok(make_wire(f"{actor} 계절을 입력하면 어울리는 꽃을 추천해 주세요.")).result
+    item, = result.suggested_items
+    assert item.text.startswith(actor + " 계절을 입력하면") and "사용자가 " not in item.text
+    assert "꽃" in item.title and not any("계절" in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("gate", ["등록하지 않은 방문객도", "아직 가입하지 않은 보호자도", "신청 안 한 사람도"])
+def test_waived_registration_never_excludes_the_permitted_action(model, gate):
+    indexed_reply(model, "X", "조회 권한은 누구에게 주시겠어요?")
+    result = ok(make_wire(f"{gate} 행사 일정을 볼 수 있게 하고 싶어요.")).result
+    item, = result.suggested_items
+    assert (item.kind, item.state) == ("CONDITION", "KNOWN")
+    assert gate in item.text and "행사 일정" in item.title and "조회" in item.title
+    assert not result.excluded_item_keys
+
+
+def test_missing_prerequisite_is_an_operating_rule_not_payment_or_reservation_exclusion(model):
+    indexed_reply(model, "X")
+    result = ok(make_wire("고객이 선결제 없이 객실을 예약할 수 있어야 합니다.")).result
+    item, = result.suggested_items
+    assert item.state == "KNOWN" and item.kind == "CONDITION" and not result.excluded_item_keys
+    assert "선결제 없이" in item.text and "예약" in item.text
+
+
+def test_answer_with_no_decision_uses_the_question_topic_and_never_the_phrase_about_feelings(model):
+    indexed_reply(model, "XF")
+    req = make_wire("수강 신청")
+    with_answer(req, "notice", "수업 전날 문자를 보낼까요?", "저도 아직 마음을 못 정했어요.")
+    result = ok(req).result
+    pending, = [i for i in result.suggested_items if i.state == "UNDECIDED"]
+    assert "문자" in pending.title and "마음" not in str(pending) and pending.source_ids == [answer_source("notice")]
+    assert not result.excluded_item_keys
+
+
+def test_implicit_object_shared_by_independent_actions(model):
+    indexed_reply(model, "F")
+    result = ok(make_wire("직원이 작업 기록을 등록하고 월별로 조회하고 싶습니다.")).result
+    first, second = result.suggested_items
+    assert first.item_id != second.item_id and first.source_ids == second.source_ids
+    assert "작업 기록" in first.text and "등록" in first.text
+    assert second.text == "직원이 작업 기록을 월별로 조회할 수 있어야 합니다."
+    assert second.title == "작업 기록 월별 조회"
+
+
+@pytest.mark.parametrize("label", ["희망 예산", "개발 예산", "총 제작 예산"])
+def test_prefixed_budget_only_generates_one_condition(model, label):
+    indexed_reply(model, "FU", "예산은 얼마인가요?")
+    result = ok(make_wire(f"학교 검색. {label}은 95만원입니다.")).result
+    cost, = [i for i in result.suggested_items if "95" in i.text]
+    assert (cost.kind, cost.item_key, cost.state) == ("CONDITION", "budget", "KNOWN")
+    assert all("예산" not in q.question for q in result.questions)
+
+
+def test_nonspecific_difficulty_and_satisfaction_do_not_become_feature_names(model):
+    indexed_reply(model, "FU", "어떤 방법이 편할까요?")
+    result = ok(make_wire("설명하기 어렵네요. 우선 조금 편리했으면 좋겠습니다.")).result
+    assert not result.suggested_items
+    assert any("누가 어떤 일" in q.question for q in result.questions)
