@@ -1,18 +1,32 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { ListChecks, Sparkles } from 'lucide-vue-next'
 import { ApiError, getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
 import type { Guide, Inspection, Job, Policy } from './change-api'
+import { inspectionStatusLabels, labels } from './contract-format'
 import ManualInspection from './ManualInspection.vue'
 
-const props = defineProps<{ workspaceId: string; client: boolean; archived: boolean; initialInspection: string | null }>()
+const props = defineProps<{
+  workspaceId: string; client: boolean; archived: boolean; initialInspection: string | null
+  initialHelp?: string; showCurrent?: boolean
+}>()
 const emit = defineEmits<{ inspectionUpdated: [] }>()
+const panel = ref<HTMLElement>()
 const inspections = ref<Inspection[]>([])
 const selected = ref('')
 const cursor = ref<string | null>(null)
 const manualBusy = ref(false)
 const manualRevision = ref(0)
 const current = ref<Inspection | null>(null)
+const accessPending = computed(() => current.value?.reviewTiming?.startRule === 'ACCESS_CONFIRMED'
+  && !current.value.reviewTiming.startsAt)
+const reviewTime = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
+const linkedHelpInspection = ref<string>()
+const choices = computed(() => {
+  const opened = current.value
+  return opened && !inspections.value.some(item => item.inspectionId === opened.inspectionId)
+    ? [...inspections.value, opened] : inspections.value
+})
 const policy = ref<Policy | null>(null)
 const job = ref<Job<Guide> | null>(null)
 const startingGuide = ref(false)
@@ -50,9 +64,19 @@ async function load(append = false) {
 
 onMounted(async () => {
   await act(load)
-  if (props.initialInspection && inspections.value.some(item => item.inspectionId === props.initialInspection)) {
-    selected.value = props.initialInspection
+  const initial = props.initialInspection ?? (props.showCurrent
+    ? (inspections.value.find(item => item.basisCurrent) ?? inspections.value[0])?.inspectionId
+    : undefined)
+  if (initial) {
+    if (props.initialHelp) linkedHelpInspection.value = initial
+    selected.value = initial
     await openInspection()
+  }
+  const opened = initial !== undefined && current.value?.inspectionId === initial
+  if (opened && props.initialHelp) return
+  if (props.showCurrent || opened) {
+    await nextTick()
+    panel.value?.focus()
   }
 })
 
@@ -86,7 +110,8 @@ function openInspection() {
   if (!id) return
   return act(async () => {
     const row = await getInspection(id)
-    if (generation !== guideGeneration || row.inspectionId !== id) return
+    if (pending.signal.aborted || generation !== guideGeneration) return
+    if (row.inspectionId !== id || row.workspaceId !== props.workspaceId) throw new ApiError(404, 'RESOURCE_NOT_FOUND')
     current.value = row
     if (row.basisCurrent) {
       const latest = await latestReview(id).catch(() => null)
@@ -213,19 +238,20 @@ function guide() {
 </script>
 
 <template>
-  <section class="review fields" aria-labelledby="review-title">
+  <section ref="panel" class="review fields" tabindex="-1" aria-labelledby="review-title">
     <h2 id="review-title"><ListChecks :size="22" aria-hidden="true" />계약 기준 검수</h2>
     <p v-if="info" role="alert">{{ info }}</p>
     <p v-if="!inspections.length && !busy && !info">등록된 검수 기록이 없습니다.</p>
     <button v-if="!inspections.length && info" type="button" :disabled="busy" @click="act(load)">검수 목록 다시 불러오기</button>
-    <label v-if="inspections.length">검수 납품본
-      <select v-model="selected" :disabled="startingGuide || manualBusy" @change="openInspection">
+    <div v-if="choices.length" class="inspection-select">
+      <label for="review-delivery">검수 납품본</label>
+      <select id="review-delivery" v-model="selected" :disabled="startingGuide || manualBusy" @change="openInspection">
         <option value="">납품본 선택</option>
-        <option v-for="row in inspections" :key="row.inspectionId" :value="row.inspectionId">
-          납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차
+        <option v-for="row in choices" :key="row.inspectionId" :value="row.inspectionId">
+          납품 {{ row.delivery.deliveryNo }}차 · 검수 {{ row.attemptNo }}차 · {{ inspectionStatusLabels[row.status] ?? row.status }}
         </option>
       </select>
-    </label>
+    </div>
     <button v-if="cursor" type="button" :disabled="busy || manualBusy" @click="act(() => load(true))">이전 검수 더 보기</button>
     <button v-if="selected && !current && info" type="button" :disabled="busy" @click="openInspection">검수 다시 불러오기</button>
     <button v-if="current && info" type="button" :disabled="busy || manualBusy" @click="openInspection">최신 검수 정보 불러오기</button>
@@ -233,14 +259,32 @@ function guide() {
       <div class="review-overview">
         <div>
           <strong>계약 리비전 {{ current.revisionId }} · 납품 {{ current.delivery.deliveryNo }}차 · 검수 {{ current.attemptNo }}차</strong>
-          <p v-if="current.reviewDeadlineAt">시스템에 표시된 검수 기한
-            {{ new Date(current.reviewDeadlineAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)
-          </p>
         </div>
         <span v-if="current.criteria.length" class="review-progress">
           정상 {{ current.criteria.filter(item => item.result === 'PASS').length }} / {{ current.criteria.length }}개
         </span>
       </div>
+      <dl class="facts">
+        <div><dt>검수 대상</dt><dd>납품 {{ current.delivery.deliveryNo }}차</dd></div>
+        <div v-if="current.reviewTiming"><dt>계약상 {{ current.reviewTiming.recheck ? '재검수' : '검수' }} 기간</dt>
+          <dd>{{ labels[current.reviewTiming.startRule] }}부터 {{ current.reviewTiming.durationDays }}일</dd>
+        </div>
+        <div v-if="current.reviewTiming?.startsAt"><dt>검수 시작 기준 시각</dt>
+          <dd><time :datetime="current.reviewTiming.startsAt">{{ reviewTime.format(new Date(current.reviewTiming.startsAt)) }}</time> (한국 시간)</dd>
+        </div>
+        <div><dt>계약상 {{ current.reviewTiming?.recheck ? '재검수' : '검수' }} 기한</dt>
+          <dd v-if="current.reviewDeadlineAt"><time :datetime="current.reviewDeadlineAt">{{ reviewTime.format(new Date(current.reviewDeadlineAt)) }}</time> (한국 시간)</dd>
+          <dd v-else>{{ accessPending ? '납품본 접근 확인 대기' : '기한 미산정' }}</dd>
+        </div>
+      </dl>
+      <RouterLink v-if="accessPending && current.basisCurrent && current.status === 'OPEN' && client && !archived"
+                  :to="{ name: 'projects', query: { workspace: workspaceId, section: 'delivery' } }"
+                  class="button-link access-link">납품본 접근 확인하기</RouterLink>
+      <details v-if="current.basisCurrent && current.status === 'OPEN' && !archived" class="deadline-help">
+        <summary>법정 검사 통지 기한 확인</summary>
+        <p>거래에 적용되는 법정 기한은 위탁 유형, 목적물 수령일 및 예외를 확인해 별도로 판단해 주세요.</p>
+        <a href="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1033916807" target="_blank" rel="noopener noreferrer">국가법령정보센터 하도급법 제9조</a>
+      </details>
       <p v-if="!current.basisCurrent">이전 납품본의 검수 기록입니다.</p>
       <div v-else-if="client && !archived && policy && !refreshRequired && current.status === 'OPEN'" class="review-request">
         <div>
@@ -284,6 +328,7 @@ function guide() {
         </template>
       </div>
       <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
+                        :initial-help="current.inspectionId === linkedHelpInspection ? initialHelp : undefined"
                         @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
     </template>
   </section>
@@ -317,4 +362,9 @@ function guide() {
   .review-request { padding: .9rem; }
   .request-actions button { width: 100%; }
 }
+.inspection-select { display: grid; gap: .5rem; }
+select { width: 100%; font: inherit; padding: .6rem; border: 1px solid var(--border); border-radius: 6px; }
+.access-link { justify-self: start; }
+.deadline-help { font-size: .9rem; }
+.deadline-help a { text-decoration: underline; }
 </style>

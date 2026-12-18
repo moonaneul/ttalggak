@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { FileText } from 'lucide-vue-next'
 import { downloadDocument, listDocuments, shareDocument, uploadDocument } from './document-api'
 import type { AttachedDocument, DocumentScope } from './document-api'
 import { ApiError } from './session-api-client'
 
-const props = defineProps<{ scope: DocumentScope; targetId: string; uploadDisabled?: boolean }>()
+const props = defineProps<{ scope: DocumentScope; targetId: string; uploadDisabled?: boolean; standalone?: boolean }>()
 const workspace = computed(() => props.scope === 'workspace')
 const documents = ref<AttachedDocument[]>([])
 const cursor = ref<string | null>(null)
@@ -17,9 +18,15 @@ const error = ref('')
 const status = ref('')
 let idempotencyKey = ''
 let active = true
-let expanded = false
+let expanded = Boolean(props.standalone)
 let refreshPending = false
+onMounted(() => { if (props.standalone) void run(load) })
 onBeforeUnmount(() => { active = false })
+
+function visibility(item: AttachedDocument) {
+  if (!item.shareEnabled) return '나만 보기'
+  return item.owned ? '상대에게 공유 중' : '상대가 공유함'
+}
 
 function selectFile(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0]
@@ -35,6 +42,7 @@ function clearList() {
 }
 
 function togglePanel(event: Event) {
+  if (props.standalone) return
   expanded = (event.currentTarget as HTMLDetailsElement).open
   // A grant may have changed while the panel was closed, even during a request.
   refreshPending = expanded && busy.value
@@ -123,11 +131,13 @@ async function download(item: AttachedDocument) {
 </script>
 
 <template>
-  <details class="document-panel" @toggle="togglePanel">
-    <summary>{{ workspace ? '프로젝트 첨부 파일' : '의뢰 초안 첨부 파일' }}</summary>
+  <component :is="standalone ? 'section' : 'details'" class="document-panel" :class="{ panel: standalone }"
+             @toggle="togglePanel">
+    <h2 v-if="standalone">프로젝트 자료</h2>
+    <summary v-else>{{ workspace ? '프로젝트 첨부 파일' : '의뢰 초안 첨부 파일' }}</summary>
     <p class="muted" v-if="!uploadDisabled">
       처음 올린 파일은 나만 볼 수 있어요.
-      <template v-if="workspace">상대에게 공유한 뒤에도 프로젝트의 AI 사용은 별도로 허용해야 해요.</template>
+      <template v-if="workspace">‘상대에게 공유’를 눌러 파일을 전달할 수 있어요. 공유한 뒤에도 프로젝트의 AI 사용은 별도로 허용해야 해요.</template>
     </p>
     <form v-if="!uploadDisabled" class="document-upload" @submit.prevent="add">
       <label>PDF 또는 UTF-8 TXT, 최대 10MiB
@@ -146,11 +156,11 @@ async function download(item: AttachedDocument) {
     <ul v-if="documents.length">
       <li v-for="item in documents" :key="item.documentId">
         <div class="document-info">
-          <strong :id="'attachment-' + scope + '-' + targetId + '-' + item.documentId">{{ item.originalName }}</strong>
+          <div><FileText :size="18" aria-hidden="true" /> <strong :id="'attachment-' + scope + '-' + targetId + '-' + item.documentId">{{ item.originalName }}</strong></div>
           <div class="document-meta">
             <small v-if="Number.isFinite(item.sizeBytes)">{{ item.sizeBytes.toLocaleString('ko-KR') }}바이트</small>
             <small v-if="item.uploadedAt">{{ new Date(item.uploadedAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</small>
-            <span class="badge" :class="{ shared: item.shareEnabled }">{{ item.shareEnabled ? '공유 중' : '나만 보기' }}</span>
+            <span class="badge" :class="{ shared: item.shareEnabled }">{{ visibility(item) }}</span>
             <small v-if="workspace && item.shareEnabled">{{ item.aiAllowed ? '프로젝트 AI 허용' : '프로젝트 AI 미허용' }}</small>
           </div>
         </div>
@@ -171,7 +181,7 @@ async function download(item: AttachedDocument) {
       <button class="button" type="button" :disabled="busy" @click="run(load)">목록 새로고침</button>
       <button v-if="cursor" class="button" type="button" :disabled="busy" @click="run(() => load(true))">더 보기</button>
     </div>
-  </details>
+  </component>
 </template>
 
 <style scoped>
@@ -187,7 +197,7 @@ async function download(item: AttachedDocument) {
 .document-upload .document-checkbox { padding-block: 10px; }
 .document-panel ul { margin: 0; padding: 0; list-style: none; }
 .document-panel li { gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
-.document-info { flex: 1 1 240px; display: grid; gap: 6px; }
+.document-info { min-width: 0; flex: 1 1 240px; display: grid; gap: 6px; }
 .document-meta small { font-size: 13px; }
 .document-meta .shared { color: #166348; background: #e6f3ed; }
 .document-actions { margin-top: 14px; }

@@ -3,9 +3,9 @@ import { Columns2 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
-import type { Application, Posting } from './recruitment'
+import type { Application, ApplicationSummary, Posting } from './recruitment'
 
-type Submitted = Pick<Application, 'applicationId' | 'applicantId' | 'status'>
+type Submitted = Pick<ApplicationSummary, 'applicationId' | 'applicantId' | 'applicantNickname' | 'status'>
 type Finding = {
   item_id: string; status: 'INCLUDED' | 'EXCLUDED' | 'NEEDS_CONFIRMATION' | 'CONFLICT'
   explanation: string; question: string | null; source_ids: string[]
@@ -16,7 +16,7 @@ type Analysis = {
 }
 type Column = { applicant: Submitted; application?: Application; analysis?: Analysis; error?: string }
 
-const props = defineProps<{ posting: Posting; applications: Submitted[] }>()
+const props = defineProps<{ posting: Posting; applications: Submitted[]; canWrite: boolean }>()
 const emit = defineEmits<{ inspect: [id: string] }>()
 const submitted = computed(() => props.applications.filter(row => row.status === 'SUBMITTED'))
 const chosen = ref<string[]>([])
@@ -36,11 +36,18 @@ const labels: Record<string, string> = {
   DISCUSS: '조건 협의', UNANSWERED: '미기재', PENDING: '분석 대기', RUNNING: '분석 중',
   SUCCEEDED: '분석 완료', FAILED: '분석 실패', STALE: '현재 지원서 확인 필요',
 }
-const name = (member: string) => '개발자 #' + member
+function name(app: Submitted) {
+  const nickname = app.applicantNickname?.trim()
+  if (nickname && submitted.value.filter(row => row.applicantNickname?.trim() === nickname).length === 1) return nickname
+  const position = submitted.value.findIndex(row => row.applicationId === app.applicationId)
+  return (nickname || '지원자') + (position < 0 ? '' : ' · ' + (position + 1) + '번')
+}
 const path = (id: string) => '/applications/' + id + '/analyses'
 const isPending = (row: Column) => ['PENDING', 'RUNNING'].includes(row.analysis?.job?.status ?? '')
-const answer = (row: Column, item: string) => row.application?.answers.find(value => value.itemId === item)
-const current = (row: Column) => row.analysis?.basisCurrent && row.application?.status === 'SUBMITTED'
+const matchesPosting = (row: Column) => row.application?.postingRevisionId === props.posting.postingRevisionId
+const answer = (row: Column, item: string) => matchesPosting(row)
+  ? row.application?.answers.find(value => value.itemId === item) : undefined
+const current = (row: Column) => row.analysis?.basisCurrent && row.application?.status === 'SUBMITTED' && matchesPosting(row)
   && row.analysis.postingRevisionId === props.posting.postingRevisionId
   && row.analysis.applicationRevisionId === row.application.applicationRevisionId
   && row.analysis.applicationVersion === row.application.rowVersion
@@ -56,20 +63,24 @@ function operationKey(operation: string, body: unknown) {
 function refresh(addedOnly = false) {
   if (update) return update
   const selected = submitted.value.filter(row => chosen.value.includes(row.applicationId))
-  update = Promise.all(selected.map(async applicant => {
+  update = Promise.all(selected.map(async (applicant): Promise<Column> => {
     const id = applicant.applicationId
     const previous = columns.value.find(col => col.applicant.applicationId === id)
     // A selection change alone cannot start a job. Periodic/server refresh still rechecks grants.
     if (addedOnly && previous && previous.applicant === applicant && current(previous) && !isPending(previous)) return previous
-    try {
-      const opts = { signal: controller.signal }
-      const [application, analysis] = await Promise.all([api<Application>('/applications/' + id, opts), api<Analysis>(path(id), opts)])
-      if (application.postingId === props.posting.postingId && analysis.applicationId === id) return { applicant, application, analysis }
-    } catch (cause) {
-      const message = cause instanceof ApiError && cause.status === 404 ? '현재 조회할 수 없는 지원서예요.' : '지원서를 다시 확인해 주세요.'
-      return { applicant, error: message }
+    const opts = { signal: controller.signal }
+    const [submission, comparison] = await Promise.allSettled([
+      api<Application>('/applications/' + id, opts), api<Analysis>(path(id), opts),
+    ])
+    if (submission.status !== 'fulfilled' || submission.value.postingId !== props.posting.postingId
+      || submission.value.applicationId !== id || submission.value.applicantId !== applicant.applicantId
+      || submission.value.status !== 'SUBMITTED') {
+      return { applicant, error: '이 공고에서 조회할 수 없는 지원서예요.' }
     }
-    return { applicant, error: '이 공고에서 조회할 수 없는 지원서예요.' }
+    const application = submission.value
+    if (comparison.status !== 'fulfilled' || comparison.value.applicationId !== id)
+      return { applicant, application, error: 'AI 분석 상태를 불러오지 못했어요.' }
+    return { applicant, application, analysis: comparison.value }
   })).then(rows => {
     if (!controller.signal.aborted) columns.value = rows.filter(row => chosen.value.includes(row.applicant.applicationId))
   }).finally(() => { update = undefined })
@@ -102,18 +113,24 @@ async function act(task: () => Promise<void>) {
 
 function toggle() {
   expanded.value = !expanded.value
-  if (!expanded.value) { clearTimeout(timer); return }
+  if (!expanded.value) { consent.value = false; clearTimeout(timer); return }
   if (!chosen.value.length) chosen.value = submitted.value.slice(0, 2).map(row => row.applicationId)
-  void act(async () => { policy.value = await api<Policy>('/ai-comparison-policy', { signal: controller.signal }) })
+  void act(async () => {
+    if (props.canWrite) policy.value = await api<Policy>('/ai-comparison-policy', { signal: controller.signal })
+  })
 }
 
 function start(row: Column) {
-  if (!consent.value || !policy.value || !row.application || !current(row) || isPending(row)) return
+  if (!props.canWrite || !consent.value || !policy.value || !row.application || !current(row) || isPending(row)) return
   const app = row.application
   const body = { expectedVersion: app.rowVersion, postingRevisionId: app.postingRevisionId,
     applicationRevisionId: app.applicationRevisionId, allowAiUse: true, consentVersion: policy.value.version }
   const url = path(app.applicationId)
-  void act(async () => { await post(url, body, operationKey(url, body)); pending = undefined })
+  void act(async () => {
+    await post(url, body, operationKey(url, body))
+    pending = undefined
+    consent.value = false
+  })
 }
 
 function revoke(row: Column) {
@@ -126,6 +143,7 @@ function revoke(row: Column) {
 }
 
 watch(() => [props.posting.postingRevisionId, props.applications], async () => {
+  consent.value = false
   columns.value = []
   if (update) await update
   if (expanded.value && !busy.value) await refresh()
@@ -133,6 +151,7 @@ watch(() => [props.posting.postingRevisionId, props.applications], async () => {
 
 watch(chosen, async () => {
   if (!expanded.value || busy.value) return
+  consent.value = false
   if (update) await update
   await refresh(true)
   schedule()
@@ -149,10 +168,10 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
       <fieldset class="fields compare-options" :disabled="busy">
         <legend>비교할 제출 제안</legend>
         <label v-for="app in submitted" :key="app.applicationId" class="account-check">
-          <input v-model="chosen" type="checkbox" :value="app.applicationId"> {{ name(app.applicantId) }} 제안
+          <input v-model="chosen" type="checkbox" :value="app.applicationId"> {{ name(app) }} 제안
         </label>
       </fieldset>
-      <template v-if="policy">
+      <template v-if="canWrite && policy">
         <details><summary>AI 제안 분석 안내</summary><p>{{ policy.content }}</p></details>
         <label class="account-check"><input v-model="consent" type="checkbox"> 선택한 제안의 분석 요청에 동의합니다.</label>
       </template>
@@ -160,14 +179,14 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
       <div v-if="columns.length" class="matrix" role="region" tabindex="0" aria-label="공고 요구사항별 제안 비교표">
         <table>
           <thead><tr><th scope="col">공고 요구사항</th><th v-for="row in columns" :key="row.applicant.applicationId" scope="col">
-            {{ name(row.applicant.applicantId) }}
+            {{ name(row.applicant) }}
             <template v-if="row.application">
-              <small>지원서 버전 {{ row.application.applicationRevisionId }}</small>
               <p>{{ row.application.quoteAmountWon.toLocaleString('ko-KR') }}원 · {{ row.application.durationDays }}일</p>
               <button class="button" type="button" :disabled="busy" @click="emit('inspect', row.application.applicationId)">지원서 원문 열기</button>
-              <p v-if="!current(row)" role="status">현재 공고와 다시 대조해 주세요.</p>
+              <p v-if="row.error" role="status">{{ row.error }}</p>
+              <p v-else-if="!current(row)" role="status">현재 공고와 다시 대조해 주세요.</p>
               <p v-else-if="row.analysis?.job" role="status">{{ labels[row.analysis.job.status] }}<span v-if="row.analysis.job.error"> · {{ row.analysis.job.error.message }}</span></p>
-              <button v-if="current(row) && !isPending(row)" class="button primary" type="button" :disabled="busy || !consent || !policy" @click="start(row)">
+              <button v-if="canWrite && current(row) && !isPending(row)" class="button primary" type="button" :disabled="busy || !consent || !policy" @click="start(row)">
                 {{ row.analysis?.job ? '다시 분석' : '제안 분석 요청' }}
               </button>
               <button v-if="current(row) && row.analysis?.job && row.analysis.job.status !== 'STALE'" class="button" type="button" :disabled="busy" @click="revoke(row)">이 분석 동의 철회</button>
@@ -177,8 +196,8 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
           <tbody><tr v-for="item in posting.items" :key="item.itemId">
             <th scope="row">{{ item.title }}<small>{{ item.text }}</small></th>
             <td v-for="row in columns" :key="row.applicant.applicationId">
-              <span class="cell-link" aria-hidden="true">{{ item.title }} · {{ name(row.applicant.applicantId) }}</span>
-              <template v-if="row.application">
+              <span class="cell-link" aria-hidden="true">{{ item.title }} · {{ name(row.applicant) }}</span>
+              <template v-if="row.application && matchesPosting(row)">
                 <p><strong>제안 원문</strong> {{ answer(row, item.itemId)?.text || '미기재' }}</p>
                 <p v-if="answer(row, item.itemId)"><small>제출자가 표시한 범위 · {{ labels[answer(row, item.itemId)!.state] }}</small></p>
                 <template v-if="finding(row, item.itemId)">
@@ -188,6 +207,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
                   <details><summary>참고한 근거</summary><p>{{ finding(row, item.itemId)!.source_ids.join(' · ') }}</p></details>
                 </template>
               </template>
+              <p v-else-if="row.application">이전 공고에 제출한 지원서</p>
             </td>
           </tr></tbody>
         </table>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Posting } from './recruitment'
 import { commercialTerm, requirementLabel } from './consultation-items'
+import { postingState } from './policy-api'
 
 withDefaults(defineProps<{
   posting: Posting
@@ -16,7 +17,8 @@ withDefaults(defineProps<{
     <header class="posting-heading">
       <div>
         <p class="posting-byline">
-          <span class="badge" :class="{ 'status-open': posting.status === 'OPEN' }">{{ labels[posting.status] ?? '상태 확인 필요' }}</span>
+          <span class="badge" :class="{ 'status-open': posting.status === 'OPEN' }" :data-state="posting.status">{{ postingState(posting.status) }}</span>
+          <slot name="status" />
           <span v-if="posting.ownerNickname" class="muted">{{ posting.ownerNickname }}</span>
         </p>
         <component :is="heading">{{ posting.title }}</component>
@@ -26,7 +28,9 @@ withDefaults(defineProps<{
 
     <dl class="posting-facts">
       <div><dt>예산</dt><dd>{{ budget }}</dd></div>
-      <div><dt>모집 마감</dt><dd><time :datetime="posting.recruitDeadline">{{ deadline }}</time></dd></div>
+      <div v-if="posting.status === 'OPEN'">
+        <dt>모집 마감</dt><dd><time :datetime="posting.recruitDeadline">{{ deadline }}</time></dd>
+      </div>
       <div>
         <dt>희망 완료일</dt>
         <dd><time v-if="posting.desiredCompletionDate" :datetime="posting.desiredCompletionDate">{{ posting.desiredCompletionDate }}</time><span v-else>협의</span></dd>
@@ -41,7 +45,7 @@ withDefaults(defineProps<{
           <small v-else-if="item.title !== requirementLabel(item.itemKey, item.kind)">{{ requirementLabel(item.itemKey, item.kind) }}</small>
           <div class="requirement-heading">
             <h3>{{ item.title }}</h3>
-            <span v-if="labels[item.state]" class="badge" :class="{ 'status-discuss': item.state === 'UNDECIDED' }">{{ item.state === 'KNOWN' && commercialTerm(item.itemKey) ? '희망 조건' : labels[item.state] }}</span>
+            <span v-if="labels[item.state]" class="badge" :data-state="item.state" :class="{ 'status-discuss': item.state === 'UNDECIDED' }">{{ item.state === 'KNOWN' && commercialTerm(item.itemKey) ? '희망 조건' : labels[item.state] }}</span>
           </div>
           <p v-if="item.text && item.text !== item.title" class="preserve">{{ item.text }}</p>
         </li>
@@ -56,14 +60,14 @@ withDefaults(defineProps<{
 .posting-heading { align-items: flex-end; flex-wrap: wrap; }
 .posting-heading > div:first-child { min-width: 0; }
 .posting-byline { justify-content: start; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.posting-action { max-width: 100%; }
+.posting-action { max-width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .posting-facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 8px;
   margin: 0;
 }
-.posting-facts > div { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 10px; background: #f3f6fb; }
+.posting-facts > div { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 10px; background: var(--soft); }
 .posting-facts dt { color: var(--muted); font-size: 13px; }
 .posting-facts dd { margin: 0; font-weight: 700; }
 .posting-requirements { display: grid; gap: 10px; }
@@ -81,8 +85,6 @@ withDefaults(defineProps<{
 .requirement-heading h3 { font-size: 15px; line-height: 1.45; }
 .requirement-heading .badge { flex: none; }
 .requirements-grid p { color: var(--muted); font-size: 14px; line-height: 1.55; }
-.posting-overview .status-open { color: #216849; background: #e6f3ed; }
-.posting-overview .status-discuss { color: #805512; background: #fff1d6; }
 @media (max-width: 540px) {
   .posting-facts { grid-template-columns: 1fr; }
   .posting-facts > div { grid-template-columns: 6em minmax(0, 1fr); gap: 8px; align-items: baseline; }

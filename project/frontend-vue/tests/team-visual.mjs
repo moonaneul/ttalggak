@@ -26,7 +26,7 @@ const run = async (width, screen, path) => {
   page.setDefaultTimeout(6500)
   page.on('pageerror', e => errors.push([width,screen,e.message]))
   const guest = ['login','register','publicHome','publicBrowse','publicDetail'].includes(screen)
-  const {unexpected} = await mockTeam(page, {guest,noMatch:screen==='none',reviewDelay:450})
+  const {unexpected} = await mockTeam(page, {guest,changeMode:screen==='change',noMatch:screen==='none',reviewDelay:450})
   if (screen==='compound') {
     await page.route('**/api/v1/postings/24', async route=>{
       const items=['강사 일정을 조회합니다.', '수강료 납부를 확인합니다.'].map((text,i)=>({itemId:String(61+i),title:'의뢰 범위',state:'KNOWN',kind:'FEATURE',text}))

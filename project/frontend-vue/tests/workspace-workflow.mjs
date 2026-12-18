@@ -88,7 +88,10 @@ export async function verifyFeedback({ api, home, owner, developer, outsider, wo
   await owner.getByRole('button', { name: '거래 후기 작성 및 확인', exact: true }).click()
   const region = owner.getByRole('region', { name: '거래 후기' })
   await region.getByLabel('거래 후기', { exact: true }).fill(body)
-  await region.getByRole('checkbox', { name: /공개되며 제출 후 수정할 수 없음을/ }).check()
+  await region.getByRole('checkbox', {
+    name: '상대방의 공개 개발자 프로필에 후기와 태그가 표시될 수 있고, 제출 후 수정할 수 없음을 확인했어요.',
+    exact: true,
+  }).check()
   const saved = owner.waitForResponse(response => new URL(response.url()).pathname === url && response.request().method() === 'POST')
   await region.getByRole('button', { name: '후기 제출', exact: true }).click()
   assert.ok((await saved).ok())

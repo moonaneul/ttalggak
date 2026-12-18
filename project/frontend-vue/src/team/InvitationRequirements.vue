@@ -2,7 +2,7 @@
 import type { RequestItem } from './intake-api'
 import { commercialTerm, requirementLabel } from './consultation-items'
 
-defineProps<{ items: RequestItem[]; open?: boolean }>()
+withDefaults(defineProps<{ items: RequestItem[]; open?: boolean; label?: string }>(), { label: '초대에 포함된 요구사항' })
 const stateLabels: Record<RequestItem['state'], string> = {
   KNOWN: '정해짐',
   UNDECIDED: '미정',
@@ -12,7 +12,7 @@ const stateLabels: Record<RequestItem['state'], string> = {
 
 <template>
   <details v-if="items.length" :open="open" class="invitation-requirements">
-    <summary>초대에 포함된 요구사항</summary>
+    <summary>{{ label }}</summary>
     <ul>
       <li v-for="item in items" :key="item.itemId ?? item.title">
         <small><template v-if="item.title !== requirementLabel(item.itemKey, item.kind)">{{ requirementLabel(item.itemKey, item.kind) }} · </template>{{ item.state === 'KNOWN' && commercialTerm(item.itemKey) ? '희망 조건' : stateLabels[item.state] }}</small>

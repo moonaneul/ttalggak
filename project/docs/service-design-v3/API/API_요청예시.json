@@ -709,6 +709,7 @@
       "amountWon": 3210000,
       "paidOn": "2026-12-08",
       "methodMemo": "외부 계좌 이체 · 지급일 확인",
+      "evidenceUrl": "https://example.test/receipt/1",
       "supersedesRecordId": null
     }
   },

@@ -1,4 +1,6 @@
 import { api, post, write } from './change-api'
+import type { ConfirmedVersion, Scope } from './contract-types'
+export type { ConfirmedVersion, ContractSnapshot, Scope } from './contract-types'
 
 type Page<T> = { items: T[]; nextCursor: string | null }
 export type RequestItem = {
@@ -19,7 +21,6 @@ export type Invitation = {
   invitationId: string; senderId: string; recipientId: string; status: string; expiresAt: string
   snapshotHash: string; basisCurrent: boolean; workspaceId: string | null; draftSnapshot: IntakeDraft
 }
-export type Scope = 'INCLUDED' | 'EXCLUDED' | 'DEFERRED'
 export type ContractItem = { postingItemId: string | null; replyId: string | null; requirementId: string; title: string; text: string; scopeType: Scope; draftItemId: string | null }
 export type InitialDraft = {
   applicationVersion: number; applicationRevisionId: string | null; postingRevisionId: string | null
@@ -27,27 +28,10 @@ export type InitialDraft = {
   totalAmountWon: number; durationDays: number; items: ContractItem[]
   terms: { supplement?: Record<string, string> }
 }
-export type ContractSnapshot = {
-  amountWon: number; durationDays: number
-  parties: { clientId: string; developerId: string }
-  terms: { supplement?: Record<string, string>; invitationId?: string; applicationRevisionId?: string; change?: {
-    workRequestId: string; baseRevisionId: string; baseSnapshotHash: string; classificationReason: string
-    amountDeltaWon: number; durationDeltaDays: number; baseAmountWon: number; baseDurationDays: number; requestKind: string
-  } }
-  scheduleAndReview: Record<string, string | number | null>
-  items: { title?: string; name?: string; description: string; scopeType: Scope; requirementId: string }[]
-  criteria: { id: string; method: string; expectedResult: string; environmentJson: string; requirementId: string; inspectorType: string; isRequired: boolean }[]
-  payments: { sequenceNo: number; amount: number; conditionText: string; dueDate: string | null }[]
-}
-export type Proposal = {
-  proposalId: string; workspaceId: string; revisionId: string; status: string; snapshotHash: string
+export type Proposal = Omit<ConfirmedVersion, 'versionNo' | 'confirmedAt'> & {
+  proposalId: string; status: string
   proposerId: string; responderId: string; candidateRowVersion: number; stateEpoch: number; basisCurrent: boolean
-  canAccept: boolean; expiresAt: string | null; contract: ContractSnapshot
-  decisions: { actorId: string; action: string; snapshotHash: string; createdAt: string }[]
-}
-
-export type ConfirmedVersion = Pick<Proposal, 'workspaceId' | 'revisionId' | 'snapshotHash' | 'contract' | 'decisions'> & {
-  versionNo: number; confirmedAt: string
+  canAccept: boolean; expiresAt: string | null
 }
 export type VersionSummary = Pick<ConfirmedVersion, 'revisionId' | 'snapshotHash' | 'versionNo' | 'confirmedAt'> & {
   amountWon: number; durationDays: number

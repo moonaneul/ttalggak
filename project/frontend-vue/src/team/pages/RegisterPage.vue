@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { nextQuery } from '../navigation'
 import { useAuthStore } from '../auth-store'
+import TeamLogin from '../TeamLogin.vue'
 import PasswordField from '../PasswordField.vue'
 import { ApiError, publicGet, publicPost } from '../session-api-client'
 import { errorMessage } from '../policy-api'
@@ -131,6 +132,7 @@ async function submit() {
         <button class="primary" :aria-describedby="policy ? 'register-agree-help' : undefined" :disabled="busy || !policy || !agreeTerms || !agreePrivacy">{{ busy ? '가입 중…' : '가입하기' }}</button>
       </section>
     </form>
+    <TeamLogin mode="signup" />
   </section>
 </template>
 

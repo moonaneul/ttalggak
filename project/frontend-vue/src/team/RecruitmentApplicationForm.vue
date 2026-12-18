@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import type { Answer, ApplicationDraft, Posting } from './recruitment'
 
-defineProps<{ items: Posting['items'] }>()
+defineProps<{ items: Posting['items']; requiresConfirmation?: boolean; reconfirming?: boolean }>()
 const form = defineModel<ApplicationDraft>({ required: true })
 const answers = defineModel<Answer[]>('answers', { required: true })
+const confirmed = defineModel<boolean>('confirmed', { default: false })
 defineEmits<{ submit: []; close: [] }>()
 </script>
 
 <template>
   <form class="panel application-form fields" @submit.prevent="$emit('submit')">
-    <h2>지원서 작성</h2>
+    <h2>{{ reconfirming ? '최신 공고에 맞춰 지원서 작성' : requiresConfirmation ? '지원서 수정' : '지원서 작성' }}</h2>
     <fieldset class="application-terms">
       <legend>견적과 일정</legend>
       <label>견적 (원)<input v-model.number="form.quoteAmountWon" required type="number" min="1" max="999999999999999"></label>
@@ -29,10 +30,11 @@ defineEmits<{ submit: []; close: [] }>()
               <option value="INCLUDED">포함</option>
               <option value="EXCLUDED">제외</option>
               <option value="DISCUSS">협의</option>
+              <option v-if="row.state === 'UNANSWERED'" value="UNANSWERED">미답변</option>
             </select>
           </label>
           <label>구현 내용 또는 협의 사항
-            <textarea v-model="row.text" :required="row.state === 'INCLUDED'" maxlength="2000" rows="2"></textarea>
+            <textarea v-model="row.text" :disabled="row.state === 'UNANSWERED'" :required="row.state === 'INCLUDED'" maxlength="2000" rows="2"></textarea>
           </label>
         </fieldset>
       </div>
@@ -42,6 +44,9 @@ defineEmits<{ submit: []; close: [] }>()
       <label>작업 계획<textarea v-model.trim="form.workPlan" required maxlength="4000" rows="3"></textarea></label>
       <label>추가 비용 조건<textarea v-model.trim="form.additionalCosts" required maxlength="4000" rows="3"></textarea></label>
     </div>
+    <label v-if="requiresConfirmation" class="check">
+      <input v-model="confirmed" type="checkbox" required> 최신 공고의 조건과 작성한 제안을 확인했습니다.
+    </label>
     <footer class="application-footer">
       <div>
         <strong v-if="answers.length">포함 {{ answers.filter(a => a.state === 'INCLUDED').length }} · 협의 {{ answers.filter(a => a.state === 'DISCUSS').length }} · 제외 {{ answers.filter(a => a.state === 'EXCLUDED').length }}</strong>
@@ -49,7 +54,9 @@ defineEmits<{ submit: []; close: [] }>()
       </div>
       <div class="application-actions">
         <button type="button" @click="$emit('close')">접기</button>
-        <button class="primary" type="submit">지원서 제출</button>
+        <button class="primary" type="submit" :disabled="requiresConfirmation && !confirmed">
+          {{ reconfirming ? '다시 제출' : requiresConfirmation ? '수정 내용 제출' : '지원서 제출' }}
+        </button>
       </div>
     </footer>
   </form>

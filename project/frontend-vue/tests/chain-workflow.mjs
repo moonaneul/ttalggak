@@ -52,7 +52,9 @@ export async function finishProject(api, owner, developer, workspace) {
     })
     const proof = row => ({ revisionId: row.revisionId, expectedEpoch: row.stateEpoch, expectedDeliveryHash: row.deliveryHash })
     const submitted = await api(developer, '/deliveries/' + draft.deliveryId + '/submit', 'POST', proof(draft))
-    return api(developer, '/deliveries/' + draft.deliveryId + '/request-review', 'POST', proof(submitted))
+    const accessed = await api(owner, '/deliveries/' + draft.deliveryId + '/access-confirmation', 'POST', proof(submitted))
+    assert.ok(accessed.accessConfirmedAt)
+    return api(developer, '/deliveries/' + draft.deliveryId + '/request-review', 'POST', proof(accessed))
   }
   const inspectionPath = row => '/inspections/' + row.inspectionId
   const inspectionBasis = row => ({ expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch })
@@ -89,9 +91,10 @@ export async function finishProject(api, owner, developer, workspace) {
   const basis = row => ({ expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, basisHash: row.basisHash })
   const paid = await api(owner, `/settlements/${settlement.settlementId}/payments`, 'POST', {
     ...basis(settlement), amountWon: settlement.agreedTotalWon, paidOn: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()),
-    methodMemo: '합성 외부 지급 기록', supersedesRecordId: null,
+    methodMemo: '합성 외부 지급 기록', supersedesRecordId: null, evidenceUrl: 'https://example.com/synthetic-receipt',
   })
   const payment = paid.payments[0]
+  assert.equal(payment.evidenceUrl, 'https://example.com/synthetic-receipt')
   const receipt = await api(developer, `/payment-records/${payment.paymentRecordId}/receipt`, 'POST', {
     ...basis(paid), expectedPaymentVersion: payment.rowVersion, decision: 'CONFIRM', reason: null,
   })

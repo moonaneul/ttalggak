@@ -33,6 +33,11 @@ public interface AgreementMapper {
  @Insert("INSERT INTO proposal_decisions(created_at,workspace_id,proposal_id,actor_id,action,snapshot_hash) VALUES(UTC_TIMESTAMP(6),#{space},#{proposal},#{actor},#{action},#{hash})") void decide(@Param("space")long space,@Param("proposal")long proposal,@Param("actor")long actor,@Param("action")String action,@Param("hash")String hash);
  @Update("UPDATE agreement_revisions SET status='CONFIRMED',version_no=1,confirmed_at=UTC_TIMESTAMP(6) WHERE id=#{id} AND workspace_id=#{space} AND status='FROZEN' AND snapshot_hash=#{hash}") int confirm(@Param("id")long id,@Param("space")long space,@Param("hash")String hash);
  @Update("UPDATE workspaces SET phase='DEVELOPING',current_revision_id=#{revision},state_epoch=state_epoch+1 WHERE id=#{id} AND phase='NEGOTIATING' AND current_revision_id IS NULL AND state_epoch=#{epoch}") int developing(@Param("id")long id,@Param("revision")long revision,@Param("epoch")long epoch);
+ @Update("""
+     UPDATE applications SET status='CLOSED', close_reason='NOT_SELECTED', row_version=row_version+1
+     WHERE posting_id=#{posting} AND id<>#{selected} AND status IN ('SUBMITTED','RECONFIRM','OFFERED')
+     """)
+ int closeUnselected(@Param("posting") long posting, @Param("selected") long selected);
  @Select("SELECT current_revision_id FROM workspaces WHERE id=#{space}") Long confirmedRevision(long space);
  @Insert("INSERT INTO agreement_revisions(created_at,workspace_id,revision_no,status,total_amount,duration_days,start_mode,tax_type,terms_json,snapshot_hash,row_version) VALUES(UTC_TIMESTAMP(6),#{space},#{number},'DRAFT',#{amount},#{days},'AGREED_START','UNDECIDED',#{terms},#{hash},1)") void cloneDraft(@Param("space")long space,@Param("number")int number,@Param("amount")long amount,@Param("days")int days,@Param("terms")String terms,@Param("hash")String hash);
 

@@ -332,6 +332,50 @@ class ChangeHttpIntegrationTest {
  @Test void editedRequestInvalidatesCompletedAndInFlightComparison()throws Exception{var a=active();var r=request(a);long run=analyze(a,r);await(a,run,"SUCCEEDED");edit(a,r);await(a,run,"STALE");var b=active();var rr=request(b);MODES.put(rr.path("workRequestId").asLong(),"BLOCK");long running=analyze(b,rr);assertTrue(entered.await(4,TimeUnit.SECONDS));edit(b,rr);release.countDown();assertTrue(await(b,running,"STALE").path("result").isNull());}
  @Test void analysisAndDraftReplaysDoNotDuplicateJobsOrPrice()throws Exception{var a=active();var r=request(a);String k=key();var x=a.flow().c().owner().call("POST",rp(r)+"/analyses",analysisBody(a,r),k,true);assertEquals(202,x.statusCode());assertEquals(data(x),data(a.flow().c().owner().call("POST",rp(r)+"/analyses",analysisBody(a,r),k,true)));await(a,data(x).path("aiRunId").asLong(),"SUCCEEDED");k=key();var body=draftBody(a,r,200000,3);var d=a.flow().c().developer().call("POST",rp(r)+"/change-drafts",body,k,true);assertEquals(201,d.statusCode(),d.body());assertEquals(data(d),data(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",body,k,true)));assertEquals(3210000,data(d).path("contract").path("amountWon").asLong());}
  @Test void exactChangePlanNeedsTwoDifferentActorsAndBecomesVersionTwo()throws Exception{var a=active();var r=request(a);var d=changeDraft(a,r,200000,3);assertEquals(3210000,d.path("contract").path("amountWon").asLong());assertEquals(26,d.path("contract").path("durationDays").asInt());assertEquals(3,d.path("contract").path("items").size());var p=sendChange(a,d);assertEquals(1,p.path("decisions").size());assertEquals(a.agreement(),data(a.flow().c().owner().call("GET",space(a.flow().offer())+"/agreement",null,null,false)));var approved=approve(a,p);assertEquals("APPROVED",approved.path("status").asText());var after=current(a);assertEquals(2,after.agreement().path("versionNo").asInt());assertEquals(p.path("snapshotHash"),after.agreement().path("snapshotHash"));assertEquals(2,after.agreement().path("decisions").size());assertEquals("IN_PROGRESS",data(a.flow().c().owner().call("GET",rp(r),null,null,false)).path("status").asText());assertEquals("CONFIRMED",jdbc.queryForObject("SELECT status FROM agreement_revisions WHERE id=?",String.class,a.agreement().path("revisionId").asLong()));var out=Path.of("target/change-contract-fixtures");Files.createDirectories(out);Files.writeString(out.resolve("changed-agreement.json"),json.writeValueAsString(after.agreement()));Files.writeString(out.resolve("changed-ai-basis.json"),json.writeValueAsString(aiScope.prepare(json.treeToValue(after.agreement(),AgreementDtos.Confirmed.class))));}
+ @Test void changeNotificationsReachTheReceivingPartyAtEachTransition() throws Exception {
+  var a = active();
+  var owner = a.flow().c().owner();
+  var developer = a.flow().c().developer();
+  var outsider = member();
+  var workspaceId = a.flow().offer().path("workspaceId");
+  var r = request(a);
+  String requestEvent = "WORK_REQUEST_RECEIVED:" + r.path("workRequestId").asText();
+  assertNotice(developer, requestEvent, workspaceId);
+  assertTrue(notices(owner, requestEvent).isEmpty());
+  assertTrue(notices(outsider, requestEvent).isEmpty());
+
+  var draft = changeDraft(a, r, 200000, 3);
+  String proposalId = draft.path("proposalId").asText();
+  String submitted = "CHANGE_PROPOSAL_SUBMITTED:" + proposalId;
+  String confirmed = "CHANGE_AGREEMENT_CONFIRMED:" + proposalId;
+  assertTrue(notices(owner, submitted).isEmpty());
+  var pending = sendChange(a, draft);
+  assertNotice(owner, submitted, workspaceId);
+  assertTrue(notices(developer, submitted).isEmpty());
+  assertTrue(notices(outsider, submitted).isEmpty());
+  assertTrue(notices(developer, confirmed).isEmpty());
+
+  String acceptKey = key();
+  var first = owner.call("POST", pp(pending) + "/accept", decision(pending), acceptKey, true);
+  ok(first);
+  var replay = owner.call("POST", pp(pending) + "/accept", decision(pending), acceptKey, true);
+  ok(replay);
+  assertEquals(data(first), data(replay));
+  assertNotice(developer, confirmed, workspaceId);
+  assertTrue(notices(owner, confirmed).isEmpty());
+  assertTrue(notices(outsider, confirmed).isEmpty());
+ }
+ private List<JsonNode> notices(Browser browser, String event) throws Exception {
+  var response = browser.call("GET", "/notifications", null, null, false);
+  ok(response);
+  return data(response).path("items").valueStream().filter(n -> event.equals(n.path("eventKey").asText())).toList();
+ }
+ private void assertNotice(Browser browser, String event, JsonNode workspaceId) throws Exception {
+  var candidates = notices(browser, event);
+  assertEquals(1, candidates.size());
+  assertEquals("WORKSPACE", candidates.getFirst().path("targetKind").asText());
+  assertEquals(workspaceId, candidates.getFirst().path("targetId"));
+ }
  @Test void successiveChangesUseLatestConfirmedTotalAndDuration()throws Exception{var a=active();var r=request(a);approve(a,sendChange(a,changeDraft(a,r,200000,3)));var next=current(a);var second=request(next);long run=analyze(next,second);await(next,run,"SUCCEEDED");String rid=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,run);var q=json.readTree(REQUESTS.get(rid));assertEquals(3210000,q.path("payload").path("agreement").path("total_amount_won").asLong());assertEquals(next.agreement().path("revisionId").asText(),q.path("context").path("agreement_revision_id").asText());var out=Path.of("target/change-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("CHANGE_latest_request.json"),REQUESTS.get(rid));Files.write(out.resolve("CHANGE_latest_response.json"),RESPONSES.get(rid));var d=changeDraft(next,second,50000,2);assertEquals(3260000,d.path("contract").path("amountWon").asLong());assertEquals(28,d.path("contract").path("durationDays").asInt());approve(next,sendChange(next,d));assertEquals(3,current(next).agreement().path("versionNo").asInt());}
  @Test void aReplacementDraftUsesBaseRatherThanPreviousUnapprovedDraft()throws Exception{var a=active();var r=request(a);var first=changeDraft(a,r,200000,3);var next=current(a);var second=changeDraft(next,r,50000,1);assertEquals(3060000,second.path("contract").path("amountWon").asLong());assertEquals(24,second.path("contract").path("durationDays").asInt());error(a.flow().c().developer().call("POST",pp(first)+"/submit",submitBody(first),key(),true),409,"STALE_REVISION");}
  @Test void changedRequestOrNewDraftCannotReuseOldChangeConsent()throws Exception{var a=active();var r=request(a);var p=sendChange(a,changeDraft(a,r,200000,3));var now=current(a);var edited=edit(now,r);assertEquals("STALE",data(a.flow().c().owner().call("GET",pp(p),null,null,false)).path("status").asText());error(a.flow().c().owner().call("POST",pp(p)+"/accept",decision(p),key(),true),409,"STATE_CONFLICT");var newer=sendChange(now,changeDraft(now,edited,50000,1));assertNotEquals(p.path("snapshotHash"),newer.path("snapshotHash"));assertEquals(1,newer.path("decisions").size());approve(now,newer);}
@@ -341,7 +385,34 @@ class ChangeHttpIntegrationTest {
  @Test void anotherConfirmedChangeInvalidatesOtherRequestsAndAi()throws Exception{var a=active();var oldRequest=request(a);long run=analyze(a,oldRequest);await(a,run,"SUCCEEDED");var other=request(a);approve(a,sendChange(a,changeDraft(a,other,200000,3)));await(a,run,"STALE");assertFalse(data(a.flow().c().owner().call("GET",rp(oldRequest),null,null,false)).path("basisCurrent").asBoolean());error(a.flow().c().developer().call("POST",rp(oldRequest)+"/change-drafts",draftBody(current(a),oldRequest,100,1),key(),true),409,"STALE_REVISION");}
  @Test void approvedChangePreservesOriginsAndRequiresIncludedItemCriteria()throws Exception{var a=active();var r=request(a);var body=draftBody(a,r,200000,3);var patch=new LinkedHashMap<String,Object>(newPatch());patch.put("criteria",List.of());body.put("patches",List.of(patch));error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",body,key(),true),400,"VALIDATION_FAILED");var p=sendChange(a,changeDraft(a,r,200000,3));approve(a,p);long revision=p.path("revisionId").asLong();assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM revision_item_origins WHERE revision_id=?",Integer.class,revision));assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM revision_item_origins WHERE revision_id=? AND posting_item_id IS NULL",Integer.class,revision));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("UPDATE revision_requirements SET description='changed' WHERE revision_id=?",revision));}
  @Test void moneyAndDurationMayDecreaseButCannotOverflowOrBecomeNonPositive()throws Exception{var a=active();var r=request(a);error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",draftBody(a,r,-3010000,0),key(),true),400,"VALIDATION_FAILED");error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",draftBody(a,r,999999999999999L,0),key(),true),400,"VALIDATION_FAILED");error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",draftBody(a,r,0,-23),key(),true),400,"VALIDATION_FAILED");var p=changeDraft(a,r,-100000,-1);assertEquals(2910000,p.path("contract").path("amountWon").asLong());assertEquals(22,p.path("contract").path("durationDays").asInt());}
- @Test void rejectAndWithdrawKeepCurrentContractAndResponseHistory()throws Exception{for(boolean reject:List.of(true,false)){var a=active();var p=sendChange(a,changeDraft(a,request(a),200000,3));var actor=reject?a.flow().c().owner():a.flow().c().developer();var response=actor.call("POST",pp(p)+(reject?"/reject":"/withdraw"),decision(p),key(),true);ok(response);assertEquals(reject?"REJECTED":"WITHDRAWN",data(response).path("status").asText());assertEquals(a.agreement(),current(a).agreement());assertEquals(2,data(response).path("decisions").size());}}
+ @Test void rejectAndWithdrawKeepCurrentContractAndResponseHistory() throws Exception {
+  for (boolean reject : List.of(true, false)) {
+   var active = active();
+   var p = sendChange(active, changeDraft(active, request(active), 200000, 3));
+   var owner = active.flow().c().owner();
+   var developer = active.flow().c().developer();
+   var actor = reject ? owner : developer;
+   var recipient = reject ? developer : owner;
+   var outsider = member();
+   String path = pp(p) + (reject ? "/reject" : "/withdraw");
+   String event = (reject ? "CHANGE_PROPOSAL_REJECTED:" : "CHANGE_PROPOSAL_WITHDRAWN:") + p.path("proposalId").asText();
+   String commandKey = key();
+   var body = decision(p);
+   assertTrue(notices(recipient, event).isEmpty());
+
+   var response = actor.call("POST", path, body, commandKey, true);
+   ok(response);
+   var replay = actor.call("POST", path, body, commandKey, true);
+   ok(replay);
+   assertEquals(data(response), data(replay));
+   assertEquals(reject ? "REJECTED" : "WITHDRAWN", data(response).path("status").asText());
+   assertEquals(2, data(response).path("decisions").size());
+   assertEquals(active.agreement(), current(active).agreement());
+   assertNotice(recipient, event, p.path("workspaceId"));
+   assertTrue(notices(actor, event).isEmpty());
+   assertTrue(notices(outsider, event).isEmpty());
+  }
+ }
  @Test void concurrentAcceptanceConfirmsOneNewVersion()throws Exception{var a=active();var p=sendChange(a,changeDraft(a,request(a),200000,3));var pool=Executors.newFixedThreadPool(2);try{var x=pool.submit(()->a.flow().c().owner().call("POST",pp(p)+"/accept",decision(p),key(),true));var y=pool.submit(()->a.flow().c().owner().call("POST",pp(p)+"/accept",decision(p),key(),true));var codes=List.of(x.get().statusCode(),y.get().statusCode());assertTrue(codes.contains(200)&&codes.contains(409));assertEquals(2,current(a).agreement().path("versionNo").asInt());assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM proposal_decisions WHERE proposal_id=? AND action='ACCEPT'",Integer.class,p.path("proposalId").asLong()));}finally{pool.shutdownNow();}}
  @Test void staleAiCannotBeAttachedAndDeveloperCannotRevokeClientsConsent()throws Exception{var a=active();var r=request(a);long run=analyze(a,r);await(a,run,"SUCCEEDED");error(a.flow().c().developer().call("DELETE","/ai-runs/"+run+"/consent",null,key(),true),403,"ACTION_NOT_ALLOWED");var changed=edit(a,r);var body=draftBody(a,changed,200000,3);body.put("aiRunId",Long.toString(run));error(a.flow().c().developer().call("POST",rp(changed)+"/change-drafts",body,key(),true),409,"STALE_REVISION");}
  @Test void mixedInitialAndChangeHistoryAndCsrfRemainConsistent()throws Exception{var a=active();var r=request(a);error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",draftBody(a,r,200000,3),key(),false),403,"CSRF_INVALID");var p=sendChange(a,changeDraft(a,r,200000,3));var page=a.flow().c().owner().call("GET",space(a.flow().offer())+"/proposals",null,null,false);ok(page);assertEquals(2,data(page).path("items").size());assertEquals(p.path("proposalId"),data(page).path("items").get(0).path("proposalId"));approve(a,p);}

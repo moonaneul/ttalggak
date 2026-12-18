@@ -10,7 +10,7 @@ await server.listen()
 let browser
 
 function inspection(inspectionId, deliveryId, attemptNo) {
-  return { inspectionId, deliveryId, attemptNo, revisionId: '12', stateEpoch: 6, rowVersion: 1,
+  return { workspaceId: '1', inspectionId, deliveryId, attemptNo, revisionId: '12', stateEpoch: 6, rowVersion: 1,
     status: 'OPEN', basisCurrent: true, helpRequestIds: [], correctionRequests: [],
     delivery: { deliveryId, deliveryNo: attemptNo, revisionId: '12', releaseRef: 'r' + attemptNo,
       basisCurrent: true, evidenceEpoch: 1, artifacts: [], checks: [], corrections: [] },

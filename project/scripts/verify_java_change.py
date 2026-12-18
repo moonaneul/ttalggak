@@ -29,11 +29,11 @@ parser.add_argument('--maven', type=Path, required=True)
 parser.add_argument('--maven-cache', type=Path, required=True)
 parser.add_argument('--device', default='Vulkan1')
 parser.add_argument('--lease-wait', type=int, default=0, choices=range(0, 241), metavar='SECONDS')
-parser.add_argument('--suite', choices=('change', 'races', 'review', 'consult', 'recommend', 'compare', 'delivery-stub', 'social', 'core', 'team'), default='change')
+parser.add_argument('--suite', choices=('change', 'races', 'review', 'consult', 'recommend', 'compare', 'delivery-stub', 'social', 'core', 'team', 'fixture'), default='change')
 args = parser.parse_args()
 if args.suite in ('races', 'review', 'consult', 'recommend', 'compare') and not args.runtime:
     parser.error('--runtime is required for real-model suites')
-if args.suite in ('delivery-stub','social','core','team') and args.runtime:
+if args.suite in ('delivery-stub','social','core','team','fixture') and args.runtime:
     parser.error('Synthetic suites do not accept a model runtime')
 root = args.report_dir.resolve() if args.report_dir else args.workspace.resolve() / 'reports'
 root.mkdir(parents=True, exist_ok=True)
@@ -261,6 +261,7 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
         core_suites = {
             'AUTH': 'AuthHttpIntegrationTest',
             'POLICY': 'PolicyAccountHttpIntegrationTest',
+            'AUTH_CAPABILITIES': 'AuthCapabilitiesHttpIntegrationTest',
             'PROFILE': 'ProfileHttpIntegrationTest',
             'DRAFT': 'DraftHttpIntegrationTest',
             'CONSULTATION': 'ConsultationHttpIntegrationTest',
@@ -275,14 +276,26 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             'SETTLEMENT': 'SettlementHttpIntegrationTest',
             'DOCUMENT': 'DocumentHttpIntegrationTest',
             'FEEDBACK': 'FeedbackHttpIntegrationTest',
+            'REFERENCE': 'ReferenceProjectHttpIntegrationTest',
         }
         if args.suite == 'core':
             env.update({f'RUN_{name}_INTEGRATION': 'true' for name in core_suites})
         if args.suite == 'social':
             env['RUN_SOCIAL_DB_INTEGRATION'] = 'true'
+        if args.suite == 'fixture':
+            # This test asserts the initial member and workspace counts, before any HTTP tests write data.
+            package = subprocess.check_output(
+                [str(mysql / 'bin/mysqld.exe'), '--no-defaults', '--version-with-update'],
+                text=True, timeout=10,
+            )
+            env.update(RUN_MYSQL_INTEGRATION='true', MYSQL_TEST_FIXTURE='v3',
+                       APP_DATABASE_EXPECTED_PACKAGE_VERSION='8.4.13.1')
+            if os.name == 'nt' and 'Ver 8.4.13.0 for Win64' in package:
+                env.update(MYSQL_TEST_FIXTURE='v3-windows', APP_DATABASE_EXPECTED_PACKAGE_VERSION='8.4.13.0')
+            print('MySQL fixture:', env['MYSQL_TEST_FIXTURE'], env['APP_DATABASE_EXPECTED_PACKAGE_VERSION'], flush=True)
         if args.suite == 'team':
             env.update(RUN_AUTH_INTEGRATION='true', RUN_TEAM_BROWSER='true')
-        with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite=='social' else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
+        with start_ai() if args.runtime else nullcontext(({}, 'no AI call' if args.suite in ('social', 'fixture') else 'peer synthetic HTTP stub', None)) as (ai_env, model, ai_log):
             test_class = 'SocialSignupDatabaseTest' if args.suite=='social' else 'DeliveryHttpIntegrationTest' if args.suite in ('review', 'delivery-stub') else 'ChangeHttpIntegrationTest'
             method = {'change': 'realModelStoresAndReturnsChangeAnalysis', 'races': 'realModelRace*',
                       'review': 'realReviewGuideKeepsCriteriaAndDeliveryHistory'}.get(args.suite)
@@ -292,6 +305,8 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                                'compare': 'ComparisonChromeIntegrationTest'}
             if args.suite in browser_classes:
                 test_class = test = browser_classes[args.suite]
+            if args.suite == 'fixture':
+                test_class = test = 'MySqlFixtureIntegrationTest'
             if args.suite == 'team':
                 test_class = 'AuthHttpIntegrationTest'
                 test = test_class+'#teamBasicChromeAgainstServer'

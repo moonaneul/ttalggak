@@ -44,12 +44,93 @@ class MatchingHttpIntegrationTest {
     Map<String,Object> proposal(JsonNode p,JsonNode invitation){var x=new LinkedHashMap<String,Object>();x.put("postingRevisionId",p.path("postingRevisionId").asText());x.put("invitationId",invitation==null?null:invitation.path("invitationId").asText());x.put("quoteAmountWon",3000000L);x.put("durationDays",21);x.put("availableStartDate",null);x.put("answers",List.of(Map.of("itemId",p.path("items").get(0).path("itemId").asText(),"state","INCLUDED","text","메뉴·가격을 보여주는 화면을 구현합니다.")));x.put("workPlan","메뉴 화면과 사장님 관리 화면을 순서대로 개발합니다.");x.put("additionalCosts","문자·도메인·서버 비용은 별도입니다.");return x;}
     HttpResponse<String> apply(Browser dev,JsonNode p,Map<String,Object> body,String k)throws Exception{return dev.call("POST","/postings/"+p.path("postingId").asText()+"/applications",body,k,true);}
     int apps(JsonNode p){return jdbc.queryForObject("SELECT COUNT(*) FROM applications WHERE posting_id=?",Integer.class,p.path("postingId").asLong());}
+    JsonNode notices(Browser member) throws Exception {
+        var response = member.call("GET", "/notifications", null, null, false);
+        ok(response);
+        return data(response).path("items");
+    }
     @AfterAll static void stop(){AI.stop(0);}
+    @Test void recommendationsAndSupportRequestsNotifyOnlyTheRecipientWithoutDuplicates() throws Exception {
+        var owner = member();
+        var developer = member();
+        var other = member();
+        profile(developer, true);
+        profile(other, true);
+        var posting = posting(owner);
+        String postingId = posting.path("postingId").asText();
+        success(owner, developer, posting);
+        var recommended = notices(developer).get(0);
+        assertEquals("AI_RECOMMENDED:" + postingId, recommended.path("eventKey").asText());
+        assertEquals("POSTING", recommended.path("targetKind").asText());
+        assertEquals(postingId, recommended.path("targetId").asText());
+        assertTrue(notices(other).isEmpty());
+        assertTrue(notices(owner).isEmpty());
+
+        String readPath = "/notifications/" + recommended.path("id").asText() + "/read";
+        error(other.call("POST", readPath, null, null, true), 404, "RESOURCE_NOT_FOUND");
+        ok(developer.call("POST", readPath, null, null, true));
+        long run = success(owner, developer, posting);
+        var afterRepeat = notices(developer);
+        assertEquals(1, afterRepeat.size());
+        assertEquals(recommended.path("id"), afterRepeat.get(0).path("id"));
+        assertFalse(afterRepeat.get(0).path("readAt").isNull());
+
+        String path = "/postings/" + postingId + "/support-invitations";
+        var body = inviteBody(posting, developer, run);
+        String requestKey = key();
+        var request = owner.call("POST", path, body, requestKey, true);
+        assertEquals(201, request.statusCode(), request.body());
+        assertEquals(data(request), data(owner.call("POST", path, body, requestKey, true)));
+        var received = notices(developer);
+        assertEquals(2, received.size());
+        assertEquals("SUPPORT_INVITATION_RECEIVED:" + data(request).path("invitationId").asText(),
+                received.get(0).path("eventKey").asText());
+        assertEquals(postingId, received.get(0).path("targetId").asText());
+        assertEquals(0, apps(posting));
+    }
     @Test void recommendationStoresExactWireAndShowsEligibleDeveloperWithReasons()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var hidden=member();profile(hidden,false);var p=posting(owner);long id=success(owner,dev,p);
         var view=owner.call("GET","/postings/"+p.path("postingId").asText()+"/recommendations",null,null,false);ok(view);assertEquals(1,data(view).path("developers").size());assertEquals(Long.toString(dev.id),data(view).path("developers").get(0).path("memberId").asText());assertFalse(data(view).path("developers").get(0).path("reasons").isEmpty());
         String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);var snap=jdbc.queryForMap("SELECT request_hash,request_object_key FROM ai_request_snapshots WHERE ai_run_id=?",id);byte[] raw=Files.readAllBytes(SNAPSHOTS.resolve((String)snap.get("request_object_key")));assertArrayEquals(raw,REQUESTS.get(request));assertEquals(sha(raw),snap.get("request_hash"));assertEquals(1,CALLS.get(request));assertEquals(1,json.readTree(raw).path("payload").path("candidates").size());assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
         var out=Path.of("target/matching-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("RECOMMEND_request.json"),raw);Files.write(out.resolve("RECOMMEND_response.json"),RESPONSES.get(request));assertFalse(view.body().contains("synthetic-matching-token"));
+    }
+    @Test void recommendationOverlayUsesLatestRequestAndActualApplicationForThisPosting() throws Exception {
+        var owner = member();
+        var developer = member();
+        profile(developer, true);
+        var p = posting(owner);
+        long run = success(owner, developer, p);
+        String path = "/postings/" + p.path("postingId").asText() + "/recommendations";
+        var separate = posting(owner);
+        invite(owner, developer, separate, null);
+        assertTrue(firstRecommended(owner, path).path("supportRequest").isNull());
+
+        var first = invite(owner, developer, p, run);
+        var active = firstRecommended(owner, path);
+        assertEquals(first.path("invitationId"), active.path("supportRequest").path("invitationId"));
+        assertEquals("PENDING", active.path("supportRequest").path("status").asText());
+        assertTrue(active.path("application").isNull());
+        String decline = "/support-invitations/" + first.path("invitationId").asText() + "/decline";
+        ok(developer.call("POST", decline, Map.of("expectedVersion", first.path("rowVersion").asLong()), key(), true));
+        assertEquals("DECLINED", firstRecommended(owner, path).path("supportRequest").path("status").asText());
+
+        var second = invite(owner, developer, p, run);
+        assertEquals(second.path("invitationId"), firstRecommended(owner, path).path("supportRequest").path("invitationId"));
+        var submitted = apply(developer, p, proposal(p, second), key());
+        assertEquals(201, submitted.statusCode(), submitted.body());
+        var applied = firstRecommended(owner, path);
+        assertEquals("APPLIED", applied.path("supportRequest").path("status").asText());
+        assertEquals("SUBMITTED", applied.path("application").path("status").asText());
+        assertEquals(data(submitted).path("applicationId"), applied.path("application").path("applicationId"));
+        error(developer.call("GET", path, null, null, false), 404, "RESOURCE_NOT_FOUND");
+    }
+
+    private JsonNode firstRecommended(Browser owner, String path) throws Exception {
+        var view = owner.call("GET", path, null, null, false);
+        ok(view);
+        assertEquals("SUCCEEDED", data(view).path("job").path("status").asText());
+        assertEquals(1, data(view).path("developers").size());
+        return data(view).path("developers").get(0);
     }
     @Test void recommendationPolicyOwnerVersionAndCsrfAreChecked()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var stranger=member();var p=posting(owner);String path="/postings/"+p.path("postingId").asText()+"/recommendations";
@@ -60,6 +141,7 @@ class MatchingHttpIntegrationTest {
     }
     @Test void profileOptOutDuringModelCallMakesResultStale()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);MODES.put(p.path("postingRevisionId").asLong(),"BLOCK");TARGET.put(p.path("postingRevisionId").asLong(),dev.id);long id=start(owner,p,key());assertTrue(entered.await(4,TimeUnit.SECONDS));ok(dev.call("PUT","/members/me/profile",profile(1,false),key(),true));release.countDown();assertTrue(await(owner,id,"STALE").path("result").isNull());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
+        assertTrue(notices(dev).isEmpty());
     }
     @Test void unpublishingAloneHidesTheOldRecommendationEvenAfterReplay()throws Exception{
         var owner=member();var developer=member();String original=key();
@@ -105,8 +187,61 @@ class MatchingHttpIntegrationTest {
     @Test void schedulerExpiresRequestWithoutAcceptanceAndAllowsNewRequest()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var inv=invite(owner,dev,p,null);long id=inv.path("invitationId").asLong();jdbc.update("UPDATE invitations SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",id);for(int n=0;n<100;n++){if(jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,id).equals("EXPIRED"))break;Thread.sleep(20);}assertEquals("EXPIRED",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,id));assertEquals(0,apps(p));error(owner.call("PATCH","/support-invitations/"+id,Map.of("expectedVersion",2,"responseHours",48),key(),true),409,"INVITATION_NOT_PENDING");var again=invite(owner,dev,p,null);assertNotEquals(inv.path("invitationId"),again.path("invitationId"));
     }
-    @Test void onlyRecipientDeclinesAndOnlySenderCancels()throws Exception{
-        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var inv=invite(owner,dev,p,null);String id=inv.path("invitationId").asText();error(owner.call("POST","/support-invitations/"+id+"/decline",Map.of("expectedVersion",1),key(),true),403,"ACTION_NOT_ALLOWED");var r=dev.call("POST","/support-invitations/"+id+"/decline",Map.of("expectedVersion",1),key(),true);ok(r);assertEquals("DECLINED",data(r).path("status").asText());var next=invite(owner,dev,p,null);var canceled=owner.call("POST","/support-invitations/"+next.path("invitationId").asText()+"/cancel",Map.of("expectedVersion",1),key(),true);ok(canceled);assertEquals("CANCELED",data(canceled).path("status").asText());assertEquals(0,apps(p));
+    @Test void onlyRecipientDeclinesAndOnlySenderCancels() throws Exception {
+        var owner = member();
+        var developer = member();
+        var outsider = member();
+        profile(developer, true);
+        var posting = posting(owner);
+        var otherPosting = posting(owner);
+        invite(owner, developer, otherPosting, null);
+        var first = invite(owner, developer, posting, null);
+        String period = "?box=SENT&postingId=" + posting.path("postingId").asText();
+        var pending = data(owner.call("GET", "/members/me/support-invitations" + period, null, null, false));
+        assertEquals(1, pending.path("items").size());
+        assertEquals(first.path("invitationId"), pending.path("items").get(0).path("invitationId"));
+        assertEquals(first.path("recipientNickname"), pending.path("items").get(0).path("recipientNickname"));
+        assertFalse(first.path("recipientNickname").asText().isBlank());
+        assertTrue(data(outsider.call("GET", "/members/me/support-invitations" + period, null, null, false))
+                .path("items").isEmpty());
+
+        String firstId = first.path("invitationId").asText();
+        String declinePath = "/support-invitations/" + firstId + "/decline";
+        var decision = Map.of("expectedVersion", 1);
+        String declineKey = key();
+        error(owner.call("POST", declinePath, decision, key(), true), 403, "ACTION_NOT_ALLOWED");
+        var declined = developer.call("POST", declinePath, decision, declineKey, true);
+        ok(declined);
+        assertEquals("DECLINED", data(declined).path("status").asText());
+        assertEquals(data(declined), data(developer.call("POST", declinePath, decision, declineKey, true)));
+        assertSupportNotice(owner, developer, outsider, "SUPPORT_INVITATION_DECLINED:" + firstId, posting);
+
+        var second = invite(owner, developer, posting, null);
+        String secondId = second.path("invitationId").asText();
+        String cancelPath = "/support-invitations/" + secondId + "/cancel";
+        String cancelKey = key();
+        error(developer.call("POST", cancelPath, decision, key(), true), 403, "ACTION_NOT_ALLOWED");
+        var canceled = owner.call("POST", cancelPath, decision, cancelKey, true);
+        ok(canceled);
+        assertEquals("CANCELED", data(canceled).path("status").asText());
+        assertEquals(data(canceled), data(owner.call("POST", cancelPath, decision, cancelKey, true)));
+        assertSupportNotice(developer, owner, outsider, "SUPPORT_INVITATION_CANCELED:" + secondId, posting);
+
+        var sent = data(owner.call("GET", "/members/me/support-invitations" + period, null, null, false));
+        assertEquals(List.of("CANCELED", "DECLINED"),
+                sent.path("items").valueStream().map(row -> row.path("status").asText()).toList());
+        error(outsider.call("GET", "/support-invitations/" + firstId, null, null, false), 404, "RESOURCE_NOT_FOUND");
+        assertEquals(0, apps(posting));
+    }
+
+    private void assertSupportNotice(Browser recipient, Browser actor, Browser outsider, String event, JsonNode posting)
+            throws Exception {
+        var matches = notices(recipient).valueStream().filter(row -> event.equals(row.path("eventKey").asText())).toList();
+        assertEquals(1, matches.size(), event);
+        assertEquals("POSTING", matches.getFirst().path("targetKind").asText());
+        assertEquals(posting.path("postingId"), matches.getFirst().path("targetId"));
+        for (var viewer : List.of(actor, outsider))
+            assertTrue(notices(viewer).valueStream().noneMatch(row -> event.equals(row.path("eventKey").asText())), event);
     }
     @Test void directApplicationWorksWithoutAiOptInAndMissingAnswersStayUnanswered()throws Exception{
         var owner=member();var dev=member();profile(dev,false);var p=posting(owner);var r=apply(dev,p,proposal(p,null),key());assertEquals(201,r.statusCode(),r.body());var app=data(r);assertEquals("DIRECT_APPLICATION",app.path("route").asText());assertEquals("SUBMITTED",app.path("status").asText());assertEquals(3000000,app.path("quoteAmountWon").asLong());assertEquals("UNANSWERED",app.path("answers").get(1).path("state").asText());assertTrue(app.path("answers").get(1).path("text").isNull());assertFalse(app.path("profileSnapshot").isNull());ok(owner.call("GET","/applications/"+app.path("applicationId").asText(),null,null,false));

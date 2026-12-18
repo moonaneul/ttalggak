@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowRight, ClipboardList, MessagesSquare, Search, RefreshCw, UserRound, Archive, FolderOpen } from 'lucide-vue-next'
+import type { RouteLocationRaw } from 'vue-router'
+import { canStartTrade } from '../access'
+import { taskList, type DashboardAction } from '../change-api'
+import { taskRoute } from '../dashboard-links'
+import TaskDeadline from '../TaskDeadline.vue'
+import { ArrowRight, ClipboardCheck, UsersRound, BookOpen, ClipboardList, MessagesSquare, Search, RefreshCw, UserRound, Archive, FolderOpen } from 'lucide-vue-next'
 import ProjectOverviewCard from '../ProjectOverviewCard.vue'
 import { useAuthStore } from '../auth-store'
 import { errorMessage, myProjects, phaseName, setProjectArchive, type DashboardProject, type NegotiationResult } from '../policy-api'
@@ -77,17 +82,49 @@ async function closed(result: NegotiationResult) {
     : result.postingStatus === 'EXPIRED' ? '협의가 종료됐어요. 모집 기한이 지나 공고는 마감됐어요.'
     : '계약 협의를 종료했어요.'
 }
-onMounted(() => load())
+const pending = ref(false)
+const taskError = ref(false)
+const hasMore = ref(false)
+const actions = ref<{ key: string; title: string; task: DashboardAction; to: RouteLocationRaw }[]>([])
+
+async function loadActions() {
+  if (pending.value) return
+  pending.value = true
+  taskError.value = false
+  try {
+    const { items, nextCursor } = await taskList()
+    actions.value = items.flatMap(group => group.myTasks.flatMap(task => {
+      const to = taskRoute(group, task)
+      return to ? [{
+        key: [group.scopeKind, group.scopeId, task.code, task.targetId].join(':'),
+        title: group.title,
+        task,
+        to,
+      }] : []
+    })).slice(0, 3)
+    hasMore.value = Boolean(nextCursor)
+  } catch {
+    taskError.value = true
+  } finally {
+    pending.value = false
+  }
+}
+
+function refresh() {
+  void load()
+  void loadActions()
+}
+onMounted(refresh)
 </script>
 
 <template>
   <header class="home-heading">
     <h1>{{ auth.member?.nickname }}님의 작업</h1>
-    <button :disabled="busy" @click="load()"><RefreshCw :size="16" aria-hidden="true"/>새로고침</button>
+    <button :disabled="busy || pending" @click="refresh"><RefreshCw :size="16" aria-hidden="true"/>새로고침</button>
     <p class="muted">{{ showWelcome ? '웹사이트를 의뢰하거나 개발자로 참여할 수 있어요.' : '함께하는 프로젝트와 다음 할 일을 확인하세요.' }}</p>
   </header>
-  <nav v-if="showWelcome" class="welcome" aria-label="작업 바로가기">
-    <RouterLink to="/intake" class="start-request">
+  <nav v-if="showWelcome && canStartTrade(auth.member)" class="welcome" aria-label="작업 바로가기">
+    <RouterLink :to="{ name: 'intake', query: { draft: 'new' } }" class="start-request">
       <MessagesSquare :size="24" aria-hidden="true" />
       <strong>웹사이트를 만들고 싶어요</strong>
       <span>필요한 기능을 평소 말투로 적어 보세요. 초안을 저장하면 AI와 함께 정리할 수 있어요.</span>
@@ -101,11 +138,40 @@ onMounted(() => load())
     </RouterLink>
   </nav>
   <nav v-else-if="loaded" class="shortcuts" aria-label="작업 바로가기">
-    <RouterLink to="/intake"><MessagesSquare aria-hidden="true" />의뢰 작성과 초대<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+    <RouterLink v-if="canStartTrade(auth.member)" :to="{ name: 'intake', query: { draft: 'new' } }"><MessagesSquare aria-hidden="true" />새 의뢰 작성<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+    <RouterLink v-else to="/intake"><MessagesSquare aria-hidden="true" />기존 의뢰 확인<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
     <RouterLink to="/recruitment"><Search aria-hidden="true" />모집 공고 찾기<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
     <RouterLink to="/profile"><UserRound aria-hidden="true" />개발자 프로필<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
     <RouterLink to="/mypage"><ClipboardList aria-hidden="true"/>내 할 일과 상대방 응답<ArrowRight :size="16" aria-hidden="true"/></RouterLink>
   </nav>
+  <nav class="more-links" aria-label="프로젝트와 개발자 찾기">
+    <RouterLink to="/my-projects" class="text-link"><FolderOpen :size="17" aria-hidden="true" />내 프로젝트 전체 보기</RouterLink>
+    <RouterLink to="/developers" class="text-link"><UsersRound :size="17" aria-hidden="true" />개발자 탐색</RouterLink>
+    <RouterLink to="/reference-projects" class="text-link"><BookOpen :size="17" aria-hidden="true" />과거 사업 참고 사례</RouterLink>
+  </nav>
+  <section class="panel home-tasks" aria-labelledby="home-tasks-title">
+    <header class="section-heading">
+      <h2 id="home-tasks-title"><ClipboardCheck :size="19" aria-hidden="true" /> 내 할 일</h2>
+      <RouterLink :to="{ name: 'mypage' }" class="text-link">전체 할 일 보기</RouterLink>
+    </header>
+    <p v-if="pending" class="muted" role="status">할 일을 불러오는 중…</p>
+    <div v-else-if="taskError" class="error">
+      <p role="alert">할 일을 불러오지 못했어요.</p>
+      <button type="button" @click="loadActions">다시 불러오기</button>
+    </div>
+    <ul v-else-if="actions.length" class="home-task-list">
+      <li v-for="action in actions" :key="action.key">
+        <RouterLink :to="action.to">
+          <span>
+            <strong>{{ action.task.label }}</strong><small>{{ action.title }}</small>
+            <TaskDeadline :task="action.task" review-only />
+          </span>
+          <ArrowRight :size="16" aria-hidden="true" />
+        </RouterLink>
+      </li>
+    </ul>
+    <p v-else class="muted">{{ hasMore ? '전체 할 일에서 다음 항목을 확인할 수 있어요.' : '지금 바로 처리할 일이 없어요.' }}</p>
+  </section>
   <div class="project-filter" role="group" aria-label="프로젝트 목록 선택">
     <button :aria-pressed="!archived" :disabled="busy" @click="load(false)"><FolderOpen :size="18" aria-hidden="true"/>내 프로젝트</button>
     <button :aria-pressed="archived" :disabled="busy" @click="load(true)"><Archive :size="16" aria-hidden="true"/>보관함</button>
@@ -153,6 +219,17 @@ onMounted(() => load())
 </template>
 
 <style scoped>
+.home-tasks { display: grid; gap: 12px; }
+.home-tasks h2 { display: flex; gap: 8px; align-items: center; }
+.home-task-list { list-style: none; padding: 0; margin: 0; }
+.home-task-list a { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--border); padding: 10px 3px; overflow-wrap: anywhere; }
+.home-task-list a:hover { color: var(--blue-dark); }
+.home-task-list small { display: block; }
+.more-links { display:flex; align-items:center; flex-wrap:wrap; gap:0 22px; margin:-12px 0 18px; }
+.more-links .text-link { display:inline-flex; gap:6px; align-items:center; min-height:44px; }
+.home-task-list a { min-height:44px; }
+.home-task-list a > svg { flex-shrink:0; }
+.home-tasks .section-heading { display:flex; align-items:center; flex-wrap:wrap; gap:8px; justify-content:space-between; }
 .home-heading { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 12px; margin-bottom: 24px; }
 .home-heading h1 { overflow-wrap: anywhere; text-wrap: balance; }
 .home-heading p { grid-column: 1/-1; }

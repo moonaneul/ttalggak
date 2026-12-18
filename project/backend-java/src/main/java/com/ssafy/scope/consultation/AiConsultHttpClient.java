@@ -14,6 +14,25 @@ import org.springframework.context.annotation.Profile;
 public class AiConsultHttpClient {
     public record Reply(int httpStatus,byte[] body,String modelName) {
         public Reply(int status,byte[] data){this(status,data,null);}
+
+        public boolean supportsAnalysisEnvelope() {
+            return switch (httpStatus) {
+                case 200, 422, 502, 503, 504 -> true;
+                default -> false;
+            };
+        }
+
+        // Validate the v3 envelope against its transport status before recording any result.
+        public boolean matchesAnalysisCode(String failureCode) {
+            return switch (httpStatus) {
+                case 200 -> failureCode == null;
+                case 422 -> "INVALID_REQUEST".equals(failureCode);
+                case 502 -> "OUTPUT_INVALID".equals(failureCode);
+                case 503 -> "MODEL_UNAVAILABLE".equals(failureCode) || "MODEL_NOT_CONFIGURED".equals(failureCode);
+                case 504 -> "MODEL_TIMEOUT".equals(failureCode);
+                default -> false;
+            };
+        }
     }
     public static class CallFailure extends RuntimeException {
         public final String code;

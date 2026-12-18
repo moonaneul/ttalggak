@@ -74,6 +74,11 @@ async function openWithdrawal() {
   dialog.value?.showModal()
 }
 function leave() { return act('withdrawal', async () => { if (!preview.value || !agreed.value) return; if (!preview.value.canWithdraw) { preview.value = await requestWithdrawal(); notice.value = '탈퇴 요청을 접수했습니다. 진행 중인 계약을 먼저 정리해 주세요.'; dialog.value?.close(); return } if (confirmation.value !== '탈퇴') return; await withdraw(); finishAccountExit(); auth.notice = '탈퇴가 완료되어 로그인이 해제되었습니다.'; await router.replace('/login') }) }
+async function logoutEverywhere() {
+  if (busy.value || auth.logoutPending || !window.confirm('현재 기기를 포함한 모든 기기에서 로그아웃할까요?')) return
+  await auth.logout('ALL')
+  await router.replace('/')
+}
 onMounted(load)
 </script>
 <template>
@@ -140,14 +145,18 @@ onMounted(load)
         </form>
       </section>
       <section class="panel fields">
+        <h2>로그인 관리</h2>
+        <p class="muted">모든 기기에서 로그아웃하면 현재 화면을 포함해 다시 로그인해야 해요.</p>
+        <button type="button" :disabled="busy || auth.logoutPending" @click="logoutEverywhere">모든 기기에서 로그아웃</button>
+      </section>
+      <section class="panel fields">
         <h2>서비스 이용 종료</h2>
         <p class="muted">진행 중인 계약을 확인한 뒤 탈퇴를 요청할 수 있어요. 계약과 필요한 거래 기록은 별도로 관리됩니다.</p>
         <div v-if="preview?.activeWorkspaces.length">
           <p><strong>먼저 정리할 계약</strong></p>
           <ul>
             <li v-for="item in preview.activeWorkspaces" :key="item.workspaceId">
-              <span>프로젝트 #{{ item.workspaceId }} · </span>
-              <RouterLink v-if="item.phase === 'NEGOTIATING'" to="/home" class="text-link">내 작업에서 협의 종료하기</RouterLink>
+              <RouterLink v-if="item.phase === 'NEGOTIATING'" :to="{ name: 'my-projects', query: { phase: 'NEGOTIATING' } }" class="text-link">내 프로젝트에서 협의 종료하기</RouterLink>
               <RouterLink v-else :to="'/change?workspace=' + item.workspaceId" class="text-link">{{ phaseName(item.phase) }} · 계약 확인</RouterLink>
             </li>
           </ul>

@@ -7,7 +7,9 @@ import PublicFeedback from '../PublicFeedback.vue'
 import { getRecommendation } from '../recommendations/matching-api'
 import { leavePortfolio } from '../recommendations/useCandidateReturn'
 import { onProfileReturn, watchPublicVersions } from '../recommendations/profileUpdates'
+import PortfolioSupportRequest from '../PortfolioSupportRequest.vue'
 import ExperienceCard from '../ExperienceCard.vue'
+import { canStartTrade } from '../access'
 import { useAuthStore } from '../auth-store'
 import { ApiError, developerProfile, type DeveloperProfile } from '../change-api'
 import { getApplication } from '../recruitment'
@@ -18,6 +20,10 @@ const memberId = String(route.params.memberId)
 const numericId = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) ? value : undefined
 const applicationId = numericId(route.query.application)
 const recommendationPostingId = numericId(route.query.posting)
+const requestPostingId = numericId(route.query.requestPosting) ?? recommendationPostingId
+const directoryQuery = typeof route.query.q === 'string' ? route.query.q.slice(0, 100) : undefined
+const canRequest = computed(() => !applicationId && auth.member?.memberId !== memberId && canStartTrade(auth.member)
+  && profile.value?.isPublic && profile.value.matchingOptIn && profile.value.availableForNewWork)
 const profile = ref<DeveloperProfile | null>(null)
 const applicationPostingId = ref<string>()
 const loading = ref(true)
@@ -43,9 +49,9 @@ const back = computed<{ to: RouteLocationRaw; label: string }>(() => {
   if (recommendationPostingId) {
     return { to: { name: 'posting-recommendations', params: { id: recommendationPostingId } }, label: '추천 후보' }
   }
-  return auth.member?.memberId === memberId
+  return auth.member?.memberId === memberId && route.query.from !== 'directory'
     ? { to: { name: 'profile' }, label: '내 프로필 편집' }
-    : { to: { name: 'home' }, label: '내 작업' }
+    : { to: { name: 'developer-directory', query: { q: typeof route.query.q === 'string' ? route.query.q : undefined } }, label: '개발자 탐색' }
 })
 
 let validating = false
@@ -99,7 +105,7 @@ async function load(silent = false) {
 }
 onBeforeRouteLeave(to => leavePortfolio(to.name, to.params.id))
 onMounted(() => load())
-onProfileReturn(() => load(), () => {
+onProfileReturn(() => load(!!profile.value && !applicationId), () => {
   if (!validating && !applicationId && profile.value) void load(true)
 })
 watchPublicVersions(
@@ -144,6 +150,8 @@ onUnmounted(() => { sequence++ })
         <ul v-if="profile.skills?.length" class="gallery-tags" aria-label="보유 기술">
           <li v-for="skill in profile.skills" :key="skill.skillId" class="badge">{{ skill.name }}</li>
         </ul>
+        <PortfolioSupportRequest v-if="canRequest" :member-id="memberId" :directory-query="directoryQuery"
+          :initial-posting="requestPostingId" :initially-open="route.query.request === 'yes'" />
       </section>
       <section class="portfolio-projects" aria-labelledby="portfolio-projects-title">
         <h2 id="portfolio-projects-title">작업 프로젝트</h2>

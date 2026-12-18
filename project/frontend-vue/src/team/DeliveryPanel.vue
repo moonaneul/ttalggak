@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { ExternalLink, PackageCheck } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { advanceDelivery, ApiError, createDelivery, currentProject, getDelivery, listDeliveries, listInspections } from './change-api'
-import type { Agreement, Delivery, DeliveryCheck, DeliveryInput, Inspection } from './change-api'
+import type { Agreement, Delivery, DeliveryInput, Inspection } from './change-api'
+import { developerCheckLabels as checkLabels } from './contract-format'
 
-const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean }>()
+const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean; showDelivery?: boolean }>()
 const emit = defineEmits<{ reviewChanged: [inspectionId: string | null] }>()
+const panel = ref<HTMLElement>()
 const state = ref<Awaited<ReturnType<typeof currentProject>> | null>(null)
 const rows = ref<Delivery[]>([])
 const cursor = ref<string | null>(null)
@@ -23,10 +26,20 @@ const developing = computed(() => ready.value && !props.archived && state.value?
   && state.value.currentRevisionId === props.agreement.revisionId)
 const canCreate = computed(() => developing.value && props.side === 'DEVELOPER' && !!props.agreement.contract.criteria.length
   && (!active.value || (active.value.basisCurrent && (!inspection.value || inspection.value.status === 'CHANGES_REQUESTED'))))
-const canRequest = computed(() => developing.value && props.side === 'DEVELOPER' && active.value?.basisCurrent && !inspection.value)
+const canOpenReview = computed(() => developing.value && props.side === 'DEVELOPER' && active.value?.basisCurrent && !inspection.value)
+const reviewBlock = computed(() => {
+  const delivery = active.value
+  if (!delivery) return ''
+  if (!delivery.artifacts.length) return '납품 증빙을 등록해 주세요.'
+  const required = props.agreement.contract.criteria.filter(criterion => criterion.isRequired)
+  if (!required.length || required.some(criterion => !delivery.checks.some(
+    check => check.criterionId === criterion.id && check.result === 'PASS' && check.evidence.trim(),
+  ))) return '필수 항목을 모두 정상으로 확인한 납품본으로 검수를 요청해 주세요.'
+  return ''
+})
+const canRequest = computed(() => canOpenReview.value && !reviewBlock.value)
 const canConfirm = computed(() => ready.value && !props.archived && props.side === 'CLIENT' && active.value?.basisCurrent
   && !active.value.accessConfirmedAt && ['DEVELOPING', 'REVIEWING'].includes(state.value?.phase ?? ''))
-const checkLabels: Record<DeliveryCheck['result'], string> = { PASS: '정상', FAIL: '문제 발견', NOT_RUN: '미실행' }
 
 function criterionName(id: string) {
   const criterion = props.agreement.contract.criteria.find(item => item.id === id)
@@ -74,6 +87,7 @@ async function run(operation: () => Promise<void>) {
     }
     error.value = ({
       STALE_REVISION: '계약 또는 납품 상태가 바뀌었어요. 최신 상태를 확인한 뒤 다시 진행해 주세요.',
+      REVIEW_NOT_READY: '필수 자체 확인과 납품 증빙을 확인한 뒤 검수를 요청해 주세요.',
       DELIVERY_BASIS_INVALID: '저장된 납품본과 증빙 정보를 확인할 수 없어요.',
       IDEMPOTENCY_EXPIRED: '저장된 요청 결과를 확인하려면 납품 정보를 다시 조회해 주세요.',
       VALIDATION_FAILED: '증빙 링크와 검수 기준별 확인 내용을 확인해 주세요.',
@@ -82,7 +96,13 @@ async function run(operation: () => Promise<void>) {
   } finally { busy.value = false }
 }
 
-onMounted(() => run(load))
+onMounted(async () => {
+  await run(load)
+  if (props.showDelivery) {
+    await nextTick()
+    panel.value?.focus()
+  }
+})
 
 function commandKey(action: string, payload: unknown) {
   const signature = JSON.stringify([action, payload])
@@ -154,33 +174,46 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
 </script>
 
 <template>
-  <section class="delivery fields" aria-labelledby="delivery-title">
-    <h2 id="delivery-title">납품과 재납품</h2>
-    <p v-if="busy" role="status">납품 정보를 처리하고 있어요.</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
-    <button v-if="!busy && (error || ready)" type="button" @click="run(load)">납품 상태 새로고침</button>
-    <p v-if="ready && state?.currentRevisionId !== agreement.revisionId">현행 계약이 갱신됐어요. 프로젝트를 다시 선택해 주세요.</p>
+  <section ref="panel" class="delivery fields" aria-labelledby="delivery-title" tabindex="-1">
+    <div class="section-heading">
+      <h2 id="delivery-title">납품과 재납품</h2>
+      <button v-if="!busy && (error || ready)" type="button" @click="run(load)">새로고침</button>
+    </div>
+    <p v-if="busy" role="status">납품 정보를 확인하는 중…</p>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="message" role="status" class="message">{{ message }}</p>
+    <p v-if="ready && state?.currentRevisionId !== agreement.revisionId" class="message">계약 내용이 갱신됐어요. 프로젝트를 다시 열어 주세요.</p>
 
-    <section v-if="active" class="fields">
-      <h3>현재 납품본 {{ active.deliveryNo }}차</h3>
-      <p>릴리스 {{ active.releaseRef }}</p>
+    <section v-if="active" class="delivery-current fields">
+      <div class="section-heading">
+        <h3>현재 납품본 {{ active.deliveryNo }}차</h3>
+        <span v-if="active.accessConfirmedAt" class="badge" data-state="COMPLETE">접근 확인 완료</span>
+      </div>
+      <dl class="facts">
+        <div><dt>릴리스</dt><dd>{{ active.releaseRef }}</dd></div>
+        <div v-if="active.submittedAt"><dt>제출 (한국 시간)</dt><dd>{{ displayDate(active.submittedAt) }}</dd></div>
+        <div v-if="active.accessConfirmedAt"><dt>접근 확인 (한국 시간)</dt><dd>{{ displayDate(active.accessConfirmedAt) }}</dd></div>
+      </dl>
       <p class="delivery-notes">{{ active.notes }}</p>
-      <ul aria-label="현재 납품 증빙">
+      <ul class="delivery-links" aria-label="현재 납품 증빙">
         <li v-for="artifact in active.artifacts" :key="artifact.artifactId">
-          <a v-if="/^https?:\/\//i.test(artifact.url)" :href="artifact.url" target="_blank" rel="noopener noreferrer">{{ artifact.label }}</a>
+          <a v-if="/^https?:\/\//i.test(artifact.url)" class="button-link" :href="artifact.url" target="_blank" rel="noopener noreferrer">
+            {{ artifact.label }} <ExternalLink :size="15" aria-hidden="true" />
+          </a>
           <span v-else>{{ artifact.label }}</span>
         </li>
       </ul>
-      <p v-if="active.submittedAt">제출 {{ displayDate(active.submittedAt) }} (한국 시간)</p>
-      <p v-if="active.accessConfirmedAt">의뢰인 접근 확인 {{ displayDate(active.accessConfirmedAt) }} (한국 시간)</p>
       <template v-if="canConfirm">
-        <p>납품 링크를 실제로 열 수 있는지 확인한 뒤 기록해 주세요. 검수 합격은 직접 검수에서 별도로 처리해요.</p>
-        <button type="button" :disabled="busy" @click="deliver('access-confirmation', active)">납품본 접근 확인 기록</button>
+        <p class="muted">납품 링크가 열리는지 확인한 뒤 기록해 주세요.</p>
+        <button class="primary" type="button" :disabled="busy" @click="deliver('access-confirmation', active)">납품본 접근 확인 기록</button>
       </template>
-      <button v-if="canRequest" type="button" :disabled="busy || !!form || !!draft"
+      <p v-if="canOpenReview && reviewBlock" class="muted">{{ reviewBlock }}</p>
+      <button v-if="canRequest" class="primary" type="button" :disabled="busy || !!form || !!draft"
               @click="deliver('request-review', active)">의뢰인에게 검수 요청</button>
     </section>
+    <div v-else-if="ready && !draft && !canCreate" class="empty">
+      <PackageCheck :size="26" aria-hidden="true" /><p>아직 제출된 납품본이 없어요.</p>
+    </div>
 
     <section v-if="draft && !form" class="fields">
       <h3>제출 전 초안 {{ draft.deliveryNo }}차</h3>
@@ -202,7 +235,7 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
       </template>
     </section>
 
-    <button v-if="canCreate && !form" type="button" :disabled="busy" @click="startForm">
+    <button v-if="canCreate && !form" :class="{ primary: !draft && !canRequest }" type="button" :disabled="busy" @click="startForm">
       {{ draft ? '새 초안 작성' : active ? (inspection ? '재납품 작성' : '교체 납품 작성') : '첫 납품 작성' }}
     </button>
 
@@ -275,4 +308,6 @@ button:disabled { opacity: .55; }
 .delivery p, .delivery h2, .delivery h3, .delivery h4 { margin: 0; }
 article { padding: .75rem 0; border-bottom: 1px solid var(--border); }
 .delivery-notes { white-space: pre-wrap; }
+.delivery-current { padding-block: 12px; }
+.delivery-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; margin: 0; list-style: none; }
 </style>

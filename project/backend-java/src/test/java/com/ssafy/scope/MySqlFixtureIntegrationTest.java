@@ -18,17 +18,22 @@ class MySqlFixtureIntegrationTest {
     @Autowired DatabaseProbeMapper mapper;
     @Autowired JdbcTemplate jdbc;
     @Value("${local.server.port}") int port;
+    @Value("${MYSQL_TEST_FIXTURE:legacy}") String fixture;
     @Test void nativeMyBatisAndJdbcReachThePinnedFixtureAndHealthIsUp() throws Exception {
         Map<String, Object> counts = mapper.selectFixtureCounts();
-        assertEquals(22L, ((Number) counts.get("memberCount")).longValue());
-        assertEquals(10L, ((Number) counts.get("workspaceCount")).longValue());
-        assertEquals(12L, ((Number) counts.get("confirmedVersionCount")).longValue());
-        assertEquals("8.4.13.1", jdbc.queryForObject("SELECT @@version_with_update", String.class));
+        var expected = switch (fixture) {
+            case "legacy" -> Map.of("memberCount", 22L, "workspaceCount", 10L, "confirmedVersionCount", 12L);
+            case "v3", "v3-windows" -> Map.of("memberCount", 2L, "workspaceCount", 1L, "confirmedVersionCount", 1L);
+            default -> throw new IllegalArgumentException("Unknown MySQL test fixture: " + fixture);
+        };
+        expected.forEach((key, count) -> assertEquals(count.longValue(), ((Number) counts.get(key)).longValue(), key));
+        String pinnedPackage = fixture.equals("v3-windows") ? "8.4.13.0" : "8.4.13.1";
+        assertEquals(pinnedPackage, jdbc.queryForObject("SELECT @@version_with_update", String.class));
         assertEquals("+00:00", jdbc.queryForObject("SELECT @@session.time_zone", String.class));
         HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
             URI.create("http://127.0.0.1:" + port + "/api/v1/health")).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
-        assertTrue(response.body().contains("\"databasePackageVersion\":\"8.4.13.1\""));
+        assertTrue(response.body().contains("\"databasePackageVersion\":\"" + pinnedPackage + "\""));
         assertTrue(response.body().contains("\"status\":\"UP\""));
     }
 }

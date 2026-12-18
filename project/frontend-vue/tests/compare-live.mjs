@@ -51,7 +51,7 @@ async function account(nickname, profile = false, matchingOptIn = false) {
       startMonth: '2026-01', endMonth: null, ongoing: true, portfolioUrl: null,
     })
   }
-  return { page, id: user.memberId, loginId }
+  return { page, id: user.memberId, loginId, nickname }
 }
 async function publish(page) {
   const items = [
@@ -97,9 +97,13 @@ async function apply(page, posting, role, invitationId = null) {
     workPlan: `${role}안 일정과 화면 설계`, additionalCosts: '합의 범위 외 작업은 개별 협의' }
   return { input, row: await api(page, '/postings/' + posting.postingId + '/applications', 'POST', input) }
 }
-async function begin(page, section, app, again = false) {
-  const cell = section.getByRole('columnheader').filter({ hasText: '개발자 #' + app.applicantId })
+async function begin(page, section, app, applicant, again = false) {
+  assert.equal(app.applicantId, applicant.id)
+  const cell = section.getByRole('columnheader').filter({ hasText: applicant.nickname })
   const action = cell.getByRole('button', { name: again ? '다시 분석' : '제안 분석 요청', exact: true })
+  const consent = section.getByRole('checkbox', { name: '선택한 제안의 분석 요청에 동의합니다.' })
+  assert.equal(await consent.isChecked(), false)
+  await consent.check()
   const submitted = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/applications/' + app.applicationId + '/analyses')
   await action.click()
   const response = await submitted
@@ -153,10 +157,10 @@ try {
   await page.goto(new URL('/team/#/postings/' + posting.postingId + '/applications', home).href)
   await page.getByRole('button', { name: '제출 제안 비교 열기' }).click()
   const section = page.getByRole('region', { name: '제출 제안 비교' })
-  await section.getByRole('checkbox', { name: '선택한 제안의 분석 요청에 동의합니다.' }).check()
-  assert.equal(await section.getByRole('checkbox', { name: '개발자 #' + outsider.id + ' 제안' }).count(), 0)
-  const second = await begin(page, section, b.row)
-  const first = await begin(page, section, a.row)
+  await section.getByRole('checkbox', { name: '선택한 제안의 분석 요청에 동의합니다.' }).waitFor()
+  assert.equal(await section.getByRole('checkbox', { name: outsider.nickname + ' 제안' }).count(), 0)
+  const second = await begin(page, section, b.row, devB)
+  const first = await begin(page, section, a.row, devA)
   for (const result of [first.result, second.result]) assert.equal(result.status, 'SUCCEEDED', JSON.stringify(result.error))
   for (const [result, app] of [[first.result, a.row], [second.result, b.row]]) {
     assert.deepEqual(result.result.findings.map(row => row.item_id).sort(), posting.items.map(row => row.itemId).sort())
@@ -174,15 +178,15 @@ try {
   await captureRelease(page, '04-compare-proposals-mobile', section.getByRole('heading', { name: '제출 제안 비교' }))
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
-  const secondCell = section.getByRole('columnheader').filter({ hasText: '개발자 #' + devB.id })
+  const secondCell = section.getByRole('columnheader').filter({ hasText: devB.nickname })
   await secondCell.getByRole('button', { name: '이 분석 동의 철회' }).click()
   await secondCell.getByText(/현재 지원서 확인 필요/).waitFor()
   assert.equal((await api(page, '/ai-runs/' + second.run)).error.code, 'AI_ACCESS_REVOKED')
   await arm('timeout')
-  const timeout = await begin(page, section, b.row, true)
+  const timeout = await begin(page, section, b.row, devB, true)
   assert.equal(timeout.result.error?.code, 'MODEL_TIMEOUT')
   await arm('kill')
-  const failed = await begin(page, section, b.row, true)
+  const failed = await begin(page, section, b.row, devB, true)
   assert.equal(failed.result.error?.code, 'MODEL_UNAVAILABLE')
   const revised = await api(devB.page, '/applications/' + b.row.applicationId + '/revisions', 'POST', {
     ...b.input, ...proof(b.row), confirmCurrentPosting: true, quoteAmountWon: 3100000,
@@ -196,16 +200,16 @@ try {
   assert.equal((await api(page, '/applications/' + b.row.applicationId)).status, 'WITHDRAWN')
   assert.equal((await api(page, '/postings/' + posting.postingId)).status, 'OPEN')
 
-  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: '개발자 #' + devA.id, exact: true }) }).getByRole('button', { name: '지원서 보기' }).click()
+  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: devA.nickname, exact: true }) }).getByRole('button', { name: '지원서 보기' }).click()
   await page.getByLabel('선정 응답 기한 (현지 시각)').fill(futureLocal())
   await page.getByRole('button', { name: '선정 요청 보내기' }).click()
   await page.getByRole('button', { name: '선정 요청 취소' }).waitFor()
   await devA.page.goto(new URL('/team/#/recruitment?tab=applied', home).href)
-  await devA.page.getByRole('article').filter({ has: devA.page.getByRole('heading', { name: posting.title, exact: true }) }).getByRole('button', { name: '지원서 보기' }).click()
+  await devA.page.getByRole('article').filter({ has: devA.page.getByRole('heading', { name: posting.title, exact: true }) }).getByRole('link', { name: '선정 요청 확인', exact: true }).click()
   await devA.page.getByRole('button', { name: '선정 수락하고 계약 협의 시작' }).click()
   await devA.page.getByRole('link', { name: '계약 협의 열기' }).waitFor()
   await page.getByRole('button', { name: '새로고침', exact: true }).click()
-  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: '개발자 #' + devA.id, exact: true }) }).getByRole('button', { name: '지원서 보기' }).click()
+  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: devA.nickname, exact: true }) }).getByRole('button', { name: '지원서 보기' }).click()
   await page.getByRole('link', { name: '계약 협의 열기' }).click()
   await page.getByRole('button', { name: '지원서로 계약 초안 만들기' }).click()
   await page.getByRole('heading', { name: '검수와 지급 조건' }).waitFor()

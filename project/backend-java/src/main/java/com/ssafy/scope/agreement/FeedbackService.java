@@ -2,6 +2,7 @@ package com.ssafy.scope.agreement;
 
 import com.ssafy.scope.common.ApiException;
 import com.ssafy.scope.common.IdempotentCommands;
+import com.ssafy.scope.notification.NotificationService;
 import jakarta.validation.constraints.*;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -35,14 +36,16 @@ public class FeedbackService {
     private final FeedbackMapper rows;
     private final IdempotentCommands commands;
     private final JsonMapper json;
+    private final NotificationService notifications;
 
     public FeedbackService(ChangeAccess access, SettlementService settlements, FeedbackMapper rows,
-                           IdempotentCommands commands, JsonMapper json) {
+                           IdempotentCommands commands, JsonMapper json, NotificationService notifications) {
         this.access = access;
         this.settlements = settlements;
         this.rows = rows;
         this.commands = commands;
         this.json = json;
+        this.notifications = notifications;
     }
 
     // Reuse the completion read's participant checks, workspace lock and snapshot verification.
@@ -76,6 +79,9 @@ public class FeedbackService {
                 throw new ApiException(409, "STATE_CONFLICT", "이 프로젝트에 이미 후기를 남겼어요.");
             }
             rows.submit(space, p.me(), p.other(), body, json.writeValueAsString(input.tags()));
+            if (rows.find(space, p.other(), p.me()) != null) {
+                notifications.feedbackAvailable(p.other(), space);
+            }
             return true;
         });
         return view(p);

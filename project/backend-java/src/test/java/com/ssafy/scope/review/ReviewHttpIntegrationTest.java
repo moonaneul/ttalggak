@@ -51,6 +51,71 @@ class ReviewHttpIntegrationTest {
     Case refresh(Case c)throws Exception{return new Case(c.owner(),c.developer(),data(c.owner().call("GET","/postings/"+c.posting().path("postingId").asText(),null,null,false)),data(c.owner().call("GET",appPath(c),null,null,false)));}
     void newApplicationRevision(Case c){long old=c.application().path("applicationRevisionId").asLong();jdbc.update("INSERT INTO application_revisions(created_at,posting_id,application_id,posting_revision_id,revision_no,quote_amount,duration_days,available_start,scope_json,profile_snapshot_json,snapshot_hash,submitted_at) SELECT UTC_TIMESTAMP(6),posting_id,application_id,posting_revision_id,revision_no+1,quote_amount,duration_days,available_start,scope_json,profile_snapshot_json,snapshot_hash,UTC_TIMESTAMP(6) FROM application_revisions WHERE id=?",old);long rev=jdbc.queryForObject("SELECT MAX(id) FROM application_revisions WHERE application_id=?",Long.class,c.application().path("applicationId").asLong());jdbc.update("UPDATE applications SET current_revision_id=?,row_version=row_version+1 WHERE id=?",rev,c.application().path("applicationId").asLong());}
     void newPostingRevision(Case c){long old=c.posting().path("postingRevisionId").asLong();jdbc.update("INSERT INTO posting_revisions(created_at,posting_id,revision_no,title,service_type,development_type,budget_type,budget_min,budget_max,desired_days,public_scope_json,snapshot_hash,deadline_mode,desired_completion_date) SELECT UTC_TIMESTAMP(6),posting_id,revision_no+1,title,service_type,development_type,budget_type,budget_min,budget_max,desired_days,public_scope_json,snapshot_hash,deadline_mode,desired_completion_date FROM posting_revisions WHERE id=?",old);long rev=jdbc.queryForObject("SELECT MAX(id) FROM posting_revisions WHERE posting_id=?",Long.class,c.posting().path("postingId").asLong());jdbc.update("INSERT INTO posting_items(posting_id,posting_revision_id,item_key,item_type,audience,title,requirement_text,knowledge_state,scope_state) SELECT posting_id,?,item_key,item_type,audience,title,requirement_text,knowledge_state,scope_state FROM posting_items WHERE posting_revision_id=?",rev,old);jdbc.update("UPDATE postings SET current_revision_id=?,row_version=row_version+1 WHERE id=?",rev,c.posting().path("postingId").asLong());}
+    @Test void applicationAndClarificationsNotifyOnlyTheReceivingPartyOnce() throws Exception {
+        var owner = member();
+        var developer = member();
+        var outsider = member();
+        profile(developer, false);
+        var posting = posting(owner);
+        String postingId = posting.path("postingId").asText();
+        var proposal = proposal(posting, null);
+        String submitKey = key();
+        var submitted = apply(developer, posting, proposal, submitKey);
+        assertEquals(201, submitted.statusCode(), submitted.body());
+        var application = data(submitted);
+        assertEquals(application, data(apply(developer, posting, proposal, submitKey)));
+        String applicationId = application.path("applicationId").asText();
+        var c = new Case(owner, developer, posting, application);
+        var received = owner.call("GET", "/postings/" + postingId + "/applications", null, null, false);
+        ok(received);
+        assertEquals(applicationId, data(received).path("items").get(0).path("applicationId").asText());
+        assertNotice(notices(owner).get(0), "APPLICATION_RECEIVED:" + postingId + ":" + applicationId, applicationId);
+        assertEquals(1, notices(owner).size());
+        assertTrue(notices(developer).isEmpty());
+        error(outsider.call("GET", appPath(c), null, null, false), 404, "RESOURCE_NOT_FOUND");
+
+        String askKey = key();
+        String questionsPath = appPath(c) + "/clarifications";
+        var question = owner.call("POST", questionsPath, askBody(c, null), askKey, true);
+        assertEquals(201, question.statusCode(), question.body());
+        assertEquals(data(question), data(owner.call("POST", questionsPath, askBody(c, null), askKey, true)));
+        var thread = data(question);
+        String threadId = thread.path("thread").path("threadId").asText();
+        assertNotice(notices(developer).get(0), "CLARIFICATION_ASKED:" + threadId, applicationId);
+        assertEquals(1, notices(developer).size());
+        assertEquals(1, notices(owner).size());
+        var developerQuestions = developer.call("GET", questionsPath, null, null, false);
+        ok(developerQuestions);
+        assertEquals(threadId, data(developerQuestions).path("items").get(0).path("threadId").asText());
+
+        String replyKey = key();
+        String repliesPath = threadPath(thread) + "/replies";
+        var reply = developer.call("POST", repliesPath, replyBody(c, thread, 0, 0), replyKey, true);
+        assertEquals(201, reply.statusCode(), reply.body());
+        assertEquals(data(reply), data(developer.call("POST", repliesPath, replyBody(c, thread, 0, 0), replyKey, true)));
+        var latestReply = data(reply).path("thread").path("latestReply");
+        String replyId = latestReply.path("replyId").asText();
+        assertNotice(notices(owner).get(0), "CLARIFICATION_REPLIED:" + postingId + ":" + replyId, applicationId);
+        assertEquals(2, notices(owner).size());
+        assertEquals(1, notices(developer).size());
+        assertTrue(notices(outsider).isEmpty());
+        var ownerQuestions = owner.call("GET", questionsPath, null, null, false);
+        ok(ownerQuestions);
+        assertEquals(latestReply, data(ownerQuestions).path("items").get(0).path("latestReply"));
+    }
+
+    private JsonNode notices(Browser member) throws Exception {
+        var response = member.call("GET", "/notifications", null, null, false);
+        ok(response);
+        return data(response).path("items");
+    }
+
+    private void assertNotice(JsonNode notice, String eventKey, String applicationId) {
+        assertEquals(eventKey, notice.path("eventKey").asText());
+        assertEquals("APPLICATION", notice.path("targetKind").asText());
+        assertEquals(applicationId, notice.path("targetId").asText());
+    }
+
     @Test void currentProposalAnalysisStoresExactRequestAndAllFindings()throws Exception{var c=scenario();long id=success(c);var r=await(c.owner(),id,"SUCCEEDED");assertEquals(2,r.path("result").path("findings").size());assertEquals("NEEDS_CONFIRMATION",r.path("result").path("findings").get(1).path("status").asText());String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);var snap=jdbc.queryForMap("SELECT request_hash,request_object_key FROM ai_request_snapshots WHERE ai_run_id=?",id);byte[] bytes=Files.readAllBytes(SNAPSHOTS.resolve((String)snap.get("request_object_key")));assertArrayEquals(bytes,REQUESTS.get(request));assertEquals(sha(bytes),snap.get("request_hash"));var q=json.readTree(bytes);assertEquals(c.application().path("applicationRevisionId"),q.path("context").path("application_revision_id"));assertFalse(new String(bytes,java.nio.charset.StandardCharsets.UTF_8).contains("profileSnapshot"));var out=Path.of("target/review-contract-fixtures");Files.createDirectories(out);Files.write(out.resolve("COMPARE_request.json"),bytes);Files.write(out.resolve("COMPARE_response.json"),RESPONSES.get(request));}
     @Test void ownerPolicyVersionAndCsrfAreRequired()throws Exception{var c=scenario();ok(c.owner().call("GET","/ai-comparison-policy",null,null,false));error(c.developer().call("POST",appPath(c)+"/analyses",startBody(c),key(),true),404,"RESOURCE_NOT_FOUND");error(c.owner().call("POST",appPath(c)+"/analyses",startBody(c),key(),false),403,"CSRF_INVALID");var body=new LinkedHashMap<>(startBody(c));body.put("expectedVersion",99);error(c.owner().call("POST",appPath(c)+"/analyses",body,key(),true),409,"STALE_REVISION");body.put("expectedVersion",1);body.put("consentVersion","old");error(c.owner().call("POST",appPath(c)+"/analyses",body,key(),true),409,"POLICY_CHANGED");}
     @Test void replayNeverCallsModelTwiceAndConcurrentJobIsRejected()throws Exception{var c=scenario();MODES.put(c.application().path("applicationRevisionId").asLong(),"BLOCK");String k=key();long id=start(c,k);assertTrue(entered.await(4,TimeUnit.SECONDS));assertEquals(id,start(c,k));error(c.owner().call("POST",appPath(c)+"/analyses",startBody(c),key(),true),409,"AI_ALREADY_RUNNING");release.countDown();await(c.owner(),id,"SUCCEEDED");String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);assertEquals(1,CALLS.get(request));}

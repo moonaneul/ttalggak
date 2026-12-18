@@ -1,29 +1,52 @@
 import { request, mutate, publicGet, publicPost } from './session-api-client'
+import type { ConfirmedVersion, Inspector } from './contract-types'
 export { ApiError } from './session-api-client'
+export type ContractEntry = { route: 'DIRECT_INVITATION' | 'POSTING'; sourceId: string }
 export type Project = {
   counterpartNickname?: string | null
   entryRoute: 'DIRECT_INVITATION' | 'POSTING'
   phase: string
   workspaceId: string; title: string; mySide: 'CLIENT' | 'DEVELOPER'; currentRevisionId: string | null; archived: boolean
-  nextAction: Action | null
+  nextAction: DashboardAction | null
+  contractEntry?: ContractEntry | null
 }
-type Action = { code: string; label: string }
+export type DashboardAction = {
+  code: string; label: string; targetType: string; targetId: string; canAct: boolean; blockedReason: string | null
+  dueAt?: string | null; overdue?: boolean
+}
 export type TaskGroup = {
-  scopeKind: string; scopeId: string; title: string; mySide: string;
-  myTasks: Action[]; waitingForOther: Action[]
+  scopeKind: string; scopeId: string; workspaceId: string | null; title: string; mySide: string; phase: string;
+  myTasks: DashboardAction[]; waitingForOther: DashboardAction[]; notices: string[]
+  contractEntry?: ContractEntry | null
 }
-export type Agreement = {
-  revisionId: string; versionNo: number; snapshotHash: string;
-  contract: {
-    amountWon?: number; durationDays?: number
-    items: { requirementId: string; name: string; title?: string; description: string; scopeType?: 'INCLUDED' | 'EXCLUDED' | 'DEFERRED' }[];
-    criteria: { id: string; requirementId: string; expectedResult: string }[];
-    payments?: { sequenceNo: number; amount: number; conditionText: string; dueDate: string | null }[];
-  }
-}
+export type Agreement = ConfirmedVersion
 export type ChangeRequest = {
   description: string; basisCurrent: boolean; status: string; kind: string
   workRequestId: string; baseRevisionId: string; rowVersion: number; stateEpoch: number
+  desiredBy: string | null; targetRequirementIds: string[]
+  originInspectionId?: string | null
+}
+export type ManualRequestKind = 'QUESTION' | 'CORRECTION' | 'CHANGE' | 'UNKNOWN'
+export type CorrectionAction = 'SUBMIT_RESULT' | 'CONFIRM' | 'REQUEST_REWORK'
+export type WorkRequestEvent = {
+  id: string; type: 'CLASSIFIED' | CorrectionAction; actorId: string; createdAt: string
+  detail: { kind?: ManualRequestKind; note?: string; evidenceUrl?: string }
+}
+export type ChangeCriterionInput = { inspectorType: Inspector; method: string; expectedResult: string; environmentNote: string }
+export type ChangeScopeInput = {
+  requirementId: string | null; title: string; text: string; kind: 'FUNCTION' | 'QUALITY' | 'DELIVERABLE'
+  scopeType: 'INCLUDED' | 'EXCLUDED'; criteria: ChangeCriterionInput[]
+}
+export type ChangeConditionsInput = {
+  taxType: string; startMode: string; startDate: string | null
+  reviewDays: number; recheckDays: number; reviewStartRule: string; explicitReviewDate: string | null
+  paymentClause: string; paymentDueDate: string | null; additionalCosts: string
+  sourceCodeClause: string; defectSupportClause: string; cancellationClause: string
+}
+export type ChangeDraftInput = {
+  requestKind: 'CHANGE' | 'CORRECTION'; classificationReason: string; amountDeltaWon: number; durationDeltaDays: number
+  patches: ChangeScopeInput[]
+  conditions?: ChangeConditionsInput
 }
 export type Policy = { version: string; content: string }
 export type DraftResult = {
@@ -58,12 +81,14 @@ export type InspectionObservation = {
   criterionId: string; result: InspectionResult; actualResult: string; evidenceArtifactIds: string[]
 }
 export type Inspection = {
-  inspectionId: string; deliveryId: string; revisionId: string; attemptNo: number;
+  acceptanceBlockReason?: string | null
+  inspectionId: string; workspaceId: string; deliveryId: string; revisionId: string; attemptNo: number;
   rowVersion: number; stateEpoch: number; status: string; basisCurrent: boolean
   criteria: (InspectionObservation & { title: string; expectedResult: string; method: string; required: boolean;
-    environmentNote: string; developerResult: string | null; developerEvidence: string | null })[]
+    environmentNote: string; developerResult: DeliveryCheck['result'] | null; developerEvidence: string | null })[]
   delivery: Delivery
   reviewDeadlineAt: string | null
+  reviewTiming?: { startRule: string; startsAt: string | null; durationDays: number; recheck: boolean } | null
   helpRequestIds: string[]
   correctionRequests: { workRequestId: string; criterionId: string; status: string }[]
 }
@@ -108,6 +133,15 @@ type ProfileInput = Pick<DeveloperProfile, 'headline' | 'bio' | 'field' | 'isPub
 type ExperienceSaved = { experience: Experience; profileRowVersion: number }
 
 export const myProfile = () => api<DeveloperProfile | null>('/members/me/profile')
+export type DeveloperDirectoryEntry = {
+  memberId: string; nickname: string; headline: string; field: string
+  availableForNewWork: boolean; experienceCount: number; skills: string[]
+}
+export function developerDirectory(search: string, cursor?: string) {
+  const query = new URLSearchParams({ q: search })
+  if (cursor) query.set('cursor', cursor)
+  return api<{ items: DeveloperDirectoryEntry[]; nextCursor: string | null }>('/developer-profiles?' + query)
+}
 export type PublicDeveloperProfile = DeveloperProfile & { memberId: string }
 export const developerProfile = (memberId: string) => api<PublicDeveloperProfile | null>('/developer-profiles/' + memberId)
 export const profilePolicy = () => api<{
@@ -123,10 +157,15 @@ export const saveExperience = (id: string | null, input: ExperienceInput & { exp
 export const deleteExperience = (id: string, version: number, key: string) =>
   write<{ profileRowVersion: number }>('DELETE', '/members/me/experiences/' + id, undefined, key, version)
 
-export const projectList = (cursor?: string) =>
-  api<{ items: Project[]; nextCursor: string | null }>(
-    '/members/me/workspaces' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+export function projectList(cursor?: string, includeArchived = false) {
+  const query = new URLSearchParams()
+  if (cursor) query.set('cursor', cursor)
+  if (includeArchived) query.set('archive', 'ALL')
+  const search = query.toString()
+  return api<{ items: Project[]; nextCursor: string | null }>(
+    '/members/me/workspaces' + (search ? '?' + search : ''),
   )
+}
 export const taskList = (cursor?: string) => api<{ items: TaskGroup[]; nextCursor: string | null }>(
   '/members/me/tasks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
 )
@@ -134,9 +173,28 @@ export const currentProject = (id: string) => api<Workspace>('/workspaces/' + id
 export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement')
 export const getPolicy = () => api<Policy>('/ai-change-policy')
 export const registerRequest = (id: string, baseRevisionId: string, expectedEpoch: number,
-  description: string, key: string) =>
+  description: string, key: string, targetRequirementIds: string[] = []) =>
   post<ChangeRequest>('/workspaces/' + id + '/work-requests', {
-    baseRevisionId, expectedEpoch, description, desiredBy: null, targetRequirementIds: [],
+    baseRevisionId, expectedEpoch, description, desiredBy: null, targetRequirementIds,
+  }, key)
+export const editWorkRequest = (request: ChangeRequest, description: string, desiredBy: string | null, key: string,
+  targetRequirementIds = request.targetRequirementIds) =>
+  write<ChangeRequest>('PATCH', '/work-requests/' + encodeURIComponent(request.workRequestId), {
+    expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, baseRevisionId: request.baseRevisionId,
+    description, desiredBy, targetRequirementIds,
+  }, key)
+export const classifyWorkRequest = (request: ChangeRequest, kind: ManualRequestKind, key: string) =>
+  write<ChangeRequest>('PATCH', '/work-requests/' + request.workRequestId + '/classification', {
+    expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, kind,
+  }, key)
+export const recordCorrection = (request: ChangeRequest, action: CorrectionAction, note: string, evidenceUrl: string, key: string) =>
+  post<ChangeRequest>('/work-requests/' + request.workRequestId + '/events', {
+    expectedVersion: request.rowVersion, expectedEpoch: request.stateEpoch, action, note, evidenceUrl,
+  }, key)
+export const createChangeDraft = (request: ChangeRequest, input: ChangeDraftInput, key: string) =>
+  post('/work-requests/' + encodeURIComponent(request.workRequestId) + '/change-drafts', {
+    ...input, expectedRequestVersion: request.rowVersion, expectedEpoch: request.stateEpoch,
+    baseRevisionId: request.baseRevisionId,
   }, key)
 export const startAnalysis = (request: ChangeRequest, consentVersion: string, key: string) =>
   post<Job>('/work-requests/' + request.workRequestId + '/analyses', {
@@ -198,6 +256,7 @@ export type PaymentRecord = {
   paymentRecordId: string; rowVersion: number; amountWon: number; paidOn: string; methodMemo: string
   status: 'PENDING' | 'CONFIRMED' | 'DISPUTED'; supersedesRecordId: string | null; receiptReason: string | null
   receiptAt: string | null
+  evidenceUrl?: string | null
 }
 export type Settlement = {
   settlementId: string; basisHash: string; basisCurrent: boolean; rowVersion: number; stateEpoch: number
@@ -205,7 +264,15 @@ export type Settlement = {
   status: 'OPEN' | 'COMPLETE'; agreedTotalWon: number; receivedTotalWon: number; pendingTotalWon: number
   remainingWon: number; unresolvedDisputes: number; payments: PaymentRecord[]
 }
-export type Completion = { workspaceId: string; snapshotHash: string; completedAt: string }
+export type Completion = {
+  workspaceId: string; snapshotHash: string; completedAt: string
+  summary: {
+    finalAgreement: Agreement; settlement: Settlement
+    finalDeliveryId: string; acceptedInspectionId: string
+    deliveries: Pick<Delivery, 'deliveryId' | 'deliveryNo'>[]
+    inspections: Pick<Inspection, 'inspectionId' | 'attemptNo'>[]
+  }
+}
 const settlementBasis = (row: Settlement) => ({
   expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, basisHash: row.basisHash,
 })
@@ -219,6 +286,7 @@ export const startSettlement = (workspace: string, agreement: Agreement, row: In
   }, key)
 export const recordExternalPayment = (row: Settlement, input: {
   amountWon: number; paidOn: string; methodMemo: string; supersedesRecordId: string | null
+  evidenceUrl?: string
 }, key: string) => post<Settlement>('/settlements/' + row.settlementId + '/payments', {
   ...settlementBasis(row), ...input,
 }, key)

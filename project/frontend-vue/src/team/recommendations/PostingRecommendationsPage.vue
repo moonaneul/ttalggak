@@ -5,6 +5,8 @@ import { useAuthStore } from '../auth-store'
 import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, RefreshCw, Search, Sparkles } from 'lucide-vue-next'
 import PersonMark from '../PersonMark.vue'
 import { useCandidateReturn } from './useCandidateReturn'
+import { applicationLabels } from '../recruitment'
+import { supportRequestLabels } from './matching-api'
 import { useRecommendations } from './useRecommendations'
 
 const auth = useAuthStore()
@@ -80,10 +82,10 @@ const failureMessage = computed(() => failures[job.value?.error?.code ?? ''] ?? 
 function itemTitle(itemId: string) {
   const all = posting.value?.items ?? []
   const item = all.find(row => row.itemId === itemId)
-  if (!item) return '요구 항목 #' + itemId
+  if (!item) return '이전 공고 항목'
   const title = item.title.trim()
   const generic = !title || title === '의뢰 범위' || all.some(r => r.itemId !== itemId && r.title.trim() === title)
-  return generic && item.text?.trim() ? item.text.trim() : title || '요구 항목 #' + itemId
+  return generic && item.text?.trim() ? item.text.trim() : title || '제목 없는 항목'
 }
 function filterName(itemId: string) {
   const label = Array.from(itemTitle(itemId))
@@ -113,7 +115,7 @@ const matches = computed(() => {
 })
 function resetFilters() { query.value = ''; selectedItem.value = '' }
 watch(() => result.value?.developers, rows => {
-  if (recipient.value && !rows?.some(row => row.memberId === recipient.value)) message.value = recipient.value = ''
+  if (recipient.value && (!rows?.some(row => row.memberId === recipient.value) || hasSent(recipient.value))) message.value = recipient.value = ''
 })
 watch(() => job.value?.aiRunId, () => { resetFilters(); recipient.value = ''; message.value = '' })
 
@@ -145,6 +147,7 @@ function closeRequest(member: string) {
       <section class="rec-brief">
         <span class="rec-icon"><Sparkles :size="20" aria-hidden="true"/></span>
         <div><h2>{{ posting.title }}</h2><p>{{ posting.brief }}</p></div>
+        <RouterLink :to="{ name: 'support-requests', query: { box: 'sent', posting: id } }">이 공고에 보낸 지원 요청 <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
         <RouterLink :to="{ name: 'posting-applicants', params: { id } }">이 공고의 지원자 확인 <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
       </section>
 
@@ -195,8 +198,17 @@ function closeRequest(member: string) {
             </form>
             <footer>
               <RouterLink :id="'portfolio-' + candidate.memberId" class="button-link" :to="{ name: 'developer-portfolio', params: { memberId: candidate.memberId }, query: { posting: id } }">프로필·프로젝트</RouterLink>
-              <span v-if="hasSent(candidate.memberId)" class="badge" role="status">요청 보냄</span>
-              <button v-else-if="canManage && recipient !== candidate.memberId" :id="'request-' + candidate.memberId" class="primary" type="button" :disabled="busy" @click="openRequest(candidate.memberId)">지원 요청<ArrowRight :size="16" aria-hidden="true" /></button>
+              <RouterLink v-if="candidate.application" class="button-link"
+                :to="{ name: 'posting-applicants', params: { id }, query: { application: candidate.application.applicationId } }">
+                {{ applicationLabels[candidate.application.status] ?? '지원서 보기' }}
+              </RouterLink>
+              <RouterLink v-else-if="candidate.supportRequest" class="button-link"
+                :to="{ name: 'support-requests', query: { box: 'sent', posting: id, request: candidate.supportRequest.invitationId } }">
+                <span v-if="candidate.supportRequest.status === 'PENDING'" role="status">요청 보냄</span>
+                {{ candidate.supportRequest.status === 'PENDING' ? ' · ' : '' }}{{ supportRequestLabels[candidate.supportRequest.status] ?? '지원 요청 보기' }}
+              </RouterLink>
+              <span v-else-if="hasSent(candidate.memberId)" class="badge" role="status">요청 보냄</span>
+              <button v-if="!hasSent(candidate.memberId) && canManage && recipient !== candidate.memberId" :id="'request-' + candidate.memberId" class="primary" type="button" :disabled="busy" @click="openRequest(candidate.memberId)">{{ candidate.supportRequest ? '다시 지원 요청' : '지원 요청' }}<ArrowRight :size="16" aria-hidden="true" /></button>
             </footer>
           </article>
         </div>
@@ -254,7 +266,7 @@ function closeRequest(member: string) {
 .rec-back, .rec-brief a, .candidate h4, .rec-search, .verify { display:flex; align-items:center; gap:7px; }
 .rec-back { width:fit-content; color:var(--muted); margin-bottom:13px; font-size:14px; }
 .rec-back:hover { color:var(--blue); }
-.rec-brief { display:flex; align-items:center; gap:14px; border:1px solid #d8e4ff; border-radius:11px; padding:15px 18px; background:#eff4ff; margin-bottom:24px; }
+.rec-brief { display:flex; flex-wrap:wrap; align-items:center; gap:14px; border:1px solid #d8e4ff; border-radius:11px; padding:15px 18px; background:#eff4ff; margin-bottom:24px; }
 .rec-brief h2 { font-size:17px; margin-bottom:3px; }
 .rec-brief p, .candidate header p { color:var(--muted); font-size:14px; }
 .rec-brief a { margin-left:auto; color:var(--blue-dark); font-weight:650; font-size:14px; flex-shrink:0; }

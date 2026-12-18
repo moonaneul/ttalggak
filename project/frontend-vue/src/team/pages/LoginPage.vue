@@ -11,6 +11,7 @@ import { errorMessage } from '../policy-api'
 import { dashboard, nextQuery, returnPath } from '../navigation'
 const auth = useAuthStore(), router = useRouter(), route = useRoute()
 const id = ref(''), password = ref(''), error = ref(''), busy = ref(false)
+const adminEntry = typeof route.query.next === 'string' && /^\/admin(?:\/|\?|$)/.test(route.query.next)
 const passwordField = ref<InstanceType<typeof PasswordField>>()
 async function submit() {
   if (busy.value) return
@@ -19,7 +20,8 @@ async function submit() {
     await auth.login(id.value.trim(), password.value)
     const type = auth.member?.accountType
     const target = returnPath(router, route.query.next)
-    await router.replace(type === 'ADMIN' ? '/admin' :
+    const adminTarget = target && router.resolve(target).meta.adminOnly ? target : '/admin'
+    await router.replace(type === 'ADMIN' ? adminTarget :
       route.query.social === 'not_registered' ? '/account' : target ?? dashboard(type))
   }
   catch (e) {
@@ -42,7 +44,7 @@ async function submit() {
     </div>
     <section class="auth-card panel">
       <h1>내 작업을 이어가세요</h1>
-      <p v-if="route.query.next === '/admin'" class="muted">관리자 계정으로 로그인하면 관리자 홈으로 이동해요.</p>
+      <p v-if="adminEntry" class="muted">관리자 계정으로 로그인하면 요청하신 관리 화면으로 이동해요.</p>
       <p v-else-if="returnPath(router, route.query.next)" class="muted">로그인하면 방금 선택한 화면으로 돌아가요.</p>
       <p v-else class="muted">공고부터 계약, 검수까지 한곳에서 확인하세요.</p>
       <p v-if="auth.notice && !error" role="status" class="message">{{ auth.notice }}</p>
@@ -55,7 +57,7 @@ async function submit() {
       </form>
       <TeamLogin />
       <p class="join muted">처음 이용하시나요? <RouterLink :to="{ name: 'local-signup', query: nextQuery(router, route.query.next) }" class="text-link">회원가입</RouterLink></p>
-      <RouterLink v-if="route.query.next !== '/admin'" to="/admin" class="admin-entry">관리자 로그인</RouterLink>
+      <RouterLink v-if="!adminEntry" to="/admin" class="admin-entry">관리자 로그인</RouterLink>
     </section>
   </div>
 </template>

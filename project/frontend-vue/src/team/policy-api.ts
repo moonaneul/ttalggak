@@ -1,9 +1,11 @@
 import { request, mutate } from './session-api-client'
-export type PostingItem = { itemId: string; itemKey: string; kind: string; audience: string; title: string; text: string; state: string }
-export type Posting = { postingId: string; postingRevisionId: string; rowVersion: number; status: string; title: string; brief: string; budgetMode: 'AMOUNT' | 'NEGOTIABLE'; budgetAmountWon: number | null; deadlineMode: 'DATE' | 'NEGOTIABLE'; desiredCompletionDate: string | null; items: PostingItem[] }
-export type Summary = Pick<Posting, 'postingId' | 'postingRevisionId' | 'title' | 'status' | 'budgetMode' | 'budgetAmountWon' | 'deadlineMode' | 'desiredCompletionDate'>
+import type { RequestItem } from './intake-api'
+import type { ContractEntry, DashboardAction } from './change-api'
+export type PostingItem = RequestItem & { itemId: string; itemKey: string }
+export type Posting = { postingId: string; postingRevisionId: string; rowVersion: number; status: string; title: string; brief: string; ownerNickname: string; budgetMode: 'AMOUNT' | 'NEGOTIABLE'; budgetAmountWon: number | null; deadlineMode: 'DATE' | 'NEGOTIABLE'; desiredCompletionDate: string | null; recruitDeadline: string; items: PostingItem[] }
+export type Summary = Pick<Posting, 'postingId' | 'postingRevisionId' | 'title' | 'status' | 'budgetMode' | 'budgetAmountWon' | 'deadlineMode' | 'desiredCompletionDate' | 'recruitDeadline'>
 export type Page<T> = { items: T[]; nextCursor: string | null }
-export type HistoryEvent = { eventId: string; kind: string; occurredAt: string; sequenceNo: number | null }
+export type HistoryEvent = { eventId: string; kind: string; occurredAt: string; sequenceNo: number | null; inspectionId?: string | null }
 export function projectHistory(workspace: string, cursor: string | null = null) {
   const query = new URLSearchParams({ limit: '10' })
   if (cursor) query.set('cursor', cursor)
@@ -18,7 +20,23 @@ export const cancelPosting = (posting: Posting, key: string) => mutate<Posting>(
   expectedPostingVersion: posting.rowVersion, basePostingRevisionId: posting.postingRevisionId,
 }, key)
 export const deletePosting = (posting: Posting, key: string) => mutate<{ outcome: 'DELETED' | 'CANCELED' }>('/postings/' + posting.postingId, 'DELETE', { expectedPostingVersion: posting.rowVersion, basePostingRevisionId: posting.postingRevisionId, confirmDeletion: true }, key)
-export const revisePosting = (posting: Posting, values: { title: string; brief: string; budgetMode: string; budgetAmountWon: number | null; deadlineMode: string; desiredCompletionDate: string | null }, key: string) => mutate<Posting>('/postings/' + posting.postingId + '/revisions', 'POST', { ...values, expectedPostingVersion: posting.rowVersion, basePostingRevisionId: posting.postingRevisionId, items: posting.items.map(({ itemId: _, ...item }) => item) }, key)
+type PostingContent = Pick<Posting, 'title' | 'brief' | 'budgetMode' | 'budgetAmountWon' | 'deadlineMode' | 'desiredCompletionDate'> & {
+  items: Omit<PostingItem, 'itemId'>[]
+}
+type PostingRevision = { postingRevisionId: string; revisionNo: number; current: boolean; snapshot: Omit<PostingContent, 'items'> & { items: RequestItem[] } }
+export function postingHistory(id: string, cursor?: string) {
+  const query = new URLSearchParams({ limit: '10' })
+  if (cursor) query.set('cursor', cursor)
+  return request<Page<PostingRevision>>('/postings/' + encodeURIComponent(id) + '/revisions?' + query)
+}
+export const revisePosting = (posting: Posting, values: PostingContent, key: string) =>
+  mutate<Posting>('/postings/' + posting.postingId + '/revisions', 'POST', {
+    ...values, expectedPostingVersion: posting.rowVersion, basePostingRevisionId: posting.postingRevisionId,
+  }, key)
+export const reopenPosting = (posting: Posting, recruitDeadline: string, key: string) =>
+  mutate<Posting>('/postings/' + encodeURIComponent(posting.postingId) + '/reopen', 'POST', {
+    expectedPostingVersion: posting.rowVersion, basePostingRevisionId: posting.postingRevisionId, recruitDeadline,
+  }, key)
 export type NegotiationResult = {
   workspaceId: string
   phase: 'NEGOTIATION_CLOSED'
@@ -42,7 +60,8 @@ export type DashboardProject = {
   contractVersion: number | null
   agreedAmountWon: number | null
   durationDays: number | null
-  nextAction: { label: string; canAct: boolean } | null
+  nextAction: DashboardAction | null
+  contractEntry?: ContractEntry | null
 }
 export function negotiationLink(project: Pick<DashboardProject, 'entryRoute' | 'mySide'>) {
   const client = project.mySide === 'CLIENT'
@@ -55,6 +74,11 @@ export function myProjects(archived: boolean, cursor?: string | null, side = 'AL
   const query = new URLSearchParams({ limit: '20', side, phase, archive: archived ? 'ONLY' : 'EXCLUDE' })
   if (cursor) query.set('cursor', cursor)
   return request<Page<DashboardProject>>('/members/me/workspaces?' + query)
+}
+export async function myProject(workspaceId: string): Promise<DashboardProject | undefined> {
+  const query = new URLSearchParams({ workspaceId, archive: 'ALL', limit: '1' })
+  const page = await request<Page<DashboardProject>>('/members/me/workspaces?' + query)
+  return page.items.find(project => project.workspaceId === workspaceId)
 }
 export const setProjectArchive = (id: string, archived: boolean) =>
   mutate<{ workspaceId: string; archived: boolean }>('/workspaces/' + encodeURIComponent(id) + '/my-archive', 'PUT', { archived })
@@ -71,7 +95,7 @@ export const saveProfile = (input: unknown, key: string) => mutate<Profile>('/me
 export const profilePolicy = () => request<{ version: string; publicNotice: string; recommendationNotice: string }>('/developer-profile-policy')
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : '요청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 export const phaseName = (phase: string) => ({ NEGOTIATING: '계약 협의 중', DEVELOPING: '개발 진행 중', REVIEWING: '검수 중', REVIEW_ACCEPTED: '정산 진행 중', CLOSED_NORMAL: '완료', CLOSED_EARLY: '종료', NEGOTIATION_CLOSED: '협의 종료' } as Record<string, string>)[phase] ?? '진행 상태 확인 필요'
-export const postingState = (state: string) => ({ OPEN: '모집 중', CANCELED: '모집 취소', EXPIRED: '모집 마감', MATCHED: '계약 연결', PAUSED: '모집 일시중지', DRAFT: '작성 중' } as Record<string, string>)[state] ?? '상태 확인 필요'
+export const postingState = (state: string) => ({ OPEN: '모집 중', CANCELED: '모집 취소', EXPIRED: '모집 마감', MATCHED: '모집 완료', PAUSED: '모집 일시중지', DRAFT: '작성 중' } as Record<string, string>)[state] ?? '상태 확인 필요'
 
 export const tagNames: Record<string, string> = {
   CLEAR: '설명이 명확해요', RESPONSIVE: '답변이 빨라요', PUNCTUAL: '일정을 잘 지켜요',

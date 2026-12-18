@@ -92,11 +92,20 @@ class ProfileHttpIntegrationTest {
     @Test void explicitConsentAndVisibilityCanBeWithdrawn()throws Exception {
         Browser owner=member(),other=member();ok(save(owner,0,false));
         error(other.send("GET","/developer-profiles/"+owner.member,null,null,null,false),404,"RESOURCE_NOT_FOUND");
+        String directory = "/developer-profiles?q=" + owner.loginId;
+        error(new Browser().send("GET",directory,null,null,null,false),401,"AUTHENTICATION_REQUIRED");
+        assertTrue(data(other.send("GET",directory,null,null,null,false)).path("items").isEmpty());
         var visible=save(owner,1,true);ok(visible);assertTrue(data(visible).path("isPublic").asBoolean());assertEquals(2,data(visible).path("rowVersion").asLong());
         ok(other.send("GET","/developer-profiles/"+owner.member,null,null,null,false));
+        var entry = data(other.send("GET",directory,null,null,null,false)).path("items").get(0);
+        assertEquals(Long.toString(owner.member), entry.path("memberId").asText());
+        assertEquals(owner.loginId, entry.path("nickname").asText());
+        assertFalse(entry.has("loginId"));
+        assertEquals("Java", entry.path("skills").get(0).asText());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM consent_events WHERE member_id=? AND purpose='AI_RECOMMENDATION' AND granted=1",Integer.class,owner.member));
         var p=profile(2,true);p.put("matchingOptIn",false);ok(owner.send("PUT","/members/me/profile",p,key(),null,true));
         error(other.send("GET","/developer-profiles/"+owner.member,null,null,null,false),404,"RESOURCE_NOT_FOUND");
+        assertTrue(data(other.send("GET",directory,null,null,null,false)).path("items").isEmpty());
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM consent_events WHERE member_id=? AND purpose='AI_RECOMMENDATION' AND granted=0 AND content_hash=?",Integer.class,owner.member,new ProfilePolicy().hash(ProfilePolicy.RECOMMEND)));
         var stale=profile(3,false);stale.put("consentVersion","obsolete");error(owner.send("PUT","/members/me/profile",stale,key(),null,true),409,"POLICY_CHANGED");
     }

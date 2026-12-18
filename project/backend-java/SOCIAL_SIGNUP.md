@@ -25,6 +25,18 @@
 | `APP_SOCIAL_NAVER_REDIRECT_URI` | 예시 `http://localhost:5173/api/v1/social/callback/naver` |
 
 
+### 팀 화면과 소셜 로그인 실행
+
+저장소 루트에서 로컬 개발 DB 설정 파일을 지정해 실행한다. 앱의 콜백에 기본 포트 `5173`을 등록해 둔다. 다른 포트를 등록했다면 `--port`로 지정한다.
+
+```bash
+python3 -B project/scripts/start_team.py --env-file "/path/to/local/project/.env"
+```
+
+현재 환경에 없는 앱 ID와 시크릿은 터미널 입력으로 받는다. 입력값은 표시하거나 저장하지 않는다. 준비되면 스크립트가 로그인 주소를 출력한다. 같은 터미널에서 Ctrl+C로 종료할 수 있다.
+
+기존 서버가 같은 포트를 사용 중이면 `--wait-for-current`를 추가한다. 새 Java가 준비되면 기존 서버를 종료해 포트를 넘긴다. DRAFT 가입 안내가 적용된 개발 DB에서 소셜 첫 가입을 검증할 때는 `--social-signup-test`를 추가한다.
+
 ## 서버 처리
 
 - 소셜 제공자 인증은 회원 로그인과 분리한다. 회원정보에서 POST `/api/v1/social/links/start` 후 같은 브라우저로 `/api/v1/social/authorization/{provider}?intent=link`에 진입한다. OAuth state와 서버 측 요청에 회원, 인증 버전, 제공자, 만료 시각 및 JWT 세션 ID를 묶는다.

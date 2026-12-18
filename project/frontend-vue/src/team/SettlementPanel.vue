@@ -1,14 +1,27 @@
 <script setup lang="ts">
 import FeedbackPanel from './FeedbackPanel.vue'
-import { computed, onMounted, ref } from 'vue'
+import ProjectCompletionSummary from './ProjectCompletionSummary.vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import {
   ApiError, completeProject, completeSettlement, currentProject, getCompletion, getSettlement, listInspections,
   recordExternalPayment, recordReceipt, startSettlement,
 } from './change-api'
 import type { Agreement, Completion, Inspection, PaymentRecord, Settlement } from './change-api'
+import { won } from './contract-format'
 
-const emit = defineEmits<{ 'phase-updated': [] }>()
-const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean }>()
+const props = defineProps<{
+  workspaceId: string
+  agreement: Agreement
+  side: string
+  archived: boolean
+  initialPayment?: string
+  showSettlement?: boolean
+  showCompletion: boolean
+  showFeedback: boolean
+}>()
+const emit = defineEmits<{ 'phase-updated': []; completed: [workspaceId: string] }>()
+const panel = ref<HTMLElement>()
+const completionHeading = ref<HTMLElement>()
 const phase = ref('')
 const basis = ref<Inspection | null>(null)
 const row = ref<Settlement | null>(null)
@@ -20,6 +33,7 @@ const message = ref('')
 const amount = ref<number | ''>('')
 const paidOn = ref('')
 const memo = ref('')
+const evidenceUrl = ref('')
 const replacement = ref('')
 const reason = ref('')
 const receiptAcknowledged = ref(false)
@@ -27,8 +41,8 @@ const finishAcknowledged = ref(false)
 const endAcknowledged = ref(false)
 let attempt: { signature: string; key: string } | undefined
 
-const won = (amount: number) => new Intl.NumberFormat('ko-KR').format(amount) + '원'
-const today = computed(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()))
+const seoulDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
+const today = ref(seoulDate.format(new Date()))
 const client = computed(() => props.side === 'CLIENT')
 const open = computed(() => fresh.value && !props.archived && phase.value === 'REVIEW_ACCEPTED')
 const mutable = computed(() => open.value && row.value?.basisCurrent && row.value.agreementHash === props.agreement.snapshotHash)
@@ -52,6 +66,18 @@ const stage = computed(() => {
   if (basis.value) return '검수 합격'
   return ''
 })
+const dueNotice = computed(() => {
+  const schedule = props.agreement.contract.payments
+  if (schedule?.length !== 1 || !schedule[0].dueDate) return null
+  const awaitingPayment = row.value
+    ? mutable.value && row.value.status === 'OPEN' && row.value.remainingWon > 0 && !pending.value && !disputes.value.length
+    : open.value && !!basis.value
+  if (!awaitingPayment) return null
+  const dueDate = schedule[0].dueDate
+  if (dueDate < today.value) return { text: '약정 지급일 지남', state: 'EXPIRED' }
+  if (dueDate === today.value) return { text: '오늘이 약정 지급일', state: 'PENDING' }
+  return null
+})
 const labels: Record<PaymentRecord['status'], string> = { PENDING: '수령 확인 대기', CONFIRMED: '수령 확인', DISPUTED: '재확인 요청' }
 
 function commandKey(action: string, data: unknown) {
@@ -73,30 +99,43 @@ async function run(work: () => Promise<void>, success?: string) {
     error.value = ({
       STALE_REVISION: '정산 또는 프로젝트 기준이 바뀌었어요. 최신 상태를 다시 확인해 주세요.',
       STATE_CONFLICT: '정산 상태가 바뀌었어요. 최신 상태와 수령 확인 기록을 확인해 주세요.',
+      UNFINISHED_WORK_REQUESTS: '변경 요청 탭에서 미처리 요청을 해결하거나 취소한 뒤 완료해 주세요.',
       SUMMARY_TOO_LARGE: '완료 이력의 크기를 확인해야 해요. 프로젝트는 완료 처리되지 않았어요.',
-      VALIDATION_FAILED: '금액, 지급일 또는 재확인 사유를 확인해 주세요.',
+      VALIDATION_FAILED: '금액, 지급일, 증빙 링크 또는 재확인 사유를 확인해 주세요.',
     } as Record<string, string>)[code] ?? '요청을 처리하지 못했어요. 기록을 확인하거나 다시 시도해 주세요.'
   } finally { busy.value = false }
 }
 
+function showCompleted(result: Completion) {
+  completed.value = result
+  row.value = result.summary.settlement
+  phase.value = 'CLOSED_NORMAL'
+  emit('completed', result.workspaceId)
+}
+
 async function load() {
   fresh.value = false
+  today.value = seoulDate.format(new Date())
   replacement.value = reason.value = ''
   receiptAcknowledged.value = finishAcknowledged.value = endAcknowledged.value = false
   const workspace = await currentProject(props.workspaceId)
   phase.value = workspace.phase
   basis.value = null
-  if (!['REVIEW_ACCEPTED', 'CLOSED_NORMAL'].includes(workspace.phase)) {
+  if (workspace.phase === 'CLOSED_NORMAL') {
+    showCompleted(await getCompletion(props.workspaceId))
+    fresh.value = true
+    return
+  }
+  completed.value = null
+  if (workspace.phase !== 'REVIEW_ACCEPTED') {
     row.value = null
-    completed.value = null
     fresh.value = true
     return
   }
   row.value = await getSettlement(props.workspaceId).catch(error => {
-    if (workspace.phase === 'REVIEW_ACCEPTED' && error instanceof ApiError && error.status === 404) return null
+    if (error instanceof ApiError && error.status === 404) return null
     throw error
   })
-  if (workspace.phase === 'CLOSED_NORMAL') completed.value = await getCompletion(props.workspaceId)
   if (!row.value && workspace.currentRevisionId === props.agreement.revisionId) {
     const { items } = await listInspections(props.workspaceId)
     basis.value = items.find(item => item.basisCurrent && item.status === 'ACCEPTED' &&
@@ -106,7 +145,23 @@ async function load() {
   if (!fresh.value) throw new ApiError(409, 'STALE_REVISION')
 }
 
-onMounted(() => run(load))
+onMounted(async () => {
+  await run(load)
+  if (props.showSettlement) {
+    await nextTick()
+    panel.value?.focus()
+    return
+  }
+  if (!fresh.value) return
+  const payment = row.value?.payments.find(item => item.paymentRecordId === props.initialPayment)
+  if (payment && canPay.value && disputes.value.includes(payment)) replacement.value = payment.paymentRecordId
+  await nextTick()
+  if (payment) {
+    panel.value?.querySelector<HTMLElement>('#settlement-payment-' + payment.paymentRecordId)?.focus()
+  } else if (props.showCompletion) {
+    completionHeading.value?.focus()
+  }
+})
 
 function start() {
   const inspection = basis.value
@@ -123,10 +178,10 @@ function pay() {
   if (!current || !canPay.value || typeof amount.value !== 'number' || !Number.isSafeInteger(amount.value)
     || amount.value < 1 || amount.value > current.remainingWon || !memo.value.trim()) return
   if (disputes.value.length && !disputes.value.some(item => item.paymentRecordId === replacement.value)) return
-  const input = { amountWon: amount.value, paidOn: paidOn.value, methodMemo: memo.value.trim(), supersedesRecordId: replacement.value || null }
+  const input = { amountWon: amount.value, paidOn: paidOn.value, methodMemo: memo.value.trim(), supersedesRecordId: replacement.value || null, evidenceUrl: evidenceUrl.value.trim() || undefined }
   return run(async () => {
     row.value = await recordExternalPayment(current, input, commandKey('pay', [current.stateEpoch, input]))
-    amount.value = paidOn.value = memo.value = replacement.value = ''
+    amount.value = paidOn.value = memo.value = evidenceUrl.value = replacement.value = ''
   }, '외부 지급 기록을 저장했어요.')
 }
 
@@ -157,15 +212,16 @@ function closeProject() {
   const current = row.value
   if (!current || !mutable.value || !client.value || current.status !== 'COMPLETE' || !endAcknowledged.value) return
   return run(async () => {
-    completed.value = await completeProject(props.workspaceId, current, commandKey('project', current.stateEpoch))
-    phase.value = 'CLOSED_NORMAL'
+    showCompleted(await completeProject(props.workspaceId, current, commandKey('project', current.stateEpoch)))
     endAcknowledged.value = false
+    await nextTick()
+    completionHeading.value?.focus()
   }, '프로젝트 완료 이력을 저장했어요.')
 }
 </script>
 
 <template>
-  <section class="settlement fields" aria-labelledby="settlement-title">
+  <section ref="panel" class="settlement fields" aria-labelledby="settlement-title" tabindex="-1">
     <header class="settlement-heading">
       <div>
         <h2 id="settlement-title">외부 지급과 정산</h2>
@@ -184,18 +240,35 @@ function closeProject() {
       <div><dt>수령 확인 대기</dt><dd>{{ won(row.pendingTotalWon) }}</dd></div>
       <div><dt>수령 미확인 잔액</dt><dd>{{ won(row.remainingWon) }}</dd></div>
     </dl>
+    <div v-if="completed" class="fields">
+      <h3 ref="completionHeading" tabindex="-1">프로젝트 완료 이력</h3>
+      <ProjectCompletionSummary :completion="completed" />
+      <FeedbackPanel v-if="!archived || showFeedback" :key="workspaceId" :workspace="workspaceId"
+                     :auto-open="showFeedback" :read-only="archived" />
+    </div>
     <template v-if="agreement.contract.payments?.length">
-      <h3>확정 계약의 지급 조건</h3>
-      <ul class="terms">
+      <h3>계약상 지급 일정</h3>
+      <ul class="payment-schedule terms">
         <li v-for="item in agreement.contract.payments" :key="item.sequenceNo">
-          {{ item.conditionText }} · {{ won(item.amount) }}<template v-if="item.dueDate"> · 약정 지급일 {{ item.dueDate }}</template>
+          <span><strong>{{ won(item.amount) }}</strong> · {{ item.conditionText }}</span>
+          <span v-if="item.dueDate">약정 지급일 <time :datetime="item.dueDate">{{ item.dueDate }}</time></span>
+          <span v-if="dueNotice" class="badge" :data-state="dueNotice.state">{{ dueNotice.text }}</span>
         </li>
       </ul>
     </template>
+    <details v-if="open" class="deadline-help">
+      <summary>법정 지급기일 확인</summary>
+      <p>거래에 적용되는 법정 지급기일은 거래 유형, 지급기일의 시작 기준 및 예외를 확인해 별도로 판단해 주세요.</p>
+      <a href="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1033564333" target="_blank" rel="noopener noreferrer">국가법령정보센터 하도급법 제13조</a>
+    </details>
     <template v-if="row">
-      <article v-for="payment in row.payments" :key="payment.paymentRecordId" class="fields">
+      <p v-if="row.pendingTotalWon > 0" class="muted">수령 확인을 기다리는 금액은 수령 미확인 잔액에 포함돼요.</p>
+      <article v-for="payment in row.payments" :key="payment.paymentRecordId"
+               :id="'settlement-payment-' + payment.paymentRecordId" class="fields" tabindex="-1">
         <strong>지급 기록 #{{ payment.paymentRecordId }} · {{ won(payment.amountWon) }} · {{ labels[payment.status] }}</strong>
         <p class="preserve">{{ payment.paidOn }} · {{ payment.methodMemo }}</p>
+        <a v-if="payment.evidenceUrl && /^https?:\/\//i.test(payment.evidenceUrl)"
+           :href="payment.evidenceUrl" target="_blank" rel="noopener noreferrer">지급 증빙 열기</a>
         <p v-if="payment.receiptReason">재확인 사유 {{ payment.receiptReason }}</p>
         <p v-if="payment.supersedesRecordId">기존 지급 기록 #{{ payment.supersedesRecordId }} 보완</p>
       </article>
@@ -218,6 +291,7 @@ function closeProject() {
           <label>실제 지급일<input v-model="paidOn" type="date" required min="1000-01-01" :max="today"></label>
         </div>
         <label>지급 설명<textarea v-model="memo" required maxlength="500" rows="2" placeholder="전체 계좌번호나 인증 정보는 입력하지 마세요."></textarea></label>
+        <label>지급 증빙 링크 (선택)<input v-model="evidenceUrl" type="url" maxlength="1000" placeholder="https://"></label>
         <button class="primary" type="submit" :disabled="busy || !memo.trim()">외부 지급 기록 저장</button>
       </form>
       <div v-if="mutable && side === 'DEVELOPER' && pending && row.status === 'OPEN'" class="fields">
@@ -236,13 +310,6 @@ function closeProject() {
       <div v-if="mutable && client && row.status === 'COMPLETE'" class="fields">
         <label class="inline"><input v-model="endAcknowledged" type="checkbox"> 현재 계약, 검수 결과와 정산 완료 기록을 확인했어요.</label>
         <button class="primary" type="button" :disabled="busy || !endAcknowledged" @click="closeProject">프로젝트 완료 기록</button>
-      </div>
-      <div v-if="completed" class="completion fields">
-        <h3>프로젝트 완료 이력</h3>
-        <p>{{ new Date(completed.completedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
-        <p>계약 리비전 {{ row.revisionId }} · 납품 #{{ row.deliveryId }} · 검수 #{{ row.inspectionId }}</p>
-        <details><summary>완료 이력 해시</summary><code>{{ completed.snapshotHash }}</code></details>
-        <FeedbackPanel v-if="!archived" :key="workspaceId" :workspace="workspaceId" />
       </div>
     </template>
     <button v-else-if="client && open && basis" class="primary" type="button" :disabled="busy" @click="start">검수 완료 건 정산 시작</button>
@@ -274,4 +341,8 @@ function closeProject() {
   .balance { grid-template-columns: minmax(0,1fr); gap: 5px; }
   .balance > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 10px 12px; }
 }
+.payment-schedule { display: grid; gap: .45rem; padding: 0; list-style: none; }
+.payment-schedule li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; }
+.deadline-help { font-size: .9rem; }
+.deadline-help a { text-decoration: underline; }
 </style>

@@ -11,6 +11,8 @@ export type Candidate = {
   reasons: string[]
   matchedItemIds: string[]
   unverifiedItemIds: string[]
+  supportRequest?: Pick<SupportRequest, 'invitationId' | 'status'> | null
+  application?: { applicationId: string; status: string } | null
 }
 
 export type Recommendation = {
@@ -25,11 +27,23 @@ export type SupportRequest = {
   invitationId: string
   postingId: string
   postingRevisionId: string
+  senderId: string
   recipientId: string
+  recipientNickname?: string | null
   message: string
   expiresAt: string
+  responseHours?: number
   status: string
   rowVersion: number
+}
+
+export const supportRequestLabels: Record<string, string> = {
+  PENDING: '응답 대기', APPLIED: '지원 완료', DECLINED: '거절', CANCELED: '취소', EXPIRED: '기한 만료',
+}
+
+export function canRequestCandidate(candidate: Candidate): boolean {
+  const status = candidate.supportRequest?.status
+  return !candidate.application && status !== 'PENDING' && status !== 'APPLIED'
 }
 
 const postingPath = (id: string) => '/postings/' + encodeURIComponent(id)
@@ -42,16 +56,25 @@ export const startRecommendation = (id: string, expectedVersion: number, consent
     expectedVersion, consentVersion, allowAiUse: true,
   }, key)
 export const sendSupportRequest = (id: string, body: {
-  postingRevisionId: string; recipientId: string; aiRunId: string | null; message: string
+  postingRevisionId: string; recipientId: string; aiRunId?: string | null; message: string
 }, key: string) => mutate<SupportRequest>(postingPath(id) + '/support-invitations', 'POST', body, key)
 
-export function getReceivedSupportRequests(cursor?: string) {
-  const query = new URLSearchParams({ box: 'RECEIVED' })
+export function getSupportRequests(box: 'RECEIVED' | 'SENT', cursor?: string, postingId?: string) {
+  const query = new URLSearchParams({ box })
   if (cursor) query.set('cursor', cursor)
+  if (postingId) query.set('postingId', postingId)
   return request<Page<SupportRequest>>('/members/me/support-invitations?' + query)
 }
 
-export const declineSupportRequest = (invitation: SupportRequest, key: string) =>
-  mutate<SupportRequest>('/support-invitations/' + encodeURIComponent(invitation.invitationId) + '/decline', 'POST', {
+export const getSupportRequest = (id: string) =>
+  request<SupportRequest>('/support-invitations/' + encodeURIComponent(id))
+
+export const decideSupportRequest = (invitation: SupportRequest, action: 'decline' | 'cancel', key: string) =>
+  mutate<SupportRequest>('/support-invitations/' + encodeURIComponent(invitation.invitationId) + '/' + action, 'POST', {
     expectedVersion: invitation.rowVersion,
+  }, key)
+
+export const adjustSupportRequest = (invitation: SupportRequest, responseHours: number, key: string) =>
+  mutate<SupportRequest>('/support-invitations/' + encodeURIComponent(invitation.invitationId), 'PATCH', {
+    expectedVersion: invitation.rowVersion, responseHours,
   }, key)

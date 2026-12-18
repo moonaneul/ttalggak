@@ -26,6 +26,12 @@ public class ProfileController {
             @RequestParam java.util.List<Long> ids, HttpServletRequest r) {
         return ApiResponse.of(service.publicVersions(ids),r);
     }
+    @GetMapping("/developer-profiles")
+    public ApiResponse<DirectoryPage> directory(@RequestParam(defaultValue = "") String q,
+          @RequestParam(required = false) Long cursor, @RequestParam(defaultValue = "12") int limit,
+          HttpServletRequest r) {
+        return ApiResponse.of(service.directory(q, cursor, limit), r);
+    }
     @GetMapping("/developer-profiles/{memberId}")
     public ApiResponse<ProfileView> visible(@PathVariable long memberId,HttpServletRequest r) { return ApiResponse.of(service.visible(memberId),r); }
     @PostMapping("/members/me/experiences")

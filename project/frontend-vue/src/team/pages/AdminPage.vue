@@ -18,7 +18,11 @@ const auth = useAuthStore()
     </section>
     <section class="panel">
       <h2>신고 및 이용 제한</h2>
-      <p>현재 버전에서는 신고 목록 조회와 이용 제한 처리를 지원하지 않습니다.</p>
+      <p>접수된 공고 신고를 검토하고 처리 사유를 남길 수 있습니다. 계정과 공고의 이용 제한은 별도로 관리합니다.</p>
+      <div class="actions">
+        <RouterLink class="button primary" to="/admin/reports">공고 신고 관리 <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+        <RouterLink class="button" to="/admin/restrictions">계정·공고 제한 관리 <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+      </div>
       <p class="muted">관리자 계정으로 개인 계약이나 견적을 열람하거나 당사자 대신 거래할 수 없습니다.</p>
     </section>
   </section>

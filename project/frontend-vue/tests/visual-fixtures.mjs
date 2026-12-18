@@ -53,7 +53,7 @@ function contractFor(p) {
 export async function mockTeam(page, options = {}) {
   let signedIn = !options.guest
   const projects = [
-    project('1', '공방 장비 대여 사이트', 'REVIEWING', 'CLIENT', '나무웹', 2, 2500000, 25, '납품본을 검수해 주세요.'),
+    project('1', '공방 장비 대여 사이트', options.changeMode ? 'DEVELOPING' : 'REVIEWING', 'CLIENT', '나무웹', 2, 2500000, 25, options.changeMode ? '작업 범위를 확인해 주세요.' : '납품본을 검수해 주세요.'),
     project('2', '레스토랑 예약 관리', 'DEVELOPING', 'DEVELOPER', '오늘식당', 1, 3000000, 21, '납품할 자료를 준비해 주세요.'),
     project('3', '학원 수강 신청', 'NEGOTIATING', 'CLIENT', '배움스튜디오', null, null, null, '계약 조건을 확인해 주세요.'),
   ]
@@ -63,7 +63,7 @@ export async function mockTeam(page, options = {}) {
     posting('26', '공방 장비 대여 사이트', '장비별 대여 현황과 예약을 관리합니다.', 2500000, 'MATCHED'),
   ]
   const applications = candidates.slice(0, 2).map((c, i) => ({
-    applicationId: String(41 + i), applicantId: c.memberId, postingId: '24', postingRevisionId: '240',
+    applicationId: String(41 + i), applicantId: c.memberId, applicantNickname: c.nickname, postingId: '24', postingRevisionId: '240',
     applicationRevisionId: '5' + i, rowVersion: 1, quoteAmountWon: 2200000 + 300000 * i, durationDays: 18 + 3*i,
     availableStartDate: day(9).slice(0, 10), status: 'SUBMITTED', additionalCosts: '별도 협의', workPlan: '목록 화면과 입력 기능을 순서대로 구현합니다.',
     answers: items.map(({ itemId, text }, k) => i && k ? { itemId, state: 'DISCUSS', text: '실시간 수량 표시는 협의가 필요합니다.' }
@@ -76,7 +76,7 @@ export async function mockTeam(page, options = {}) {
     artifacts: [{ artifactId: '91', label: '장비 대여 검수 자료', url: 'https://example.invalid/workshop' }],
     checks: basis.contract.criteria.map(c => ({ criterionId: c.id, result: 'PASS', evidence: '테스트 계정으로 확인했습니다.' })),
   }
-  const inspection = { inspectionId: '81', deliveryId: '71', revisionId: basis.revisionId, attemptNo: 1, rowVersion: 1,
+  const inspection = { workspaceId: '1', inspectionId: '81', deliveryId: '71', revisionId: basis.revisionId, attemptNo: 1, rowVersion: 1,
     stateEpoch: 6, status: 'OPEN', basisCurrent: true, delivery, reviewDeadlineAt: day(5), helpRequestIds: [], correctionRequests: [],
     criteria: basis.contract.criteria.map((c, i) => ({ criterionId: c.id, title: basis.contract.items[i].name, expectedResult: c.expectedResult,
       method: c.method, required: true, environmentNote: '검수용 계정 사용', developerResult: 'PASS', developerEvidence: '확인 완료',
@@ -183,11 +183,11 @@ export async function mockTeam(page, options = {}) {
     if (group === 'workspaces') {
       const p = projects.find(p => p.workspaceId === id)
       if (!p) return fail(404)
-      if (!sub) return ok({ ...p, currentDeliveryId: id === '1' ? '71' : null })
+      if (!sub) return ok({ ...p, currentDeliveryId: id === '1' && !options.changeMode ? '71' : null })
       if (sub === 'my-archive') { p.archived = req.postDataJSON().archived; return ok(p) }
       if (sub === 'agreement') return ok(contractFor(p))
-      if (sub === 'deliveries') return ok(list(id === '1' ? [delivery] : []))
-      if (sub === 'inspections') return ok(list(id === '1' ? [inspection] : []))
+      if (sub === 'deliveries') return ok(list(id === '1' && !options.changeMode ? [delivery] : []))
+      if (sub === 'inspections') return ok(list(id === '1' && !options.changeMode ? [inspection] : []))
       if (sub === 'versions') return ok({ ...list([{ ...contractFor(p), amountWon: p.agreedAmountWon, durationDays: p.durationDays }]),
         workspaceId: id, currentRevisionId: p.currentRevisionId })
       if (sub === 'work-requests') {
@@ -209,6 +209,7 @@ export async function mockTeam(page, options = {}) {
       }
       return ok({ job: review, basisCurrent: true })
     }
+    if (path === '/work-requests/29/events' && method === 'GET' && requests.length) return ok(list())
     if (path === '/work-requests/29/analyses') return ok(method === 'POST' ? { aiRunId: '401', status: 'PENDING' } : { job: analysis, basisCurrent: true })
     if (group === 'ai-runs') {
       if (sub === 'consent' && method === 'DELETE' && id === recommendation?.aiRunId) { recommendation = null; return ok(true) }

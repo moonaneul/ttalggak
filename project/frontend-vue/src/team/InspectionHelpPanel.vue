@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { ApiError, getInspection, readInspectionHelp, replyInspectionHelp, requestInspectionHelp } from './change-api'
 import type { Inspection, InspectionHelp } from './change-api'
 
-const props = defineProps<{ row: Inspection; client: boolean; archived: boolean; disabled: boolean }>()
-const emit = defineEmits<{ updated: [row: Inspection, message: string]; busy: [value: boolean]; refresh: [] }>()
+const props = defineProps<{ row: Inspection; client: boolean; archived: boolean; disabled: boolean; initialHelp?: string }>()
+const emit = defineEmits<{ updated: [row: Inspection, message: string, helpId: string]; busy: [value: boolean]; refresh: [] }>()
 const ids = computed(() => [...(props.row.helpRequestIds ?? [])].reverse())
-const selected = ref(ids.value[0] ?? '')
+const panel = ref<HTMLElement>()
+const selected = ref(props.initialHelp ? ids.value.find(id => id === props.initialHelp) ?? '' : ids.value[0] ?? '')
+const missingHelp = ref(Boolean(props.initialHelp && !selected.value))
 const help = ref<InspectionHelp | null>(null)
 const drafts = new Map<string, { instructions: string; evidence: string }>()
 const chosen = ref<string[]>([])
@@ -29,6 +31,7 @@ const date = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 
 async function load(more = false) {
   if (!selected.value || loading.value) return
   loading.value = true
+  missingHelp.value = false
   error.value = ''
   const previous = more ? help.value : null
   if (!more) {
@@ -53,7 +56,13 @@ async function load(more = false) {
     error.value = '도움 요청을 불러오지 못했어요. 다시 시도해 주세요.'
   } finally { loading.value = false }
 }
-onMounted(() => load())
+onMounted(async () => {
+  await load()
+  if (props.initialHelp) {
+    await nextTick()
+    panel.value?.focus()
+  }
+})
 
 async function send() {
   if (locked.value || !writable.value) return
@@ -62,7 +71,7 @@ async function send() {
   const text = instructions.value.trim()
   const proof = evidence.value.trim()
   const criteria = eligible.value.filter(item => chosen.value.includes(item.criterionId)).map(item => item.criterionId)
-  if (props.client ? !criteria.length : !canReply.value || !text || !proof) return
+  if (props.client ? !criteria.length : !target || !canReply.value || !text || !proof) return
   const signature = JSON.stringify([row.inspectionId, row.rowVersion, row.stateEpoch,
     props.client ? criteria : [target?.helpRequestId, target?.rowVersion, text, proof]])
   if (signature !== attempt?.signature) attempt = { signature, key: crypto.randomUUID() }
@@ -71,12 +80,13 @@ async function send() {
   error.value = ''
   let saved = false
   try {
-    if (props.client) await requestInspectionHelp(row, criteria, attempt.key)
-    else if (target) await replyInspectionHelp(target, text, proof, attempt.key)
+    const savedHelp = !props.client && target
+      ? await replyInspectionHelp(target, text, proof, attempt.key)
+      : await requestInspectionHelp(row, criteria, attempt.key)
     saved = true
     const updated = await getInspection(row.inspectionId)
     if (updated.inspectionId !== row.inspectionId || updated.deliveryId !== row.deliveryId) throw new Error()
-    emit('updated', updated, props.client ? '개발자에게 확인 방법과 증빙을 요청했어요.' : '답변을 보냈어요. 의뢰인이 직접 다시 확인합니다.')
+    emit('updated', updated, props.client ? '개발자에게 확인 방법과 증빙을 요청했어요.' : '답변을 보냈어요. 의뢰인이 직접 다시 확인합니다.', savedHelp.helpRequestId)
   } catch (cause) {
     const code = cause instanceof ApiError ? cause.code : ''
     stale.value = saved || ['STALE_REVISION', 'STATE_CONFLICT', 'IDEMPOTENCY_EXPIRED'].includes(code)
@@ -91,18 +101,21 @@ async function send() {
 </script>
 
 <template>
-  <section v-if="ids.length || stale || (current && (!client || eligible.length))" class="help" aria-label="검수 도움">
+  <section v-if="ids.length || stale || missingHelp || (current && (!client || eligible.length))"
+           ref="panel" class="help" aria-label="검수 도움" tabindex="-1">
     <h4>검수 도움</h4>
     <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="missingHelp" role="alert">이 검수 기록에서 해당 도움 요청을 찾을 수 없어요.</p>
     <p v-if="loading" role="status">도움 요청을 확인하고 있어요.</p>
     <button type="button" :disabled="locked" @click="emit('refresh')">최신 검수와 답변 불러오기</button>
     <p v-if="!client && !ids.length">현재 받은 도움 요청이 없어요.</p>
     <label v-if="ids.length">도움 요청 내역
       <select v-model="selected" :disabled="locked" @change="load()">
+        <option v-if="!selected" value="" disabled>도움 요청 선택</option>
         <option v-for="(id,index) in ids" :key="id" :value="id">요청 {{ ids.length - index }}{{ index === 0 ? ' (최근)' : '' }}</option>
       </select>
     </label>
-    <button v-if="ids.length && !help && !loading && !stale" type="button" :disabled="locked" @click="load()">다시 시도</button>
+    <button v-if="selected && !help && !loading && !stale" type="button" :disabled="locked" @click="load()">다시 시도</button>
     <p v-if="stale">최신 검수 내용을 불러온 뒤 확인해 주세요.</p>
     <template v-if="help">
       <strong>{{ !help.basisCurrent ? '이전 요청' : help.status === 'OPEN' ? '개발자 답변 대기' : '답변 도착' }}</strong>
@@ -143,8 +156,8 @@ async function send() {
 
 <style scoped>
 .help, form, article, label { display: grid; gap: .6rem; min-width: 0; }
-.help { padding: 1rem; background: #f5f8fc; border-radius: .75rem; overflow-wrap: anywhere; }
-article { border-left: 3px solid #5374ac; padding-left: 1rem; }
+.help { padding: 1rem; background: var(--canvas); border-radius: .75rem; overflow-wrap: anywhere; }
+article { border-left: 3px solid var(--blue); padding-left: 1rem; }
 fieldset { min-width: 0; border: 1px solid var(--border); border-radius: .5rem; }
 .choice { display: flex; align-items: center; margin: .5rem 0; }
 .choice input { width: auto; }

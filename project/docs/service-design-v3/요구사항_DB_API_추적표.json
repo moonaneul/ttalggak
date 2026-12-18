@@ -598,7 +598,8 @@
     "tables": [
       "request_targets",
       "requirements",
-      "work_requests"
+      "work_requests",
+      "audit_events"
     ],
     "scenario_ids": [
       "SC-04"
@@ -624,6 +625,11 @@
         "method": "GET",
         "path": "/api/v1/requests/{requestId}",
         "contract_level": "BASELINE_REFERENCE"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/work-requests/{requestId}/classification",
+        "contract_level": "V3_TYPED"
       }
     ]
   },
@@ -716,7 +722,8 @@
     "tables": [
       "inspection_results",
       "inspections",
-      "work_requests"
+      "work_requests",
+      "audit_events"
     ],
     "scenario_ids": [
       "SC-04"
@@ -732,6 +739,16 @@
         "method": "POST",
         "path": "/api/v1/inspections/{inspectionId}/changes-request",
         "contract_level": "BASELINE_REFERENCE"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/work-requests/{requestId}/events",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/work-requests/{requestId}/events",
+        "contract_level": "V3_TYPED"
       }
     ]
   },
@@ -998,6 +1015,21 @@
       {
         "method": "POST",
         "path": "/api/v1/workspaces/{workspaceId}/completion",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/workspaces/{workspaceId}/early-closure",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/workspaces/{workspaceId}/early-closure",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/workspaces/{workspaceId}/early-closure/{proposalId}/decision",
         "contract_level": "V3_TYPED"
       }
     ],
@@ -1541,22 +1573,27 @@
       {
         "method": "POST",
         "path": "/api/v1/reports",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/admin/reports",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/admin/reports/{reportId}/resolve",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/admin/restrictions",
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "POST",
         "path": "/api/v1/admin/restrictions",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       }
     ]
   },
@@ -1876,12 +1913,12 @@
       {
         "method": "GET",
         "path": "/api/v1/reference-projects",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       },
       {
         "method": "GET",
         "path": "/api/v1/reference-projects/{referenceProjectId}",
-        "contract_level": "BASELINE_REFERENCE"
+        "contract_level": "V3_TYPED"
       }
     ]
   },
@@ -2018,6 +2055,7 @@
       "S-09-SETTLEMENT"
     ],
     "tables": [
+      "audit_events",
       "completion_snapshots",
       "payment_receipt_events",
       "payment_records",

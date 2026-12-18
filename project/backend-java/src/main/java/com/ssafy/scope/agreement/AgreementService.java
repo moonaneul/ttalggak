@@ -1,13 +1,15 @@
 package com.ssafy.scope.agreement;
 import java.time.*;import java.util.*;
 import com.ssafy.scope.common.*;import com.ssafy.scope.draft.DraftHash;import com.ssafy.scope.matching.MatchingAccess;import com.ssafy.scope.review.ReviewAccess;
+import com.ssafy.scope.notification.NotificationService;
 import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.*;
 import tools.jackson.databind.JsonNode;import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.scope.agreement.AgreementDtos.*;
 @Service @Profile("db") @Transactional(isolation=Isolation.READ_COMMITTED)
 public class AgreementService {
  private final ContractDraftService drafts;private final ContractDraftMapper rows;private final AgreementMapper agreements;private final IdempotentCommands commands;private final DraftHash hashes;private final JsonMapper json;
- public AgreementService(ContractDraftService drafts,ContractDraftMapper rows,AgreementMapper agreements,IdempotentCommands commands,DraftHash hashes,JsonMapper json){this.drafts=drafts;this.rows=rows;this.agreements=agreements;this.commands=commands;this.hashes=hashes;this.json=json;}
+ private final NotificationService notifications;
+ public AgreementService(ContractDraftService drafts,ContractDraftMapper rows,AgreementMapper agreements,IdempotentCommands commands,DraftHash hashes,JsonMapper json,NotificationService notifications){this.drafts=drafts;this.rows=rows;this.agreements=agreements;this.commands=commands;this.hashes=hashes;this.json=json;this.notifications=notifications;}
  public ContractDraftDtos.Draft supplement(long workspace,long revision,Supplement in,String key){var l=drafts.lock(workspace,true,true);var b=l.basis();return commands.run(b.actor().id(),"AGREEMENT_SUPPLEMENT",key,List.of(workspace,revision,in),ContractDraftDtos.Draft.class,()->{drafts.current(l,in.expectedEpoch(),in.expectedApplicationVersion(),in.postingRevisionId(),in.applicationRevisionId());var r=editable(l,revision,in.expectedDraftVersion());fresh(l,r);LocalDate start=in.startDate(),due=null;if(in.startMode()==StartMode.AGREED_START&&start!=null)throw invalid("착수일 협의 방식은 날짜를 비워 주세요.");if(in.startMode()==StartMode.FIXED_DATE){if(start==null)throw invalid("확정 착수일을 입력해 주세요.");date(start);try{due=start.plusDays(r.durationDays());date(due);}catch(DateTimeException ex){throw invalid("완료일이 저장 가능한 범위를 넘었습니다.");}}if(in.reviewStartRule()==ReviewStart.EXPLICIT_DATE){if(in.explicitReviewDate()==null)throw invalid("검수 시작일을 입력해 주세요.");date(in.explicitReviewDate());}else if(in.explicitReviewDate()!=null)throw invalid("지정일 검수 방식에서만 날짜를 입력해 주세요.");if(in.paymentDueDate()!=null)date(in.paymentDueDate());
   var items=rows.items(workspace,revision);var included=new HashSet<Long>();items.stream().filter(i->i.scopeType().equals("INCLUDED")).forEach(i->included.add(i.requirementId()));if(items.stream().anyMatch(i->i.scopeType().equals("DEFERRED")))throw invalid("미정 항목을 먼저 포함 또는 제외로 정리해 주세요.");if(included.isEmpty())throw invalid("계약에 포함할 항목이 하나 이상 필요합니다.");var covered=new HashSet<Long>();var unique=new HashSet<String>();for(var c:in.criteria()){long id=MatchingAccess.id(c.requirementId());if(!included.contains(id)||!unique.add(id+"\n"+c.method()+"\n"+c.expectedResult()+"\n"+c.inspectorType()))throw invalid("포함한 계약 항목의 검수 기준을 중복 없이 입력해 주세요.");covered.add(id);}if(!covered.equals(included))throw invalid("모든 포함 항목에 검수 방법과 예상 결과가 필요합니다.");
   agreements.deleteCriteria(revision);agreements.deletePayments(revision);for(int i=0;i<in.criteria().size();i++){var c=in.criteria().get(i);agreements.criterion(workspace,revision,MatchingAccess.id(c.requirementId()),"CR_"+(i+1),c.inspectorType().name(),c.method(),c.expectedResult(),json.writeValueAsString(Map.of("note",c.environmentNote())));}agreements.payment(workspace,revision,r.totalAmount(),in.paymentClause(),in.paymentDueDate());if(agreements.supplement(revision,in.taxType().name(),in.startMode().name(),start,due,in.reviewDays(),in.recheckDays(),in.reviewStartRule().name(),in.explicitReviewDate())!=1)throw ReviewAccess.stale();
@@ -15,11 +17,90 @@ public class AgreementService {
  private ContractDraftMapper.Revision editable(ContractDraftService.Locked l,long id,long version){var r=rows.revision(l.space().id(),id);if(r==null)throw ApiException.hidden();var latest=rows.latest(l.space().id());if(!r.status().equals("DRAFT")||latest==null||latest.id()!=id)throw conflict("현재 계약 초안만 수정할 수 있습니다.");VersionGuard.matches(r.rowVersion(),version);return r;}
  private void fresh(ContractDraftService.Locked l,ContractDraftMapper.Revision r){if(!drafts.view(l,r).basisCurrent())throw ReviewAccess.stale();long amount=l.basis().direct()==null?l.basis().application().quoteAmountWon():json.readTree(r.termsJson()).path("baseAmountWon").asLong();long days=l.basis().direct()==null?l.basis().application().durationDays():json.readTree(r.termsJson()).path("baseDurationDays").asLong();for(var i:rows.items(l.space().id(),r.id())){var d=json.readTree(i.detailsJson());amount=Math.addExact(amount,d.path("additionalAmountWon").asLong());days=Math.addExact(days,d.path("additionalDays").asLong());}if(amount!=r.totalAmount()||days!=r.durationDays())throw conflict("선택한 최신 조건의 금액·기간을 다시 확인해 주세요.");}
  public View create(long workspace,CreateProposal in,String key){var l=drafts.lock(workspace,true,true);return commands.run(l.basis().actor().id(),"AGREEMENT_PROPOSAL_CREATE",key,List.of(workspace,in),View.class,()->{negotiating(l);VersionGuard.matches(l.space().stateEpoch(),in.expectedEpoch());var r=editable(l,MatchingAccess.id(in.candidateRevisionId()),in.expectedDraftVersion());fresh(l,r);complete(r);var content=snapshot(l,r);String hash=hashes.canonical(content);if(!hash.equals(r.snapshotHash())||!hash.equals(in.expectedPreviewHash()))throw ReviewAccess.stale();if(agreements.forRevision(r.id())!=null)throw conflict("이 초안의 제출 준비가 이미 있습니다. 제안 상세를 확인해 주세요.");agreements.create(workspace,r.id(),l.basis().clientId(),l.basis().developerId());return view(l,agreements.proposal(agreements.lastId()),false);});}
- public View submit(long id,Submit in,String key){var p=required(id);var l=drafts.lock(p.workspaceId(),true,true);if(l.basis().actor().id()!=p.proposerId())throw ApiException.hidden();return commands.run(l.basis().actor().id(),"AGREEMENT_SUBMIT",key,List.of(id,in),View.class,()->{negotiating(l);VersionGuard.matches(l.space().stateEpoch(),in.expectedEpoch());var current=agreements.lockProposal(id);if(!current.status().equals("DRAFT")||!Long.toString(current.candidateRevisionId()).equals(in.expectedCandidateRevisionId()))throw conflict("현재 제출 준비 중인 전체 계약안을 확인해 주세요.");var r=editable(l,current.candidateRevisionId(),in.expectedCandidateRowVersion());fresh(l,r);complete(r);String hash=hashes.canonical(snapshot(l,r));if(!hash.equals(r.snapshotHash())||!hash.equals(in.expectedPreviewHash()))throw ReviewAccess.stale();var expires=in.expiresAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();if(expires.getYear()>9999||!expires.isAfter(l.basis().dbNow()))throw invalid("미래의 저장 가능한 동의 기한을 입력해 주세요.");if(agreements.freeze(r.id(),r.rowVersion())!=1||agreements.submit(id,hash,l.space().stateEpoch()+1,expires)!=1)throw ReviewAccess.stale();agreements.decide(l.space().id(),id,l.basis().actor().id(),"SUBMIT",hash);advance(l);audit(l,r.id(),"AGREEMENT_SUBMITTED",Map.of("proposalId",id,"snapshotHash",hash));return view(drafts.lock(l.space().id(),true,false),agreements.proposal(id),false);});}
+ public View submit(long id, Submit in, String key) {
+     var proposal = required(id);
+     var locked = drafts.lock(proposal.workspaceId(), true, true);
+     var basis = locked.basis();
+     if (basis.actor().id() != proposal.proposerId()) throw ApiException.hidden();
+     return commands.run(basis.actor().id(), "AGREEMENT_SUBMIT", key, List.of(id, in), View.class, () -> {
+         negotiating(locked);
+         VersionGuard.matches(locked.space().stateEpoch(), in.expectedEpoch());
+         var current = agreements.lockProposal(id);
+         if (!current.status().equals("DRAFT") || !Long.toString(current.candidateRevisionId()).equals(in.expectedCandidateRevisionId()))
+             throw conflict("현재 제출 준비 중인 전체 계약안을 확인해 주세요.");
+         var revision = editable(locked, current.candidateRevisionId(), in.expectedCandidateRowVersion());
+         fresh(locked, revision);
+         complete(revision);
+         String hash = hashes.canonical(snapshot(locked, revision));
+         if (!hash.equals(revision.snapshotHash()) || !hash.equals(in.expectedPreviewHash())) throw ReviewAccess.stale();
+         var expires = in.expiresAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+         if (expires.getYear() > 9999 || !expires.isAfter(basis.dbNow()))
+             throw invalid("미래의 저장 가능한 동의 기한을 입력해 주세요.");
+         long workspace = locked.space().id();
+         if (agreements.freeze(revision.id(), revision.rowVersion()) != 1
+                 || agreements.submit(id, hash, locked.space().stateEpoch() + 1, expires) != 1)
+             throw ReviewAccess.stale();
+         agreements.decide(workspace, id, basis.actor().id(), "SUBMIT", hash);
+         advance(locked);
+         audit(locked, revision.id(), "AGREEMENT_SUBMITTED", Map.of("proposalId", id, "snapshotHash", hash));
+         if (basis.direct() == null) {
+             notifications.initialAgreementSubmitted(current.responderId(), id, "APPLICATION", basis.head().id());
+         } else {
+             notifications.initialAgreementSubmitted(current.responderId(), id, "DIRECT_INVITATION", basis.direct().invitationId());
+         }
+         return view(drafts.lock(workspace, true, false), agreements.proposal(id), false);
+     });
+ }
  public View get(long id){var p=required(id);var l=drafts.lock(p.workspaceId(),false,false);return view(l,agreements.lockProposal(id),true);}
  public Page list(long workspace,Long cursor,int limit){var l=drafts.lock(workspace,false,false);MatchingAccess.page(cursor,limit);var found=agreements.proposals(workspace,cursor,limit+1);var result=found.stream().limit(limit).map(p->view(l,p,true)).toList();return new Page(result,found.size()>limit?result.getLast().proposalId():null);}
- public View decide(long id,Decision in,String action,String key){var p=required(id);var l=drafts.lock(p.workspaceId(),action.equals("WITHDRAW"),true);long actor=l.basis().actor().id();if(actor!=(action.equals("WITHDRAW")?p.proposerId():p.responderId()))throw new ApiException(403,"ACTION_NOT_ALLOWED","해당 계약안의 상대방만 응답하고 제출자만 철회할 수 있습니다.");return commands.run(actor,"AGREEMENT_"+action,key,List.of(id,AgreementDtos.fingerprint(in,action)),View.class,()->{var current=agreements.lockProposal(id);VersionGuard.matches(l.space().stateEpoch(),in.expectedEpoch());if(!current.status().equals("PENDING")||!Objects.equals(current.snapshotHash(),in.snapshotHash()))throw conflict("현재 대기 중인 동일 계약본을 확인해 주세요.");var r=rows.revision(l.space().id(),current.candidateRevisionId());if(!valid(l,current,r))throw ReviewAccess.stale();var receipts=agreements.decisions(id);if(receipts.size()!=1||receipts.getFirst().actorId()!=p.proposerId()||!receipts.getFirst().action().equals("SUBMIT")||!receipts.getFirst().snapshotHash().equals(in.snapshotHash()))throw conflict("제출자의 동일 계약본 동의 기록을 확인할 수 없습니다.");
-  agreements.decide(l.space().id(),id,actor,action,in.snapshotHash());String terminal=action.equals("ACCEPT")?"APPROVED":action.equals("REJECT")?"REJECTED":"WITHDRAWN";if(agreements.terminal(id,terminal)!=1)throw ReviewAccess.stale();if(action.equals("ACCEPT")){if(agreements.confirm(r.id(),l.space().id(),in.snapshotHash())!=1||agreements.developing(l.space().id(),r.id(),l.space().stateEpoch())!=1)throw ReviewAccess.stale();}else advance(l);audit(l,r.id(),"AGREEMENT_"+terminal,Map.of("proposalId",id,"snapshotHash",in.snapshotHash(),"actorId",actor));return view(drafts.lock(l.space().id(),false,false),agreements.proposal(id),false);});}
+ public View decide(long id, Decision in, String action, String key) {
+     var proposal = required(id);
+     long workspace = proposal.workspaceId();
+     boolean withdrawing = action.equals("WITHDRAW");
+     var locked = drafts.lock(workspace, withdrawing, true);
+     var basis = locked.basis();
+     long actor = basis.actor().id();
+     if (actor != (withdrawing ? proposal.proposerId() : proposal.responderId()))
+         throw new ApiException(403, "ACTION_NOT_ALLOWED", "해당 계약안의 상대방만 응답하고 제출자만 철회할 수 있습니다.");
+     return commands.run(actor, "AGREEMENT_" + action, key, List.of(id, AgreementDtos.fingerprint(in, action)), View.class, () -> {
+         var current = agreements.lockProposal(id);
+         VersionGuard.matches(locked.space().stateEpoch(), in.expectedEpoch());
+         if (!current.status().equals("PENDING") || !Objects.equals(current.snapshotHash(), in.snapshotHash()))
+             throw conflict("현재 대기 중인 동일 계약본을 확인해 주세요.");
+         var revision = rows.revision(workspace, current.candidateRevisionId());
+         if (!valid(locked, current, revision)) throw ReviewAccess.stale();
+         var receipts = agreements.decisions(id);
+         if (receipts.size() != 1 || receipts.getFirst().actorId() != current.proposerId()
+                 || !receipts.getFirst().action().equals("SUBMIT") || !receipts.getFirst().snapshotHash().equals(in.snapshotHash()))
+             throw conflict("제출자의 동일 계약본 동의 기록을 확인할 수 없습니다.");
+
+         agreements.decide(workspace, id, actor, action, in.snapshotHash());
+         boolean accepted = action.equals("ACCEPT");
+         String terminal = accepted ? "APPROVED" : withdrawing ? "WITHDRAWN" : "REJECTED";
+         if (agreements.terminal(id, terminal) != 1) throw ReviewAccess.stale();
+         if (accepted) {
+             if (agreements.confirm(revision.id(), workspace, in.snapshotHash()) != 1
+                     || agreements.developing(workspace, revision.id(), locked.space().stateEpoch()) != 1)
+                 throw ReviewAccess.stale();
+             if (basis.direct() == null && agreements.closeUnselected(basis.posting().id(), basis.head().id()) > 0) {
+                 notifications.applicationsNotSelected(basis.posting().id());
+             }
+             notifications.initialAgreementConfirmed(current.proposerId(), id, workspace);
+         } else {
+             advance(locked);
+             String targetKind = basis.direct() == null ? "APPLICATION" : "DIRECT_INVITATION";
+             long targetId = basis.direct() == null ? basis.head().id() : basis.direct().invitationId();
+             if (withdrawing) {
+                 notifications.initialAgreementWithdrawn(current.responderId(), id, workspace, targetKind, targetId);
+             } else {
+                 notifications.initialAgreementRejected(current.proposerId(), id, workspace, targetKind, targetId);
+             }
+         }
+         audit(locked, revision.id(), "AGREEMENT_" + terminal,
+                 Map.of("proposalId", id, "snapshotHash", in.snapshotHash(), "actorId", actor));
+         return view(drafts.lock(workspace, false, false), agreements.proposal(id), false);
+     });
+ }
  public ContractDraftDtos.Draft copy(long workspace,long revision,ContractDraftDtos.Create in,String key){var l=drafts.lock(workspace,true,true);return commands.run(l.basis().actor().id(),"AGREEMENT_NEW_DRAFT",key,List.of(workspace,revision,in),ContractDraftDtos.Draft.class,()->{drafts.current(l,in.expectedEpoch(),in.expectedApplicationVersion(),in.postingRevisionId(),in.applicationRevisionId());var old=rows.revision(workspace,revision);var latest=rows.latest(workspace);if(old==null)throw ApiException.hidden();if(latest==null||latest.id()!=revision||!old.status().equals("FROZEN"))throw conflict("가장 최근에 제출한 계약본에서 새 초안을 작성해 주세요.");var terms=json.readTree(old.termsJson()).deepCopy();((tools.jackson.databind.node.ObjectNode)terms).remove("supplement");agreements.stalePending(workspace);agreements.cloneDraft(workspace,old.revisionNo()+1,old.totalAmount(),old.durationDays(),json.writeValueAsString(terms),old.snapshotHash());long next=agreements.lastId();for(var item:rows.items(workspace,revision)){String kind=item.kind();rows.item(workspace,next,item.requirementId(),item.name(),item.description(),kind,item.scopeType(),item.detailsJson());rows.origin(workspace,next,item.requirementId(),item.postingItemId(),item.threadId(),item.replyId(),l.basis().actor().id(),item.finalText());}agreements.setHash(next,drafts.snapshot(terms,rows.items(workspace,next)));advance(l);audit(l,next,"AGREEMENT_NEW_DRAFT",Map.of("sourceRevisionId",revision,"revisionId",next));return drafts.get(workspace,next);});}
  public Confirmed confirmed(long workspace){return confirmed(drafts.lock(workspace,false,false));}
  public Versions versions(long workspace,Long cursor,int limit) {

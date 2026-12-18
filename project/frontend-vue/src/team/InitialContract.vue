@@ -20,6 +20,10 @@ import type { Application, Offer, Thread } from './recruitment'
 const route = useRoute()
 const auth = useAuthStore()
 const selected = route.name === 'selected-contract'
+const proposalQuery = route.query.proposal
+const requestedProposalId = typeof proposalQuery === 'string' && /^[1-9][0-9]{0,18}$/.test(proposalQuery) ? proposalQuery : undefined
+const workspaceQuery = route.query.workspace
+const requestedWorkspaceId = typeof workspaceQuery === 'string' && /^[1-9][0-9]{0,18}$/.test(workspaceQuery) ? workspaceQuery : undefined
 const application = ref<Application>()
 const offer = ref<Offer | null>()
 const replies = ref<Thread[]>([])
@@ -27,6 +31,7 @@ const choices = ref<Record<string,string>>({})
 const invitation = ref<Invitation | null>(null)
 const draft = ref<InitialDraft | null>(null)
 const proposal = ref<Proposal | null>(null)
+const historicalProposal = ref<Proposal | null>(null)
 const epoch = ref(0)
 const memberId = ref('')
 const phase = ref('')
@@ -94,31 +99,49 @@ function restoreScope() {
     requirementId: item.requirementId, inspectorType: 'CLIENT', method: '', expectedResult: '', environmentNote: '',
   }))
 }
+function verifyWorkspace(actual: string | null | undefined) {
+  if (workspaceQuery !== undefined && (!requestedWorkspaceId || actual !== requestedWorkspaceId)) {
+    throw new ApiError(404, 'RESOURCE_NOT_FOUND')
+  }
+}
+
 async function load() {
   memberId.value = auth.member?.memberId ?? ''
   const id = String(route.params.id)
   if (selected) {
-    const [app, latest, list] = await Promise.all([getApplication(id), latestOffer(id), threads(id)])
+    const [app, latest] = await Promise.all([getApplication(id), latestOffer(id)])
+    verifyWorkspace(latest?.workspaceId)
+    if (!latest?.workspaceId || latest.status !== 'ACCEPTED') throw new ApiError(409, 'STATE_CONFLICT')
+    const list = await threads(id)
     application.value = app
     offer.value = latest
     replies.value = list.filter(t => t.basisCurrent && t.status === 'ANSWERED' && t.latestReply)
-    if (!latest?.workspaceId || latest.status !== 'ACCEPTED') throw new ApiError(409, 'STATE_CONFLICT')
   } else {
-    invitation.value = await getInvitation(id)
+    const currentInvitation = await getInvitation(id)
+    verifyWorkspace(currentInvitation.workspaceId)
+    invitation.value = currentInvitation
   }
   if (!workspace.value) return
   const [project, latest, results] = await Promise.all([currentProject(workspace.value), latestInitial(workspace.value), proposals(workspace.value)])
   if (latest && latest.stateEpoch !== project.stateEpoch) throw new ApiError(409, 'STALE_REVISION')
-  phase.value = project.phase
-  epoch.value = project.stateEpoch
-  draft.value = latest
   let page = results
   const matches = (item: Proposal) => latest ? item.revisionId === latest.revisionId :
     item.status === 'APPROVED' && !item.contract.terms.change &&
       (selected ? item.contract.terms.applicationRevisionId === application.value?.applicationRevisionId
         : item.contract.terms.invitationId === invitation.value?.invitationId)
   while (page.nextCursor && !page.items.some(matches)) page = await proposals(workspace.value, page.nextCursor)
-  proposal.value = page.items.find(matches) ?? null
+  const currentProposal = page.items.find(matches) ?? null
+  const historical = requestedProposalId && requestedProposalId !== currentProposal?.proposalId
+    ? await getProposal(requestedProposalId)
+    : null
+  if (historical && (historical.workspaceId !== workspace.value || historical.status === 'DRAFT')) {
+    throw new ApiError(404, 'RESOURCE_NOT_FOUND')
+  }
+  phase.value = project.phase
+  epoch.value = project.stateEpoch
+  draft.value = latest
+  proposal.value = currentProposal
+  historicalProposal.value = historical
   preparedId.value = null
   accept.value = submit.value = false
   restoreScope()
@@ -131,9 +154,10 @@ async function run(work: () => Promise<void>, success?: string) {
   try { await work(); if (success) message.value = success }
   catch (cause) {
     const code = cause instanceof ApiError ? cause.code : ''
-    stale.value ||= ['STALE_REVISION', 'STATE_CONFLICT', 'IDEMPOTENCY_EXPIRED'].includes(code)
+    stale.value ||= ['STALE_REVISION', 'STATE_CONFLICT', 'IDEMPOTENCY_EXPIRED', 'RESOURCE_NOT_FOUND'].includes(code)
     error.value = ({
       STALE_REVISION: '계약 기준이 바뀌었어요. 최신 계약안을 다시 열어 확인해 주세요.',
+      RESOURCE_NOT_FOUND: '이 링크의 계약 협의를 열 수 없어요. 내 작업에서 확인해 주세요.',
       STATE_CONFLICT: '현재 상태에서 처리할 수 없어요. 최신 계약안을 다시 확인해 주세요.',
       VALIDATION_FAILED: '금액, 기간, 포함 항목과 항목별 검수 기준을 확인해 주세요.',
     } as Record<string,string>)[code] ?? '요청을 처리하지 못했어요. 최신 상태를 확인하거나 다시 시도해 주세요.'
@@ -255,8 +279,9 @@ function copy() {
   <section class="initial-page" aria-labelledby="initial-title">
     <header class="page-head">
       <div>
-        <RouterLink v-if="selected" to="/recruitment" class="text-link">공개 모집</RouterLink>
-        <RouterLink v-else :to="{ name:'intake' }" class="text-link">의뢰와 초대</RouterLink>
+        <RouterLink v-if="selected && application && sender" :to="{ name: 'posting-applicants', params: { id: application.postingId }, query: { application: application.applicationId } }" class="text-link">지원자 확인</RouterLink>
+        <RouterLink v-else-if="selected" :to="{ name: 'applications' }" class="text-link">내 지원</RouterLink>
+        <RouterLink v-else :to="{ name: 'intake', query: { box: sender ? 'sent' : 'received' } }" class="text-link">{{ sender ? '보낸 초대' : '받은 초대' }}</RouterLink>
         <div class="contract-heading">
           <h1 id="initial-title">최초 계약 협의</h1>
           <span v-if="stage" class="badge">{{ stage }}</span>
@@ -266,7 +291,7 @@ function copy() {
           <template v-if="application"> · 공고 #{{ application.postingId }}</template>
         </p>
       </div>
-      <div class="actions">
+      <div v-if="!historicalProposal" class="actions">
         <button type="button" :disabled="busy" @click="run(load)">최신 계약 상태 확인</button>
         <NegotiationClose v-if="phase === 'NEGOTIATING'" :workspace="workspace" :epoch="epoch"
           :direct="!selected" :disabled="busy || stale" @closed="phase = $event.phase; message = ''; error = ''" />
@@ -275,6 +300,12 @@ function copy() {
     <p v-if="busy" class="muted" role="status">계약 상태를 확인하는 중…</p>
     <p v-if="message" role="status" class="message">{{ message }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <section v-if="historicalProposal" class="account-panel">
+      <p>이전 계약안이에요. 최신 계약안을 열어 현재 응답 상태를 확인해 주세요.</p>
+      <ContractPreview :proposal="historicalProposal" />
+      <RouterLink :to="{ name: selected ? 'selected-contract' : 'initial-contract', params: route.params, query: { workspace: requestedWorkspaceId } }">현재 계약 협의 보기</RouterLink>
+    </section>
+    <template v-else>
     <DocumentPanel v-if="workspace && phase" :key="workspace" scope="workspace" :target-id="workspace"
       :upload-disabled="['NEGOTIATION_CLOSED', 'CLOSED_EARLY', 'CLOSED_NORMAL'].includes(phase)" />
     <p v-if="phase === 'NEGOTIATION_CLOSED'" role="status">종료된 협의입니다. 이 계약안을 더 이상 수정하거나 수락할 수 없어요.</p>
@@ -382,6 +413,7 @@ function copy() {
       </template>
       <button v-if="mayCopy" class="button" type="button" :disabled="busy" @click="copy">이 계약안에서 새 초안 작성</button>
     </section>
+    </template>
     </template>
   </section>
 </template>

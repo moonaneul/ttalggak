@@ -1,5 +1,5 @@
 package com.ssafy.scope.matching;
-import java.time.*;import java.util.List;
+import java.time.*;import java.util.List;import java.util.Map;
 import jakarta.validation.Valid;import jakarta.validation.constraints.*;
 import com.ssafy.scope.draft.DraftDtos;
 import com.ssafy.scope.matching.MatchingDtos.Answer;
@@ -16,6 +16,6 @@ public final class LifecycleDtos {
  public record WithdrawApplication(@NotNull @Min(0)Long expectedApplicationVersion,@NotBlank @Pattern(regexp="[1-9][0-9]{0,18}")String baseApplicationRevisionId,@NotBlank @Size(max=900)String reason) {}
  public record PostingRevision(String postingRevisionId,int revisionNo,boolean current,String snapshotHash,PostingDtos.Snapshot snapshot) {}
  public record PostingHistory(String postingId,String status,List<PostingRevision> items,String nextCursor) {}
- public record ApplicationRevision(String applicationRevisionId,int revisionNo,String postingRevisionId,boolean current,long quoteAmountWon,int durationDays,LocalDate availableStartDate,List<MatchingDtos.Answer> answers,String workPlan,String additionalCosts,JsonNode profileSnapshot,String snapshotHash,OffsetDateTime submittedAt) {}
+ public record ApplicationRevision(String applicationRevisionId,int revisionNo,String postingRevisionId,boolean current,long quoteAmountWon,int durationDays,LocalDate availableStartDate,List<MatchingDtos.Answer> answers,String workPlan,String additionalCosts,JsonNode profileSnapshot,String snapshotHash,OffsetDateTime submittedAt,Map<String,String> itemTitles) {}
  public record ApplicationHistory(String applicationId,String status,String route,String sourceInvitationId,List<ApplicationRevision> items,String nextCursor) {}
 }

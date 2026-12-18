@@ -21,6 +21,28 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void anonymousAndEmptyListsAreHandled()throws Exception{var b=new Browser();assertEquals(401,b.call("GET","/members/me/tasks",null,null,false).statusCode());var user=member();assertEquals(0,projects(user,"").path("items").size());assertEquals(0,tasks(user,"").path("items").size());}
  @Test void directProjectIsScopedAndRoleSpecific()throws Exception{var f=flow();var c=projects(f.c().owner(),"");var d=projects(f.c().developer(),"");assertEquals("CLIENT",c.path("items").get(0).path("mySide").asText());assertEquals("DEVELOPER",d.path("items").get(0).path("mySide").asText());assertEquals("DIRECT_INVITATION",c.path("items").get(0).path("entryRoute").asText());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");has(f.c().developer(),f,"waitingForOther","PREPARE_CONTRACT");export("ProjectsView",c);export("TasksView",tasks(f.c().owner(),""));}
  @Test void publicProjectUsesTheSameDashboard()throws Exception{publicRoute=true;var f=flow();assertEquals("POSTING",projects(f.c().owner(),"").path("items").get(0).path("entryRoute").asText());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");has(f.c().developer(),f,"waitingForOther","PREPARE_CONTRACT");}
+ @Test void negotiatingDashboardIdentifiesTheAcceptedEntryForBothParties() throws Exception {
+    var direct = flow();
+    assertContractEntry(direct, "DIRECT_INVITATION", direct.offer().path("invitationId").asText());
+
+    publicRoute = true;
+    var recruited = flow();
+    assertContractEntry(recruited, "POSTING", recruited.c().application().path("applicationId").asText());
+ }
+
+ private void assertContractEntry(Flow flow, String route, String sourceId) throws Exception {
+    assertFalse(sourceId.isBlank());
+    String workspace = flow.offer().path("workspaceId").asText();
+    var expected = json.valueToTree(Map.of("route", route, "sourceId", sourceId));
+    for (var participant : List.of(flow.c().owner(), flow.c().developer())) {
+        var project = projects(participant, "?phase=NEGOTIATING").path("items").valueStream()
+                .filter(item -> workspace.equals(item.path("workspaceId").asText())).findFirst().orElseThrow();
+        assertEquals(expected, project.path("contractEntry"));
+        assertEquals(expected, group(participant, flow).path("contractEntry"));
+    }
+    error(member().call("GET", "/members/me/tasks?workspaceId=" + workspace, null, null, false),
+            404, "RESOURCE_NOT_FOUND");
+ }
  @Test void outsidersNeverReceiveProjectOrTaskData()throws Exception{var f=flow();var x=member();assertEquals(0,projects(x,"").path("items").size());assertEquals(0,tasks(x,"").path("items").size());error(x.call("GET","/members/me/tasks?workspaceId="+f.offer().path("workspaceId").asText(),null,null,false),404,"RESOURCE_NOT_FOUND");assertEquals(0,projects(x,"?memberId="+f.c().owner().id).path("items").size());}
  @Test void sameMemberCanBeClientAndDeveloperInDifferentProjects()throws Exception{var user=member();var first=direct(user,member());var second=direct(member(),user);assertEquals(2,projects(user,"").path("items").size());assertEquals(first.offer().path("workspaceId"),projects(user,"?side=CLIENT").path("items").get(0).path("workspaceId"));assertEquals(second.offer().path("workspaceId"),projects(user,"?side=DEVELOPER").path("items").get(0).path("workspaceId"));}
  @Test void projectPaginationHasNoDuplicates()throws Exception{var user=member();direct(user,member());direct(user,member());direct(user,member());var ids=new HashSet<String>();String cursor=null;do{var page=projects(user,"?limit=1"+(cursor==null?"":"&cursor="+cursor));assertEquals(1,page.path("items").size());assertTrue(ids.add(page.path("items").get(0).path("workspaceId").asText()));cursor=page.path("nextCursor").isNull()?null:page.path("nextCursor").asText();}while(cursor!=null);assertEquals(3,ids.size());}
@@ -90,11 +112,87 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void newContractCopyRemovesOldConsentTask()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));var x=f.c().owner().call("POST",draftPath(f.draft())+"/copy",Map.of("expectedEpoch",p.path("stateEpoch").asLong()),key(),true);assertEquals(201,x.statusCode());has(f.c().owner(),f,"myTasks","PREPARE_CONTRACT");assertFalse(codes(group(f.c().developer(),f),"myTasks").contains("REVIEW_CONTRACT"));}
  @Test void changedContractUpdatesAmountAndResponsibility()throws Exception{var a=active();var r=request(a);has(a.flow().c().developer(),a.flow(),"myTasks","DISCUSS_REQUEST");var p=sendChange(a,changeDraft(a,r,200000,3));has(a.flow().c().owner(),a.flow(),"myTasks","REVIEW_CHANGE");has(a.flow().c().developer(),a.flow(),"waitingForOther","REVIEW_CHANGE");approve(a,p);var head=projects(a.flow().c().owner(),"").path("items").get(0);assertEquals(3210000,head.path("agreedAmountWon").asLong());assertEquals(2,head.path("contractVersion").asInt());}
  @Test void submittedDeliveryAsksDeveloperToRequestReview()throws Exception{var a=active();submitDelivery(a,delivery(a,null,List.of()));has(a.flow().c().developer(),a.flow(),"myTasks","REQUEST_REVIEW");}
+
+ @Test void manualCorrectionKeepsTheSameContractAndNeedsClientConfirmation() throws Exception {
+    var a = active();
+    var client = a.flow().c().owner();
+    var developer = a.flow().c().developer();
+    var request = request(a);
+    String path = rp(request);
+    var classified = developer.call("PATCH", path + "/classification", Map.of(
+            "expectedEpoch", request.path("stateEpoch").asLong(), "expectedVersion", request.path("rowVersion").asLong(),
+            "kind", "CORRECTION"), key(), true);
+    ok(classified);
+    var correction = data(classified);
+    var submitted = developer.call("POST", path + "/events", Map.of(
+            "expectedEpoch", correction.path("stateEpoch").asLong(), "expectedVersion", correction.path("rowVersion").asLong(),
+            "action", "SUBMIT_RESULT", "note", "원래 조건대로 보완", "evidenceUrl", "https://example.com/synthetic"), key(), true);
+    ok(submitted);
+    var waiting = data(submitted);
+    assertEquals("AWAITING_CHECK", waiting.path("status").asText());
+    var confirm = Map.of("expectedEpoch", waiting.path("stateEpoch").asLong(), "expectedVersion", waiting.path("rowVersion").asLong(),
+            "action", "CONFIRM");
+    error(developer.call("POST", path + "/events", confirm, key(), true), 403, "ACTION_NOT_ALLOWED");
+    var completed = client.call("POST", path + "/events", confirm, key(), true);
+    ok(completed);
+    assertEquals("DONE", data(completed).path("status").asText());
+    assertEquals(request.path("workRequestId"), data(completed).path("workRequestId"));
+    assertEquals(a.agreement(), current(a).agreement());
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM inspections WHERE workspace_id=?", Integer.class,
+            a.flow().offer().path("workspaceId").asLong()));
+    var history = client.call("GET", path + "/events", null, null, false);
+    ok(history);
+    assertEquals(List.of("CONFIRM", "SUBMIT_RESULT", "CLASSIFIED"),
+            data(history).path("items").valueStream().map(event -> event.path("type").asText()).toList());
+ }
  @Test void inspectionAndCorrectionThenRedeliveryGuideTheRightSide()throws Exception{var a=changed();var i=reviewing(a);has(a.flow().c().owner(),a.flow(),"myTasks","INSPECT_DELIVERY");var failed=observe(a,i,"FAIL");has(a.flow().c().owner(),a.flow(),"myTasks","REQUEST_CORRECTION");var fixed=corrections(a,failed);has(a.flow().c().developer(),a.flow(),"myTasks","REDELIVER");var d=delivery(a,fixed.path("delivery"),fixEntries(fixed));has(a.flow().c().developer(),a.flow(),"myTasks","FINISH_DELIVERY");review(a,submitDelivery(a,d));has(a.flow().c().owner(),a.flow(),"myTasks","INSPECT_DELIVERY");}
  @Test void allPassedInspectionShowsAcceptanceAsNextAction()throws Exception{var a=active();observe(a,reviewing(a),"PASS");has(a.flow().c().owner(),a.flow(),"myTasks","ACCEPT_INSPECTION");}
  @Test void settlementPaymentAndCompletionAdvanceWithoutOldTasks()throws Exception{var r=ready(true);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","START_SETTLEMENT");var s=open(r);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","RECORD_PAYMENT");s=pay(r,s,3210000,null);has(r.a().flow().c().developer(),r.a().flow(),"myTasks","CONFIRM_RECEIPT");has(r.a().flow().c().owner(),r.a().flow(),"waitingForOther","CONFIRM_RECEIPT");s=received(r,s,"CONFIRM",null);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","COMPLETE_SETTLEMENT");s=settled(r,s);has(r.a().flow().c().owner(),r.a().flow(),"myTasks","COMPLETE_PROJECT");closed(r,s);assertEquals(0,tasks(r.a().flow().c().owner(),"").path("items").size());assertEquals("VIEW_HISTORY",projects(r.a().flow().c().owner(),"?phase=CLOSED_NORMAL").path("items").get(0).path("nextAction").path("code").asText());}
  @Test void paymentDisputeDoesNotTellDeveloperToConfirmReplacedRecord()throws Exception{var r=ready(false);var s=pay(r,open(r),3210000,null);String old=s.path("payments").get(0).path("paymentRecordId").asText();s=received(r,s,"DISPUTE","입금일을 확인해 주세요.");has(r.a().flow().c().owner(),r.a().flow(),"myTasks","CORRECT_PAYMENT");s=pay(r,s,3210000,old);has(r.a().flow().c().developer(),r.a().flow(),"myTasks","CONFIRM_RECEIPT");}
  @Test void restrictedActorCanReadButDoesNotGetEnabledWriteActions()throws Exception{var f=flow();jdbc.update("UPDATE members SET status='RESTRICTED' WHERE id=?",f.c().owner().id);var g=group(f.c().owner(),f);assertFalse(g.path("myTasks").get(0).path("canAct").asBoolean());assertFalse(g.path("notices").isEmpty());assertEquals(1,projects(f.c().owner(),"").path("items").size());}
+
+ @Test void adminRestrictionPreservesExistingWorkAndReleaseKeepsRecruitmentPaused() throws Exception {
+    var active = active();
+    var flow = active.flow();
+    var client = flow.c().owner();
+    var developer = flow.c().developer();
+    var posting = posting(client);
+    long postingId = posting.path("postingId").asLong();
+    long operatorId = member().id;
+    String login = jdbc.queryForObject("SELECT login_id FROM members WHERE id=?", String.class, operatorId);
+    jdbc.update("UPDATE members SET account_type='ADMIN', auth_version=auth_version+1 WHERE id=?", operatorId);
+    var operator = new Browser();
+    operator.token();
+    ok(operator.call("POST", "/sessions", Map.of("loginId", login, "password", "Synthetic-matching-password!"), null, true));
+    operator.token();
+    String endpoint = "/admin/restrictions";
+    var command = Map.of("targetKind", "MEMBER", "targetId", Long.toString(client.id),
+            "expectedStatus", "ACTIVE", "newStatus", "RESTRICTED", "reason", "합성 제한 사유");
+    assertEquals(403, developer.call("POST", endpoint, command, key(), true).statusCode());
+    String restrictionKey = key();
+    var restricted = operator.call("POST", endpoint, command, restrictionKey, true);
+    ok(restricted);
+    assertEquals(1, data(restricted).path("pausedOrExpiredPostingCount").asInt());
+    assertEquals(data(restricted), data(operator.call("POST", endpoint, command, restrictionKey, true)));
+    assertEquals("합성 제한 사유", jdbc.queryForObject("""
+            SELECT reason FROM admin_actions WHERE admin_id=? AND target_kind='MEMBER' AND target_id=? AND action_code='TRADE_RESTRICTED'
+            """, String.class, operatorId, client.id));
+    error(client.call("POST", "/drafts", scope(), key(), true), 403, "NEW_TRADE_NOT_ALLOWED");
+    assertEquals(404, operator.call("GET", space(flow.offer()) + "/agreement", null, null, false).statusCode());
+
+    var inspection = observe(active, reviewing(active), "PASS");
+    assertTrue(group(client, flow).path("myTasks").valueStream()
+            .anyMatch(task -> task.path("code").asText().equals("ACCEPT_INSPECTION") && task.path("canAct").asBoolean()));
+    var accepted = client.call("POST", ip(inspection) + "/accept", acceptBody(inspection), key(), true);
+    ok(accepted);
+    open(new Ready(current(active), data(accepted)));
+
+    ok(operator.call("POST", endpoint, Map.of("targetKind", "MEMBER", "targetId", Long.toString(client.id),
+            "expectedStatus", "RESTRICTED", "newStatus", "ACTIVE", "reason", "합성 해제 사유"), key(), true));
+    var currentPosting = client.call("GET", "/postings/" + postingId, null, null, false);
+    ok(currentPosting);
+    assertEquals("PAUSED", data(currentPosting).path("status").asText());
+ }
  @Test void inactiveCounterpartDoesNotExposeActionAsReady()throws Exception{var f=flow();jdbc.update("UPDATE members SET status='WITHDRAWN' WHERE id=?",f.c().developer().id);assertFalse(group(f.c().owner(),f).path("myTasks").get(0).path("canAct").asBoolean());}
  @Test void expiredAndChangedInvitesDisappearWithoutReadMutations()throws Exception{var owner=member();var dev=member();var i=directInvite(owner,dev);jdbc.update("UPDATE invitations SET expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?",i.path("invitationId").asLong());assertEquals(0,tasks(dev,"").path("items").size());assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,i.path("invitationId").asLong()));}
  @Test void readingListsDoesNotWriteAuditVersionsOrCompleteAnything()throws Exception{var f=complete(flow());var p=submit(f,proposal(f));long epoch=jdbc.queryForObject("SELECT state_epoch FROM workspaces WHERE id=?",Long.class,f.offer().path("workspaceId").asLong());int audits=jdbc.queryForObject("SELECT COUNT(*) FROM audit_events",Integer.class);for(int n=0;n<3;n++){projects(f.c().owner(),"");tasks(f.c().developer(),"");}assertEquals(epoch,jdbc.queryForObject("SELECT state_epoch FROM workspaces WHERE id=?",Long.class,f.offer().path("workspaceId").asLong()));assertEquals(audits,jdbc.queryForObject("SELECT COUNT(*) FROM audit_events",Integer.class));assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM proposals WHERE id=?",String.class,p.path("proposalId").asLong()));}
@@ -166,6 +264,22 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     var next=accepted(refresh(second));
     assertNotEquals(first.path("workspaceId"),next.path("workspaceId"));
     assertEquals(data(res),data(c.owner().call("POST",path,reason,k,true)));
+    String endedId = first.path("workspaceId").asText();
+    var archived = c.developer().call("PUT", space(first) + "/my-archive", Map.of("archived", true), null, true);
+    ok(archived);
+    String scoped = "?workspaceId=" + endedId + "&archive=ALL&limit=1";
+    for (var participant : List.of(c.owner(), c.developer())) {
+        var matches = projects(participant, scoped);
+        assertEquals(1, matches.path("items").size());
+        var closed = matches.path("items").get(0);
+        assertEquals(endedId, closed.path("workspaceId").asText());
+        assertEquals("NEGOTIATION_CLOSED", closed.path("phase").asText());
+        assertTrue(matches.path("nextCursor").isNull());
+        assertTrue(tasks(participant, "?workspaceId=" + endedId).path("items").isEmpty());
+    }
+    assertTrue(projects(c.developer(), scoped).path("items").get(0).path("archived").asBoolean());
+    assertTrue(projects(other, scoped).path("items").isEmpty());
+    error(other.call("GET", space(first) + "/history", null, null, false), 404, "RESOURCE_NOT_FOUND");
     var posting=c.posting().path("postingId").asText();
     assertEquals("MATCHED",jdbc.queryForObject("SELECT status FROM postings WHERE id=?",String.class,posting));
     jdbc.update("UPDATE postings SET recruit_deadline=UTC_TIMESTAMP(6)-INTERVAL 1 DAY WHERE id=?",posting);
@@ -332,6 +446,22 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
         "CHANGE_PROPOSED","REQUEST_CREATED","CONTRACT_CONFIRMED","CONTRACT_PROPOSED","WORKSPACE_OPENED"),
         kinds.stream().filter(k->!k.equals("ACCESS_CONFIRMED")).toList());
     assertEquals(2,expected.get(kinds.indexOf("CHANGE_CONFIRMED")).path("sequenceNo").asInt());
+    assertTrue(expected.get(kinds.indexOf("CHANGE_CONFIRMED")).path("inspectionId").isNull());
+    var accepted = expected.get(kinds.indexOf("INSPECTION_ACCEPTED"));
+    var correction = expected.get(kinds.indexOf("CORRECTION_REQUESTED"));
+    assertEquals(r.inspection().path("inspectionId"),accepted.path("inspectionId"));
+    assertNotEquals(accepted.path("inspectionId"),correction.path("inspectionId"));
+    var response = f.c().developer().call("GET","/inspections/"+correction.path("inspectionId").asText(),null,null,false);
+    ok(response);
+    var previousInspection = data(response);
+    assertEquals("CHANGES_REQUESTED",previousInspection.path("status").asText());
+    assertEquals(correction.path("sequenceNo"),previousInspection.path("attemptNo"));
+    for (var event:expected) {
+        if (event.path("kind").asText().equals("INSPECTION_STARTED")) {
+            var decision = event.path("sequenceNo").equals(accepted.path("sequenceNo")) ? accepted : correction;
+            assertEquals(decision.path("inspectionId"),event.path("inspectionId"));
+        }
+    }
     assertFalse(full.toString().contains("비공개"));
     assertFalse(full.toString().contains("실제 송금"));
     var paged=new ArrayList<JsonNode>();

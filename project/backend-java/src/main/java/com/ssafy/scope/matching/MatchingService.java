@@ -1,6 +1,7 @@
 package com.ssafy.scope.matching;
 import java.time.*;import java.util.*;
 import com.ssafy.scope.common.*;import com.ssafy.scope.draft.DraftHash;import com.ssafy.scope.profile.*;import com.ssafy.scope.posting.*;
+import com.ssafy.scope.notification.NotificationService;
 import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;import org.springframework.transaction.annotation.Isolation;
 import tools.jackson.databind.JsonNode;import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.scope.matching.MatchingDtos.*;
@@ -9,7 +10,8 @@ public class MatchingService {
     public record Scope(String postingRevisionId,String workPlan,String additionalCosts,List<Answer> answers) {}
     public record FrozenProposal(String postingRevisionId,String applicantId,String invitationId,String route,long quoteAmountWon,int durationDays,LocalDate availableStartDate,Scope scope,JsonNode profileSnapshot) {}
     private final MatchingAccess access;private final MatchingMapper rows;private final PostingService postings;private final PostingMapper postingRows;private final RecommendationInputBuilder candidates;private final RecommendationService recommendations;private final ProfileMapper profiles;private final ProfileService profileService;private final IdempotentCommands commands;private final DraftHash hashes;private final JsonMapper json;
-    public MatchingService(MatchingAccess access,MatchingMapper rows,PostingService postings,PostingMapper postingRows,RecommendationInputBuilder candidates,RecommendationService recommendations,ProfileMapper profiles,ProfileService profileService,IdempotentCommands commands,DraftHash hashes,JsonMapper json){this.access=access;this.rows=rows;this.postings=postings;this.postingRows=postingRows;this.candidates=candidates;this.recommendations=recommendations;this.profiles=profiles;this.profileService=profileService;this.commands=commands;this.hashes=hashes;this.json=json;}
+    private final NotificationService notifications;
+    public MatchingService(MatchingAccess access,MatchingMapper rows,PostingService postings,PostingMapper postingRows,RecommendationInputBuilder candidates,RecommendationService recommendations,ProfileMapper profiles,ProfileService profileService,IdempotentCommands commands,DraftHash hashes,JsonMapper json,NotificationService notifications){this.access=access;this.rows=rows;this.postings=postings;this.postingRows=postingRows;this.candidates=candidates;this.recommendations=recommendations;this.profiles=profiles;this.profileService=profileService;this.commands=commands;this.hashes=hashes;this.json=json;this.notifications=notifications;}
     @Transactional(isolation=Isolation.READ_COMMITTED) public Invitation invite(long postingId,Invite input,String key){
         var owner=access.actor(true);return commands.run(owner.id(),"SUPPORT_INVITE",key,List.of(postingId,input),Invitation.class,()->{
             var p=access.posting(postingId,owner.id(),true);revision(p,input.postingRevisionId());long recipient=MatchingAccess.id(input.recipientId());if(recipient==owner.id())throw MatchingAccess.invalid("다른 개발자를 선택해 주세요.");
@@ -17,13 +19,59 @@ public class MatchingService {
             Long run=input.aiRunId()==null?null:MatchingAccess.id(input.aiRunId());if(run!=null)recommendations.requireCandidate(run,postingId,recipient);
             if(rows.applicationExists(postingId,recipient)>0)throw new ApiException(409,"APPLICATION_EXISTS","이 개발자가 제출한 지원서를 확인해 주세요.");
             rows.expirePosting(postingId);var pending=rows.pending(postingId,recipient);if(pending!=null){rows.expireOne(pending.id());if(rows.invitation(pending.id()).status().equals("PENDING"))throw new ApiException(409,"INVITATION_ALREADY_PENDING","이 개발자에게 보낸 지원 요청이 대기 중입니다.");}
-            p=access.posting(postingId,owner.id(),true);int hours=input.responseHours()==null?48:input.responseHours();rows.insertInvitation(owner.id(),recipient,postingId,p.revisionId(),run,expires(p,hours),input.message(),hours);return invitation(rows.invitation(rows.lastId()));
+            p=access.posting(postingId,owner.id(),true);
+            int hours=input.responseHours()==null?48:input.responseHours();
+            rows.insertInvitation(owner.id(),recipient,postingId,p.revisionId(),run,expires(p,hours),input.message(),hours);
+            long invitationId = rows.lastId();
+            notifications.supportRequested(recipient, invitationId, postingId);
+            return invitation(rows.invitation(invitationId));
         });
     }
     @Transactional(isolation=Isolation.READ_COMMITTED) public Invitation adjust(long id,Adjust input,String key){var actor=access.actor(true);return commands.run(actor.id(),"INVITATION_ADJUST",key,List.of(id,input),Invitation.class,()->{var i=party(id,actor.id());if(i.senderId()!=actor.id())throw new ApiException(403,"ACTION_NOT_ALLOWED","요청을 보낸 사장님만 기한을 바꿀 수 있습니다.");var p=access.posting(i.postingId(),actor.id(),true);i=rows.lockInvitation(id);pending(i,p);VersionGuard.matches(i.rowVersion(),input.expectedVersion());if(rows.adjust(id,input.expectedVersion(),expires(p,input.responseHours()),input.responseHours())!=1)throw staleInvitation();return invitation(rows.invitation(id));});}
-    @Transactional(isolation=Isolation.READ_COMMITTED) public Invitation decide(long id,Decision input,String key,boolean cancel){var actor=access.actor(false);String op=cancel?"INVITATION_CANCEL":"INVITATION_DECLINE";return commands.run(actor.id(),op,key,List.of(id,input),Invitation.class,()->{var i=party(id,actor.id());if((cancel?i.senderId():i.recipientId())!=actor.id())throw new ApiException(403,"ACTION_NOT_ALLOWED","이 요청의 역할에 맞는 작업만 할 수 있습니다.");var p=access.posting(i.postingId(),null,false);i=rows.lockInvitation(id);pending(i,p);VersionGuard.matches(i.rowVersion(),input.expectedVersion());if(rows.respond(id,input.expectedVersion(),cancel?"CANCELED":"DECLINED")!=1)throw staleInvitation();return invitation(rows.invitation(id));});}
-    @Transactional(isolation=Isolation.READ_COMMITTED) public Invitation getInvitation(long id){var actor=access.actor(false);var i=party(id,actor.id());access.posting(i.postingId(),null,false);rows.expireOne(id);return invitation(rows.invitation(id));}
-    @Transactional(isolation=Isolation.READ_COMMITTED) public InvitationPage invitations(String box,Long cursor,int limit){var actor=access.actor(false);MatchingAccess.page(cursor,limit);if(!Set.of("SENT","RECEIVED").contains(box))throw MatchingAccess.invalid("SENT 또는 RECEIVED를 선택해 주세요.");for(long posting:rows.actorPostingIds(actor.id())){access.posting(posting,null,false);rows.expirePosting(posting);};var list=rows.invitations(actor.id(),box,cursor,limit+1);boolean more=list.size()>limit;var items=list.stream().limit(limit).map(this::invitation).toList();return new InvitationPage(items,more?items.getLast().invitationId():null);}
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Invitation decide(long id, Decision input, String key, boolean cancel) {
+        var actor = access.actor(false);
+        String operation = cancel ? "INVITATION_CANCEL" : "INVITATION_DECLINE";
+        return commands.run(actor.id(), operation, key, List.of(id, input), Invitation.class, () -> {
+            var request = party(id, actor.id());
+            long responder = cancel ? request.senderId() : request.recipientId();
+            if (responder != actor.id())
+                throw new ApiException(403, "ACTION_NOT_ALLOWED", "이 요청의 역할에 맞는 작업만 할 수 있습니다.");
+            var posting = access.posting(request.postingId(), null, false);
+            request = rows.lockInvitation(id);
+            pending(request, posting);
+            VersionGuard.matches(request.rowVersion(), input.expectedVersion());
+            String status = cancel ? "CANCELED" : "DECLINED";
+            if (rows.respond(id, input.expectedVersion(), status) != 1) throw staleInvitation();
+            if (cancel) notifications.supportRequestCanceled(request.recipientId(), id, request.postingId());
+            else notifications.supportRequestDeclined(request.senderId(), id, request.postingId());
+            return invitation(rows.invitation(id));
+        });
+    }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Invitation getInvitation(long id) {
+        var actor = access.actor(false);
+        var request = party(id, actor.id());
+        if (!"PENDING".equals(request.status())) return invitation(request);
+        access.posting(request.postingId(), null, false);
+        rows.expireOne(id);
+        return invitation(rows.invitation(id));
+    }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public InvitationPage invitations(String box, Long postingId, Long cursor, int limit) {
+        var actor = access.actor(false);
+        MatchingAccess.page(cursor, limit);
+        if (!Set.of("SENT", "RECEIVED").contains(box))
+            throw MatchingAccess.invalid("SENT 또는 RECEIVED를 선택해 주세요.");
+        if (postingId != null && postingId <= 0) throw MatchingAccess.invalid("공고 번호를 확인해 주세요.");
+        for (long posting : rows.actorPostingIds(actor.id(), box, postingId)) {
+            access.posting(posting, null, false);
+            rows.expirePosting(posting);
+        }
+        var found = rows.invitations(actor.id(), box, postingId, cursor, limit + 1);
+        var items = found.stream().limit(limit).map(this::invitation).toList();
+        return new InvitationPage(items, found.size() > limit ? items.getLast().invitationId() : null);
+    }
     @Transactional(isolation=Isolation.READ_COMMITTED) public Application submit(long postingId,ApplicationSubmit input,String key){
         var developer=access.actor(true);return commands.run(developer.id(),"APPLICATION_SUBMIT",key,List.of(postingId,input),Application.class,()->{
             var p=access.posting(postingId,null,true);revision(p,input.postingRevisionId());if(p.ownerId()==developer.id())throw MatchingAccess.invalid("본인의 공고에는 지원할 수 없습니다.");
@@ -42,6 +90,7 @@ public class MatchingService {
             for(var answer:answers)rows.insertAnswer(postingId,p.revisionId(),revision,MatchingAccess.id(answer.itemId()),answer.state().name(),answer.text());
             if(rows.submitApplication(application,revision)!=1)throw new ApiException(409,"POSTING_NOT_OPEN","현재 모집 중인 공고가 아닙니다.");
             if(invitation!=null&&rows.respond(invitation.id(),invitation.rowVersion(),"APPLIED")!=1)throw staleInvitation();
+            notifications.applicationReceived(p.ownerId(), postingId, application);
             return application(rows.application(application));
         });
     }
@@ -59,11 +108,35 @@ public class MatchingService {
     @Transactional(isolation=Isolation.READ_COMMITTED) public Application getApplication(long id){var actor=access.actor(false);var r=rows.application(id);if(r==null)throw ApiException.hidden();var p=access.posting(r.postingId(),null,false);if(actor.id()!=r.applicantId()&&actor.id()!=p.ownerId())throw ApiException.hidden();return application(r);}
     @Transactional(isolation=Isolation.READ_COMMITTED) public ApplicationPage received(long postingId,Long cursor,int limit){var actor=access.actor(false);access.posting(postingId,actor.id(),false);MatchingAccess.page(cursor,limit);return applicationPage(rows.receivedApplications(postingId,cursor,limit+1),limit);}
     @Transactional(isolation=Isolation.READ_COMMITTED) public ApplicationPage mine(Long cursor,int limit){var actor=access.actor(false);MatchingAccess.page(cursor,limit);return applicationPage(rows.myApplications(actor.id(),cursor,limit+1),limit);}
-    private ApplicationPage applicationPage(List<MatchingMapper.ApplicationRow> list,int limit){var items=list.stream().limit(limit).map(r->new ApplicationSummary(Long.toString(r.id()),Long.toString(r.revisionId()),Long.toString(r.postingId()),Long.toString(r.postingRevisionId()),Long.toString(r.applicantId()),r.entryRoute(),r.status(),r.rowVersion(),r.quoteAmount(),r.durationDays(),r.availableStart(),r.submittedAt().atOffset(ZoneOffset.UTC))).toList();return new ApplicationPage(items,list.size()>limit?items.getLast().applicationId():null);}
+    private ApplicationPage applicationPage(List<MatchingMapper.ApplicationListRow> rows, int limit) {
+        var items = rows.stream().limit(limit).map(row -> new ApplicationSummary(
+                Long.toString(row.id()), Long.toString(row.revisionId()), Long.toString(row.postingId()),
+                Long.toString(row.postingRevisionId()), Long.toString(row.applicantId()), row.entryRoute(),
+                row.status(), row.rowVersion(), row.quoteAmount(), row.durationDays(), row.availableStart(),
+                row.submittedAt().atOffset(ZoneOffset.UTC), row.applicantNickname(), row.closeReason(),
+                row.offerId() == null ? null : new PendingSelection(row.offerId().toString(),
+                        row.offerExpiresAt().atOffset(ZoneOffset.UTC)))).toList();
+        return new ApplicationPage(items, rows.size() > limit ? items.getLast().applicationId() : null);
+    }
     public Application decodeSnapshot(MatchingMapper.ApplicationRow row){return application(row);}
-    private Application application(MatchingMapper.ApplicationRow r){var scope=json.readValue(r.scopeJson(),Scope.class);var profile=json.readTree(r.profileSnapshotJson());String invitation=r.sourceInvitationId()==null?null:Long.toString(r.sourceInvitationId());var frozen=new FrozenProposal(Long.toString(r.postingRevisionId()),Long.toString(r.applicantId()),invitation,r.entryRoute(),r.quoteAmount(),r.durationDays(),r.availableStart(),scope,profile);if(!hashes.canonical(frozen).equals(r.snapshotHash()))throw new ApiException(409,"APPLICATION_CONTENT_UNSUPPORTED","지원서 저장 내용을 확인해야 합니다.");return new Application(Long.toString(r.id()),Long.toString(r.revisionId()),Long.toString(r.postingId()),Long.toString(r.postingRevisionId()),Long.toString(r.applicantId()),invitation,r.entryRoute(),r.status(),r.rowVersion(),r.quoteAmount(),r.durationDays(),r.availableStart(),scope.answers(),scope.workPlan(),scope.additionalCosts(),r.snapshotHash(),r.submittedAt().atOffset(ZoneOffset.UTC),profile);}
+    private Application application(MatchingMapper.ApplicationRow row) {
+        var scope = json.readValue(row.scopeJson(), Scope.class);
+        var profile = json.readTree(row.profileSnapshotJson());
+        String invitation = row.sourceInvitationId() == null ? null : row.sourceInvitationId().toString();
+        var frozen = new FrozenProposal(Long.toString(row.postingRevisionId()), Long.toString(row.applicantId()),
+                invitation, row.entryRoute(), row.quoteAmount(), row.durationDays(), row.availableStart(), scope, profile);
+        if (!hashes.canonical(frozen).equals(row.snapshotHash()))
+            throw new ApiException(409, "APPLICATION_CONTENT_UNSUPPORTED", "지원서 저장 내용을 확인해야 합니다.");
+        var itemTitles = new HashMap<String, String>();
+        for (var item : postingRows.items(row.postingRevisionId())) itemTitles.put(Long.toString(item.id()), item.title());
+        return new Application(Long.toString(row.id()), Long.toString(row.revisionId()), Long.toString(row.postingId()),
+                Long.toString(row.postingRevisionId()), Long.toString(row.applicantId()), invitation, row.entryRoute(),
+                row.status(), row.rowVersion(), row.quoteAmount(), row.durationDays(), row.availableStart(), scope.answers(),
+                scope.workPlan(), scope.additionalCosts(), row.snapshotHash(), row.submittedAt().atOffset(ZoneOffset.UTC),
+                profile, Map.copyOf(itemTitles), row.closeReason());
+    }
     private MatchingMapper.InvitationRow party(long id,long actor){var i=rows.invitation(id);if(i==null||(i.senderId()!=actor&&i.recipientId()!=actor))throw ApiException.hidden();return i;}
-    private Invitation invitation(MatchingMapper.InvitationRow i){return new Invitation(Long.toString(i.id()),Long.toString(i.postingId()),i.postingRevisionId()==null?null:Long.toString(i.postingRevisionId()),Long.toString(i.senderId()),Long.toString(i.recipientId()),i.aiRunId()==null?null:Long.toString(i.aiRunId()),i.aiRunId()==null?"DIRECT_INVITE":"AI_RECOMMENDATION_INVITE",i.message(),i.responseHours(),i.expiresAt().atOffset(ZoneOffset.UTC),i.status(),i.rowVersion());}
+    private Invitation invitation(MatchingMapper.InvitationRow i){return new Invitation(Long.toString(i.id()),Long.toString(i.postingId()),i.postingRevisionId()==null?null:Long.toString(i.postingRevisionId()),Long.toString(i.senderId()),Long.toString(i.recipientId()),i.aiRunId()==null?null:Long.toString(i.aiRunId()),i.aiRunId()==null?"DIRECT_INVITE":"AI_RECOMMENDATION_INVITE",i.message(),i.responseHours(),i.expiresAt().atOffset(ZoneOffset.UTC),i.status(),i.rowVersion(),i.recipientNickname());}
     private void revision(MatchingMapper.Posting p,String revision){if(p.revisionId()!=MatchingAccess.id(revision))throw new ApiException(409,"STALE_REVISION","공고 조건이 바뀌었습니다. 최신 공고를 확인해 주세요.");}
     private void pending(MatchingMapper.InvitationRow i,MatchingMapper.Posting p){if(!i.status().equals("PENDING")||!i.expiresAt().isAfter(p.dbNow())||!p.recruitDeadline().isAfter(p.dbNow())||!p.status().equals("OPEN")||p.isRestricted()||i.postingRevisionId()==null||i.postingRevisionId()!=p.revisionId())throw staleInvitation();}
     private LocalDateTime expires(MatchingMapper.Posting p,int hours){var result=p.dbNow().plusHours(hours);return result.isAfter(p.recruitDeadline())?p.recruitDeadline():result;}

@@ -26,8 +26,14 @@ public interface LifecycleMapper {
  @Update("UPDATE applications SET current_revision_id=#{revision},status='SUBMITTED',close_reason=NULL,row_version=row_version+1 WHERE id=#{id} AND current_revision_id=#{old} AND row_version=#{version} AND status IN ('SUBMITTED','RECONFIRM')") int applicationAdvance(@Param("id")long id,@Param("old")long old,@Param("version")long version,@Param("revision")long revision);
  @Update("UPDATE applications SET status='WITHDRAWN',close_reason='APPLICANT_WITHDREW',row_version=row_version+1 WHERE id=#{id} AND current_revision_id=#{revision} AND row_version=#{version} AND status IN ('SUBMITTED','RECONFIRM')") int withdraw(@Param("id")long id,@Param("revision")long revision,@Param("version")long version);
  record RevisionRef(long id,int revisionNo) {}
- @Select("SELECT id,revision_no FROM application_revisions WHERE application_id=#{app} AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}") List<RevisionRef> applicationHistory(@Param("app")long app,@Param("cursor")Long cursor,@Param("limit")int limit);
- String HISTORY_APP="SELECT a.id,a.posting_id,a.applicant_id,r.id AS revision_id,r.posting_revision_id,a.source_invitation_id,a.entry_route,a.status,a.row_version,CAST(r.quote_amount AS SIGNED) AS quote_amount,r.duration_days,r.available_start,r.scope_json,r.profile_snapshot_json,r.snapshot_hash,r.submitted_at FROM applications a JOIN application_revisions r ON r.application_id=a.id AND r.posting_id=a.posting_id ";
+ @Select("""
+     SELECT id,revision_no FROM application_revisions WHERE application_id=#{app}
+       AND (#{revision} IS NULL OR id=#{revision})
+       AND (#{cursor} IS NULL OR id<#{cursor}) ORDER BY id DESC LIMIT #{limit}
+     """)
+ List<RevisionRef> applicationHistory(@Param("app") long app, @Param("revision") Long revision,
+         @Param("cursor") Long cursor, @Param("limit") int limit);
+ String HISTORY_APP="SELECT a.id,a.posting_id,a.applicant_id,r.id AS revision_id,r.posting_revision_id,a.source_invitation_id,a.entry_route,a.status,a.row_version,CAST(r.quote_amount AS SIGNED) AS quote_amount,r.duration_days,r.available_start,r.scope_json,r.profile_snapshot_json,r.snapshot_hash,r.submitted_at,NULL AS applicant_nickname,a.close_reason FROM applications a JOIN application_revisions r ON r.application_id=a.id AND r.posting_id=a.posting_id ";
  @Select(HISTORY_APP+"WHERE a.id=#{app} AND r.id=#{revision}") MatchingMapper.ApplicationRow applicationRevision(@Param("app")long app,@Param("revision")long revision);
  @Insert("INSERT INTO audit_events(created_at,actor_id,event_key,event_type,target_kind,target_id,details_json,request_id) VALUES(UTC_TIMESTAMP(6),#{actor},#{event},#{type},#{kind},#{id},#{details},#{event})") void audit(@Param("actor")long actor,@Param("event")String event,@Param("type")String type,@Param("kind")String kind,@Param("id")long id,@Param("details")String details);
  @Select("SELECT LAST_INSERT_ID()") long lastId();

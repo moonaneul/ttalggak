@@ -6,7 +6,7 @@ import { canStartTrade, isOpenForRecruitment } from '../access'
 import { allPages, type Posting } from '../recruitment'
 import { ApiError, request } from '../session-api-client'
 import {
-  getRecommendation, getRecommendationPolicy, revokeRecommendation, sendSupportRequest, startRecommendation,
+  canRequestCandidate, getRecommendation, getRecommendationPolicy, revokeRecommendation, sendSupportRequest, startRecommendation,
   type Recommendation, type SupportRequest,
 } from './matching-api'
 
@@ -30,8 +30,13 @@ export function useRecommendations(id: string) {
   function openedLookup() {
     return manualProfile.value === undefined ? '' : manualProfile.value?.memberId ?? lastPublicLookup
   }
-  const hasSent = (memberId: string) => sent.value.some(row => row.recipientId === memberId
-    && (row.status === 'APPLIED' || (row.status === 'PENDING' && Date.parse(row.expiresAt) > Date.now())))
+  const hasSent = (memberId: string) => {
+    const candidate = result.value?.developers.find(row => row.memberId === memberId)
+    // Prefer the newest server status after a cancellation or a new submission.
+    if (candidate && (candidate.application || candidate.supportRequest)) return !canRequestCandidate(candidate)
+    return sent.value.some(row => row.recipientId === memberId
+      && (row.status === 'APPLIED' || (row.status === 'PENDING' && Date.parse(row.expiresAt) > Date.now())))
+  }
   const canManage = computed(() => {
     const current = posting.value
     return canStartTrade(auth.member) && !!current && isOpenForRecruitment(current)
@@ -53,6 +58,7 @@ export function useRecommendations(id: string) {
     posting.value = result.value = policy.value = undefined
     pending.value = false
     manualProfile.value = undefined
+    sent.value = []
   }
   async function run(work: () => Promise<void>) {
     if (busy.value) return
@@ -74,6 +80,8 @@ export function useRecommendations(id: string) {
         error.value = '오늘의 추천 요청 한도에 도달했어요.'
       } else if (code === 'INVITATION_ALREADY_PENDING') {
         error.value = '이 개발자에게 보낸 지원 요청이 이미 응답 대기 중이에요.'
+      } else if (code === 'APPLICATION_EXISTS') {
+        error.value = '이 개발자가 이미 지원했어요. 지원서를 확인해 주세요.'
       } else {
         error.value = '요청을 처리하지 못했어요. 공고 상태를 새로고침한 뒤 다시 시도해 주세요.'
       }
@@ -97,7 +105,7 @@ export function useRecommendations(id: string) {
         posting.value = current
         if (canManage.value) {
           const [settings, invitations] = await Promise.all([getRecommendationPolicy(),
-            allPages<SupportRequest>('/members/me/support-invitations?box=SENT')])
+            allPages<SupportRequest>('/members/me/support-invitations?' + new URLSearchParams({ box: 'SENT', postingId: id }))])
           policy.value = settings
           sent.value = invitations.filter(row => row.postingId === id)
         }
@@ -232,15 +240,33 @@ export function useRecommendations(id: string) {
     if (manual) {
       if (manualProfile.value?.memberId !== memberId || !manualProfile.value.availableForNewWork) return
     } else {
-      if (job?.status !== 'SUCCEEDED' || !result.value?.developers.some(row => row.memberId === memberId)) return
+      const candidate = result.value?.developers.find(row => row.memberId === memberId)
+      if (job?.status !== 'SUCCEEDED' || !candidate || !canRequestCandidate(candidate)) return
       aiRunId = job.aiRunId
     }
     return run(async () => {
       const body = { postingRevisionId: current.postingRevisionId, recipientId: memberId, aiRunId, message }
-      const invitation = await sendSupportRequest(id, body, keyFor(body))
-      attempt = undefined
-      sent.value.unshift(invitation)
-      notice.value = '지원 요청을 보냈어요.'
+      try {
+        const invitation = await sendSupportRequest(id, body, keyFor(body))
+        sent.value.unshift(invitation)
+        const recommendation = result.value
+        if (recommendation && !pending.value) {
+          const { invitationId, status } = invitation
+          track({
+            ...recommendation,
+            developers: recommendation.developers.map(row => row.memberId === memberId
+              ? { ...row, supportRequest: { invitationId, status } } : row),
+          })
+        }
+        attempt = undefined
+        notice.value = '지원 요청을 보냈어요.'
+      } catch (cause) {
+        if (cause instanceof ApiError && ['INVITATION_ALREADY_PENDING', 'APPLICATION_EXISTS'].includes(cause.code)) {
+          attempt = undefined
+          track(await getRecommendation(id))
+        }
+        throw cause
+      }
     })
   }
 

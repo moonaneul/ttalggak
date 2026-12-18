@@ -168,6 +168,7 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
         pnpm=runtime_executable(cfg, 'pnpm')
         # Offline workstations may have a fully installed dependency tree but no global pnpm.
         node=runtime_executable(cfg,'node')
+        run('vue-session',[node,'tests/unified-session.mjs'],p/'frontend-vue')
         local=not pnpm or not shutil.which(pnpm)
         run('vue-types',[node,'node_modules/vue-tsc/bin/vue-tsc.js','--noEmit'] if local else [pnpm,'exec','vue-tsc','--noEmit'],p/'frontend-vue')
         run('vue-build',[node,'node_modules/vite/bin/vite.js','build'] if local else [pnpm,'build'],p/'frontend-vue')
@@ -175,10 +176,11 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
             run('vue-browser',[runtime_executable(cfg, 'node'),'tests/restaurant-demo.mjs'],p/'frontend-vue')
             run('vue-team-account',[runtime_executable(cfg, 'node'),'tests/team-account.mjs'],p/'frontend-vue')
     if profile in {'java','full'}:
+        run('seed-resume',[python,'-B','-m','unittest','-v','test_seed_demo'],p/'scripts')
         started = time.time()
         run('java-default',[maven,'-o','-B',f'-Dmaven.repo.local={cache}','test'],p/'backend-java')
         write_json(run_dir/'java-default-cases.json', surefire_cases(p/'backend-java', started))
-    synthetic = [('core',False),('change',False),('delivery-stub',False),('social',False)]
+    synthetic = [('core',False),('change',False),('delivery-stub',False),('social',False),('fixture',False)]
     real = [('change',True),('review',True),('races',True)]
     if browser:
         real.extend([('consult', True), ('recommend', True), ('compare', True)])

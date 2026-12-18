@@ -30,7 +30,7 @@ public class NegotiationService {
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public Result close(long workspace, Command input, String key, String requestId) {
         // Use the same participant and source locks as initial contract approval.
-        var locked = drafts.lock(workspace, false, true);
+        var locked = drafts.lock(workspace, false, false);
         var basis = locked.basis();
         var space = locked.space();
         long actor = basis.actor().id();

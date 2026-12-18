@@ -6,6 +6,7 @@ import java.util.*;
 import com.ssafy.scope.common.*;
 import com.ssafy.scope.draft.DraftHash;
 import com.ssafy.scope.matching.MatchingAccess;
+import com.ssafy.scope.notification.NotificationService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -27,20 +28,24 @@ public class SettlementService {
     private final IdempotentCommands commands;
     private final DraftHash hashes;
     private final JsonMapper json;
+    private final NotificationService notifications;
 
     public SettlementService(ChangeAccess access,DeliveryAccess deliveryAccess,DeliveryMapper deliveries,
             DeliveryService deliveryService,AgreementService agreements,AgreementMapper agreementRows,
-            SettlementMapper rows,IdempotentCommands commands,DraftHash hashes,JsonMapper json) {
+            SettlementMapper rows,IdempotentCommands commands,DraftHash hashes,JsonMapper json,
+            NotificationService notifications) {
         this.access=access;this.deliveryAccess=deliveryAccess;this.deliveries=deliveries;
         this.deliveryService=deliveryService;this.agreements=agreements;this.agreementRows=agreementRows;
         this.rows=rows;this.commands=commands;this.hashes=hashes;this.json=json;
+        this.notifications = notifications;
     }
 
     public View create(long space,Create in,String key) {
-        var l=access.lock(space,"CLIENT",true);
+        var l=deliveryAccess.lockExistingWork(space,"CLIENT");
         return commands.run(l.basis().actor().id(),"SETTLEMENT_CREATE",key,List.of(space,in),View.class,()->{
             VersionGuard.matches(l.space().stateEpoch(),in.expectedEpoch());
             writable(l);var b=basis(l);
+            deliveryAccess.currentForExistingWork(l,b.delivery().revisionId());
             if(!b.agreement().revisionId().equals(in.revisionId())||!str(b.delivery().id()).equals(in.deliveryId())
                 ||!str(b.inspection().id()).equals(in.inspectionId())||!b.agreement().snapshotHash().equals(in.expectedAgreementHash())
                 ||!b.delivery().basisHash().equals(in.expectedDeliveryHash())||b.inspection().rowVersion()!=in.expectedInspectionVersion())throw stale();
@@ -59,7 +64,7 @@ public class SettlementService {
     }
 
     public View recordPayment(long id,Payment in,String key) {
-        var peek=required(id);var l=access.lock(peek.workspaceId(),"CLIENT",true);
+        var peek=required(id);var l=deliveryAccess.lockExistingWork(peek.workspaceId(),"CLIENT");
         return commands.run(l.basis().actor().id(),"PAYMENT_RECORD",key,List.of(id,in),View.class,()->{
             var s=rows.forSpace(l.space().id());var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),true);
             var payments=rows.payments(id);var totals=totals(l,s,b,payments);
@@ -72,14 +77,22 @@ public class SettlementService {
                 var old=payments.stream().filter(p->p.id()==supersedes).findFirst().orElseThrow(ApiException::hidden);
                 if(!old.status().equals("DISPUTED")||payments.stream().anyMatch(p->Objects.equals(p.supersedesRecordId(),supersedes)))throw conflict("재확인이 필요한 마지막 지급 기록에 새 기록을 연결해 주세요.");
             } else if(totals.disputes()>0)throw conflict("재확인 요청된 지급 기록을 선택해 보완해 주세요.");
+            String evidenceUrl=in.evidenceUrl()==null?"":in.evidenceUrl().strip();
+            if(!evidenceUrl.isEmpty())DeliveryService.url(evidenceUrl);
             rows.paymentCreate(s.workspaceId(),id,l.basis().actor().id(),in.amountWon(),in.paidOn(),in.methodMemo(),supersedes,b.agreement().snapshotHash());
             long payment=rows.lastId();if(rows.advance(id,s.rowVersion())!=1)throw stale();advance(l);
-            audit(l,id,"PAYMENT_RECORDED",Map.of("paymentRecordId",str(payment),"amountWon",in.amountWon()));return get(id);
+            var detail=new LinkedHashMap<String,Object>();
+            detail.put("paymentRecordId",str(payment));
+            detail.put("amountWon",in.amountWon());
+            if(!evidenceUrl.isEmpty())detail.put("evidenceUrl",evidenceUrl);
+            audit(l,id,"PAYMENT_RECORDED",detail);
+            notifications.paymentRecorded(l.basis().developerId(), payment, s.workspaceId());
+            return get(id);
         });
     }
 
     public View receipt(long payment,Receipt in,String key) {
-        var peek=rows.payment(payment);if(peek==null)throw ApiException.hidden();var l=access.lock(peek.workspaceId(),"DEVELOPER",true);
+        var peek=rows.payment(payment);if(peek==null)throw ApiException.hidden();var l=deliveryAccess.lockExistingWork(peek.workspaceId(),"DEVELOPER");
         return commands.run(l.basis().actor().id(),"PAYMENT_RECEIPT",key,List.of(payment,in),View.class,()->{
             var s=rows.forSpace(peek.workspaceId());var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),true);
             var p=rows.payment(payment);totals(l,s,b,rows.payments(s.id()));
@@ -88,12 +101,18 @@ public class SettlementService {
             if(in.decision()==ReceiptDecision.DISPUTE&&(in.reason()==null||in.reason().isBlank()))throw invalid("금액·날짜 등 다시 확인할 내용을 적어 주세요.");
             rows.receipt(s.workspaceId(),payment,l.basis().actor().id(),in.decision().name(),in.reason());
             if(rows.decide(payment,p.rowVersion(),in.decision()==ReceiptDecision.CONFIRM?"CONFIRMED":"DISPUTED")!=1||rows.advance(s.id(),s.rowVersion())!=1)throw stale();
-            advance(l);audit(l,s.id(),"PAYMENT_"+in.decision(),Map.of("paymentRecordId",str(payment)));return get(s.id());
+            advance(l);
+            audit(l,s.id(),"PAYMENT_"+in.decision(),Map.of("paymentRecordId",str(payment)));
+            switch (in.decision()) {
+                case CONFIRM -> notifications.paymentConfirmed(l.basis().clientId(), payment, s.workspaceId());
+                case DISPUTE -> notifications.paymentDisputed(l.basis().clientId(), payment, s.workspaceId());
+            }
+            return get(s.id());
         });
     }
 
     public View completeSettlement(long id,Finish in,String key) {
-        var peek=required(id);var l=access.lock(peek.workspaceId(),"CLIENT",true);
+        var peek=required(id);var l=deliveryAccess.lockExistingWork(peek.workspaceId(),"CLIENT");
         return commands.run(l.basis().actor().id(),"SETTLEMENT_COMPLETE",key,List.of(id,in),View.class,()->{
             var s=rows.forSpace(peek.workspaceId());var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),true);
             fullyReceived(l,s,b);
@@ -103,16 +122,21 @@ public class SettlementService {
     }
 
     public Completion completeProject(long space,Finish in,String key) {
-        var l=access.lock(space,"CLIENT",true);
+        var l=deliveryAccess.lockExistingWork(space,"CLIENT");
         return commands.run(l.basis().actor().id(),"PROJECT_COMPLETE",key,List.of(space,in),Completion.class,()->{
             var s=rows.forSpace(space);if(s==null)throw conflict("정산을 먼저 완료해 주세요.");
             var b=guard(l,s,in.expectedVersion(),in.expectedEpoch(),in.basisHash(),false);
             if(!s.status().equals("COMPLETE")||rows.snapshot(space)!=null)throw conflict("정산 완료 후 프로젝트를 한 번 완료할 수 있습니다.");
-            fullyReceived(l,s,b);rows.completeApprovedChanges(space);var summary=summary(l,s,b);String encoded=json.writeValueAsString(summary);
+            fullyReceived(l,s,b);
+            rows.completeApprovedChanges(space);
+            if(rows.unfinishedRequests(space)>0)
+                throw new ApiException(409,"UNFINISHED_WORK_REQUESTS","변경 요청 탭에서 미처리 요청을 해결하거나 취소한 뒤 프로젝트를 완료해 주세요.");
+            var summary=summary(l,s,b);String encoded=json.writeValueAsString(summary);
             if(encoded.getBytes(StandardCharsets.UTF_8).length>2*1024*1024)throw new ApiException(413,"SUMMARY_TOO_LARGE","완료 이력이 큽니다. 전체 이력을 보존한 상태로 확인이 필요합니다.");
             rows.snapshotCreate(space,s.revisionId(),s.deliveryId(),s.inspectionId(),s.id(),hashes.canonical(summary),encoded,l.basis().actor().id());
             if(rows.close(space,l.space().stateEpoch())!=1)throw stale();
             audit(l,s.id(),"PROJECT_COMPLETED",Map.of("basisHash",s.basisHash(),"snapshotHash",hashes.canonical(summary)));
+            notifications.projectCompleted(l.basis().developerId(), space);
             return completion(space);
         });
     }
@@ -144,7 +168,7 @@ public class SettlementService {
     }
     private Basis guard(ContractDraftService.Locked l,SettlementMapper.Row s,long version,long epoch,String hash,boolean open) {
         writable(l);VersionGuard.matches(l.space().stateEpoch(),epoch);VersionGuard.matches(s.rowVersion(),version);
-        var b=basis(l);matches(s,b);deliveryAccess.current(l,s.revisionId());
+        var b=basis(l);matches(s,b);deliveryAccess.currentForExistingWork(l,s.revisionId());
         if(!s.basisHash().equals(hash))throw stale();if(open&&!s.status().equals("OPEN"))throw conflict("완료된 정산의 지급 기록을 바꿀 수 없습니다.");return b;
     }
     private void matches(SettlementMapper.Row s,Basis b) {
@@ -171,7 +195,7 @@ public class SettlementService {
         return new View(str(s.id()),str(s.workspaceId()),str(s.revisionId()),str(s.deliveryId()),str(s.inspectionId()),s.agreedTotal(),b.agreement().snapshotHash(),b.delivery().basisHash(),s.basisHash(),s.status(),s.rowVersion(),l.space().stateEpoch(),true,t.received(),t.pending(),s.agreedTotal()-t.received(),t.disputes(),time(s.completedAt()),payments.stream().map(this::paymentView).toList());
     }
     private PaymentView paymentView(SettlementMapper.PaymentRow p) {
-        return new PaymentView(str(p.id()),str(p.recordedBy()),p.amount(),p.paidOn(),p.methodMemo(),p.status(),p.rowVersion(),p.supersedesRecordId()==null?null:str(p.supersedesRecordId()),p.agreementHash(),time(p.createdAt()),p.receiptActorId()==null?null:str(p.receiptActorId()),p.receiptDecision(),p.receiptReason(),time(p.receiptAt()));
+        return new PaymentView(str(p.id()),str(p.recordedBy()),p.amount(),p.paidOn(),p.methodMemo(),p.status(),p.rowVersion(),p.supersedesRecordId()==null?null:str(p.supersedesRecordId()),p.agreementHash(),time(p.createdAt()),p.receiptActorId()==null?null:str(p.receiptActorId()),p.receiptDecision(),p.receiptReason(),time(p.receiptAt()),p.evidenceUrl());
     }
     private JsonNode summary(ContractDraftService.Locked l,SettlementMapper.Row s,Basis b) {
         var contracts=new ArrayList<Object>();
