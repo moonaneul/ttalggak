@@ -1,9 +1,12 @@
 package com.ssafy.scope.agreement;
 import java.util.*;import java.nio.file.*;import org.junit.jupiter.api.*;import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;import org.springframework.boot.test.context.SpringBootTest;import tools.jackson.databind.JsonNode;
+import org.springframework.test.annotation.DirtiesContext;
 import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.profiles.active=db"})
 @EnabledIfEnvironmentVariable(named="RUN_DASHBOARD_INTEGRATION",matches="true")
-@org.springframework.test.annotation.DirtiesContext
+// Each scenario signs multiple members in from loopback. Keep the production IP limit
+// and isolate the counters between scenarios, including when test order changes.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  boolean publicRoute=false;
  Map<String,Object> scope(){return Map.of("title","합성 식당 메뉴·예약","brief","메뉴와 예약 사이트 의뢰","budgetMode","NEGOTIABLE","deadlineMode","NEGOTIABLE","items",List.of(Map.of("kind","FEATURE","audience","CUSTOMER","title","메뉴","text","메뉴 가격 표시","state","KNOWN"),Map.of("kind","CONDITION","audience","OWNER","title","예약 승인","text","사장님이 승인","state","KNOWN")));}
