@@ -10683,9 +10683,10 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "당사자만·cursor·limit1~50.",
+        "description": "당사자만·cursor·limit1~50. revisionId 지정 시 동일 프로젝트의 확정 계약에 제출된 납품본만 반환. 미제출 초안 제외.",
         "x-requirements": [
-          "FR-16"
+          "FR-16",
+          "FR-11"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
@@ -10703,6 +10704,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "query",
+            "description": "확정 계약의 revisionId (선택, 생략 시 기존 전체 이력)",
             "schema": {
               "type": "string",
               "pattern": "^[1-9][0-9]{0,18}$"
@@ -23395,9 +23405,10 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음.",
+        "description": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음. revisionId 지정 시 동일 프로젝트의 확정 계약에 연결된 검수 차수만 반환.",
         "x-requirements": [
-          "FR-18"
+          "FR-18",
+          "FR-11"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
@@ -23415,6 +23426,15 @@
             "name": "workspaceId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "revisionId",
+            "in": "query",
+            "description": "확정 계약의 revisionId (선택, 생략 시 기존 전체 이력)",
             "schema": {
               "type": "string",
               "pattern": "^[1-9][0-9]{0,18}$"

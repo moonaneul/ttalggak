@@ -70,7 +70,7 @@ export type DeliveryCorrection = {
   criterionId: string; workRequestId: string; correctionText: string; verificationText: string
 }
 export type Delivery = {
-  deliveryId: string; revisionId: string; deliveryNo: number; status: string; releaseRef: string; notes: string
+  deliveryId: string; workspaceId: string; revisionId: string; deliveryNo: number; status: string; releaseRef: string; notes: string
   previousDeliveryId: string | null; deliveryHash: string; evidenceEpoch: number; stateEpoch: number
   basisCurrent: boolean; submittedAt: string | null; accessConfirmedAt: string | null
   artifacts: { artifactId: string; label: string; url: string }[]
@@ -208,9 +208,13 @@ export const startAnalysis = (request: ChangeRequest, consentVersion: string, ke
     baseRevisionId: request.baseRevisionId, allowAiUse: true, consentVersion,
   }, key)
 export const readAnalysis = (id: string, signal: AbortSignal) => api<Job>('/ai-runs/' + id, { signal })
-export const listDeliveries = (workspace: string, cursor?: string) =>
-  api<{ items: Delivery[]; nextCursor: string | null }>('/workspaces/' + workspace + '/deliveries'
-    + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
+export const listDeliveries = (workspace: string, cursor?: string, revisionId?: string) => {
+  const query = new URLSearchParams()
+  if (cursor) query.set('cursor', cursor)
+  if (revisionId) query.set('revisionId', revisionId)
+  return api<{ items: Delivery[]; nextCursor: string | null }>('/workspaces/' + workspace + '/deliveries'
+    + (query.size ? '?' + query : ''))
+}
 export const getDelivery = (id: string) => api<Delivery>('/deliveries/' + id)
 export const createDelivery = (workspace: string, input: DeliveryInput, key: string) =>
   post<Delivery>('/workspaces/' + workspace + '/deliveries', input, key)
@@ -221,9 +225,13 @@ export function advanceDelivery(row: Delivery, action: string, key: string) {
     revisionId: row.revisionId, expectedEpoch: row.stateEpoch, expectedDeliveryHash: row.deliveryHash,
   }, key)
 }
-export const listInspections = (workspace: string, cursor?: string) =>
-  api<{ items: Inspection[]; nextCursor: string | null }>('/workspaces/' + workspace + '/inspections'
-    + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
+export const listInspections = (workspace: string, cursor?: string, revisionId?: string) => {
+  const query = new URLSearchParams()
+  if (cursor) query.set('cursor', cursor)
+  if (revisionId) query.set('revisionId', revisionId)
+  return api<{ items: Inspection[]; nextCursor: string | null }>('/workspaces/' + workspace + '/inspections'
+    + (query.size ? '?' + query : ''))
+}
 export const submitInspection = (row: Inspection, action: 'observations' | 'changes-request' | 'accept',
   details: { observations: InspectionObservation[] } | { criterionIds: string[]; message: string }
     | { confirmAcceptance: true }, key: string) =>

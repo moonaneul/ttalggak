@@ -358,6 +358,11 @@
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "historyPagesCoverConfirmedChangesThroughCompletion",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -390,6 +395,11 @@
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "historyShowsClosedNegotiationWithoutReasonOrUnsentCandidate",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."

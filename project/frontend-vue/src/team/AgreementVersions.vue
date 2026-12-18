@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { getVersion, listVersions, type ConfirmedVersion, type VersionSummary } from './intake-api'
 import { won } from './contract-format'
 import ContractPreview from './ContractPreview.vue'
+import AgreementWorkHistory from './AgreementWorkHistory.vue'
 import RevisionComparison from './RevisionComparison.vue'
 
 const props = defineProps<{ workspace: string; currentId: string; busy: boolean }>()
@@ -89,6 +90,7 @@ function toggle() {
             <article v-if="detail?.revisionId === item.revisionId">
               <RevisionComparison v-if="detail.contract.terms.change" :key="detail.snapshotHash" :revision="detail" />
               <ContractPreview :proposal="detail" />
+              <AgreementWorkHistory :key="detail.revisionId" :agreement="detail" />
               <RouterLink :to="{ name: 'contract-copy', params: { workspaceId: workspace, version: item.versionNo } }" class="text-link">
                 v{{ item.versionNo }} 계약 사본 보기
               </RouterLink>

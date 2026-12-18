@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "3a324632316cd8283ca18268b0548734b420927ca88fd84e11c977717ad0100c",
-    "project/docs/service-design-v3/API/openapi.json": "2fd1400d0488fdd6fd67b403a1c979f78e8b9cac03bcf5595a9eaa9136850d96",
-    "specs/sdd3-review-index.json": "118680bf17179927b75514a520ee558a7a489afa37ca9e096918de555475f2d8"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
+    "project/docs/service-design-v3/API/openapi.json": "0977f74a75c7931b64aaeac9c1bc57407ac61d1887b26f338fcec75ac14b7cde",
+    "specs/sdd3-review-index.json": "9087d7799ad7d142d15edfd860aa04f0578e7fc813d58744f80daab7b141e340"
   },
   "requirements": [
     {
@@ -1643,6 +1643,24 @@
           "java_controllers": [
             "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementController.java"
           ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/inspections",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+          ]
         }
       ],
       "runtime_api_candidates": [],
@@ -1651,6 +1669,18 @@
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ],
         "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "deliveries": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "delivery_artifacts": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "developer_checks": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "inspections": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ],
         "proposal_decisions": [
@@ -1665,6 +1695,7 @@
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementMapper.java",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementService.java",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceHistoryMapper.java",
         "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceHistoryService.java",
@@ -1679,6 +1710,7 @@
         "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
         "project/frontend-vue/tests/unified-session.mjs"
       ],
@@ -1705,6 +1737,11 @@
                 "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
                 "method": "historyPagesCoverConfirmedChangesThroughCompletion",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+                "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
               }
             ],
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -1713,6 +1750,7 @@
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
             "project/frontend-vue/tests/unified-session.mjs"
           ]
@@ -1749,6 +1787,11 @@
                 "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
                 "method": "historyShowsClosedNegotiationWithoutReasonOrUnsentCandidate",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+                "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
               }
             ],
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -1757,6 +1800,7 @@
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
             "project/frontend-vue/tests/unified-session.mjs"
           ]

@@ -563,6 +563,10 @@
     "tables": [
       "agreement_revisions",
       "audit_events",
+      "deliveries",
+      "delivery_artifacts",
+      "developer_checks",
+      "inspections",
       "proposal_decisions",
       "workspaces"
     ],
@@ -590,6 +594,16 @@
         "method": "GET",
         "path": "/api/v1/proposals/{proposalId}",
         "contract_level": "BASELINE_REFERENCE"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/workspaces/{workspaceId}/deliveries",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/workspaces/{workspaceId}/inspections",
+        "contract_level": "V3_TYPED"
       }
     ]
   },

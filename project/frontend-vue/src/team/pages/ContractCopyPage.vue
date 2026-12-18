@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { Printer } from 'lucide-vue-next'
 import ContractPreview from '../ContractPreview.vue'
+import AgreementWorkHistory from '../AgreementWorkHistory.vue'
 import RevisionComparison from '../RevisionComparison.vue'
 import { getVersion, type ConfirmedVersion } from '../intake-api'
 import { ApiError } from '../session-api-client'
@@ -70,6 +71,7 @@ onMounted(load)
         <RevisionComparison v-if="comparisonOpen" :revision="contract" />
       </details>
       <ContractPreview :proposal="contract" copy />
+      <AgreementWorkHistory class="copy-work-history" :key="contract.revisionId" :agreement="contract" />
     </article>
   </div>
 </template>
@@ -84,7 +86,7 @@ onMounted(load)
   :global(.team-app:has(.contract-copy) :is(.skip, .environment-note, .app-header, .app-nav)) { display: none; }
   :global(.team-app:has(.contract-copy) .app-layout) { display: block; }
   :global(.team-app:has(.contract-copy) .app-content) { min-height: 0; padding: 0; }
-  .contract-copy :deep(.contract-source), .copy-controls, .copy-comparison { display: none; }
+  .contract-copy :deep(.contract-source), .copy-controls, .copy-comparison, .copy-work-history { display: none; }
   .contract-copy .panel { border: 0; padding: 0; background: white; color: black; }
   .contract-copy :deep(:is(h2, h3, dt)) { break-after: avoid; }
 }

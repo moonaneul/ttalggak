@@ -2092,7 +2092,7 @@
       "path": "/api/v1/workspaces/{workspaceId}/deliveries",
       "summary": "납품 이력",
       "actor": "공동 참여자",
-      "preconditions": "당사자만·cursor·limit1~50.",
+      "preconditions": "당사자만·cursor·limit1~50. revisionId 지정 시 동일 프로젝트의 확정 계약에 제출된 납품본만 반환. 미제출 초안 제외.",
       "request": {
         "schema": null
       },
@@ -2102,7 +2102,8 @@
       "transaction": false,
       "idempotency_required": false,
       "requirements": [
-        "FR-16"
+        "FR-16",
+        "FR-11"
       ],
       "body_schema": null,
       "response_schema": "ResourceView",
@@ -3366,7 +3367,7 @@
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/inspections",
       "summary": "검수·재검수 이력",
-      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음.",
+      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음. revisionId 지정 시 동일 프로젝트의 확정 계약에 연결된 검수 차수만 반환.",
       "request": {
         "schema": null
       },

@@ -285,6 +285,55 @@ class DeliveryHttpIntegrationTest {
  @Test void changedObservationsInvalidateGuideAndLateProviderResult()throws Exception{var a=changed();var i=reviewing(a);MODES.put(i.path("deliveryId").asLong(),"BLOCK");long run=guide(a,i);assertTrue(entered.await(4,TimeUnit.SECONDS));observe(a,i,"FAIL");release.countDown();assertTrue(guideResult(a,run,"STALE").path("result").isNull());}
  @Test void oldDeliveryAndInspectionCannotBeUsedAfterRedelivery()throws Exception{var a=changed();var first=reviewing(a);long old=guide(a,first);guideResult(a,old,"SUCCEEDED");var requested=corrections(a,observe(a,first,"FAIL"));var fresh=review(a,submitDelivery(a,delivery(a,requested.path("delivery"),fixEntries(requested))));assertFalse(data(a.flow().c().owner().call("GET",ip(first),null,null,false)).path("basisCurrent").asBoolean());error(a.flow().c().owner().call("POST",ip(first)+"/observations",observationBody(first,"PASS"),key(),true),409,"STALE_REVISION");guideResult(a,old,"STALE");assertTrue(fresh.path("basisCurrent").asBoolean());}
  @Test void newChangedContractRequiresFreshDeliveryAndCriteria()throws Exception{var a=changed();var old=corrections(a,observe(a,reviewing(a),"FAIL"));var current=current(a);var request=request(current);approve(current,sendChange(current,changeDraft(current,request,50000,2)));var newer=current(a);assertFalse(data(a.flow().c().owner().call("GET",ip(old),null,null,false)).path("basisCurrent").asBoolean());error(a.flow().c().developer().call("POST",space(a.flow().offer())+"/deliveries",deliveryBody(a,old.path("delivery"),fixEntries(old)),key(),true),409,"STALE_REVISION");var latest=reviewing(newer);assertEquals(newer.agreement().path("revisionId"),latest.path("revisionId"));assertEquals(4,latest.path("criteria").size());}
+ @Test void confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections() throws Exception {
+  var a=changed();
+  var client=a.flow().c().owner();
+  var developer=a.flow().c().developer();
+  String workspace=space(a.flow().offer());
+  String revision=a.agreement().path("revisionId").asText();
+  String deliveries=workspace+"/deliveries?revisionId="+revision;
+  String inspections=workspace+"/inspections?revisionId="+revision;
+  var firstDraft=delivery(a,null,List.of());
+  assertEquals(0,data(developer.call("GET",deliveries,null,null,false)).path("items").size());
+  assertEquals(1,data(developer.call("GET",workspace+"/deliveries",null,null,false)).path("items").size());
+  var first=review(a,submitDelivery(a,firstDraft));
+  var fix=corrections(a,observe(a,first,"FAIL"));
+  var second=review(a,submitDelivery(a,delivery(a,fix.path("delivery"),fixEntries(fix))));
+  corrections(a,observe(a,second,"FAIL"));
+  var prior=current(a);
+  var change=changeDraft(prior,request(prior),50000,2);
+  String unconfirmed=change.path("revisionId").asText();
+  for(String resource:List.of("deliveries","inspections")) {
+   error(client.call("GET",workspace+"/"+resource+"?revisionId="+unconfirmed,null,null,false),404,"RESOURCE_NOT_FOUND");
+  }
+  approve(prior,sendChange(prior,change));
+  var latest=current(a);
+  var latestInspection=reviewing(latest);
+  String latestRevision=latest.agreement().path("revisionId").asText();
+  for(var participant:List.of(client,developer)) {
+   var firstPage=data(participant.call("GET",deliveries+"&limit=1",null,null,false));
+   assertEquals(1,firstPage.path("items").size());
+   assertEquals(second.path("deliveryId"),firstPage.path("items").get(0).path("deliveryId"));
+   var secondPage=data(participant.call("GET",deliveries+"&limit=1&cursor="+firstPage.path("nextCursor").asText(),null,null,false));
+   assertEquals(first.path("deliveryId"),secondPage.path("items").get(0).path("deliveryId"));
+   assertTrue(secondPage.path("nextCursor").isNull());
+   var reviewPage=data(participant.call("GET",inspections+"&limit=1",null,null,false));
+   assertEquals(second.path("inspectionId"),reviewPage.path("items").get(0).path("inspectionId"));
+   var previousReview=data(participant.call("GET",inspections+"&limit=1&cursor="+reviewPage.path("nextCursor").asText(),null,null,false));
+   assertEquals(first.path("inspectionId"),previousReview.path("items").get(0).path("inspectionId"));
+   assertTrue(previousReview.path("nextCursor").isNull());
+   assertEquals(latestInspection.path("deliveryId"),data(participant.call("GET",workspace+"/deliveries?revisionId="+latestRevision,null,null,false)).path("items").get(0).path("deliveryId"));
+   var latestPage=data(participant.call("GET",workspace+"/inspections?revisionId="+latestRevision,null,null,false));
+   assertEquals(1,latestPage.path("items").size());
+   assertEquals(latestInspection.path("inspectionId"),latestPage.path("items").get(0).path("inspectionId"));
+  }
+  var other=active();
+  String foreignRevision=other.agreement().path("revisionId").asText();
+  for(String resource:List.of("deliveries","inspections")) {
+   error(client.call("GET",workspace+"/"+resource+"?revisionId="+foreignRevision,null,null,false),404,"RESOURCE_NOT_FOUND");
+   error(member().call("GET",workspace+"/"+resource+"?revisionId="+revision,null,null,false),404,"RESOURCE_NOT_FOUND");
+  }
+ }
  private Map<String,Object> deliveryWithCheckDetails(Active a,JsonNode previous,List<Object> corrections,String label,List<Integer> indices) throws Exception {
   var current=current(a);
   var body=deliveryBody(current,previous,corrections);
