@@ -84,6 +84,32 @@ func line(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ color: C
     pdf.setStrokeColor(color); pdf.setLineWidth(weight)
     pdf.move(to: CGPoint(x: x1, y: height - y1)); pdf.addLine(to: CGPoint(x: x2, y: height - y2)); pdf.strokePath()
 }
+// Use vector glyph outlines for visible text. Some PDF readers cannot render
+// the system CJK font subsets emitted by Quartz; keep the text layer for search.
+func drawGlyphOutlines(_ line: CTLine, at baseline: CGPoint, color: CGColor) {
+    let outlines = CGMutablePath()
+    for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+        let count = CTRunGetGlyphCount(run)
+        guard count > 0 else { continue }
+        let attributes = CTRunGetAttributes(run) as NSDictionary
+        let font = attributes[kCTFontAttributeName] as! CTFont
+        var glyphs = [CGGlyph](repeating: 0, count: count)
+        var positions = [CGPoint](repeating: .zero, count: count)
+        CTRunGetGlyphs(run, CFRangeMake(0, count), &glyphs)
+        CTRunGetPositions(run, CFRangeMake(0, count), &positions)
+        for (glyph, position) in zip(glyphs, positions) {
+            if let path = CTFontCreatePathForGlyph(font, glyph, nil) {
+                outlines.addPath(path, transform: CGAffineTransform(translationX: baseline.x + position.x, y: baseline.y + position.y))
+            }
+        }
+    }
+    pdf.saveGState()
+    pdf.setFillColor(color)
+    pdf.addPath(outlines)
+    pdf.fillPath()
+    pdf.restoreGState()
+}
+
 func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat = 12, _ color: CGColor = ink, bold: Bool = false, mono: Bool = false, maxWidth: CGFloat = 0) {
     let fontName = mono ? (bold ? "Menlo-Bold" : "Menlo-Regular") : (bold ? "AppleSDGothicNeo-Bold" : "AppleSDGothicNeo-Regular")
     var actualSize = size
@@ -100,9 +126,14 @@ func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat = 12, _ c
             rendered = makeLine()
         }
     }
+    let baseline = CGPoint(x: x, y: height - y - actualSize)
+    pdf.saveGState()
+    pdf.setTextDrawingMode(.invisible)
     pdf.textMatrix = .identity
-    pdf.textPosition = CGPoint(x: x, y: height - y - actualSize)
+    pdf.textPosition = baseline
     CTLineDraw(rendered, pdf)
+    pdf.restoreGState()
+    drawGlyphOutlines(rendered, at: baseline, color: color)
 }
 func begin(_ label: String, _ title: String, _ subtitle: String) {
     page += 1; pdf.beginPDFPage(nil); rect(0, 0, width, height, white)

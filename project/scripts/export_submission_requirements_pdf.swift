@@ -187,6 +187,32 @@ func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ fill: CGColo
     pdf.setFillColor(fill)
     pdf.fill(CGRect(x: x, y: height - y - h, width: w, height: h))
 }
+// Use vector glyph outlines for visible text. Some PDF readers cannot render
+// the system CJK font subsets emitted by Quartz; keep the text layer for search.
+func drawGlyphOutlines(_ line: CTLine, at baseline: CGPoint, color: CGColor) {
+    let outlines = CGMutablePath()
+    for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+        let count = CTRunGetGlyphCount(run)
+        guard count > 0 else { continue }
+        let attributes = CTRunGetAttributes(run) as NSDictionary
+        let font = attributes[kCTFontAttributeName] as! CTFont
+        var glyphs = [CGGlyph](repeating: 0, count: count)
+        var positions = [CGPoint](repeating: .zero, count: count)
+        CTRunGetGlyphs(run, CFRangeMake(0, count), &glyphs)
+        CTRunGetPositions(run, CFRangeMake(0, count), &positions)
+        for (glyph, position) in zip(glyphs, positions) {
+            if let path = CTFontCreatePathForGlyph(font, glyph, nil) {
+                outlines.addPath(path, transform: CGAffineTransform(translationX: baseline.x + position.x, y: baseline.y + position.y))
+            }
+        }
+    }
+    pdf.saveGState()
+    pdf.setFillColor(color)
+    pdf.addPath(outlines)
+    pdf.fillPath()
+    pdf.restoreGState()
+}
+
 @discardableResult
 func draw(_ p: Paragraph, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat) -> CGFloat {
     let text = attributed(p)
@@ -194,8 +220,20 @@ func draw(_ p: Paragraph, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat) -> CGFloat {
     let h = measure(p, w)
     let frame = CTFramesetterCreateFrame(setter, CFRangeMake(0, text.length), CGPath(rect: CGRect(x: x, y: height - y - h, width: w, height: h), transform: nil), nil)
     precondition(CTFrameGetVisibleStringRange(frame).length == text.length, "Clipped paragraph: \(p.text.prefix(60))")
+    // Draw an invisible text layer, then the same shaped lines as vector paths.
+    pdf.saveGState()
+    pdf.setTextDrawingMode(.invisible)
     pdf.textMatrix = .identity
     CTFrameDraw(frame, pdf)
+    pdf.restoreGState()
+    let lines = CTFrameGetLines(frame) as! [CTLine]
+    var origins = [CGPoint](repeating: .zero, count: lines.count)
+    CTFrameGetLineOrigins(frame, CFRangeMake(0, 0), &origins)
+    let frameOrigin = CTFrameGetPath(frame).boundingBox.origin
+    for (line, origin) in zip(lines, origins) {
+        let baseline = CGPoint(x: frameOrigin.x + origin.x, y: frameOrigin.y + origin.y)
+        drawGlyphOutlines(line, at: baseline, color: p.color)
+    }
     return h + p.gap
 }
 func begin(_ label: String, _ title: String, _ subtitle: String) {
