@@ -6,7 +6,8 @@ import unicodedata
 
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_display import display_items
-from app.consult_terms import split_decisions, classify, polish
+from app.consult_intent import read_narrative
+from app.consult_terms import split_decisions, classify, polish, decision_clauses
 from app.consult_rewrite import recover_actions, explicit_action, concrete_request
 
 from app.consult_sentences import (
@@ -510,6 +511,8 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
     known = " ".join(i.text for i in current.values() if i.state == "KNOWN")
     for key in sorted(uncertain):
         item = selected[key]
+        if any(s.startswith("answer-") for s in item.source_ids):
+            continue
         if f"q-{key}" not in answered and key not in answered:
             if "취소" in item.text and CANCELLATION_WINDOW.search(item.text):
                 if not cutoff_known:
@@ -708,8 +711,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
     long_parts = long_classifications(units, tags, quotes)
     clauses = []
     for tag, (ref, line) in zip(tags, units, strict=True):
-        parts = [line] if (ref, line) in long_parts or MIXED_RESTRICTION.search(line) else [
-            part for phrase in split_decisions(line) for part in scoped_clauses(phrase)]
+        parts = [line] if (ref, line) in long_parts or MIXED_RESTRICTION.search(line) else decision_clauses(line)
         clauses.extend((tag, ref, part, len(parts) > 1) for part in parts if len(part) >= 2)
     for tag, ref, text, split in clauses:
         if (standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
@@ -849,8 +851,12 @@ def analyze_consult(wire, model):
         unresolved = {key for key, item in selected.items() if unresolved_wording(item)}
         for key in unresolved:
             selected.pop(key)
-        if (not conflicts and not by_key and not wire.payload.answers and
-                (unresolved or not selected) and not META_DIRECTION.search(wire.payload.brief)):
+        grounded = not conflicts and not by_key and not META_DIRECTION.search(wire.payload.brief)
+        if (grounded and not wire.payload.answers and not review.questions
+                and read_narrative(model, quotes["brief"], wire.context.draft_id, selected, by_key, unresolved)):
+            unresolved.clear()
+            draft = draft.model_copy(update={"questions": []})
+        elif (grounded and not wire.payload.answers and (unresolved or not selected)):
             recovered = recover_actions(model, quotes["brief"], wire.context.draft_id, selected, by_key)
             for item in recovered:
                 selected[item.item_key] = item
@@ -879,6 +885,17 @@ def analyze_consult(wire, model):
     sources = list(dict.fromkeys(sources + [sid for ids in conflicts.values() for sid in ids]))
     current = {**by_key, **selected}
     has_action = any(i.kind == "FEATURE" and i.state == "KNOWN" for i in current.values())
+    # Detail questions clarify a missing requirement; they must not ask the
+    # client to enter actual product data or repeat the requested feature.
+    if has_action:
+        questions = [q for q in questions if not (q.question_id=="q-detail" and re.search(
+            r"(?:기능|서비스)(?:은|는|이|가) (?:무엇|어떤)|몇 (?:개|명|건)인지 (?:알려|적어)|"
+            r"(?:몇|얼마)인가요|어떤 작업을 하고|정확히 무슨|어떻게 구현",q.question))]
+        if ("기록" in wire.payload.brief or "이력" in wire.payload.brief) and re.search(
+                r"어디까지|뭘|무엇을",wire.payload.brief) and not any(q.question_id=="q-detail" for q in questions):
+            questions.insert(0,Question(question_id="q-detail",related_item_ids=[],
+                question="기록을 다시 열었을 때 어떤 정보가 보이면 될까요?",
+                reason="기록에 포함할 세부 항목은 정하지 않고 남겨 두었습니다."))
     if any(i.state != "KNOWN" and re.search(r"문자|메일|알림|발송", i.title) for i in current.values()):
         questions = [q for q in questions if not (q.question_id == "q-detail" and
                      re.search(r"문자|메일|알림|알려|보내|발송", q.question))]

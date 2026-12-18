@@ -6,7 +6,7 @@
 """
 import pytest
 
-from app.consult_terms import classify, polish, split_decisions
+from app.consult_terms import classify, decision_clauses, is_context, polish, split_decisions
 from contracts.v3.adapters.models import Item
 
 
@@ -141,3 +141,125 @@ def test_does_not_rewrite_a_saved_title_or_a_long_source():
     assert split_decisions(long_text) == [long_text]
     long_item = item.model_copy(update={"item_key": "scope_backlog", "text": long_text})
     assert polish(long_item) is long_item
+
+
+# FR-27. A clerk reviewing a draft must not lose fields in a list or turn
+# a rejected alternative, an illustration or a prior problem into a feature.
+def test_noun_coordination_keeps_one_predicate_and_exact_evidence():
+    text = "지난달 예약에서 이름하고  연락처만 새 신청서로 복사해 주세요."
+    assert decision_clauses(text) == [text]
+    item = rewrite(text)
+    assert "이름과 연락처" in item.title and "복사" in item.title
+    assert item.text == "지난달 예약에서 이름과 연락처만 새 신청서로 복사합니다."
+    assert "이름합니다" not in item.text
+
+
+def test_real_predicates_and_different_scope_stay_separate():
+    text = "회원이 일정을 등록하고 담당자가 내역을 조회하고 싶습니다."
+    assert decision_clauses(text) == ["회원이 일정을 등록하고", "담당자가 내역을 조회하고 싶습니다."]
+    text = "이름하고 주소를 복사하는 건 필수이고 결제는 안 넣을게요."
+    parts = decision_clauses(text)
+    assert [classify(t, "X") for t in parts] == ["F", "X"]
+    assert "이름" in parts[0] and "주소" in parts[0]
+
+
+@pytest.mark.parametrize("text", [
+    "열 명까지 할인할까 했는데, 아니요.",
+    "처음 열면 뭐가 어디 있는지 못 찾겠어요.",
+    "얼마나 상세히 적어야 할지는 저도 모르겠네요.",
+    "누가 처음 들어온 건지 잘 모르겠더라고요.",
+    "일일이 안 하고 한꺼번에 되는 거요.",
+    "그걸로 해 주세요.",
+    "오후 3시부터 저녁 7시면 4시간이잖아요.",
+    "예를 들면 두 명이 오면 한 명이 부족하다고 보여 주는 식이에요.",
+])
+def test_explanation_is_not_an_independent_decision(text):
+    assert is_context(text)
+    assert classify(text, "C") == "N"
+
+
+@pytest.mark.parametrize("text", [
+    "하루 최대 4시간까지만 예약할 수 있어야 합니다.",
+    "신청 결과를 공개할지는 아직 미정입니다.",
+    "날짜와 메모를 입력하는 기능은 반드시 필요합니다.",
+    "이미지가 보이면 안 됩니다.",
+    "하루에 3시간씩 조회할 수 있도록 해 주세요.",
+])
+def test_fixed_rule_or_choice_is_not_an_example(text):
+    assert not is_context(text)
+
+
+@pytest.mark.parametrize(("text", "required"), [
+    ("분기마다 담당자 명단을 만들 수 있게 해 주세요.", "담당자 명단을 만들 수 있어야 합니다."),
+    ("교실마다 상태 사진을 두 장 남길 수 있어야 해요.", "사진을 두 장 남길 수 있어야 합니다."),
+    ("자료함에서 보고서를 받고 싶어요.", "보고서를 받을 수 있어야 합니다."),
+    ("방문 이력은 꼭 남겨야 해요.", "이력은 꼭 남겨야 합니다."),
+    ("매주 교육 과정에 투표할 수 있게 해 주세요.", "교육 과정에 투표할 수 있어야 합니다."),
+])
+def test_ability_and_obligation_beat_an_uncertain_guess(text, required):
+    assert classify(text, "U") == "F"
+    assert required in rewrite(text).text
+
+
+def test_a_forbidden_outcome_is_a_rule_not_an_exclusion():
+    text = "목록을 열자마자 조회수가 늘어나면 곤란해요."
+    assert classify(text, "X") == "C"
+    rendered = rewrite(text, kind="CONDITION")
+    assert rendered.text.endswith("늘어나면 안 됩니다.")
+    assert "제외" not in rendered.text
+    waiver = "시간을 안 적어도 제출은 꼭 돼야 하고요."
+    assert classify(waiver, "X") == "C"
+    assert rewrite(waiver, kind="CONDITION").text == "시간을 안 적어도 제출은 꼭 가능해야 합니다."
+    assert classify("추가 설명은 안 넣을게요.", "F") == "X"
+
+
+def test_role_lists_do_not_lose_only_or_the_timing_of_access():
+    limited = "고객 정보는 담당자랑 팀장만 미리 조회할 수 있고요."
+    allowed = "팀장이 검토하고 나서야 다른 부서에도 보여야 해요."
+    assert [classify(s, "U") for s in (limited, allowed)] == ["C", "C"]
+    assert rewrite(limited, kind="CONDITION").text == "고객 정보는 담당자와 팀장만 미리 조회할 수 있습니다."
+    assert rewrite(allowed, kind="CONDITION").text == "팀장이 검토한 후에만 다른 부서에도 보여야 합니다."
+
+
+def test_display_fields_keep_view_and_visible_subset_separate():
+    public = "방문 목록을 대기실에 띄울 건데 이름이랑 접수 번호만 보여 주세요."
+    private = "내부 화면에서는 본명 전체가 보여야 합니다."
+    assert "이름과 접수 번호만" in rewrite(public).text
+    assert "대기실" in rewrite(public).text and "본명" not in rewrite(public).text
+    assert "내부 화면" in rewrite(private).text and "본명 전체" in rewrite(private).text
+
+
+def test_a_list_and_a_button_do_not_grant_automatic_submission():
+    text = "기존 명단에서 이름하고 학년하고 반만 새 명단으로 복사해 주세요."
+    assert decision_clauses(text) == [text]
+    assert "이름과 학년과 반만" in rewrite(text).text
+    gate = "참가자가 신청을 눌러야 제출되게요."
+    assert classify(gate, "U") == "C"
+    assert rewrite(gate, kind="CONDITION").text == "참가자가 신청을 눌러야 제출됩니다."
+
+
+def test_removing_disfluency_preserves_resume_and_undo():
+    resume = "신고서를 다시 열면 전에 적던 곳에서 이어서 쓸 수 있게 해 주세요."
+    assert rewrite(resume).title == "신고서 이어서 작성"
+    assert "다시 열면" in rewrite(resume).text
+    undo = "수정한 문장만 노란색으로 표시하고 최근 수정은 한 번 되돌릴 수 있게 해 주세요."
+    assert "한 번 되돌릴 수" in rewrite(undo).text
+    assert "노란색으로 표시" in rewrite(undo).text
+
+
+@pytest.mark.parametrize("text", ["대출 연장은 보류입니다.", "대출 연장은 좀 더 생각해 볼게요."])
+def test_explicit_pending_topic_is_not_background_or_a_commitment(text):
+    assert classify(text, "F") == "U"
+    assert rewrite(text, "UNDECIDED").title == "대출 연장"
+
+
+@pytest.mark.parametrize("waiver", ["첨부를 안 해도", "파일을 고르지 않아도", "정보를 입력하지 않아도"])
+def test_optional_prerequisite_does_not_reverse_the_required_outcome(waiver):
+    text = f"{waiver} 신청은 꼭 가능해야 해요."
+    assert classify(text, "X") == "C"
+    assert rewrite(text, kind="CONDITION").text == f"{waiver} 신청은 꼭 가능해야 합니다."
+
+
+def test_non_specific_deferral_and_retracted_limit_are_not_decisions():
+    assert is_context("그건 더 생각해 볼게요.")
+    assert is_context("최대 열 팀까지 받을까 했는데, 아니요.")

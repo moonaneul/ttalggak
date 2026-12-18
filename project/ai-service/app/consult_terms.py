@@ -3,6 +3,7 @@ import re
 
 from contracts.v3.adapters.models import Item
 from app.consult_answers import pending_name
+from app.consult_language import ACTION, scoped_clauses
 from app.consult_predicate import MANDATORY, POLICY, WAIVED_PREREQUISITE, particle
 
 
@@ -19,7 +20,7 @@ _REVERSE_TERMS = re.compile(
     rf"(?P<first>{_DUE}[^\n]{{0,10}}?{_DATE}(?:까지)?){_LINK}"
     rf"(?P<second>{_BUDGET}.*)"
 )
-_PENDING = r"(?:미정|(?:고민|검토|협의)\s*중)"
+_PENDING = r"(?:미정|보류|(?:고민|검토|협의)\s*중)"
 _POSITIVE = r"(?:필수|필요|확정|포함)"
 _NEGATIVE = r"(?:제외|불필요|미포함|필요\s*없|안\s*넣)"
 _BOUNDARY = re.compile(
@@ -38,8 +39,8 @@ _VAGUE = re.compile(
 )
 _PREVIOUS = re.compile(r"(?:처음에?는|애초에?는|원래는)\s+.{1,95}?(?:려|려고)\s*했(?:는데요?|었는데요?)")
 _DEFER = re.compile(
-    rf"(.{{1,65}}?)(?:은|는|이|가|도|\s+)\s*(?:아직\s*)?{_PENDING}"
-    r"(?:이고|인데|이며|이지만|지만|이에요|입니다|이요|예요)?"
+    rf"(.{{1,65}}?)(?:은|는|이|가|도|\s+)\s*(?:아직\s*)?(?:{_PENDING}"
+    r"(?:이고|인데|이며|이지만|지만|이에요|입니다|이요|예요)?|(?:좀\s*)?(?:더|나중에)\s*(?:생각|고민)해\s*볼게요)"
 )
 _OMIT = re.compile(
     r"(.{1,65}?)(?:은|는|을|를|도|이|가|건|\s+건|\s+)\s*(?:(?:이번엔|이번에는|이번에|이번\s*범위에서|일단)\s*)?"
@@ -77,6 +78,33 @@ _VERBS = {
 }
 _ACTION = re.compile(r"(.*?)(\w{2,15}하는|" + "|".join(_VERBS) + r")")
 _SELECTION = re.compile(r"(.+?)[을를]\s*(?:골라|선택해|선택해서)$")
+_RETRACTED = re.compile(r"(?:할까|려고|려|을까)\s*했(?:었)?는데요?[,，]?\s*(?:아니요?|취소할게요|그만둘게요)$")
+_ASIDE = re.compile(
+    r"(?:때가\s*많|자주\s*\w+|쓰)거든요$|(?:도|가|이)\s*꽤\s*있어요$|"
+    r"(?:못\s*찾겠|잘\s*모르겠더라|헷갈리더라|불편하더라)(?:어요|습니다|고요)$|"
+    r"(?:뭘|무엇을|어디까지|얼마나|어떻게).{0,42}?(?:지|지는|지도)\s*(?:저도\s*)?(?:잘\s*)?모르겠(?:네요|어요|습니다)$|"
+    r"^(?:왜[,，]?\s*)?(?:그거|그걸|그걸로|그런\s*거)(?:요|\s*있잖아요|\s*해\s*주세요)$|"
+    r"^(?:일일이\s*안\s*하고\s*)?(?:한꺼번에|한번에)\s*(?:쫙\s*)?되는\s*거(?:요|예요)$"
+)
+_ILLUSTRATION = re.compile(
+    r"(?:예를\s*들(?:어|면)|가령|예컨대|만약|(?:\d+|한|두|세|네|몇)\s*(?:명|개|시|건|번|장)).{1,112}"
+    r"(?:잖아요|는\s*식(?:이요|이에요|입니다)|는\s*예(?:시)?입니다)$"
+)
+_NEGATIVE_MODAL = re.compile(r"않|(?:^|\s)(?:안|못)\s|없|지\s*말|제외|미정|보류|고민|할지|모르겠|필요\s*없")
+_FORBIDDEN = re.compile(r"(.{2,88}?면)\s*곤란(?:해요|합니다)")
+_WAIVER = re.compile(
+    r"(.{1,64}?(?:안\s*(?:\w{1,12}어도|써도|해도)|\w{1,12}지\s*않아도|없이도?)\s*[\w ]{1,30}?\s*)"
+    r"(?:돼야|가능해야)\s*(?:하고요|합니다|해요)"
+)
+_LIST = re.compile(
+    r"(?P<a>[\w·]{1,18}?)(?P<link>하고|이랑|랑)\s+"
+    r"(?=(?P<b>[\w·]{1,18}?(?:\s+[\w·]{1,14}?){0,3}?)(?:만|[을를]|하고|이랑|랑)(?:\s|$))"
+)
+_ABILITY = re.compile(
+    r"(.{1,104}?)\s+(만들|남길|붙일|되돌릴|쓸|받을|\w{2,12}할)\s*수\s*"
+    r"있(?:게\s*해\s*주세요|어야\s*(?:해요|합니다)|으면\s*좋겠(?:어요|습니다))"
+)
+_OP_NAMES = {"만들": "작성", "남길": "기록", "쓸": "작성", "받을": "받기", "붙일": "추가", "되돌릴": "되돌리기"}
 
 
 def split_decisions(text: str) -> list[str]:
@@ -100,6 +128,112 @@ def split_decisions(text: str) -> list[str]:
 
 def _plain(text):
     return re.sub(r"^(?:아니(?:요)?|그리고|대신|다만)[,，]?\s+", "", text.strip()).rstrip(".!~。 ")
+
+
+def is_context(text: str) -> bool:
+    """Use motives and examples as context, not as standalone scope or limits."""
+    plain = _plain(text)
+    if _VAGUE.fullmatch(plain) or _PREVIOUS.fullmatch(plain) or _RETRACTED.search(plain):
+        return True
+    if re.fullmatch(r"(?:그건|그거는|그것은|그\s*부분은)\s*(?:좀\s*)?더\s*(?:고민|생각)해\s*볼게요", plain):
+        return True
+    if re.search(r"반드시|필수|제외|미정|고민\s*중|금지|최대|최소", plain):
+        return False
+    return bool(_ASIDE.search(plain) or _ILLUSTRATION.search(plain))
+
+
+def _noun_pair(match):
+    if match["link"] != "하고":
+        return len(match["a"]) > 1 or match["link"] == "이랑"
+    word = match["a"]
+    return not (ACTION.fullmatch(word) or re.search(r"[을를]\s+$", match.string[:match.start()])
+                or word in {"지원", "제공", "제외", "포함", "허용", "필요", "추가", "가능"})
+
+
+def decision_clauses(text: str) -> list[str]:
+    """Keep coordinated objects together while retaining exact source substrings."""
+    result = []
+    for phrase in split_decisions(text):
+        if len(phrase) > 320:
+            result.append(phrase)
+            continue
+        joins = {m.start("b") for m in _LIST.finditer(phrase) if _noun_pair(m)}
+        start = pos = 0
+        for part in scoped_clauses(phrase):
+            i = phrase.find(part, pos)
+            if i < 0:
+                return [text]
+            pos = i + len(part)
+            if i in joins and i > 0 and result and result[-1].endswith("하고"):
+                result[-1] = phrase[start:pos]
+            else:
+                start = i
+                result.append(part)
+    return result
+
+
+def _natural_list(text):
+    def join(m):
+        return m["a"] + particle(m["a"], "과와") + " " if _noun_pair(m) else m[0]
+    return _LIST.sub(join, text)
+
+
+def _condition(text):
+    """Retain a prohibition or prerequisite without excluding the associated action."""
+    if m := _FORBIDDEN.fullmatch(text):
+        subject = re.search(r"(\w{2,18})[이가]\s+\w+면$", m[1])
+        return (subject[1] if subject else "동작") + " 제한 조건", m[1] + " 안 됩니다."
+    if m := _WAIVER.fullmatch(text):
+        op = re.search(r"(\w{2,18}?)[은는이가]\s*(?:꼭|반드시)?\s*$", m[1])
+        title = "입력 생략 시 " + op[1] if op else "입력 생략 조건"
+        return title, m[1].rstrip() + " 가능해야 합니다."
+    if _NEGATIVE_MODAL.search(text):
+        return None
+    if m := re.fullmatch(r"(.{1,42}?)[은는]\s+(.{1,44}?만)\s*(미리\s*)?(볼|열람할|조회할)\s*수\s*있고요", text):
+        return m[1] + " 조회 권한", _natural_list(text.removesuffix("고요")) + "습니다."
+    if m := re.fullmatch(r"(.{1,38}?)\s+(\w{2,16})하고\s*나서야\s*(.{1,46})\s*보여야\s*(?:해요|합니다)", text):
+        target = m[3].strip().replace("한테", "에게")
+        return m[2] + " 후 표시 조건", f"{m[1]} {m[2]}한 후에만 {target} 보여야 합니다."
+    if m := re.fullmatch(r"(.{1,38}?)\s+(\w{2,16})\s+눌러야\s*(\w{2,15})되게요", text):
+        actor = "본인이" if m[1] == "제가" else m[1]
+        post = "" if m[2].endswith(("을", "를")) else particle(m[2], "을를")
+        return m[3] + " 전 " + m[2].rstrip("을를"), f"{actor} {m[2]}{post} 눌러야 {m[3]}됩니다."
+    return None
+
+
+def _spoken(text):
+    """Render only a matched predicate. Preserve the complete input and restrictions."""
+    if _NEGATIVE_MODAL.search(text):
+        return None
+    if pairs := [m for m in _LIST.finditer(text) if _noun_pair(m)]:
+        end = re.search(r"(\w{2,12})해\s*주세요$", text)
+        if end and ACTION.fullmatch(end[1]):
+            title = "".join(p["a"] + particle(p["a"], "과와") + " " for p in pairs) + pairs[-1]["b"] + " " + end[1]
+            return title, _natural_list(text[:end.start()]) + end[1] + "합니다."
+    if m := re.fullmatch(r"(.{1,50}?)(?:에서|에서는)\s*(.{1,45}?)[이가]\s*보여야\s*(?:해요|합니다)", text):
+        return m[1] + " 표시 항목", re.sub(r"(?:해요|합니다)$", "합니다.", text)
+    if m := re.fullmatch(r"(.{1,45}?)[을를]\s*(.{1,28}?에)\s*띄울\s*건데\s*(.{1,55}?만)\s*보여\s*주세요", text):
+        start = text[:text.index("띄울")]
+        return m[1] + " 표시 항목", _natural_list(start + "표시할 때 " + m[3] + " 보여 줍니다.")
+    if m := re.fullmatch(r"(.{1,70}?)(?:은|는|을|를)\s*(?:꼭|반드시)\s*남겨야\s*(?:해요|합니다)", text):
+        return m[1] + " 기록", re.sub(r"(?:해요|합니다)$", "합니다.", text)
+    if m := re.fullmatch(r"(.{1,70}?[을를])\s*받고\s*싶(?:어요|습니다)", text):
+        noun = re.split(r"(?:대신|으로|에서|에게|한테)\s+", m[1][:-1])[-1]
+        return noun + " 받기", m[1] + " 받을 수 있어야 합니다."
+    if m := _ABILITY.fullmatch(text):
+        phrase, verb = m.groups()
+        op = _OP_NAMES.get(verb, verb.removesuffix("할"))
+        if ACTION.fullmatch(op) and verb not in _OP_NAMES:
+            return None  # Keep the existing renderer for standard catalog actions.
+        noun = re.split(r"(?:마다|에서|[이가은는])\s+", phrase)[-1]
+        noun = re.sub(r"[을를](?=\s|$)|에$", "", noun)
+        if resume := re.fullmatch(r"(.{1,32}?)[을를]\s+.{1,54}?면\s+.*(이어서|계속)", phrase):
+            noun = resume[1] + " " + resume[2]
+            phrase = phrase.replace("아까 ", "이전에 ").replace(" 데부터 ", " 부분부터 ")
+        elif both := re.search(r"(\w+)[을를만]\s+(?:\w+로\s+)?(\w+)하고\s+", phrase):
+            noun = f"{both[1]} {both[2]} 및"
+        return noun + " " + op, phrase + " " + verb + " 수 있어야 합니다."
+    return None
 
 
 def _capability(text):
@@ -149,15 +283,17 @@ def _capability(text):
 def classify(text: str, tag: str) -> str:
     """Override a sentence tag only with evidence in this exact clause."""
     plain = _plain(text)
-    if _VAGUE.fullmatch(plain) or _PREVIOUS.fullmatch(plain):
+    if is_context(plain):
         return "N"
+    if _condition(plain):
+        return "C"
     if POLICY.search(plain) or WAIVED_PREREQUISITE.search(plain):
         return tag
     if _DEFER.fullmatch(plain):
         return "U"
     if _OMIT.fullmatch(plain):
         return "X"
-    if _EXPORT.fullmatch(plain) or _capability(plain) or _NAMED.fullmatch(plain):
+    if _EXPORT.fullmatch(plain) or _capability(plain) or _NAMED.fullmatch(plain) or _spoken(plain):
         return "F"
     if MANDATORY.fullmatch(plain) and not re.search(r"않|제외|금지|안\s|없이|없어도|미정|불필요", plain):
         return "F"
@@ -184,7 +320,11 @@ def _commercial(key, text):
 def _wording(item, text):
     if item.item_key in {"budget", "delivery_date"}:
         return _commercial(item.item_key, text) if item.state == "KNOWN" else None
-    if item.kind != "FEATURE" or not item.item_key.startswith("scope_"):
+    if not item.item_key.startswith("scope_"):
+        return None
+    if item.kind == "CONDITION" and item.state == "KNOWN":
+        return _condition(text)
+    if item.kind != "FEATURE":
         return None
     if item.state == "UNDECIDED" and (decision := _DEFER.fullmatch(text)):
         topic = decision[1].strip()
@@ -202,7 +342,7 @@ def _wording(item, text):
             return noun, f"이번 작업 범위에서 ‘{noun}’ 항목을 제외합니다."
     if item.state != "KNOWN":
         return None
-    if capability := _capability(text):
+    if capability := _capability(text) or _spoken(text):
         return capability
     if named := _NAMED.fullmatch(text):
         noun = named[1].removesuffix(" 기능")
@@ -211,7 +351,7 @@ def _wording(item, text):
         return noun, f"이번 작업 범위에 ‘{noun}’ 항목을 포함합니다."
     if export := _EXPORT.fullmatch(text):
         fields, limit, fmt = export.groups()
-        fields = re.sub(r"(\w+?)(?:이랑|랑)\s+", lambda m: m[1] + particle(m[1], "과와") + " ", fields)
+        fields = _natural_list(fields + limit).removesuffix(limit)
         return fields + " " + fmt + " 내보내기", f"{fields}{limit} {fmt}로 내보낼 수 있어야 합니다."
     return None
 

@@ -130,3 +130,102 @@ def test_separate_delivery_decisions_keep_their_own_recipients_and_verified_sour
     assert (owner.state, owner.source_ids) == ("UNDECIDED", [answer_source("q-owner", 9)])
     assert "직원에게" in worker.text and "대표에게" in owner.text
     assert result.excluded_item_keys == [worker.item_key]
+
+
+@pytest.mark.parametrize("label,answer,state,title,terms", [
+    ("투표가 끝날 때까지 집계 결과를 숨길까요?", "네.", "KNOWN", "집계 결과 숨김",
+     ("투표가 끝날 때까지", "집계 결과를 숨깁니다.")),
+    ("나눔이 끝나면 게시글을 자동으로 지울까요?", "아뇨.", "EXCLUDED", "게시글 자동 삭제",
+     ("나눔이 끝나면", "게시글을 자동으로 삭제", "제외")),
+    ("선택한 사진을 한꺼번에 내려받는 기능도 넣을까요?", "네, 그건 꼭이요.", "KNOWN", "사진 일괄 다운로드",
+     ("선택한 사진을", "한꺼번에 내려받", "필수")),
+    ("새 당번표를 열면 지난주 명단을 자동으로 채울까요?", "아니요, 그건 빼요.", "EXCLUDED", "지난주 명단 자동 채우기",
+     ("새 당번표를 열면", "지난주 명단을 자동으로 채우", "제외")),
+    ("앞에 한 팀 남았을 때 소리로 알려 드릴까요?", "그건 더 생각해 볼게요.", "UNDECIDED", "소리 알림",
+     ("앞에 한 팀 남았을 때", "소리로 알리", "정해지지 않았습니다.")),
+])
+@pytest.mark.parametrize("vote", ["N", "F", "X"])
+def test_single_action_keeps_the_trigger_object_and_method_when_question_id_is_generic(
+        model, label, answer, state, title, terms, vote):
+    indexed_reply(model, vote + "F", label)
+    req = make_wire("운영 기록 조회")
+    with_answer(req, "q-detail", label, answer)
+    result = ok(req).result
+    main, followup = result.suggested_items
+    assert main.state == "KNOWN" and main.source_ids == ["draft-123-brief"]
+    assert followup.state == state and followup.kind == "FEATURE"
+    assert title in followup.title and all(term in followup.text for term in terms)
+    assert followup.source_ids == [answer_source("q-detail")]
+    assert result.excluded_item_keys == ([followup.item_key] if state == "EXCLUDED" else [])
+    assert not any(word in followup.title + followup.text for word in ("그건", "아니요", "아뇨", "까요", "빼요"))
+    assert not any(q.question_id == "q-detail" or title in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("question,term,verb", [
+    ("경기 종료 전까지 팀별 점수를 감출까요?", "경기 종료 전까지 팀별 점수", "숨김"),
+    ("승인이 끝나면 발주서를 자동으로 삭제할까요?", "승인이 끝나면 발주서", "자동 삭제"),
+    ("서식을 열면 담당자 이름을 미리 채워 줄까요?", "서식을 열면 담당자 이름", "채우기"),
+    ("반납 2시간 전에 진동으로 알려줄까요?", "반납 2시간 전에 진동", "알림"),
+    ("선택한 확인서를 한 번에 내려받을까요?", "선택한 확인서", "일괄 다운로드"),
+    ("선택한 내역을 일괄로 복구하는 기능도 추가할까요?", "선택한 내역", "일괄 복구"),
+    ("고른 도면을 모두 내려받을 수 있게 할까요?", "고른 도면을 모두", "일괄 다운로드"),
+    ("기한이 지나면 신청서를 숨길까요?", "기한이 지나면 신청서", "숨김"),
+    ("출발 시간에 알려 드릴까요?", "출발 시간에", "알림"),
+])
+@pytest.mark.parametrize("reply,state,marker", [
+    ("네", "KNOWN", "니다."),
+    ("그건 꼭 넣어 주세요.", "KNOWN", "필수"),
+    ("그건 빼요.", "EXCLUDED", "제외"),
+    ("잘 모르겠어요.", "UNDECIDED", "정해지지 않았습니다."),
+])
+def test_only_the_decision_changes_for_the_same_verified_activity(model, question, term, verb, reply, state, marker):
+    # A one-character reply is resolved from the verified turn without an
+    # inference span. The provider must return exactly one label per span.
+    indexed_reply(model, "F" if len(reply) == 1 else "NF")
+    req = make_wire("운영 기록 조회")
+    with_answer(req, "q-option", question, reply)
+    result = ok(req).result
+    main, option = result.suggested_items
+    assert main.state == "KNOWN"
+    assert option.state == state and option.source_ids == [answer_source("q-option")]
+    assert term in option.text and verb in option.title and marker in option.text
+    assert option.text.endswith(".") and not option.title.endswith(("는", "까요", "세요"))
+    assert result.excluded_item_keys == ([option.item_key] if state == "EXCLUDED" else [])
+
+
+@pytest.mark.parametrize("question", [
+    "작업 기록을 지우고 승인 여부를 알려 드릴까요?",
+    "수량을 입력한 뒤 금액을 수정하고 확인서를 내려받을까요?",
+    "비밀번호를 숨기지 않아도 될까요?",
+    "선택한 항목을 삭제하거나 보관할까요?",
+    "그걸 지울까요?",
+    "어떤 시점에 알려 드릴까요?",
+    "누구에게 알릴까요?",
+    "자동으로 채울까요?",
+    "기록을 불러오고 기존 내역을 숨길까요?",
+    "목록을 열었을 때 자동으로 채울까요?",
+    "가입 신청서를 제출한 후에 삭제할까요?",
+    "명단과 사진을 모두 삭제할까요?",
+    "신청서를 지울까요? 대신 입장권을 다운로드할까요?",
+])
+def test_a_single_reply_cannot_decide_multiple_ambiguous_or_negated_operations(model, question):
+    indexed_reply(model, "FF")
+    req = make_wire("운영 기록 조회")
+    with_answer(req, "q-detail", question, "네, 그건 꼭이요.")
+    result = ok(req).result
+    primary, = result.suggested_items
+    assert primary.source_ids == ["draft-123-brief"]
+    assert result.questions[0].question_id == "q-detail"
+
+
+@pytest.mark.parametrize("verb,result", [
+    ("공개할까요?", "공개합니다."),
+    ("비공개할까요?", "비공개로 설정합니다."),
+    ("비공개로 할까요?", "비공개로 설정합니다."),
+])
+def test_visibility_decision_retains_its_polarity(model, verb, result):
+    indexed_reply(model, "F")
+    req = make_wire("행사 등록")
+    with_answer(req, "q-detail", "참가자 명단을 " + verb, "네")
+    _, decision = ok(req).result.suggested_items
+    assert decision.state == "KNOWN" and decision.text == "참가자 명단을 " + result

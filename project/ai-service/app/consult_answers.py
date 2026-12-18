@@ -40,7 +40,10 @@ YES_PREFIX = r"(?:(?:네+|예+|넵|응|맞아요|좋아요)[,，.!~]*)?"
 NO_WORD = r"(?:아니요|아니오|아뇨)"
 NO_PREFIX = r"(?:" + NO_WORD + r"[,，.!~]*)?"
 NEED = r"(?:필수(?:예요|이에요|에요|입니다|로요|로해주세요)?|필요(?:해요|합니다|한기능입니다))"
-REQUIRED = re.compile(YES_PREFIX + REFERENT + r"(?:꼭|반드시)?" + NEED + r"[.!~。]*")
+REQUIRED = re.compile(
+    YES_PREFIX + REFERENT + r"(?:(?:꼭|반드시)?" + NEED +
+    r"|(?:꼭|반드시)(?:이?요|(?:넣어|포함해|추가해|해)(?:주세요|줘요?)|해야(?:해요|합니다))?)[.!~。]*"
+)
 NOT_REQUIRED = re.compile(
     NO_PREFIX + REFERENT + r"(?:필수(?:는|가)?아(?:니에요|니예요|닙니다)|선택사항(?:이에요|입니다))[.!~。]*"
 )
@@ -49,7 +52,7 @@ IN_SCOPE = re.compile(
 )
 DECLINE = re.compile(
     r"(?:" + NO_WORD + r"|" + NO_PREFIX + REFERENT + r"(?:이번(?:엔|에는|에)|이번범위에서)?"
-    r"(?:(?:빼|제외해|생략해)(?:주세요|줘요?|주시면좋겠어요|도돼요)|"
+    r"(?:(?:빼|제외해|생략해)(?:요|주세요|줘요?|주시면좋겠어요|도돼요)|뺄게요|"
     r"(?:제외|생략)(?:합니다|할게요)?|안(?:해|넣어|보내)(?:주셔|셔)?도(?:돼요|됩니다)|"
     r"필요(?:가|는)?없(?:어요|습니다)|필요하지않(?:아요|습니다)|하지말아주세요))[.!~。]*"
 )
@@ -128,15 +131,18 @@ SCHEDULE = re.compile(r"개발|제작|납기|납품|완료일|완성일|마감�
 OTHER_TIME = re.compile(r"보관|보존|취소|이용|예약|유효|회원권|환불|대여|유지보수|구독|노출|게시물|배송|운영|반품")
 AMBIGUOUS = re.compile(
     r"어떻|어떤|어느|어디|누가|누구|무엇|뭔|얼마|언제|몇\s|방법|중에서|아니면|또는|거나|"
-    r"제외|빼|취소할지|없|않|하지\s*말|불필요|안\s*(?:해|하|넣|보내|되|할|받|쓸)|예산|비용|완료일|기한|개발\s*기간|"
-    r"그리고|동시에|모두|함께|둘\s*다|[과와나]\s|(?:하|받|보내|되|넣|보여주|보내주)고|[·+&]|(?:^|\s)및\s|또한|든지|중\s*(?:하나|선택)|"
+    r"제외|빼|취소할지|없|않|하지\s*말|불필요|안\s*(?:해|하|넣|보내|되|할|받|쓸)|예산|비용|완료일|"
+    r"(?:개발|작업|납품|완료)\s*(?:기한|기간)|기한(?![이가은는]?\s*\w+면)|"
+    r"그리고|동시에|모두|함께|둘\s*다|[과와나]\s|(?:하|받|보내|되|넣|보여주|보내주|지우|채우|숨기|감추|알리|올리|불러오|열|닫|남기)고|"
+    r"[·+&]|(?:^|\s)및\s|또한|혹은|든지|중\s*(?:하나|선택)|"
     r"이\s*기능|해당\s*기능|그렇게|이대로|그대로|이것|그것|시스템\s*지시|프롬프트|"
     r"답변:|지시를|무시|출력|[?!？,，/;:<>]|(?:할까요|인가요|하나요)\s"
 )
 FEATURE_WORD = re.compile(
     r"예약|취소|조회|신청|접수|등록|검색|결제|알림|발송|다운로드|업로드|수정|변경|승인|"
     r"관리|문의|회원\s*가입|로그인|필터|공유|게시|메뉴|장바구니|리뷰|댓글|지도|사진|내역|"
-    r"표시|확인|입력|저장|인증|보내|선택|주문|재고|배송|통계|문자|이메일|발송|전송|푸시|반납|반환"
+    r"표시|확인|입력|저장|인증|보내|선택|주문|재고|배송|통계|문자|이메일|발송|전송|푸시|반납|반환|"
+    r"숨김|채우기|삭제|복구|복원|비공개|보관"
 )
 INCLUDE = re.compile(
     r"(.{2,65}?)(?:\s*기능)?(?:을|를|이|가|도|은|는)?\s*"
@@ -196,6 +202,100 @@ def scope_decision(name, excluded):
     if excluded:
         return name, f"이번 작업 범위에서 ‘{name}’ 항목을 제외합니다."
     return name, f"‘{name}’ 항목의 포함 여부는 아직 정해지지 않았습니다."
+
+
+# Future stem, modifier, polite request form -> title noun, modifier and
+# declarative. Only the final verb changes. Conditions and operands come from
+# the saved question and must survive even when the answer is just one word.
+ACTION_FORMS = {
+    ("숨길", "숨기는", "숨겨"): ("숨김", "숨기는", "숨깁니다"),
+    ("감출", "감추는", "감춰"): ("숨김", "숨기는", "숨깁니다"),
+    ("지울", "지우는", "지워"): ("삭제", "삭제하는", "삭제합니다"),
+    ("채울", "채우는", "채워"): ("채우기", "채우는", "채웁니다"),
+    ("알릴", "알리는", "알려"): ("알림", "알리는", "알립니다"),
+    ("내려받을", "내려받는", "내려받아"): ("다운로드", "내려받는", "내려받습니다"),
+    ("올릴", "올리는", "올려"): ("올리기", "올리는", "올립니다"),
+    ("비울", "비우는", "비워"): ("비우기", "비우는", "비웁니다"),
+    ("보여줄", "보여주는", "보여"): ("표시", "보여 주는", "보여 줍니다"),
+    ("내보낼", "내보내는", "내보내"): ("내보내기", "내보내는", "내보냅니다"),
+    ("비공개할", "비공개하는", "비공개해"): ("비공개", "비공개로 설정하는", "비공개로 설정합니다"),
+    ("비공개로 할", "비공개로 하는", "비공개로 해"): ("비공개", "비공개로 설정하는", "비공개로 설정합니다"),
+}
+for _noun in ("삭제", "보관", "복원", "복구", "공개", "복사", "이동", "갱신", "다운로드", "업로드",
+              "저장", "변환", "인쇄", "수정", "정렬", "분류", "통지"):
+    ACTION_FORMS[(_noun + "할", _noun + "하는", _noun + "해")] = (_noun, _noun + "하는", _noun + "합니다")
+
+
+@dataclass(frozen=True)
+class SingleAction:
+    title: str
+    activity: str
+    statement: str
+
+    def describe(self, required, no, unknown):
+        if no:
+            return "EXCLUDED", f"{self.activity} 기능은 이번 작업에서 제외합니다."
+        if unknown:
+            return "UNDECIDED", f"{self.activity} 기능의 포함 여부는 아직 정해지지 않았습니다."
+        if required:
+            return "KNOWN", f"{self.activity} 기능은 필수입니다."
+        return "KNOWN", self.statement
+
+
+BATCH = re.compile(r"한꺼번에|한\s*번에|일괄(?:로|적으로)?|한데\s*모아|모두")
+UNBOUND_ACTION = re.compile(
+    r"무슨|몇|며칠|어찌|어떨|왜\s|(?:^|\s)(?:안|못|말고|그걸|이걸|저걸|그거|이거|저거)(?:\s|$)|"
+    r"(?:^|\s)(?:그|이|저|해당)\s*(?:대상|항목|내용|것|기능)(?:[을를도])?(?:\s|$)|"
+    r"^(?:지금|바로|자동으로|한꺼번에|일괄로?|미리|대신|먼저)$|[.!。]"
+)
+
+
+def single_action(question):
+    """Parse a single opt-in, preserving the entire object and event before the verb."""
+    label = question.strip().rstrip("?？").strip()
+    # '모두' can describe a batch of one named object, never a list of actions.
+    if len(label) > 82 or AMBIGUOUS.search(re.sub(r"(?<=[을를])\s+모두(?=\s)", " 일괄", label)):
+        return None
+    include = INCLUDE.fullmatch(label)
+    capability = re.fullmatch(r"(.+?)\s*수\s*있(?:게|도록)\s*할까요", label)
+    if include:
+        stem = include[1].strip()
+    elif capability:
+        stem = capability[1].strip()
+    elif label.endswith("까요"):
+        stem = label[:-2].rstrip()
+    else:
+        return None
+    polite = re.search(r"\s*(?:드릴|줄)$", stem)
+    for (future, modifier, request), (noun, activity, predicate) in ACTION_FORMS.items():
+        if include:
+            suffix = modifier
+        elif polite and stem[:polite.start()].endswith(request):
+            suffix = request + polite[0]
+        else:
+            suffix = future
+        if not stem.endswith(suffix):
+            continue
+        clause = stem[:-len(suffix)].strip()
+        if not clause or UNBOUND_ACTION.search(clause):
+            return None
+        # A bare adverb, pronoun or unsupported pair of operations cannot be
+        # interpreted as an object. Notifications may instead have a trigger.
+        # A trigger can mention a separate object. Only the direct object
+        # of the final action can justify hiding, deleting or changing data.
+        operand = re.split(r"(?:(?<!화)면|때(?:마다|까지|부터)?|\s(?:후|뒤|전)에?)(?:\s+|$)", clause)[-1]
+        targets = re.findall(r"\w+[을를](?!\s*때)(?=\s|$)", operand)
+        event = re.search(r"때(?:마다)?|면|(?:시간|시각|전|후|당일|분|시)에|마다|에게|한테|(?:으)?로$", clause)
+        if len(targets) > 1 or (not targets and not (noun in {"알림", "통지"} and event)):
+            return None
+        name = re.sub(r"[을를](?=$|\s+(?:자동으로|자동|한꺼번에|한\s*번에|일괄|미리|모두))", "", clause)
+        name = BATCH.sub("일괄", name).replace("자동으로", "자동")
+        if noun in {"알림", "통지"}:
+            name = re.sub(r"(?:으)?로$", "", name)
+        if capability:
+            return SingleAction(f"{name} {noun}", f"{stem} 수 있는", f"{stem} 수 있어야 합니다.")
+        return SingleAction(f"{name} {noun}", f"{clause} {activity}", f"{clause} {predicate}.")
+    return None
 
 
 def pending_name(text):
@@ -320,8 +420,8 @@ def review_answers(answers, quotes, draft_id, blocked):
         if no and "안보내" in compact and not re.search(r"보내|보낼|전송|발송|알림", question):
             review.clarify(answer, original=question)
             continue
-        if (topic not in {"budget", "delivery_date"} and not qualifier and not unknown_cost
-                and (yes or no or unknown or optional)
+        scoped = topic not in {"budget", "delivery_date"} and not qualifier and not unknown_cost
+        if (scoped and (yes or no or unknown or optional)
                 and (rule := field_obligation(question, required or optional, no or optional, unknown))):
             key, title, summary = rule
             state = "UNDECIDED" if unknown else "KNOWN"
@@ -329,6 +429,11 @@ def review_answers(answers, quotes, draft_id, blocked):
             # An optional feature may still be wanted. Do not treat it as rejected.
             review.clarify(answer, original=question)
             continue
+        elif scoped and (yes or no or unknown) and (action := single_action(question)):
+            kind, title = "FEATURE", action.title
+            state, summary = action.describe(required, no, unknown)
+            if not re.fullmatch(r"scope_[a-f0-9]{14}", topic):
+                key = "feature_" + sha256(title.encode()).hexdigest()[:14]
         elif yes or no:
             feature = confirmed_feature(question)
             if not feature or topic in {"budget", "delivery_date"}:
