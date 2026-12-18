@@ -13,6 +13,7 @@ import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
+from export_submission_schema import schema_text
 
 parser = ArgumentParser()
 parser.add_argument('--workspace', type=Path, default=Path('C:/ssafy_workspace/ttalggak'))
@@ -123,14 +124,18 @@ def start_service(key, model_port, model):
 
 
 port = free_port()
+windows = os.name == 'nt'
+executable_suffix = '.exe' if windows else ''
 with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
     test_dir = Path(temp)
     datadir = test_dir / 'data'
     log = test_dir / 'mysql.log'
-    server_command = [str(mysql/'bin/mysqld.exe'), '--no-defaults', f'--basedir={mysql}', f'--datadir={datadir}', '--lower-case-table-names=1', f'--log-error={log}']
+    case_mode = 1 if windows else 2 if sys.platform == 'darwin' else 0
+    server_command = [str(mysql/'bin'/f'mysqld{executable_suffix}'), '--no-defaults', f'--basedir={mysql}', f'--datadir={datadir}', f'--lower-case-table-names={case_mode}', f'--log-error={log}']
     subprocess.run([*server_command, '--initialize-insecure'], check=True, capture_output=True, timeout=90)
-    proc = subprocess.Popen([*server_command, '--bind-address=127.0.0.1', f'--port={port}', '--mysqlx=OFF'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
-    cli = [str(mysql/'bin/mysql.exe'), '--no-defaults', '--protocol=TCP', '--host=127.0.0.1', f'--port={port}', '--user=root', '--batch', '--default-character-set=utf8mb4']
+    local_options = [] if windows else [f'--socket={test_dir / "mysql.sock"}', f'--pid-file={test_dir / "mysql.pid"}']
+    proc = subprocess.Popen([*server_command, '--bind-address=127.0.0.1', f'--port={port}', '--mysqlx=OFF', *local_options], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW if windows else 0)
+    cli = [str(mysql/'bin'/f'mysql{executable_suffix}'), '--no-defaults', '--protocol=TCP', '--host=127.0.0.1', f'--port={port}', '--user=root', '--batch', '--default-character-set=utf8mb4']
     password = secrets.token_urlsafe(24)
     def sql(text, db=False):
         call = subprocess.run([*cli, *(['--database=ddalkkak_auth_test'] if db else [])], input=text.encode('utf-8'), capture_output=True, timeout=40)
@@ -148,11 +153,15 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
         else:
             raise RuntimeError('Isolated MySQL is unavailable')
         sql('CREATE DATABASE ddalkkak_auth_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;')
-        for filename in ('01_schema_mysql84.sql', '03_immutability.sql', '04_matching_delta.sql',
-                         '05_review_delta.sql', '06_change_delta.sql', '07_delivery_delta.sql',
-                         '08_direct_invitation_delta.sql', '09_social_signup_delta.sql'):
-            sql((sql_dir / filename).read_text(encoding='utf-8'), db=True)
+        current_schema = schema_text(sql_dir)
+        submission_schema = project/'docs/submission/schema.sql'
+        if submission_schema.is_file() and submission_schema.read_text(encoding='utf-8') != current_schema:
+            raise RuntimeError('Submission schema is outdated; regenerate schema.sql before testing')
+        sql(current_schema, db=True)
         sql((project/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(encoding='utf-8'), db=True)
+        if args.suite == 'core':
+            sql((project/'docs/implementation/02_profile/기술_기준데이터.sql').read_text(encoding='utf-8'), db=True)
+            sql((project/'docs/implementation/16_feedback/demo.sql').read_text(encoding='utf-8'), db=True)
         sql(f"CREATE USER 'auth_test'@'127.0.0.1' IDENTIFIED BY '{password}'; GRANT SELECT,INSERT,UPDATE,DELETE ON ddalkkak_auth_test.* TO 'auth_test'@'127.0.0.1';")
         env = {**{name:value for name,value in os.environ.items() if not name.startswith(('APP_SOCIAL_', 'SPRING_DATASOURCE_', 'V3_DB_', 'DB_')) and name!='SPRING_PROFILES_ACTIVE'}, 'JAVA_HOME': str(java), 'RUN_CHANGE_INTEGRATION': 'true',
                'RUN_DELIVERY_INTEGRATION': 'true', 'AI_WORKER_ENABLED': 'false', 'DB_HOST': '127.0.0.1',
@@ -172,7 +181,12 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             'DIRECT': 'DirectInvitationHttpIntegrationTest',
             'DASHBOARD': 'DashboardHttpIntegrationTest',
             'SETTLEMENT': 'SettlementHttpIntegrationTest',
+            'DOCUMENT': 'DocumentHttpIntegrationTest',
+            'POLICY': 'PolicyAccountHttpIntegrationTest',
+            'FEEDBACK': 'FeedbackHttpIntegrationTest',
+            'REFERENCE': 'ReferenceProjectHttpIntegrationTest',
         }
+        core_classes = [*core_suites.values(), 'AuthCapabilitiesHttpIntegrationTest']
         if args.suite == 'core':
             env.update({f'RUN_{name}_INTEGRATION': 'true' for name in core_suites})
         if args.suite == 'social':
@@ -183,7 +197,7 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                       'review': 'realReviewGuideKeepsCriteriaAndDeliveryHistory'}.get(args.suite)
             test = f'{test_class}#{method}' if args.runtime else test_class
             if args.suite == 'core':
-                test = ','.join(core_suites.values())
+                test = ','.join(core_classes)
             command = [str(args.maven), '-B', '-q', f'-Dmaven.repo.local={args.maven_cache}', f'-Dtest={test}']
             if args.suite == 'core':
                 # Reclaim old Spring containers so unrelated scheduler instances cannot touch this fixture.
@@ -201,7 +215,7 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             (root / (run_name + '.log')).write_text(log_text, encoding='utf-8')
             sys.path.insert(0, str(project.parent/'harness'))
             from java_evidence import surefire_cases
-            classes = set(core_suites.values()) if args.suite=='core' else {test_class}
+            classes = set(core_classes) if args.suite=='core' else {test_class}
             cases = surefire_cases(backend, started, classes)
             (root/(run_name+'-cases.json')).write_text(json.dumps(cases, indent=2)+'\n', encoding='utf-8')
             stats = {key: cases[key] for key in ('tests', 'failures', 'errors', 'skipped')}
@@ -229,7 +243,7 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
             raise SystemExit(1)
     finally:
         if proc.poll() is None:
-            admin = mysql / 'bin' / 'mysqladmin.exe'
+            admin = mysql / 'bin' / f'mysqladmin{executable_suffix}'
             try:
                 subprocess.run(
                     [str(admin), *cli[1:-2], 'shutdown'],

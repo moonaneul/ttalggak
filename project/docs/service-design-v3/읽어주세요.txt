@@ -31,9 +31,12 @@ java-ai-handoff-v3.0.0의41개 파일 유지.
 
 DB:01_schema_mysql84.sql →03_immutability.sql →04_matching_delta.sql
  →05_review_delta.sql →06_change_delta.sql →07_delivery_delta.sql
- →08_direct_invitation_delta.sql (초대 원문 테이블1개 추가, 총63개)
+ →08_direct_invitation_delta.sql →09_social_signup_delta.sql →10_policy_lifecycle_delta.sql
+최종 공통 스키마는 68개 테이블입니다. 제출용 신규 빈 DB는 ../submission/schema.sql을 사용하세요.
+기술 기준데이터는 ../implementation/02_profile/기술_기준데이터.sql을 적용합니다.
+선택한 후기 시연은 ../implementation/16_feedback/demo.sql을 별도로 적용합니다.
 현재 맥 개발 DB: ddalkkak_dev_v3 / 기존 scope_dev 원문 자료 보존.
-기존 DB 설정 재실행: python3 scripts/dev.py db-v3-prepare
+기존 DB는 재설치하지 않고 원래 적용 이력을 보존합니다. 신규 설치 안내는 ../submission/README.md를 확인하세요.
 서버: python3 scripts/dev.py java-v3
 현재 전체 회귀: python3 scripts/check_java_lifecycle.py
 직접 초대만: python3 scripts/check_java_lifecycle.py --direct-only

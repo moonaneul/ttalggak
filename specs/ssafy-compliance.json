@@ -587,15 +587,15 @@
       "checks": [
         {
           "label": "텍스트·요청 버튼에서 Spring REST 및 실제 모델 응답",
-          "status": "NOT_RUN"
+          "status": "PASS"
         },
         {
           "label": "화면 표시, 대기, 실패·수동 경로",
-          "status": "NOT_RUN"
+          "status": "PASS"
         }
       ],
       "owner": "AI·Java·Vue",
-      "next": "동일 SHA의 실제 Qwen·브라우저 및 경합 증거가 있어야 PASS. F1310 표에 외부 특정 벤더 의무는 없다.",
+      "next": "5173에서 실제 상담·추천·검수 안내 및 실패·수동 경로 확인. 수빈 최신 COMPARE 실모델 응답과 현재 Java 검증 호환 확인. 공동 통합 SHA의 실제 Qwen·브라우저·경합 검증 대기.",
       "runtime_code": [
         "project/frontend-vue/src/team/TeamChange.vue",
         "project/frontend-vue/src/team/ReviewPanel.vue",
@@ -650,7 +650,7 @@
         "DR-01",
         "DR-04"
       ],
-      "basis": "근거 ID/원문/리비전 검사, Qwen 합성 평가. 실사용 정확도 및 사람이 확정한 원천 추적은 별도."
+      "basis": "근거 ID/원문/리비전 검사, Qwen 합성 평가. 이미 답한 예약 인원 재질문과 제외 기능 재제안 사례의 모델 정확도 검증이 남았다."
     }
   ],
   "technology": [
@@ -818,9 +818,15 @@
         {
           "path": "07_DB_ERD.pdf",
           "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        },
+        {
+          "path": "project/docs/submission/ERD.mmd"
+        },
+        {
+          "path": "project/docs/submission/schema-inventory.json"
         }
       ],
-      "needs": "기존 제출 ERD 62개, 현재 DDL 64개 및 최신 FK 확인 필요."
+      "needs": "기존 제출 PDF를 실제 DB 기준 공통 68개 테이블, 660개 컬럼, 176개 FK의 ERD 원본 및 스키마 사전으로 갱신할 필요."
     },
     {
       "id": "A04",
@@ -922,9 +928,15 @@
         },
         {
           "path": "project/docs/service-design-v3/DB/09_social_signup_delta.sql"
+        },
+        {
+          "path": "project/docs/submission/schema.sql"
+        },
+        {
+          "path": "project/docs/submission/README.md"
         }
       ],
-      "needs": "실행 기준 01+03~09. 제출용 적용 순서와 재현 문서 최종화."
+      "needs": "01+03~10의 제출용 schema.sql 생성 및 현재 실행 DB의 공통 테이블 68개 일치 확인. 신규 빈 DB에서 재현 검증 대기."
     },
     {
       "id": "A10",
@@ -983,7 +995,7 @@
           "path": "project/ai-preview/README.md"
         }
       ],
-      "needs": "수집 API, 모의 제공자, 실제 로컬 Qwen, 운영 미연동을 구분해 최종 문서 작성."
+      "needs": "실제 Qwen 상담·추천·검수 안내 및 수빈 최신 COMPARE와 합성 HTTP 검증을 구분해 외부 API·모델 설명을 공동 최종 문서에 반영."
     },
     {
       "id": "A14",

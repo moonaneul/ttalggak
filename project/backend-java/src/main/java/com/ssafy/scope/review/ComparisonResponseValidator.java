@@ -23,7 +23,14 @@ public class ComparisonResponseValidator {
         for(var finding:result.get("findings")){
             fields(finding,"item_id","status","explanation","question","source_ids");String id=text(finding.get("item_id"),1,120);require(seen.add(id)&&posting.containsKey(id));String state=literal(finding.get("status"),Set.of("INCLUDED","EXCLUDED","NEEDS_CONFIRMATION","CONFLICT"));text(finding.get("explanation"),0,Integer.MAX_VALUE);if(!finding.get("question").isNull())text(finding.get("question"),0,Integer.MAX_VALUE);require(used.containsAll(ids(finding.get("source_ids"))));
             // A human clarification proposal is not a revised submission or confirmed contract.
-            if(state.equals("INCLUDED"))require(posting.get(id).path("state").asText().equals("KNOWN")&&answers.containsKey(id)&&answers.get(id).path("state").asText().equals("INCLUDED"));
+            var item=posting.get(id);
+            var answer=answers.get(id);
+            String postingState=item.path("state").asText();
+            String answerState=answer==null?"UNANSWERED":answer.path("state").asText();
+            boolean explicitlyExcluded=postingState.equals("EXCLUDED")||answerState.equals("EXCLUDED");
+            if(state.equals("INCLUDED"))require(postingState.equals("KNOWN")&&answerState.equals("INCLUDED"));
+            if(state.equals("EXCLUDED"))require(explicitlyExcluded);
+            if(answerState.equals("UNANSWERED"))require(state.equals("NEEDS_CONFIRMATION")||(postingState.equals("EXCLUDED")&&state.equals("EXCLUDED")));
         }
         require(seen.equals(posting.keySet()));return new Validated(r,null);
     }

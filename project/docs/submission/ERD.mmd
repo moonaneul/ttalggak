@@ -1,0 +1,973 @@
+erDiagram
+  acceptance_criteria {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint requirement_id FK
+    varchar criterion_key
+    varchar inspector_type
+    text method
+    text expected_result
+    json environment_json
+    tinyint is_required
+  }
+  admin_actions {
+    bigint id PK
+    datetime created_at
+    bigint admin_id FK
+    bigint report_id FK
+    varchar target_kind
+    bigint target_id
+    varchar action_code
+    text reason
+    json before_json
+    json after_json
+  }
+  agreement_revisions {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    int revision_no
+    int version_no
+    varchar status
+    bigint base_revision_id FK
+    decimal total_amount
+    varchar tax_type
+    date start_date
+    date delivery_due_date
+    int review_days
+    int recheck_days
+    varchar review_start_rule
+    date explicit_review_date
+    json terms_json
+    varchar snapshot_hash
+    datetime confirmed_at
+    bigint row_version
+    int duration_days
+    varchar start_mode
+  }
+  ai_request_snapshots {
+    bigint id PK
+    datetime created_at
+    bigint ai_run_id FK,UK
+    varchar request_id UK
+    varchar schema_version
+    varchar task
+    char request_hash
+    json context_json
+    json evidence_manifest
+    varchar request_object_key
+  }
+  ai_runs {
+    bigint id PK
+    datetime created_at
+    bigint requested_by FK
+    bigint workspace_id FK
+    bigint draft_id FK
+    bigint posting_revision_id FK
+    bigint base_revision_id FK
+    varchar kind
+    varchar status
+    varchar model_name
+    varchar input_hash
+    json result_json
+    varchar error_code
+    datetime completed_at
+    bigint delivery_id FK
+    bigint application_revision_id
+    bigint guard_epoch
+    bigint evidence_epoch
+    varchar schema_version
+    varchar request_id UK
+    json context_json
+    bigint work_request_id FK
+    bigint inspection_id FK
+  }
+  application_item_answers {
+    bigint id PK
+    datetime created_at
+    bigint posting_id FK
+    bigint posting_revision_id FK
+    bigint application_revision_id FK
+    bigint posting_item_id FK
+    varchar answer_state
+    text answer_text
+  }
+  application_revisions {
+    bigint id PK
+    datetime created_at
+    bigint posting_id FK
+    bigint application_id FK
+    bigint posting_revision_id FK
+    int revision_no
+    decimal quote_amount
+    int duration_days
+    date available_start
+    json scope_json
+    json profile_snapshot_json
+    varchar snapshot_hash
+    datetime submitted_at
+  }
+  applications {
+    bigint id PK,FK
+    datetime created_at
+    bigint posting_id FK
+    bigint applicant_id FK
+    varchar status
+    bigint current_revision_id FK
+    varchar close_reason
+    bigint row_version
+    bigint source_invitation_id FK,UK
+    varchar entry_route
+  }
+  audit_events {
+    bigint id PK
+    datetime created_at
+    bigint actor_id FK
+    bigint workspace_id FK
+    varchar event_key UK
+    varchar event_type
+    varchar target_kind
+    bigint target_id
+    json details_json
+    varchar request_id
+  }
+  auth_refresh_credentials {
+    char token_hash PK
+    char session_id FK
+    datetime created_at
+    datetime consumed_at
+  }
+  auth_token_sessions {
+    char id PK
+    bigint member_id FK
+    bigint auth_version
+    varchar account_type
+    datetime created_at
+    datetime expires_at
+    datetime revoked_at
+  }
+  clarification_replies {
+    bigint id PK
+    datetime created_at
+    bigint application_id FK
+    bigint thread_id FK
+    int reply_no
+    bigint answered_by FK
+    text answer_text
+    text proposed_term
+    decimal additional_amount
+    int additional_days
+  }
+  clarification_threads {
+    bigint id PK
+    datetime created_at
+    bigint posting_id FK
+    bigint posting_revision_id FK
+    bigint application_id FK
+    bigint posting_item_id FK
+    bigint asked_by FK
+    text question_text
+    varchar status
+    bigint row_version
+    bigint application_revision_id FK
+    bigint source_ai_run_id FK
+  }
+  completion_snapshots {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK,UK
+    bigint revision_id FK
+    bigint delivery_id FK
+    bigint inspection_id FK
+    bigint settlement_id FK
+    char snapshot_hash
+    json summary_json
+    bigint created_by FK
+  }
+  consent_events {
+    bigint id PK
+    datetime created_at
+    bigint member_id FK
+    varchar purpose
+    varchar policy_version
+    tinyint granted
+    varchar content_hash
+  }
+  consultation_turns {
+    bigint id PK
+    datetime created_at
+    bigint draft_id FK
+    bigint ai_run_id FK
+    bigint actor_id FK
+    varchar turn_kind
+    json content_json
+    bigint draft_version
+  }
+  deliveries {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint submitted_by FK
+    int delivery_no
+    varchar kind
+    varchar status
+    varchar release_ref
+    text notes
+    datetime submitted_at
+    datetime access_confirmed_at
+    datetime review_requested_at
+    bigint previous_delivery_id FK
+    bigint evidence_epoch
+    char basis_hash
+  }
+  delivery_artifacts {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint delivery_id FK
+    varchar kind
+    varchar label
+    varchar url
+    bigint document_id FK
+  }
+  delivery_corrections {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint delivery_id FK
+    bigint previous_delivery_id FK
+    bigint origin_inspection_id FK
+    bigint criterion_id FK
+    bigint work_request_id FK
+    text correction_text
+    text verification_text
+    bigint artifact_id FK
+  }
+  developer_checks {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint delivery_id FK
+    bigint criterion_id FK
+    varchar result
+    text evidence
+  }
+  developer_experiences {
+    bigint id PK
+    datetime created_at
+    bigint profile_id FK
+    varchar title
+    varchar role_name
+    text summary
+    date start_month
+    date end_month
+    tinyint is_ongoing
+    varchar portfolio_url
+    bigint row_version
+  }
+  developer_profiles {
+    bigint id PK
+    datetime created_at
+    bigint member_id FK,UK
+    varchar headline
+    text bio
+    varchar field
+    text experience_json
+    tinyint is_public
+    tinyint matching_opt_in
+    tinyint available_for_new_work
+    tinyint is_restricted
+    bigint row_version
+  }
+  direct_invitation_bases {
+    bigint invitation_id PK,FK
+    bigint draft_version
+    json snapshot_json
+    char snapshot_hash
+  }
+  document_chunks {
+    bigint id PK
+    datetime created_at
+    bigint document_id FK
+    int chunk_no
+    int page_no
+    int start_offset
+    int end_offset
+    text content_text
+    varchar content_hash
+  }
+  document_grants {
+    bigint id PK
+    datetime created_at
+    bigint document_id FK
+    bigint workspace_id FK
+    bigint granted_by FK
+    tinyint share_enabled
+    tinyint ai_allowed
+    tinyint retained_basis
+  }
+  documents {
+    bigint id PK
+    datetime created_at
+    bigint owner_id FK
+    bigint draft_id FK
+    varchar object_key UK
+    varchar original_name
+    varchar mime_type
+    bigint size_bytes
+    varchar sha256
+    varchar extraction_status
+    tinyint owner_ai_allowed
+    varchar source_kind
+  }
+  idempotency_keys {
+    bigint id PK
+    datetime created_at
+    bigint actor_id FK
+    varchar operation
+    varchar idempotency_key
+    varchar request_hash
+    varchar status
+    json response_json
+    datetime expires_at
+  }
+  inspection_help_items {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint help_request_id FK
+    bigint criterion_id FK
+    int observed_sequence
+  }
+  inspection_help_requests {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint delivery_id FK
+    bigint inspection_id FK
+    bigint requested_by FK
+    varchar status
+    bigint row_version
+  }
+  inspection_help_responses {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint help_request_id FK
+    bigint responded_by FK
+    text instructions
+    text evidence_text
+    bigint document_id FK
+  }
+  inspection_results {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint inspection_id FK
+    bigint criterion_id FK
+    bigint observed_by FK
+    varchar result
+    text actual_result
+    json evidence_json
+    int sequence_no
+    varchar command_id
+  }
+  inspections {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint delivery_id FK
+    bigint client_id FK
+    varchar status
+    int attempt_no
+    datetime decided_at
+    bigint row_version
+  }
+  invitations {
+    bigint id PK
+    datetime created_at
+    varchar kind
+    bigint sender_id FK
+    bigint recipient_id FK
+    bigint posting_id FK
+    bigint draft_id FK
+    bigint ai_run_id FK
+    varchar sender_side
+    varchar status
+    datetime expires_at
+    datetime responded_at
+    bigint active_draft_id UK
+    varchar entry_mode
+    bigint active_support_posting_id
+    bigint posting_revision_id FK
+    varchar message
+    int response_hours
+    bigint row_version
+  }
+  member_social_accounts {
+    varchar provider PK
+    varbinary provider_user_id PK
+    bigint member_id FK
+    datetime created_at
+  }
+  member_withdrawal_requests {
+    bigint member_id PK,FK
+    datetime requested_at
+    datetime completed_at
+  }
+  members {
+    bigint id PK
+    datetime created_at
+    varchar login_id UK
+    varchar nickname UK
+    varchar password_hash
+    varchar account_type
+    varchar status
+    bigint auth_version
+    datetime withdrawn_at
+  }
+  messages {
+    bigint id PK
+    datetime created_at
+    bigint author_id FK
+    bigint application_id FK
+    bigint workspace_id FK
+    bigint work_request_id FK
+    text body
+  }
+  notifications {
+    bigint id PK
+    datetime created_at
+    bigint recipient_id FK
+    varchar event_key
+    varchar target_kind
+    bigint target_id
+    datetime read_at
+  }
+  payment_receipt_events {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint payment_record_id FK,UK
+    bigint actor_id FK
+    varchar decision
+    varchar reason
+  }
+  payment_records {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint settlement_id FK
+    bigint recorded_by FK
+    decimal amount
+    date paid_on
+    varchar method_memo
+    varchar status
+    bigint row_version
+    bigint supersedes_record_id FK,UK
+    char agreement_hash
+    bigint pending_settlement_id UK
+  }
+  payment_terms {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    int sequence_no
+    decimal amount
+    text condition_text
+    date due_date
+  }
+  posting_items {
+    bigint id PK
+    datetime created_at
+    bigint posting_id FK
+    bigint posting_revision_id FK
+    varchar item_key
+    varchar item_type
+    varchar audience
+    varchar title
+    text requirement_text
+    varchar knowledge_state
+    varchar scope_state
+  }
+  posting_revisions {
+    bigint id PK
+    datetime created_at
+    bigint posting_id FK
+    int revision_no
+    varchar title
+    varchar service_type
+    varchar development_type
+    varchar budget_type
+    decimal budget_min
+    decimal budget_max
+    int desired_days
+    json public_scope_json
+    varchar snapshot_hash
+    varchar deadline_mode
+    date desired_completion_date
+  }
+  postings {
+    bigint id PK,FK
+    datetime created_at
+    bigint owner_id FK
+    bigint draft_id FK,UK
+    varchar status
+    bigint current_revision_id FK
+    datetime recruit_deadline
+    tinyint is_restricted
+    bigint row_version
+    datetime deleted_at
+  }
+  privacy_retention_reviews {
+    bigint member_id PK,FK
+    datetime created_at
+    varchar reason
+    datetime reviewed_at
+  }
+  profile_skills {
+    bigint id PK
+    datetime created_at
+    bigint profile_id FK
+    bigint skill_id FK
+  }
+  project_drafts {
+    bigint id PK
+    datetime created_at
+    bigint owner_id FK
+    varchar title
+    json content_json
+    bigint row_version
+    datetime archived_at
+  }
+  proposal_decisions {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint proposal_id FK
+    bigint actor_id FK
+    varchar action
+    varchar snapshot_hash
+    bigint response_slot UK
+  }
+  proposals {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    varchar kind
+    bigint proposer_id FK
+    bigint responder_id FK
+    bigint candidate_revision_id FK,UK
+    bigint base_revision_id FK
+    bigint work_request_id FK
+    bigint base_delivery_id FK
+    bigint guard_epoch
+    json closure_snapshot_json
+    varchar status
+    varchar snapshot_hash
+    datetime submitted_at
+    datetime expires_at
+    datetime decided_at
+  }
+  recommendation_candidates {
+    bigint id PK
+    datetime created_at
+    bigint ai_run_id FK
+    bigint member_id FK
+    tinyint rank_no
+    json reason_json
+  }
+  reference_documents {
+    bigint id PK
+    bigint source_id FK
+    varchar original_filename
+    varchar source_url
+    char sha256 UK
+    datetime retrieved_at
+    varchar origin_status
+    varchar rights_status
+    text rights_evidence
+    datetime rights_reviewed_at
+    varchar local_storage_key
+    datetime created_at
+  }
+  reference_evidence_links {
+    bigint id PK
+    bigint reference_project_id FK
+    bigint document_id FK
+    varchar locator
+    varchar link_confidence
+    json approved_fields_json
+    text rights_scope_note
+    datetime reviewed_at
+    datetime created_at
+  }
+  reference_import_batches {
+    bigint id PK
+    bigint source_id FK
+    bigint input_document_id FK
+    varchar mapping_version
+    varchar status
+    int source_row_count
+    int accepted_count
+    int rejected_count
+    int duplicate_count
+    int pending_count
+    varchar report_storage_key
+    datetime started_at
+    datetime finished_at
+  }
+  reference_projects {
+    bigint id PK
+    bigint source_id FK
+    bigint import_batch_id FK
+    varchar external_key
+    varchar key_method
+    varchar title
+    varchar agency_name
+    varchar source_notice_no
+    bigint budget_amount
+    varchar tax_treatment
+    int period_days
+    varchar period_start_basis
+    date actual_start_date
+    date actual_end_date
+    varchar verification_status
+    varchar publish_status
+    char projection_sha256
+    datetime created_at
+    datetime updated_at
+  }
+  reference_sources {
+    bigint id PK
+    varchar source_name
+    varchar authority_name
+    varchar source_url
+    varchar access_type
+    text review_note
+    datetime created_at
+    datetime updated_at
+  }
+  reports {
+    bigint id PK
+    datetime created_at
+    bigint reporter_id FK
+    varchar target_kind
+    bigint target_id
+    varchar reason_code
+    text description
+    json minimal_evidence_json
+    varchar status
+    varchar resolution
+  }
+  request_quotas {
+    bigint id PK
+    datetime created_at
+    bigint member_id FK
+    date quota_date
+    varchar operation
+    int used_count
+  }
+  request_targets {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint work_request_id FK
+    bigint requirement_id FK
+  }
+  requirements {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    varchar requirement_key
+  }
+  revision_documents {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint document_id FK
+    varchar document_hash
+  }
+  revision_item_origins {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint requirement_id FK
+    bigint posting_item_id FK
+    bigint thread_id FK
+    bigint reply_id FK
+    bigint applied_by FK
+    text final_text
+  }
+  revision_requirements {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint revision_id FK
+    bigint requirement_id FK
+    varchar name
+    text description
+    varchar kind
+    varchar scope_type
+    json details_json
+  }
+  selection_offers {
+    bigint id PK
+    datetime created_at
+    bigint posting_id FK
+    bigint application_id FK
+    bigint application_revision_id FK
+    bigint posting_revision_id FK
+    varchar status
+    datetime expires_at
+    datetime responded_at
+    datetime released_at
+    bigint active_posting_id UK
+  }
+  settlements {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK,UK
+    bigint revision_id FK
+    bigint delivery_id FK
+    bigint inspection_id FK
+    decimal agreed_total
+    char basis_hash
+    varchar status
+    bigint row_version
+    datetime completed_at
+  }
+  skills {
+    bigint id PK
+    datetime created_at
+    varchar code UK
+    varchar name
+  }
+  work_requests {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint base_revision_id FK
+    bigint requester_id FK
+    varchar kind
+    varchar status
+    text description
+    bigint origin_inspection_id FK
+    bigint origin_delivery_id FK
+    date desired_by
+    tinyint is_post_closure
+    datetime completed_at
+    bigint row_version
+    bigint origin_criterion_id FK
+    int origin_observed_sequence FK
+  }
+  workspace_members {
+    bigint id PK
+    datetime created_at
+    bigint workspace_id FK
+    bigint member_id FK
+    varchar side
+    datetime archived_at
+  }
+  workspaces {
+    bigint id PK,FK
+    datetime created_at
+    bigint source_offer_id FK,UK
+    bigint source_invitation_id FK,UK
+    varchar entry_mode
+    varchar phase
+    bigint current_revision_id FK
+    bigint current_delivery_id FK
+    bigint closure_proposal_id FK
+    bigint state_epoch
+    datetime closed_at
+    datetime review_deadline_at
+  }
+  workspaces ||..o{ acceptance_criteria : "fk_acceptance_criteria_1"
+  agreement_revisions ||..o{ acceptance_criteria : "fk_acceptance_criteria_2"
+  revision_requirements ||..o{ acceptance_criteria : "fk_acceptance_criteria_3"
+  members ||..o{ admin_actions : "fk_admin_actions_1"
+  reports o|..o{ admin_actions : "fk_admin_actions_2"
+  workspaces ||..o{ agreement_revisions : "fk_agreement_revisions_1"
+  agreement_revisions o|..o{ agreement_revisions : "fk_agreement_revisions_2"
+  ai_runs ||..o| ai_request_snapshots : "ai_request_snapshots_ibfk_1"
+  members ||..o{ ai_runs : "fk_ai_runs_1"
+  project_drafts o|..o{ ai_runs : "fk_ai_runs_2"
+  posting_revisions o|..o{ ai_runs : "fk_ai_runs_3"
+  workspaces o|..o{ ai_runs : "fk_ai_runs_4"
+  agreement_revisions o|..o{ ai_runs : "fk_ai_runs_5"
+  work_requests o|..o{ ai_runs : "fk_change_ai_request"
+  inspections o|..o{ ai_runs : "fk_review_guide_inspection"
+  deliveries o|..o{ ai_runs : "fk_v3_ai_delivery"
+  application_revisions ||..o{ application_item_answers : "application_item_answers_ibfk_1"
+  posting_items ||..o{ application_item_answers : "application_item_answers_ibfk_2"
+  postings ||..o{ application_revisions : "fk_application_revisions_1"
+  applications ||..o{ application_revisions : "fk_application_revisions_2"
+  posting_revisions ||..o{ application_revisions : "fk_application_revisions_3"
+  postings ||..o{ applications : "fk_applications_1"
+  members ||..o{ applications : "fk_applications_2"
+  application_revisions o|..o| applications : "fk_applications_3"
+  invitations o|..o| applications : "fk_matching_application_invitation"
+  members o|..o{ audit_events : "fk_audit_events_1"
+  workspaces o|..o{ audit_events : "fk_audit_events_2"
+  auth_token_sessions ||..o{ auth_refresh_credentials : "fk_refresh_session"
+  members ||..o{ auth_token_sessions : "fk_token_session_member"
+  clarification_threads ||..o{ clarification_replies : "clarification_replies_ibfk_1"
+  members ||..o{ clarification_replies : "clarification_replies_ibfk_2"
+  applications ||..o{ clarification_threads : "clarification_threads_ibfk_1"
+  posting_items ||..o{ clarification_threads : "clarification_threads_ibfk_2"
+  members ||..o{ clarification_threads : "clarification_threads_ibfk_3"
+  ai_runs o|..o{ clarification_threads : "fk_review_thread_ai_run"
+  application_revisions o|..o{ clarification_threads : "fk_review_thread_application_revision"
+  agreement_revisions ||..o| completion_snapshots : "completion_snapshots_ibfk_1"
+  deliveries ||..o| completion_snapshots : "completion_snapshots_ibfk_2"
+  inspections ||..o| completion_snapshots : "completion_snapshots_ibfk_3"
+  settlements ||..o| completion_snapshots : "completion_snapshots_ibfk_4"
+  members ||..o{ completion_snapshots : "completion_snapshots_ibfk_5"
+  members ||..o{ consent_events : "fk_consent_events_1"
+  project_drafts ||..o{ consultation_turns : "consultation_turns_ibfk_1"
+  ai_runs o|..o{ consultation_turns : "consultation_turns_ibfk_2"
+  members ||..o{ consultation_turns : "consultation_turns_ibfk_3"
+  workspaces ||..o{ deliveries : "fk_deliveries_1"
+  agreement_revisions ||..o{ deliveries : "fk_deliveries_2"
+  members ||..o{ deliveries : "fk_deliveries_3"
+  deliveries o|..o{ deliveries : "fk_deliveries_4"
+  workspaces ||..o{ delivery_artifacts : "fk_delivery_artifacts_1"
+  deliveries ||..o{ delivery_artifacts : "fk_delivery_artifacts_2"
+  document_grants o|..o{ delivery_artifacts : "fk_delivery_artifacts_3"
+  deliveries ||..o{ delivery_corrections : "delivery_corrections_ibfk_1"
+  deliveries ||..o{ delivery_corrections : "delivery_corrections_ibfk_2"
+  inspections ||..o{ delivery_corrections : "delivery_corrections_ibfk_3"
+  acceptance_criteria ||..o{ delivery_corrections : "delivery_corrections_ibfk_4"
+  work_requests ||..o{ delivery_corrections : "delivery_corrections_ibfk_5"
+  delivery_artifacts o|..o{ delivery_corrections : "delivery_corrections_ibfk_6"
+  workspaces ||..o{ developer_checks : "fk_developer_checks_1"
+  agreement_revisions ||..o{ developer_checks : "fk_developer_checks_2"
+  deliveries ||..o{ developer_checks : "fk_developer_checks_3"
+  acceptance_criteria ||..o{ developer_checks : "fk_developer_checks_4"
+  developer_profiles ||..o{ developer_experiences : "developer_experiences_ibfk_1"
+  members ||..o| developer_profiles : "fk_developer_profiles_1"
+  invitations ||--o| direct_invitation_bases : "fk_direct_invitation_basis"
+  documents ||..o{ document_chunks : "fk_document_chunks_1"
+  documents ||..o{ document_grants : "fk_document_grants_1"
+  workspaces ||..o{ document_grants : "fk_document_grants_2"
+  members ||..o{ document_grants : "fk_document_grants_3"
+  members ||..o{ documents : "fk_documents_1"
+  project_drafts o|..o{ documents : "fk_documents_2"
+  members ||..o{ idempotency_keys : "fk_idempotency_keys_1"
+  inspection_help_requests ||..o{ inspection_help_items : "inspection_help_items_ibfk_1"
+  acceptance_criteria ||..o{ inspection_help_items : "inspection_help_items_ibfk_2"
+  deliveries ||..o{ inspection_help_requests : "inspection_help_requests_ibfk_1"
+  inspections ||..o{ inspection_help_requests : "inspection_help_requests_ibfk_2"
+  members ||..o{ inspection_help_requests : "inspection_help_requests_ibfk_3"
+  inspection_help_requests ||..o{ inspection_help_responses : "inspection_help_responses_ibfk_1"
+  members ||..o{ inspection_help_responses : "inspection_help_responses_ibfk_2"
+  documents o|..o{ inspection_help_responses : "inspection_help_responses_ibfk_3"
+  workspaces ||..o{ inspection_results : "fk_inspection_results_1"
+  agreement_revisions ||..o{ inspection_results : "fk_inspection_results_2"
+  inspections ||..o{ inspection_results : "fk_inspection_results_3"
+  acceptance_criteria ||..o{ inspection_results : "fk_inspection_results_4"
+  members ||..o{ inspection_results : "fk_inspection_results_5"
+  workspaces ||..o{ inspections : "fk_inspections_1"
+  agreement_revisions ||..o{ inspections : "fk_inspections_2"
+  deliveries ||..o{ inspections : "fk_inspections_3"
+  members ||..o{ inspections : "fk_inspections_4"
+  members ||..o{ invitations : "fk_invitations_1"
+  members ||..o{ invitations : "fk_invitations_2"
+  postings o|..o{ invitations : "fk_invitations_3"
+  project_drafts o|..o{ invitations : "fk_invitations_4"
+  ai_runs o|..o{ invitations : "fk_invitations_5"
+  posting_revisions o|..o{ invitations : "fk_matching_invitation_revision"
+  members ||..o{ member_social_accounts : "fk_member_social_member"
+  members ||--o| member_withdrawal_requests : "fk_withdrawal_member"
+  members ||..o{ messages : "fk_messages_1"
+  applications o|..o{ messages : "fk_messages_2"
+  workspaces o|..o{ messages : "fk_messages_3"
+  work_requests o|..o{ messages : "fk_messages_4"
+  members ||..o{ notifications : "fk_notifications_1"
+  payment_records ||..o| payment_receipt_events : "payment_receipt_events_ibfk_1"
+  members ||..o{ payment_receipt_events : "payment_receipt_events_ibfk_2"
+  settlements ||..o{ payment_records : "payment_records_ibfk_1"
+  members ||..o{ payment_records : "payment_records_ibfk_2"
+  payment_records o|..o| payment_records : "payment_records_ibfk_3"
+  workspaces ||..o{ payment_terms : "fk_payment_terms_1"
+  agreement_revisions ||..o{ payment_terms : "fk_payment_terms_2"
+  posting_revisions ||..o{ posting_items : "posting_items_ibfk_1"
+  postings ||..o{ posting_revisions : "fk_posting_revisions_1"
+  members ||..o{ postings : "fk_postings_1"
+  project_drafts ||..o| postings : "fk_postings_2"
+  posting_revisions o|..o| postings : "fk_postings_3"
+  members ||--o| privacy_retention_reviews : "fk_privacy_review_member"
+  developer_profiles ||..o{ profile_skills : "fk_profile_skills_1"
+  skills ||..o{ profile_skills : "fk_profile_skills_2"
+  members ||..o{ project_drafts : "fk_project_drafts_1"
+  workspaces ||..o{ proposal_decisions : "fk_proposal_decisions_1"
+  proposals ||..o{ proposal_decisions : "fk_proposal_decisions_2"
+  members ||..o{ proposal_decisions : "fk_proposal_decisions_3"
+  workspace_members ||..o{ proposal_decisions : "fk_proposal_decisions_4"
+  workspaces ||..o{ proposals : "fk_proposals_1"
+  members ||..o{ proposals : "fk_proposals_2"
+  members ||..o{ proposals : "fk_proposals_3"
+  workspace_members ||..o{ proposals : "fk_proposals_4"
+  workspace_members ||..o{ proposals : "fk_proposals_5"
+  agreement_revisions o|..o| proposals : "fk_proposals_6"
+  agreement_revisions o|..o{ proposals : "fk_proposals_7"
+  work_requests o|..o{ proposals : "fk_proposals_8"
+  deliveries o|..o{ proposals : "fk_proposals_9"
+  ai_runs ||..o{ recommendation_candidates : "fk_recommendation_candidates_1"
+  members ||..o{ recommendation_candidates : "fk_recommendation_candidates_2"
+  reference_sources ||..o{ reference_documents : "fk_ref_doc_source"
+  reference_documents ||..o{ reference_evidence_links : "fk_ref_evidence_doc"
+  reference_projects ||..o{ reference_evidence_links : "fk_ref_evidence_project"
+  reference_documents ||..o{ reference_import_batches : "fk_ref_batch_doc"
+  reference_sources ||..o{ reference_import_batches : "fk_ref_batch_source"
+  reference_import_batches ||..o{ reference_projects : "fk_ref_project_batch"
+  reference_sources ||..o{ reference_projects : "fk_ref_project_source"
+  members ||..o{ reports : "fk_reports_1"
+  members ||..o{ request_quotas : "fk_request_quotas_1"
+  workspaces ||..o{ request_targets : "fk_request_targets_1"
+  work_requests ||..o{ request_targets : "fk_request_targets_2"
+  requirements ||..o{ request_targets : "fk_request_targets_3"
+  workspaces ||..o{ requirements : "fk_requirements_1"
+  workspaces ||..o{ revision_documents : "fk_revision_documents_1"
+  agreement_revisions ||..o{ revision_documents : "fk_revision_documents_2"
+  document_grants ||..o{ revision_documents : "fk_revision_documents_3"
+  revision_requirements ||..o| revision_item_origins : "revision_item_origins_ibfk_1"
+  posting_items o|..o{ revision_item_origins : "revision_item_origins_ibfk_2"
+  clarification_replies o|..o{ revision_item_origins : "revision_item_origins_ibfk_3"
+  members ||..o{ revision_item_origins : "revision_item_origins_ibfk_4"
+  workspaces ||..o{ revision_requirements : "fk_revision_requirements_1"
+  agreement_revisions ||..o{ revision_requirements : "fk_revision_requirements_2"
+  requirements ||..o{ revision_requirements : "fk_revision_requirements_3"
+  postings ||..o{ selection_offers : "fk_selection_offers_1"
+  applications ||..o{ selection_offers : "fk_selection_offers_2"
+  application_revisions ||..o{ selection_offers : "fk_selection_offers_3"
+  posting_revisions ||..o{ selection_offers : "fk_selection_offers_4"
+  agreement_revisions ||..o| settlements : "settlements_ibfk_1"
+  deliveries ||..o| settlements : "settlements_ibfk_2"
+  inspections ||..o| settlements : "settlements_ibfk_3"
+  inspection_results o|..o{ work_requests : "fk_delivery_correction_observation"
+  workspaces ||..o{ work_requests : "fk_work_requests_1"
+  agreement_revisions ||..o{ work_requests : "fk_work_requests_2"
+  members ||..o{ work_requests : "fk_work_requests_3"
+  deliveries o|..o{ work_requests : "fk_work_requests_4"
+  inspections o|..o{ work_requests : "fk_work_requests_5"
+  workspaces ||..o{ workspace_members : "fk_workspace_members_1"
+  members ||..o{ workspace_members : "fk_workspace_members_2"
+  selection_offers o|..o| workspaces : "fk_workspaces_1"
+  invitations o|..o| workspaces : "fk_workspaces_2"
+  agreement_revisions o|..o| workspaces : "fk_workspaces_3"
+  deliveries o|..o| workspaces : "fk_workspaces_4"
+  proposals o|..o| workspaces : "fk_workspaces_5"
