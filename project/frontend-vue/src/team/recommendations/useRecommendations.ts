@@ -73,6 +73,7 @@ export function useRecommendations(id: string) {
       if (code === 'RESOURCE_NOT_FOUND' || code === 'ACTION_NOT_ALLOWED') {
         clearPage()
         error.value = '공고를 올린 의뢰인만 이 화면을 열 수 있어요.'
+      } else if (code === 'NO_ELIGIBLE_CANDIDATES') { error.value = '지금 추천할 수 있는 개발자가 없어요. 아래에서 개발자 ID로 공개 프로필을 직접 조회해 보세요.'
       } else if (code === 'AI_ALREADY_RUNNING') {
         pending.value = true
         if (!disposed) timer = setTimeout(refresh, 1000)
