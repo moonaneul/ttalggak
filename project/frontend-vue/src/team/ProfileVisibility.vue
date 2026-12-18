@@ -2,7 +2,7 @@
 import { computed, inject, ref } from 'vue'
 import { Eye, EyeOff } from 'lucide-vue-next'
 
-defineProps<{ policy: { publicNotice: string; recommendationNotice: string } }>()
+defineProps<{ issue: string; editing: boolean; policy: { publicNotice: string; recommendationNotice: string } }>()
 const isPublic = defineModel<boolean>('isPublic', { required: true })
 const matchingOptIn = defineModel<boolean>('matchingOptIn', { required: true })
 const available = defineModel<boolean>('available', { required: true })
@@ -27,7 +27,9 @@ const visible = computed(() => isPublic.value && matchingOptIn.value)
     </div>
     <p role="status" class="privacy-state">
       <component :is="visible ? Eye : EyeOff" :size="18" aria-hidden="true"/>
-      <span>
+      <span v-if="editing">프로필을 저장하려면 작업 경험을 먼저 저장하거나 편집을 취소해 주세요.</span>
+      <span v-else-if="issue">{{ issue }}</span>
+      <span v-else>
         <strong>{{ visible ? '저장하면 다른 회원이 조회할 수 있어요.' : '저장하면 다른 회원에게 보이지 않아요.' }}</strong>
         <template v-if="!visible">프로필을 공개하려면 프로필 공개와 AI 추천 참여를 모두 켜 주세요.</template>
         <template v-else-if="demo">공개된 후기와 태그도 함께 보여요.</template>

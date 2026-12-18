@@ -85,6 +85,18 @@ def condition_label(part, multiple):
     return text or part.item.title
 
 
+def unmet_conditions(part, excerpt):
+    """Keep a time limit and the follow-up action attached to the main obligation."""
+    result = []
+    for limit in re.finditer(r"(?<![\d.])\d{1,4}\s*(?:분|시간|일)\s*전까지", part.text):
+        if re.sub(r"\s+", "", limit[0]) not in re.sub(r"\s+", "", excerpt):
+            result.append(limit[0])
+    follow_up = re.search(r"이후(?:에는|에|는)?\s*([^,.!?。]{0,25}?(전화|문자|이메일|푸시)[^,.!?。]{0,15}?(?:안내|알림|발송))", part.text)
+    if follow_up and not re.search(r"이후[^,.!?。]{0,35}" + follow_up[2] + r"[^,.!?。]{0,18}(?:안내|알림|발송)", excerpt):
+        result.append(f"이후 {follow_up[1]}")
+    return result
+
+
 def format_matches(member, matched, parts, alternative):
     """One original item can have several separately cited or missing actions."""
     matched_ids, unverified, reasons, citations, used, pending = [], [], [], [], [], []
@@ -96,7 +108,8 @@ def format_matches(member, matched, parts, alternative):
             name = condition_label(part, multiple)
             if not direct:
                 complete = False
-                pending.append(name)
+                conditions = unmet_conditions(part, pair.excerpt) if pair else []
+                pending.append((name, tuple(conditions)))
             if pair is None:
                 continue
             label = ("관련 구현 기록" if direct else
@@ -110,8 +123,12 @@ def format_matches(member, matched, parts, alternative):
             citations.append(pair.evidence.source_id)
             used.extend(part.item.source_ids)
         (matched_ids if complete else unverified).append(group[0].item.item_id)
-    for name in list(dict.fromkeys(pending))[:5]:
-        reasons.append(f"확인 필요 · ‘{name}’ 관련 작업에서 개발자가 맡은 역할과 구현 범위를 확인해 주세요.")
+    for name, gaps in list(dict.fromkeys(pending))[:5]:
+        if gaps:
+            detail = "’, ‘".join(gaps)
+            reasons.append(f"확인 필요 · ‘{name}’ 관련 경험에서 ‘{detail}’ 조건도 구현했는지 확인해 주세요.")
+        else:
+            reasons.append(f"확인 필요 · ‘{name}’ 관련 작업에서 개발자가 맡은 역할과 구현 범위를 확인해 주세요.")
     citations = list(dict.fromkeys(citations))
     candidate = Match(member_id=member, matched_item_ids=matched_ids, unverified_item_ids=unverified,
                       reasons=reasons, source_ids=citations)

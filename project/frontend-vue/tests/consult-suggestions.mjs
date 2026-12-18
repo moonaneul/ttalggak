@@ -178,6 +178,7 @@ export async function verifyConsultSuggestions(page, origin) {
       { ...suggestions[0], source_ids: [source({ ...saved[1], aiRunId: '896' })] },
       { ...suggestions[2], state: 'EXCLUDED', title: '외부 결제', text: '외부 결제는 제외합니다.', item_key: 'payment', kind: 'FEATURE' },
       { ...suggestions[3], title: '예약 취소', text: '3일 이내에 예약 취소를 허용합니다.' },
+      { ...suggestions[3], item_id: 'copy', title: draft.brief, text: draft.brief },
       ...oldForms.map((title, index) => ({ ...suggestions[2], item_id: 'period-' + index, title })),
     ],
     questions: [
@@ -185,6 +186,8 @@ export async function verifyConsultSuggestions(page, origin) {
       { question_id: 'q-game', question: "어떤 게임의 느낌을 원하시는지, 예를 들어 '아이템을 수집하고 스킬을 키우는 심플한 RPG'나",
         reason: '현재 의뢰에서 함께 정할 내용입니다.' },
       { question_id: 'q-access', question: '수정할 수 있는 사람을 알려 주세요.', reason: '권한을 확인해야 합니다.' },
+      { question_id: 'q-quote', question: '알림은 ‘문자로 보낼까요?', reason: '열린 인용 부호' },
+      { question_id: 'q-particle', question: '받을 자료는 예를 들어 사진이나?', reason: '끊긴 예시' },
       { question_id: 'q-bad', question: '직접 결제하거나?', reason: '이전 질문' },
     ],
   }
@@ -198,7 +201,12 @@ export async function verifyConsultSuggestions(page, origin) {
   assert.match(await cards.nth(2).innerText(), /제외 조건/)
   assert.ok(await cards.nth(2).getByRole('checkbox').isDisabled())
   assert.ok(await cards.nth(3).getByRole('checkbox').isEnabled())
-  assert.equal(await panel.locator('.consult-item[data-legacy=true]').count(), oldForms.length)
+  const copied = cards.nth(4)
+  assert.equal(await copied.getByRole('checkbox').count(), 0)
+  assert.match(await copied.innerText(), /원문을 그대로 옮긴 항목/)
+  await copied.locator('summary').click()
+  assert.ok((await copied.innerText()).includes(draft.brief), 'Preserve the source for manual review')
+  assert.equal(await panel.locator('.consult-item[data-legacy=true]').count(), oldForms.length + 1)
   assert.doesNotMatch(await panel.textContent(), /q-budget|ba19dcd0|answer-[a-f0-9]{64}/)
   await cards.first().getByRole('checkbox').check()
   assert.ok(await apply.isEnabled())
@@ -215,7 +223,8 @@ export async function verifyConsultSuggestions(page, origin) {
   assert.doesNotMatch(await panel.innerText(), /심플한 RPG|원하시는지, 예를 들어/)
   assert.ok(await game.isEditable())
   assert.ok(await panel.getByRole('textbox', {name: /수정할 수 있는 사람을 알려 주세요\./}).isEditable())
-  assert.ok(await panel.getByText(/이전 질문이 중간에 끊겼어요/).isVisible())
+  assert.equal(await panel.getByText(/이전 질문이 중간에 끊겼어요/).count(), 3)
+  assert.doesNotMatch(await panel.innerText(), /사진이나\?|알림은 ‘문자로/)
   assert.equal(await panel.getByRole('textbox').count(), 3)
   assert.doesNotMatch(await panel.innerText(), /직접 결제하거나\?|현재 의뢰에서 함께 정할 내용입니다/)
   await measure(page, panel.locator('form').first(), 'consult-questions', 320)
@@ -228,6 +237,22 @@ export async function verifyConsultSuggestions(page, origin) {
 
   await verifyCompletionDate(page, measure)
   assert.equal(writes.length, 2, 'An invalid date must not be submitted')
+  for (const [name, limit] of [['의뢰 제목', 160], ['의뢰 내용', 4000], ['항목 이름', 160], ['항목 내용', 2000]]) {
+    const input = page.getByLabel(name, { exact: true }).first()
+    const savedValue = await input.inputValue()
+    for (const size of [limit - 1, limit, limit + 1]) {
+      const raw = '한'.repeat(size - 1) + '끝'
+      await input.fill(raw)
+      assert.equal(await input.inputValue(), raw, name + ' 원문이 자동으로 잘리면 안 됩니다.')
+      assert.equal(await input.evaluate(field => field.validity.valid), size <= limit)
+    }
+    await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
+    const alert = page.getByRole('alert').filter({ hasText: name })
+    assert.match(await alert.innerText(), new RegExp(limit + '자 이내로 줄여'))
+    assert.equal(writes.length, 2, name + ' 초과 시 서버 요청 금지')
+    await input.fill(savedValue)
+    assert.ok(await input.evaluate(field => field.validity.valid))
+  }
   await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
   await page.getByText('의뢰 초안을 저장했어요.').waitFor()
   assert.equal(writes.length, 3)

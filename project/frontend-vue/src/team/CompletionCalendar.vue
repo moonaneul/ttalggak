@@ -5,7 +5,13 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 const props = defineProps<{ label: string; value: string }>()
 const emit = defineEmits<{ choose: [value: string] }>()
 const dialog = ref<HTMLDialogElement>()
-const today = ref(new Date())
+// Calendar days are civil dates. Never parse a YYYY-MM-DD value as a UTC instant.
+const seoul = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
+function todayInSeoul() {
+  const [y, m, d] = seoul.format(new Date()).split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+const today = ref(todayInSeoul())
 const year = ref(today.value.getFullYear())
 const month = ref(today.value.getMonth() + 1)
 const first = computed(() => new Date(year.value, month.value - 1, 1).getDay())
@@ -19,7 +25,7 @@ function focusDay(day: number) {
 }
 function open(parts: string[]) {
   const [y, m, d] = parts.map(Number)
-  today.value = new Date()
+  today.value = todayInSeoul()
   year.value = y >= 1000 && y <= 9999 ? y : today.value.getFullYear()
   month.value = m >= 1 && m <= 12 ? m : today.value.getMonth() + 1
   dialog.value?.showModal()

@@ -60,6 +60,11 @@ class ProfileHttpIntegrationTest {
         p.put("startMonth","2026-01");p.put("endMonth","2026-02");p.put("ongoing",false);p.put("portfolioUrl","https://example.com/work");return p;
     }
     HttpResponse<String> save(Browser b,long version,boolean visible)throws Exception {return b.send("PUT","/members/me/profile",profile(version,visible),key(),null,true);}
+    void publishProfile(Browser b)throws Exception {
+        ok(save(b,0,false));
+        ok(b.send("POST","/members/me/experiences",experience(1,"상점 주문 접수"),key(),null,true));
+        ok(save(b,2,true));
+    }
     long count(String table,long member){return jdbc.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE "+(table.equals("idempotency_keys")?"actor_id":"member_id")+"=?",Long.class,member);}
 
     @Test void searchIsBoundedLiteralAndSessionCsrfAreRequired()throws Exception {
@@ -78,16 +83,16 @@ class ProfileHttpIntegrationTest {
         String url="/developer-profile-versions?ids="+a.member+","+b.member;
         error(new Browser().send("GET",url,null,null,null,false),401,"AUTHENTICATION_REQUIRED");
         error(b.send("GET",url+",3,4,5,6,7",null,null,null,false),400,"VALIDATION_FAILED");
-        ok(save(a,0,true));ok(save(b,0,false));
+        publishProfile(a);ok(save(b,0,false));
         var rows=data(b.send("GET",url,null,null,null,false));
         assertEquals(1,rows.size());assertEquals(2,rows.get(0).size());
         assertEquals(Long.toString(a.member),rows.get(0).path("memberId").asText());
-        assertEquals(1,rows.get(0).path("rowVersion").asLong());
-        var withdrawn=profile(1,true);withdrawn.put("matchingOptIn",false);
+        assertEquals(3,rows.get(0).path("rowVersion").asLong());
+        var withdrawn=profile(3,true);withdrawn.put("matchingOptIn",false);
         ok(a.send("PUT","/members/me/profile",withdrawn,key(),null,true));
         assertEquals(0,data(b.send("GET",url,null,null,null,false)).size());
-        ok(save(a,2,true));
-        assertEquals(3,data(b.send("GET",url,null,null,null,false)).get(0).path("rowVersion").asLong());
+        ok(save(a,4,true));
+        assertEquals(5,data(b.send("GET",url,null,null,null,false)).get(0).path("rowVersion").asLong());
     }
     @Test void explicitConsentAndVisibilityCanBeWithdrawn()throws Exception {
         Browser owner=member(),other=member();ok(save(owner,0,false));
@@ -95,7 +100,8 @@ class ProfileHttpIntegrationTest {
         String directory = "/developer-profiles?q=" + owner.loginId;
         error(new Browser().send("GET",directory,null,null,null,false),401,"AUTHENTICATION_REQUIRED");
         assertTrue(data(other.send("GET",directory,null,null,null,false)).path("items").isEmpty());
-        var visible=save(owner,1,true);ok(visible);assertTrue(data(visible).path("isPublic").asBoolean());assertEquals(2,data(visible).path("rowVersion").asLong());
+        ok(owner.send("POST","/members/me/experiences",experience(1,"주문 접수"),key(),null,true));
+        var visible=save(owner,2,true);ok(visible);assertTrue(data(visible).path("isPublic").asBoolean());assertEquals(3,data(visible).path("rowVersion").asLong());
         ok(other.send("GET","/developer-profiles/"+owner.member,null,null,null,false));
         var entry = data(other.send("GET",directory,null,null,null,false)).path("items").get(0);
         assertEquals(Long.toString(owner.member), entry.path("memberId").asText());
@@ -103,12 +109,102 @@ class ProfileHttpIntegrationTest {
         assertFalse(entry.has("loginId"));
         assertEquals("Java", entry.path("skills").get(0).asText());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM consent_events WHERE member_id=? AND purpose='AI_RECOMMENDATION' AND granted=1",Integer.class,owner.member));
-        var p=profile(2,true);p.put("matchingOptIn",false);ok(owner.send("PUT","/members/me/profile",p,key(),null,true));
+        var p=profile(3,true);p.put("matchingOptIn",false);ok(owner.send("PUT","/members/me/profile",p,key(),null,true));
         error(other.send("GET","/developer-profiles/"+owner.member,null,null,null,false),404,"RESOURCE_NOT_FOUND");
         assertTrue(data(other.send("GET",directory,null,null,null,false)).path("items").isEmpty());
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM consent_events WHERE member_id=? AND purpose='AI_RECOMMENDATION' AND granted=0 AND content_hash=?",Integer.class,owner.member,new ProfilePolicy().hash(ProfilePolicy.RECOMMEND)));
-        var stale=profile(3,false);stale.put("consentVersion","obsolete");error(owner.send("PUT","/members/me/profile",stale,key(),null,true),409,"POLICY_CHANGED");
+        var stale=profile(4,false);stale.put("consentVersion","obsolete");error(owner.send("PUT","/members/me/profile",stale,key(),null,true),409,"POLICY_CHANGED");
     }
+    @Test void incompletePublicationIsAtomicAndLastPublicExperienceRequiresWithdrawal() throws Exception {
+        var owner=member();var viewer=member();
+        String mine="/members/me/profile", publicPath="/developer-profiles/"+owner.member;
+        String experiences="/members/me/experiences";
+        error(save(owner,0,true),400,"VALIDATION_FAILED");
+        assertEquals(0,count("developer_profiles",owner.member));
+        assertEquals(0,count("idempotency_keys",owner.member));
+        ok(save(owner,0,false));
+        error(save(owner,1,true),400,"VALIDATION_FAILED");
+        error(viewer.send("GET",publicPath,null,null,null,false),404,"RESOURCE_NOT_FOUND");
+        var add=owner.send("POST",experiences,experience(1,"실내 체육관 좌석 배정"),key(),null,true);
+        ok(add);
+        var id=data(add).path("experience").path("experienceId").asText();
+        var noSkills=profile(2,true);
+        noSkills.put("skills",List.of());
+        noSkills.put("headline","미완성 변경");
+        error(owner.send("PUT",mine,noSkills,key(),null,true),400,"VALIDATION_FAILED");
+        var before=data(owner.send("GET",mine,null,null,null,false));
+        assertEquals(2,before.path("rowVersion").asLong());
+        assertFalse(before.path("isPublic").asBoolean());
+        assertEquals("작은 가게 웹 개발",before.path("headline").asText());
+        assertEquals(1,before.path("skills").size());
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM consent_events WHERE member_id=? AND purpose IN ('PROFILE_PUBLIC','AI_RECOMMENDATION') AND granted=1",Integer.class,owner.member));
+        error(save(owner,1,true),409,"STALE_REVISION");
+        ok(save(owner,2,true));
+        var published=viewer.send("GET",publicPath,null,null,null,false);
+        ok(published);
+        noSkills.put("expectedRowVersion",3);
+        error(owner.send("PUT",mine,noSkills,key(),null,true),400,"VALIDATION_FAILED");
+        error(owner.send("DELETE",experiences+"/"+id,null,key(),"\"0\"",true),400,"VALIDATION_FAILED");
+        assertEquals(data(published),data(viewer.send("GET",publicPath,null,null,null,false)));
+        assertEquals(3,data(owner.send("GET",mine,null,null,null,false)).path("rowVersion").asLong());
+        ok(save(owner,3,false));
+        ok(owner.send("DELETE",experiences+"/"+id,null,key(),"\"0\"",true));
+        assertTrue(data(owner.send("GET",mine,null,null,null,false)).path("experiences").isEmpty());
+        error(viewer.send("GET",publicPath,null,null,null,false),404,"RESOURCE_NOT_FOUND");
+        error(save(owner,5,true),400,"VALIDATION_FAILED");
+    }
+
+    @Test void multipleSkillsAndEditedExperiencesPersistAcrossSearchAndPublicReads() throws Exception {
+        var owner=member();var viewer=member();
+        jdbc.update("INSERT INTO skills(created_at,code,name) VALUES(UTC_TIMESTAMP(6),'KOTLIN','Kotlin') ON DUPLICATE KEY UPDATE name='Kotlin'");
+        var choices=data(owner.send("GET","/skills?q=Kotlin",null,null,null,false)).path("items");
+        var kotlin=choices.valueStream().filter(row->"KOTLIN".equals(row.path("code").asText())).findFirst().orElseThrow();
+        var form=profile(0,false);
+        form.put("headline","도서관 대여 시스템 개발");
+        form.put("bio","대출과 반납 이력 관리 기능을 만듭니다.");
+        form.put("skills",List.of(Map.of("skillId",kotlin.path("skillId").asText()),Map.of("skillId",Long.toString(skill))));
+        ok(owner.send("PUT","/members/me/profile",form,key(),null,true));
+        var first=owner.send("POST","/members/me/experiences",experience(1,"도서 대출"),key(),null,true);
+        ok(first);
+        var second=owner.send("POST","/members/me/experiences",experience(2,"회원 식별"),key(),null,true);
+        ok(second);
+        String path="/members/me/experiences/"+data(first).path("experience").path("experienceId").asText();
+        var edit=experience(0,"도서 대출 연장");
+        edit.put("summary","연장 가능 횟수를 대출 이력에 반영했습니다.");
+        ok(owner.send("PATCH",path,edit,key(),null,true));
+        ok(owner.send("GET","/skills?q=Java",null,null,null,false));
+        form.put("expectedRowVersion",4);form.put("isPublic",true);form.put("matchingOptIn",true);
+        var result=owner.send("PUT","/members/me/profile",form,key(),null,true);
+        ok(result);
+        String visible="/developer-profiles/"+owner.member;
+        var publicData=data(viewer.send("GET",visible,null,null,null,false));
+        assertEquals(data(result),publicData);
+        assertEquals(form.get("headline"),publicData.path("headline").asText());
+        assertEquals(form.get("bio"),publicData.path("bio").asText());
+        assertEquals(List.of("JAVA","KOTLIN"),publicData.path("skills").valueStream().map(item->item.path("code").asText()).sorted().toList());
+        assertEquals(2,publicData.path("experiences").size());
+        assertEquals(edit.get("summary"),publicData.path("experiences").get(0).path("summary").asText());
+        ok(owner.send("DELETE",path,null,key(),"\"1\"",true));
+        var remaining=data(viewer.send("GET",visible,null,null,null,false)).path("experiences");
+        assertEquals(1,remaining.size());
+        assertEquals(data(second).path("experience"),remaining.get(0));
+        assertEquals(remaining,data(owner.send("GET","/members/me/profile",null,null,null,false)).path("experiences"));
+    }
+
+    @Test void incompleteOldPublicRowsAreHiddenUntilOwnerRepairsThem() throws Exception {
+        var owner=member();var viewer=member();
+        ok(save(owner,0,false));
+        jdbc.update("UPDATE developer_profiles SET is_public=1,matching_opt_in=1 WHERE member_id=?",owner.member);
+        error(viewer.send("GET","/developer-profiles/"+owner.member,null,null,null,false),404,"RESOURCE_NOT_FOUND");
+        assertTrue(data(viewer.send("GET","/developer-profiles?q="+owner.loginId,null,null,null,false)).path("items").isEmpty());
+        assertTrue(data(viewer.send("GET","/developer-profile-versions?ids="+owner.member,null,null,null,false)).isEmpty());
+        ok(owner.send("GET","/members/me/profile",null,null,null,false));
+        ok(save(owner,1,false));
+        ok(owner.send("POST","/members/me/experiences",experience(2,"물품 대여"),key(),null,true));
+        ok(save(owner,3,true));
+        ok(viewer.send("GET","/developer-profiles/"+owner.member,null,null,null,false));
+    }
+
     @Test void replayIsScopedCanonicalAndUsesFreshRequestId()throws Exception {
         Browser b=member();String key=key();var p=profile(0,false);
         var first=b.send("PUT","/members/me/profile",p,key,null,true);ok(first);
@@ -147,6 +243,13 @@ class ProfileHttpIntegrationTest {
     }
     @Test void dateUrlAndDatabaseLengthsAreCheckedBeforePersisting()throws Exception {
         Browser b=member();ok(save(b,0,false));
+        for(String field:List.of("title","roleName","summary")) {
+            var missing=experience(1,"전시장 예약");
+            missing.remove(field);
+            error(b.send("POST","/members/me/experiences",missing,key(),null,true),400,"VALIDATION_FAILED");
+            missing.put(field,"  ");
+            error(b.send("POST","/members/me/experiences",missing,key(),null,true),400,"VALIDATION_FAILED");
+        }
         for (String kind:List.of("date","range","ongoing","url","userinfo","role")) {
             var p=experience(1,"검증 "+kind);
             switch(kind){case "date"->p.put("startMonth","2026-13");case "range"->p.put("endMonth","2025-12");case "ongoing"->p.put("ongoing",true);case "url"->p.put("portfolioUrl","javascript:alert(1)");case "userinfo"->p.put("portfolioUrl","https://user:secret@example.com/x");case "role"->p.put("roleName","가".repeat(121));}
@@ -156,13 +259,13 @@ class ProfileHttpIntegrationTest {
         var valid=experience(1,"진행 중");valid.put("endMonth",null);valid.put("portfolioUrl",null);valid.put("ongoing",true);ok(b.send("POST","/members/me/experiences",valid,key(),null,true));
     }
     @Test void restrictionsAndAccountRevocationAreRechecked()throws Exception {
-        Browser b=member(),other=member();ok(save(b,0,true));
+        Browser b=member(),other=member();publishProfile(b);
         jdbc.update("UPDATE developer_profiles SET is_restricted=1 WHERE member_id=?",b.member);
         error(other.send("GET","/developer-profiles/"+b.member,null,null,null,false),404,"RESOURCE_NOT_FOUND");
-        error(save(b,1,true),403,"NEW_TRADE_NOT_ALLOWED");
+        error(save(b,3,true),403,"NEW_TRADE_NOT_ALLOWED");
         jdbc.update("UPDATE developer_profiles SET is_restricted=0 WHERE member_id=?",b.member);
         jdbc.update("UPDATE members SET status='RESTRICTED' WHERE id=?",b.member);
-        error(save(b,1,true),403,"NEW_TRADE_NOT_ALLOWED");ok(save(b,1,false));
+        error(save(b,3,true),403,"NEW_TRADE_NOT_ALLOWED");ok(save(b,3,false));
         error(other.send("GET","/developer-profiles/"+b.member,null,null,null,false),404,"RESOURCE_NOT_FOUND");
         jdbc.update("UPDATE members SET status='ACTIVE',account_type='ADMIN',auth_version=auth_version+1 WHERE id=?",b.member);
         error(b.send("GET","/members/me/profile",null,null,null,false),401,"AUTHENTICATION_REQUIRED");

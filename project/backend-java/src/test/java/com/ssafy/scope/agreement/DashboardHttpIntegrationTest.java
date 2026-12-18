@@ -260,6 +260,7 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     var developer = flow.c().developer();
     var posting = posting(client);
     long postingId = posting.path("postingId").asLong();
+    long shortPostingId = posting(client).path("postingId").asLong();
     long operatorId = member().id;
     String login = jdbc.queryForObject("SELECT login_id FROM members WHERE id=?", String.class, operatorId);
     jdbc.update("UPDATE members SET account_type='ADMIN', auth_version=auth_version+1 WHERE id=?", operatorId);
@@ -274,7 +275,7 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     String restrictionKey = key();
     var restricted = operator.call("POST", endpoint, command, restrictionKey, true);
     ok(restricted);
-    assertEquals(1, data(restricted).path("pausedOrExpiredPostingCount").asInt());
+    assertEquals(2, data(restricted).path("pausedOrExpiredPostingCount").asInt());
     assertEquals(data(restricted), data(operator.call("POST", endpoint, command, restrictionKey, true)));
     assertEquals("합성 제한 사유", jdbc.queryForObject("""
             SELECT reason FROM admin_actions WHERE admin_id=? AND target_kind='MEMBER' AND target_id=? AND action_code='TRADE_RESTRICTED'
@@ -289,8 +290,15 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     ok(accepted);
     open(new Ready(current(active), data(accepted)));
 
-    ok(operator.call("POST", endpoint, Map.of("targetKind", "MEMBER", "targetId", Long.toString(client.id),
-            "expectedStatus", "RESTRICTED", "newStatus", "ACTIVE", "reason", "합성 해제 사유"), key(), true));
+    assertEquals(1, jdbc.update("UPDATE postings SET recruit_deadline=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=? AND status='PAUSED'", shortPostingId));
+    var release = operator.call("POST", endpoint, Map.of("targetKind", "MEMBER", "targetId", Long.toString(client.id),
+            "expectedStatus", "RESTRICTED", "newStatus", "ACTIVE", "reason", "합성 해제 사유"), key(), true);
+    ok(release);
+    assertEquals(1, data(release).path("pausedOrExpiredPostingCount").asInt());
+    assertEquals("EXPIRED", jdbc.queryForObject("SELECT status FROM postings WHERE id=?", String.class, shortPostingId));
+    var expiredPosting = client.call("GET", "/postings/" + shortPostingId, null, null, false);
+    ok(expiredPosting);
+    assertEquals("EXPIRED", data(expiredPosting).path("status").asText());
     var currentPosting = client.call("GET", "/postings/" + postingId, null, null, false);
     ok(currentPosting);
     assertEquals("PAUSED", data(currentPosting).path("status").asText());

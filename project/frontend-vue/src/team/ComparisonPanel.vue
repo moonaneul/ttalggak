@@ -3,7 +3,7 @@ import { Columns2 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
-import type { Application, ApplicationSummary, Posting } from './recruitment'
+import { applicationRoute, type Application, type ApplicationSummary, type Posting } from './recruitment'
 
 type Submitted = Pick<ApplicationSummary, 'applicationId' | 'applicantId' | 'applicantNickname' | 'status'>
 type Finding = {
@@ -204,7 +204,9 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
           <thead><tr><th scope="col">공고 요구사항</th><th v-for="row in columns" :key="row.applicant.applicationId" scope="col">
             {{ name(row.applicant) }}
             <template v-if="row.application">
+              <p>{{ applicationRoute(row.application.route) }}</p>
               <p>{{ row.application.quoteAmountWon.toLocaleString('ko-KR') }}원 · {{ row.application.durationDays }}일</p>
+              <p>추가 비용 조건 · {{ row.application.additionalCosts || '미기재' }}</p>
               <button class="button" type="button" :disabled="busy" @click="emit('inspect', row.application.applicationId)">지원서 원문 열기</button>
               <p v-if="row.error" role="status">{{ row.error }}</p>
               <p v-else-if="!current(row)" role="status">공고나 지원서가 바뀌었어요. 최신 지원서 원문을 확인해 주세요.</p>

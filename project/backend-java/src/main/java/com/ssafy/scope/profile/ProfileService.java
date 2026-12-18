@@ -104,6 +104,12 @@ public class ProfileService {
                 if (!selected.add(id)) throw invalid("사용 기술을 중복 선택할 수 없습니다.");
                 if (profiles.skill(id)==null) throw invalid("기술 검색 결과에 있는 항목을 선택해 주세요.");
             }
+            // Member and profile locks also serialize experience edits with this publication.
+            if (input.isPublic()) {
+                if (selected.isEmpty()) throw invalid("공개하려면 사용 기술을 한 가지 이상 선택해 주세요.");
+                if (old==null || profiles.experienceCount(old.id())==0)
+                    throw invalid("먼저 프로필을 비공개로 저장하고 작업 경험을 한 건 이상 등록해 주세요.");
+            }
             if (old==null) profiles.insert(member.id(),input);
             else if (profiles.update(old.id(),input)!=1) throw new ApiException(409,"STALE_REVISION","최신 프로필을 다시 불러와 주세요.");
             var saved=profiles.find(member.id());
@@ -120,7 +126,7 @@ public class ProfileService {
         return commands.run(member.id(),"EXPERIENCE_ADD",key,input,ExperienceSaved.class,()->{
             var profile=requiredProfile(member.id());
             VersionGuard.matches(profile.rowVersion(),input.expectedVersion());
-            if (profiles.experiences(profile.id()).size()>=100) throw invalid("작업 경험은 최대 100건까지 등록할 수 있습니다.");
+            if (profiles.experienceCount(profile.id())>=100) throw invalid("작업 경험은 최대 100건까지 등록할 수 있습니다.");
             validateExperience(input);
             profiles.insertExperience(profile.id(),input,month(input.startMonth()),month(input.endMonth()));
             long id=profiles.lastInsertId();
@@ -145,6 +151,8 @@ public class ProfileService {
         Member member=user(true);
         return commands.run(member.id(),"EXPERIENCE_DELETE",key,List.of(id,version),ExperienceDeleted.class,()->{
             var profile=requiredProfile(member.id());var old=requiredExperience(profile.id(),id);VersionGuard.matches(old.rowVersion(),version);
+            if (profile.isPublic() && profiles.experienceCount(profile.id())<=1)
+                throw invalid("마지막 작업 경험을 삭제하려면 프로필을 비공개로 바꾸거나 다른 경험을 먼저 등록해 주세요.");
             if (profiles.deleteExperience(profile.id(),id,version)!=1) throw new ApiException(409,"STALE_REVISION","최신 작업 경험을 다시 불러와 주세요.");
             profiles.touch(profile.id());return new ExperienceDeleted(Long.toString(id),true,profiles.find(member.id()).rowVersion());
         });

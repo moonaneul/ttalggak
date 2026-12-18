@@ -11,7 +11,7 @@ import PostingReport from './PostingReport.vue'
 import { useAuthStore } from './auth-store'
 import RecruitmentApplicationForm from './RecruitmentApplicationForm.vue'
 import RecruitmentPosting from './RecruitmentPosting.vue'
-import { applicationState, type Posting } from './recruitment'
+import { applicationRoute, applicationState, type Posting } from './recruitment'
 import { postingState } from './policy-api'
 import { useRecruitment, type RecruitmentMode } from './useRecruitment'
 
@@ -23,7 +23,7 @@ const id = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/
 const postingId = id(props.detailId ?? (props.mode === 'posted' ? route.params.id : route.query.posting))
 const headings: Record<RecruitmentMode, string> = { browse: '공고 탐색', applied: '내 지원', posted: '지원자 확인' }
 const {
-  guest, publicOnly, expandedResults, searchError, searchDetails,
+  guest, publicOnly, failureCode, directInstead, prepareDirectApplication, expandedResults, searchError, searchDetails,
   application, offer, historicalOffer, current, owner, recruitmentStatus, sort, boardCursor, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
   expires, question, itemId, reply, answers, form, labels, applicationLabels, time, money, title, sent, postingTitles, questions,
   run, reload, inspect, open, close, apply, revise, withdraw, select, decide, ask, answer, cancelQuestion,
@@ -53,16 +53,18 @@ const formOpen = ref(false)
 const confirmed = ref(false)
 const withdrawDialog = ref<HTMLDialogElement>()
 const withdrawReason = ref('')
-const mayApply = computed(() => props.mode === 'browse' && current.value
+const routesUnavailable = computed(() => current.value?.matchingRoutes?.length === 0)
+const mayApply = computed(() => !routesUnavailable.value && props.mode === 'browse' && current.value
   && !owner.value && canWrite.value && !submitted.value && isOpenForRecruitment(current.value))
 const showAction = computed(() => {
   if (props.mode === 'posted' || !current.value) return false
-  if (publicOnly.value) return guest.value && isOpenForRecruitment(current.value)
+  if (publicOnly.value) return guest.value && !routesUnavailable.value && isOpenForRecruitment(current.value)
   return owner.value || mayApply.value || canRevise.value || !!submitted.value
 })
 
 const needsProfile = computed(() => mayApply.value && hasProfile.value === false)
 const responsePriority: Partial<Record<string, number>> = { OFFERED: 0, RECONFIRM: 1 }
+const submittedCount = computed(() => received.value.filter(a => a.status === 'SUBMITTED').length)
 const orderedApplications = computed(() => [...sent.value].sort((a, b) =>
   (responsePriority[applicationState(a)] ?? 2) - (responsePriority[applicationState(b)] ?? 2)))
 
@@ -154,11 +156,11 @@ onMounted(async () => {
       <div>
         <h1>{{ detailView ? '공고 상세' : headings[mode] }}</h1>
         <p v-if="!detailView && publicOnly" class="muted">모집 중인 공고의 예산과 작업 범위를 확인하세요.{{ guest ? ' 지원하려면 로그인이 필요해요.' : '' }}</p>
-        <p v-else-if="!detailView && mode === 'browse'" class="muted">작업 범위와 마감일을 확인한 뒤 지원서를 작성하세요.</p>
+        <p v-else-if="!detailView && mode === 'browse' && canWrite" class="muted">작업 범위와 마감일을 확인한 뒤 지원서를 작성하세요.</p>
         <p v-else-if="mode === 'applied'" class="muted">제출한 견적과 의뢰인의 질문, 선정 요청을 확인하세요.</p>
         <div v-if="mode === 'posted'" class="actions">
           <RouterLink :to="{ name: 'postings' }" class="text-link">내 공고</RouterLink>
-          <RouterLink v-if="current?.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: current.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
+          <RouterLink v-if="current?.status === 'OPEN' && !routesUnavailable" :to="{ name: 'posting-recommendations', params: { id: current.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
         </div>
       </div>
       <div class="actions">
@@ -167,7 +169,13 @@ onMounted(async () => {
         <button type="button" :disabled="busy" @click="run(reload)">{{ error ? '다시 시도' : '새로고침' }}</button>
       </div>
     </header>
-    <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="!publicOnly && mode !== 'posted'" to="/profile">개발자 프로필</RouterLink></p>
+    <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }}
+      <RouterLink v-if="failureCode === 'PROFILE_REQUIRED'" to="/profile">개발자 프로필</RouterLink>
+      <template v-if="failureCode === 'INVITATION_NOT_PENDING'">
+        <RouterLink :to="{ name: 'support-requests' }">받은 지원 요청 확인</RouterLink>
+        <button v-if="mayApply && formOpen" type="button" @click="prepareDirectApplication(); setFormOpen(true)">작성한 내용으로 직접 지원 준비</button>
+      </template>
+    </p>
     <p v-if="message" class="message" role="status">{{ message }}</p>
     <p v-if="busy" role="status" class="muted">{{ publicOnly ? '공고를 불러오는 중…' : '공고와 지원 정보를 확인하는 중…' }}</p>
     <fieldset class="recruitment-content" :disabled="busy" :aria-busy="busy">
@@ -181,7 +189,7 @@ onMounted(async () => {
           <div v-else class="gallery-grid">
             <GalleryCard v-for="a in orderedApplications" :key="a.applicationId" kind="posting" heading="h2"
               :title="postingTitles[a.postingId] ?? '공고 정보를 볼 수 없어요'" :badge="applicationLabels[applicationState(a)] ?? '상태 확인 필요'" :badge-state="applicationState(a)">
-              <p class="gallery-meta"><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
+              <p class="gallery-meta"><span>{{ applicationRoute(a.route) }}</span><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
               <p v-if="a.pendingSelection" class="muted">응답 기한
                 <time :datetime="a.pendingSelection.expiresAt">{{ time(a.pendingSelection.expiresAt) }}</time>
               </p>
@@ -273,18 +281,21 @@ onMounted(async () => {
                 @click="setFormOpen(!formOpen)">{{ formOpen ? '지원서 접기' : canResubmit ? '지원서 다시 제출' : canRevise ? '지원서 수정' : '지원하기' }}</button>
             </template>
           </RecruitmentPosting>
+          <p v-if="mode === 'browse' && !owner && !submitted && !isOpenForRecruitment(current)" class="muted">현재 모집 중이 아니어서 새로 지원할 수 없어요.</p>
+          <p v-else-if="routesUnavailable" class="muted">공고 내용을 확인할 수 있지만 지원에 필요한 정보가 부족해 새 지원과 AI 추천은 이용할 수 없어요.</p>
           <PostingReport v-if="mode === 'browse' && !owner && auth.member?.accountType === 'USER'"
             :key="current.postingId + ':' + current.postingRevisionId" :posting-id="current.postingId" :revision-id="current.postingRevisionId" />
         </div>
         <section v-if="mode === 'posted'" class="recruitment-gallery">
           <h2>받은 지원서 <span class="badge">{{ received.length }}건</span></h2>
+          <p v-if="received.length !== submittedCount" class="muted">현재 비교 가능한 제안은 {{ submittedCount }}건이에요. 철회하거나 종료된 지원서는 이력으로 남아요.</p>
           <ComparisonPanel v-if="owner && received.length" :key="current.postingRevisionId + ':' + current.rowVersion"
             :posting="current" :applications="received" :can-write="canWrite" @inspect="showApplication" />
-          <p v-if="!received.length">아직 지원자가 없어요.</p>
+          <p v-if="!received.length">아직 지원자가 없어요. 개발자가 지원서를 제출하면 여기에 표시돼요.</p>
           <div v-else class="gallery-grid">
             <GalleryCard v-for="a in received" :key="a.applicationId" kind="developer"
               :title="a.applicantNickname || '지원자'" :badge="applicationLabels[applicationState(a)] ?? '상태 확인 필요'" :badge-state="applicationState(a)">
-              <p class="gallery-meta"><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
+              <p class="gallery-meta"><span>{{ applicationRoute(a.route) }}</span><span>{{ money(a.quoteAmountWon) }}</span><span>{{ a.durationDays }}일</span></p>
               <p v-if="a.pendingSelection" class="muted">응답 기한
                 <time :datetime="a.pendingSelection.expiresAt">{{ time(a.pendingSelection.expiresAt) }}</time>
               </p>
@@ -298,6 +309,9 @@ onMounted(async () => {
         </section>
         <section v-if="mayApply || canRevise" v-show="formOpen" id="recruitment-application-form" ref="applicationForm"
           class="application-entry" tabindex="-1" aria-label="지원서 작성">
+          <p v-if="mayApply && !needsProfile" class="muted">
+            {{ !directInstead && !detailView && id(route.query.request) && postingId === current.postingId ? '의뢰인의 지원 요청에 응답하는 지원서예요.' : '이 공고에 직접 지원하는 지원서예요.' }}
+          </p>
           <div v-if="needsProfile" class="panel fields">
             <p>지원서를 보내려면 먼저 개발자 프로필을 작성해 주세요.</p>
             <RouterLink :to="{ name: 'profile' }" class="button-link primary">개발자 프로필 작성</RouterLink>
@@ -312,6 +326,7 @@ onMounted(async () => {
           </h2>
           <ApplicationMarker v-if="!owner" :status="offer?.status === 'PENDING' ? 'OFFERED' : applicationState(application)" />
           <dl class="facts">
+            <div><dt>지원 경로</dt><dd>{{ applicationRoute(application.route) }}</dd></div>
             <div><dt>제안 금액</dt><dd>{{ money(application.quoteAmountWon) }}</dd></div>
             <div><dt>예상 기간</dt><dd>{{ application.durationDays }}일</dd></div>
             <div><dt>착수 가능일</dt><dd>{{ application.availableStartDate ?? '협의' }}</dd></div>

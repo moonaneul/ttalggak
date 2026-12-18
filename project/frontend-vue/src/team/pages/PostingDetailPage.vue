@@ -32,7 +32,7 @@ const cursor = ref<string | null>(null)
 const historyLoaded = ref(false)
 const historyBusy = ref(false)
 const historyError = ref('')
-const formatDeadline = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+const formatDeadline = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
 const labels: Record<string, string> = { ...answerLabels, KNOWN: '정해짐', UNDECIDED: '미정', EXCLUDED: '제외' }
 
 async function load() {

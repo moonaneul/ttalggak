@@ -34,6 +34,21 @@ AFFIRM = re.compile(
     r"그렇게\s*(?:해\s*주(?:세요|시면\s*좋겠어요)|하면\s*좋겠어요)|부탁드려요)?[.!\s~]*"
 )
 DECLINE = re.compile(r"(?:아니요|아니오|아뇨|안\s*해도\s*돼요|필요\s*없어요)[.!\s~]*")
+QUALIFIED = re.compile(r"(?:네+|예+|넵|응|맞아요)\s*[,!.]?\s*(?:단,?\s*)?([가-힣0-9 ]{1,26}?(?:에만|에서만|까지만|일만|때만|후에만|만))요?[.!~]*")
+REPLY_PREFIX = re.compile(r"^(?:네+|예+|넵|응|아니요|아니오|아뇨)(?:\s*[,!.]\s*|\s+)")
+HEADCOUNT = re.compile(r"(?P<prefix>최대|최소|정원)?\s*(?P<n>\d[\d,]*)\s*명(?:까지|으로|입니다|으로\s*제한|이요|요)?[.!。]?$")
+CAPACITY = re.compile(r"신청\s*인원|인원\s*제한|정원|몇\s*명|참여\s*가능\s*인원|인원수|최대\s*인원")
+INTERVAL = re.compile(r"(\d{1,3})\s*(시간|분|일)\s*(이내|안|전까지|전|후)(?:입니다|이에요|요)?[.!。]?$")
+DEFERRED_DECISION = re.compile(
+    r"(?:(?:아직|지금은)\s*)?(?:(?:결정|확정|정)하지\s*(?:않|못)|(?:확정|결정)되지\s*않|"
+    r"정해지지\s*않|(?:못|안)\s*(?:정했|결정했|확정했))"
+)
+UNKNOWN = re.compile(
+    r"(?:그건|그건요|그부분은|그거는|그거요)?(?:아직|잘|지금은|은근히|저도)*"
+    r"(?:모르겠(?:어요|습니다|는데요)|몰라요|(?:못|안)(?:정했|결정했|확정했)(?:어요|습니다)|"
+    r"(?:결정|확정|정)하지(?:않았|못했)(?:어요|습니다|는데요)|(?:정해지|결정되|확정되)지않았(?:어요|습니다)|"
+    r"(?:미정|고민중|검토중|보류)(?:입니다|이에요|예요)?)[.!~]*"
+)
 PRICE_QUESTION = re.compile(
     r"(?:얼마(?:나|정도|쯤|가|정도나)?(?:드|들|나오|인가|예요|일까|할까|정도일|정도예|입니까)|"
     r"(?:예상)?(?:견적|개발비|비용|가격|예산)(?:은|는|을|이|이얼마|좀)?(?:어느정도|알고싶|알려|문의|궁금|부탁|받고싶|이궁금|얼마|어떻게되))"
@@ -124,6 +139,11 @@ class Reviewed:
             "q-budget": "희망 예산은 얼마인가요? 아직 정하지 않았다면 견적을 요청하시겠어요?",
             "q-delivery_date": "언제까지 개발을 마치면 될까요? 일정은 협의할 수 있나요?",
         }.get(qid, "어떤 기능을 어떻게 사용하고 싶으세요?")
+        alternatives = re.match(r"^([\w ]{2,26}?)\s+(?:또는|아니면|혹은)\s+([\w ]{2,26}?)\s+중", original)
+        if alternatives:
+            prompt = f"‘{alternatives[1]}’와 ‘{alternatives[2]}’ 중 어느 기능을 포함할까요?"
+        elif original and "취소" in original and re.search(r"언제|몇|며칠|기한", original):
+            prompt = "어떤 시점을 기준으로 언제까지 취소할 수 있나요?"
         self.questions[qid] = Question(
             question_id=qid, related_item_ids=[],
             question=prompt,
@@ -173,7 +193,17 @@ def review_answers(answers, quotes, draft_id, blocked):
                     or re.match("개발|작업|제작|완료|납품|납기|일정", compact))
         price = (PRICE_QUESTION.search(compact) and not re.search(r"\d|[.。!?]\s*\S|제외|빼고|빼\s*주세요|하지\s*않", stripped)
                  and (topic == "budget" or re.search("견적|예산|개발비|비용|가격|만들려면|개발하려면", question + stripped)))
-        if not (yes or no or price or period):
+        capacity = HEADCOUNT.fullmatch(stripped) if CAPACITY.search(question) else None
+        interval = INTERVAL.fullmatch(stripped) if "취소" in question else None
+        qualifier = QUALIFIED.fullmatch(stripped)
+        if qualifier:
+            yes = True
+        unknown = UNKNOWN.fullmatch(compact)
+        if REPLY_PREFIX.search(stripped) and not (yes or no) and not FEATURE_WORD.search(stripped):
+            review.handled.add(ref)
+            review.clarify(answer, original=question)
+            continue
+        if not (yes or no or price or period or capacity or interval or unknown):
             continue
         review.handled.add(ref)
         key, kind, state = topic, "CONDITION", "KNOWN"
@@ -183,11 +213,60 @@ def review_answers(answers, quotes, draft_id, blocked):
                 review.clarify(answer, original=question)
                 continue
             title, summary = feature
+            if qualifier:
+                if re.search(r"제외|아니|단지|안\s|말고|불가|않|없", qualifier[1]):
+                    review.clarify(answer, original=question)
+                    continue
+                summary = f"{qualifier[1]} {summary}"
             if not re.fullmatch(r"scope_[a-f0-9]{14}", topic):
                 key = "feature_" + sha256(title.encode()).hexdigest()[:14]
             kind = "FEATURE"
             if no:
                 state, summary = "EXCLUDED", f"이번 작업 범위에서 ‘{title}’ 항목을 제외합니다."
+        elif unknown:
+            state = "UNDECIDED"
+            if topic not in {"budget", "delivery_date"}:
+                tentative = confirmed_feature(question)
+                proposed = re.fullmatch(r"(.{1,42}?)(?:도|은|는|을|를)?\s*(?:받을|할|제공할|쓸|지원할)까요[?？]?", question)
+                if tentative:
+                    title = re.sub(r"(?:도|을|를)?\s*보내는 기능$", " 발송", tentative[0])
+                elif proposed and not AMBIGUOUS.search(proposed[1]) and FEATURE_WORD.search(proposed[1]):
+                    title = proposed[1]
+                else:
+                    review.clarify(answer, original=question)
+                    continue
+                kind = "FEATURE"
+                key = topic if re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", topic) and topic != "detail" else "feature_" + sha256(title.encode()).hexdigest()[:14]
+                summary = f"‘{title}’ 항목의 포함 여부는 아직 정해지지 않았습니다."
+            else:
+                title = "개발 예산" if topic == "budget" else "희망 완료일"
+                summary = f"{title}은 아직 정해지지 않았습니다."
+        elif capacity:
+            if re.search(r"또는|아니면|혹은", question) or question.count("몇") > 1:
+                review.clarify(answer, original=question)
+                continue
+            if not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", topic) or topic in {"detail", "budget", "delivery_date"}:
+                key = "capacity"
+            subject = re.search(r"([\w]{2,10})\s*(?:의\s*)?정원", question)
+            title = (subject[1] + " " if subject else "") + ("정원" if "정원" in question else "참여 인원")
+            prefix = capacity["prefix"] if capacity["prefix"] in {"최대", "최소"} else ""
+            if not prefix and ("최대" in question or "까지" in stripped + question):
+                prefix = "최대"
+            summary = f"{title}은 {prefix + ' ' if prefix else ''}{capacity['n']}명입니다."
+        elif interval:
+            anchor = re.search(r"(주문|결제|접수|방문|예약|신청|이용|수업|행사)(?:\s*(?:시작|완료|일자|시각))?\s*(후|이후|부터|전)?", question)
+            if not anchor or re.search(r"또는|아니면|혹은|수수료|환불|변경", question):
+                review.clarify(answer, original=question)
+                continue
+            if not re.fullmatch(r"scope_[a-f0-9]{14}", topic):
+                key = "cancellation"
+            title = "취소 가능 기한"
+            period = interval[1] + interval[2] + " " + interval[3]
+            if interval[3].startswith("전") and anchor[2] in {"후", "이후", "부터"}:
+                review.clarify(answer, original=question)
+                continue
+            origin = anchor[0].strip()
+            summary = f"{origin} {period}{'' if period.endswith('까지') else '에'} 취소할 수 있습니다."
         elif price:
             key, state, title = "budget", "UNDECIDED", "예상 비용 문의"
             summary = "예산은 미정이며 개발자의 견적 제안을 희망합니다."
@@ -210,7 +289,8 @@ def feature_signature(title):
     name = re.sub(r"(?:할\s*수\s*있는|하는)?\s*기능[.!。]?$", "", name)
     name = re.sub(r"(?:을|를|이|가)(?=\s)", "", name)
     name = re.sub(r"\s+|[.!。]|직접", "", name).casefold()
-    return name.replace("문자메시지", "문자").replace("sms", "문자").replace("전송", "발송")
+    return (name.replace("문자메시지", "문자").replace("sms", "문자").replace("전송", "발송")
+            .replace("신용카드", "카드").replace("e-mail", "이메일").replace("email", "이메일"))
 
 
 def merge_replies(review, selected, saved, fixed, conflicts, warnings):

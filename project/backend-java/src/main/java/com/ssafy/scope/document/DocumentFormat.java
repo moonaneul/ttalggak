@@ -35,13 +35,26 @@ record DocumentFormat(String name, String mime, byte[] bytes, String hash) {
         if (bytes.length > DocumentStorage.LIMIT) throw tooLarge();
 
         String lower = name.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".pdf") && pdf(bytes)) return new DocumentFormat(name, "application/pdf", bytes, DocumentStorage.sha256(bytes));
-        if (lower.endsWith(".txt") && text(bytes)) return new DocumentFormat(name, "text/plain", bytes, DocumentStorage.sha256(bytes));
-        throw new ApiException(415, "UNSUPPORTED_DOCUMENT", "올바른 PDF 또는 UTF-8 TXT 파일만 첨부할 수 있습니다.");
+        String declared = file.getContentType();
+        String mime = declared == null ? "" : declared.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+        // Some clients send a generic binary type. The extension and bytes must still agree.
+        boolean unspecified = mime.isEmpty() || mime.equals("application/octet-stream");
+        if (lower.endsWith(".pdf") && (unspecified || mime.equals("application/pdf")) && pdf(bytes)) {
+            return new DocumentFormat(name, "application/pdf", bytes, DocumentStorage.sha256(bytes));
+        }
+        if (lower.endsWith(".txt") && (unspecified || mime.equals("text/plain"))
+                && !hasPdfHeader(bytes) && text(bytes)) {
+            return new DocumentFormat(name, "text/plain", bytes, DocumentStorage.sha256(bytes));
+        }
+        throw new ApiException(415, "UNSUPPORTED_DOCUMENT", "확장자와 파일 형식이 일치하는 PDF 또는 UTF-8 TXT 파일을 첨부해 주세요.");
+    }
+
+    private static boolean hasPdfHeader(byte[] bytes) {
+        return PDF_HEADER.matcher(new String(bytes, 0, Math.min(20, bytes.length), StandardCharsets.US_ASCII)).find();
     }
 
     private static boolean pdf(byte[] bytes) {
-        if (!PDF_HEADER.matcher(new String(bytes, 0, Math.min(20, bytes.length), StandardCharsets.US_ASCII)).find()) return false;
+        if (!hasPdfHeader(bytes)) return false;
         int start = Math.max(0, bytes.length - 2048);
         var tail = PDF_TRAILER.matcher(new String(bytes, start, bytes.length - start, StandardCharsets.ISO_8859_1));
         if (!tail.find()) return false;

@@ -15,13 +15,20 @@ public interface ProfileMapper {
     record SkillRow(long id,String code,String name) {}
     record ExperienceRow(long id,long profileId,String title,String roleName,String summary,
         LocalDate startMonth,LocalDate endMonth,boolean isOngoing,String portfolioUrl,long rowVersion) {}
+    // Old incomplete rows remain editable by their owners only.
+    String COMPLETE = """
+          AND EXISTS (SELECT 1 FROM profile_skills ps WHERE ps.profile_id = p.id)
+          AND EXISTS (SELECT 1 FROM developer_experiences e WHERE e.profile_id = p.id)
+        """;
     // Same access conditions as ProfileService.publicView. No private rows or owner override.
     @Select("""
         <script>
         SELECT CAST(p.member_id AS CHAR) AS member_id, p.row_version
         FROM developer_profiles p JOIN members m ON m.id=p.member_id
         WHERE m.account_type='USER' AND m.status='ACTIVE' AND p.is_public=1
-          AND p.matching_opt_in=1 AND p.is_restricted=0 AND p.member_id IN
+          AND p.matching_opt_in=1 AND p.is_restricted=0
+        """ + COMPLETE + """
+          AND p.member_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         </script>
         """)
@@ -34,7 +41,7 @@ public interface ProfileMapper {
         FROM developer_profiles p JOIN members m ON m.id = p.member_id
         WHERE m.account_type = 'USER' AND m.status = 'ACTIVE'
           AND p.is_public = 1 AND p.matching_opt_in = 1 AND p.is_restricted = 0
-        """;
+        """ + COMPLETE;
 
     @Select("""
         SELECT p.id, p.member_id, p.headline, p.bio, p.field, p.is_public, p.matching_opt_in,
@@ -78,6 +85,7 @@ public interface ProfileMapper {
     int update(@Param("id") long id,@Param("input") ProfileDtos.SaveProfile input);
     @Delete("DELETE FROM profile_skills WHERE profile_id=#{profile}") void clearSkills(long profile);
     @Insert("INSERT INTO profile_skills(created_at,profile_id,skill_id) VALUES(UTC_TIMESTAMP(6),#{profile},#{skill})") void addSkill(@Param("profile") long profile,@Param("skill") long skill);
+    @Select("SELECT COUNT(*) FROM developer_experiences WHERE profile_id=#{profile}") int experienceCount(long profile);
     @Select("SELECT id,profile_id,title,role_name,summary,start_month,end_month,is_ongoing,portfolio_url,row_version FROM developer_experiences WHERE profile_id=#{profile} ORDER BY id") List<ExperienceRow> experiences(long profile);
     @Select("SELECT id,profile_id,title,role_name,summary,start_month,end_month,is_ongoing,portfolio_url,row_version FROM developer_experiences WHERE id=#{id} AND profile_id=#{profile}")
     ExperienceRow experience(@Param("profile") long profile,@Param("id") long id);

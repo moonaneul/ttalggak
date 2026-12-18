@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { useAuthStore } from '../auth-store'
 import { ArrowLeft, ArrowRight, CircleCheck, CircleHelp, RefreshCw, Search, Sparkles } from 'lucide-vue-next'
+import ResponseHours from './ResponseHours.vue'
 import PersonMark from '../PersonMark.vue'
 import { useCandidateReturn } from './useCandidateReturn'
 import { applicationLabels } from '../recruitment'
@@ -16,9 +17,11 @@ const recipient = ref('')
 const message = ref('')
 const lookup = ref('')
 const manualMessage = ref('')
+const candidateHours = ref<number | ''>(48)
+const manualHours = ref<number | ''>(48)
 const manualField = ref<HTMLTextAreaElement>()
-const candidateDraft = computed(() => !!(auth.member && recipient.value && message.value.trim() && !hasSent(recipient.value)))
-const directDraft = computed(() => !!(auth.member && lookup.value && manualMessage.value.trim() && !hasSent(lookup.value)))
+const candidateDraft = computed(() => !!(auth.member && recipient.value && (message.value.trim() || candidateHours.value !== 48) && !hasSent(recipient.value)))
+const directDraft = computed(() => !!(auth.member && lookup.value && (manualMessage.value.trim() || manualHours.value !== 48) && !hasSent(lookup.value)))
 const dirty = computed(() => candidateDraft.value || directDraft.value)
 
 // Keep drafts in this component only. Neither history nor browser storage should
@@ -58,15 +61,17 @@ function editLookup(event: Event) {
     return
   }
   lookup.value = value
+  manualHours.value = 48
   manualProfile.value = undefined
   manualMessage.value = ''
 }
 watch(manualProfile, person => {
-  if (person === null) manualMessage.value = ''
+  if (person === null) { manualMessage.value = ''; manualHours.value = 48 }
 })
 function reloadPage() {
   if (!confirmDiscard('새로고침할까요?')) return
   manualMessage.value = ''
+  manualHours.value = 48
   reload()
 }
 const job = computed(() => result.value?.job)
@@ -119,11 +124,12 @@ watch(() => job.value?.aiRunId, () => { resetFilters(); recipient.value = ''; me
 function openRequest(id: string) {
   if (candidateDraft.value && !confirmDiscard('다른 개발자에게 작성할까요?')) return
   recipient.value = id
+  candidateHours.value = 48
   message.value = ''
   nextTick(() => document.getElementById('invite-' + id)?.focus())
 }
 function closeRequest(member: string) {
-  if (message.value.trim() && !window.confirm('작성 중인 지원 요청을 지울까요?')) return
+  if (candidateDraft.value && !window.confirm('작성 중인 지원 요청을 지울까요?')) return
   message.value = recipient.value = ''
   nextTick(() => document.getElementById('request-' + member)?.focus())
 }
@@ -188,9 +194,10 @@ function closeRequest(member: string) {
               <ul><li v-for="(title, i) in candidate.experienceTitles" :key="i">{{ title }}</li></ul>
             </details>
             <form v-if="canManage && recipient === candidate.memberId && !hasSent(candidate.memberId)"
-              class="fields" @submit.prevent="invite(candidate.memberId, message.trim())">
+              class="fields" @submit.prevent="invite(candidate.memberId, message.trim(), candidateHours)">
               <p><strong>{{ candidate.nickname }}</strong>님에게 이 공고를 보냅니다. 지원서는 개발자가 직접 제출해야 해요.</p>
               <label>지원 요청 메시지<textarea :id="'invite-' + candidate.memberId" v-model="message" rows="3" maxlength="4000" required :disabled="busy" @keydown.esc="closeRequest(candidate.memberId)" /></label>
+              <ResponseHours v-model="candidateHours" :disabled="busy" :deadline="posting.recruitDeadline" />
               <div class="actions"><button class="primary" :disabled="busy || !message.trim()">지원 요청 보내기</button><button type="button" :disabled="busy" @click="closeRequest(candidate.memberId)">닫기</button></div>
             </form>
             <footer>
@@ -209,7 +216,7 @@ function closeRequest(member: string) {
             </footer>
           </article>
         </div>
-        <p v-if="matches.length" class="muted scope-note">‘연관 항목’은 개발자의 경험과 일부라도 겹치는 요구사항이에요. ‘추가 확인 항목’은 지원을 요청할 때 개발자에게 직접 물어보세요.</p>
+        <p v-if="matches.length" class="muted scope-note">‘연관 항목’은 개발자의 경험과 일부라도 겹치는 요구사항이에요. ‘추가 확인 항목’은 개발자에게 직접 물어보세요. 세부 조건과 비용, 일정은 제출된 제안서에서 확인하세요. 지원 요청만으로 지원이나 선정이 확정되지 않아요.</p>
       </section>
 
     <p v-if="pending" class="panel" role="status">AI가 이 공고의 요구 항목에 맞는 개발자를 찾고 있어요.</p>
@@ -249,9 +256,10 @@ function closeRequest(member: string) {
       </ul>
       <RouterLink :to="{ name: 'developer-portfolio', params: { memberId: manualProfile.memberId }, query: { posting: id, source: 'lookup' } }">프로필·프로젝트</RouterLink>
       <form v-if="canManage && manualProfile.availableForNewWork && !hasSent(manualProfile.memberId)"
-        class="fields" @submit.prevent="invite(manualProfile.memberId, manualMessage.trim(), true)">
+        class="fields" @submit.prevent="invite(manualProfile.memberId, manualMessage.trim(), manualHours, true)">
         <p>위 개발자에게 공고를 보냅니다. 실제 지원은 개발자가 결정해요.</p>
         <label>직접 지원 요청 메시지<textarea ref="manualField" v-model="manualMessage" rows="3" maxlength="4000" required /></label>
+        <ResponseHours v-model="manualHours" :disabled="busy" :deadline="posting.recruitDeadline" />
         <div><button :disabled="busy || !manualMessage.trim()">직접 지원 요청 보내기</button></div>
       </form>
     </article>

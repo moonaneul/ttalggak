@@ -1,4 +1,5 @@
 package com.ssafy.scope.matching;
+import com.ssafy.scope.profile.PublicProfileFixture;
 import java.net.*;import java.net.http.*;import java.nio.file.*;import java.util.*;import java.util.concurrent.*;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.*;import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -37,8 +38,15 @@ class LifecycleHttpIntegrationTest {
         void token()throws Exception{token=data(call("GET","/csrf",null,null,false)).path("token").asText();}}
     Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v3"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}String key(){return UUID.randomUUID().toString();}
-    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",List.of(),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
-    void profile(Browser b,boolean publicFlag)throws Exception{ok(b.call("PUT","/members/me/profile",profile(0,publicFlag),key(),true));}
+    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",PublicProfileFixture.skills(jdbc),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
+    void profile(Browser b,boolean publicFlag)throws Exception{
+        ok(b.call("PUT","/members/me/profile",profile(0,false),key(),true));
+        if(publicFlag) publishProfile(b,key());
+    }
+    void publishProfile(Browser b,String publishKey)throws Exception{
+        ok(b.call("POST","/members/me/experiences",PublicProfileFixture.experience(1),key(),true));
+        ok(b.call("PUT","/members/me/profile",profile(2,true),publishKey,true));
+    }
     JsonNode posting(Browser owner)throws Exception{var body=new LinkedHashMap<String,Object>();body.put("title","합성 매칭 검증 "+key());body.put("brief","손님용 메뉴·예약 웹사이트 의뢰");body.put("items",List.of(Map.of("kind","FEATURE","audience","CUSTOMER","title","메뉴 소개","text","메뉴와 가격 표시","state","KNOWN"),Map.of("kind","CONDITION","audience","OWNER","title","예약 간격","text","","state","UNDECIDED")));body.put("budgetMode","NEGOTIABLE");body.put("budgetAmountWon",null);body.put("deadlineMode","NEGOTIABLE");body.put("desiredCompletionDate",null);var d=owner.call("POST","/drafts",body,key(),true);ok(d);var p=owner.call("POST","/postings",Map.of("draftId",data(d).path("draftId").asText(),"expectedDraftVersion",1,"recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(10).toString(),"confirmPublicContent",true),key(),true);assertEquals(201,p.statusCode(),p.body());return data(p);}
     Map<String,Object> recommendInput(){return Map.of("expectedVersion",1,"allowAiUse",true,"consentVersion","recommend-dev-v1");}
     long start(Browser owner,JsonNode p,String k)throws Exception{var r=owner.call("POST","/postings/"+p.path("postingId").asText()+"/recommendations",recommendInput(),k,true);assertEquals(202,r.statusCode(),r.body());return data(r).path("aiRunId").asLong();}
@@ -135,6 +143,41 @@ class LifecycleHttpIntegrationTest {
   error(c.owner().call("GET", path + "?revisionId=" + unrelated.path("applicationRevisionId").asText(),
       null, null, false), 404, "RESOURCE_NOT_FOUND");
   error(outsider.call("GET", path + "?revisionId=" + revision, null, null, false), 404, "RESOURCE_NOT_FOUND");
+ }
+ @Test void budgetReconfirmationBelongsToEachApplicantAndDoesNotOverwriteTheOtherQuote() throws Exception {
+  var first=scenario(true);
+  var peer=member();profile(peer,true);
+  var previous=first.posting();
+  var bid=proposal(previous,null);bid.put("quoteAmountWon",2750000L);
+  var response=apply(peer,previous,bid,key());
+  assertEquals(201,response.statusCode(),response.body());
+  var second=new Case(first.owner(),peer,previous,data(response));
+  var changes=editBody(previous);
+  changes.put("title",previous.path("title").asText());
+  changes.put("brief",previous.path("brief").asText());
+  changes.put("budgetMode","AMOUNT");changes.put("budgetAmountWon",4600000L);
+  var revised=first.owner().call("POST",pp(previous)+"/revisions",changes,key(),true);
+  assertEquals(201,revised.statusCode(),revised.body());
+  var post=data(revised);
+  assertEquals(2,post.path("revisionNo").asInt());
+  for(var applicant:List.of(first,second)) {
+   var old=currentApp(applicant);
+   assertEquals("RECONFIRM",old.path("status").asText());
+   assertEquals(previous.path("postingRevisionId"),old.path("postingRevisionId"));
+   assertEquals(applicant.application().path("quoteAmountWon"),old.path("quoteAmountWon"));
+   assertEquals(4600000L,data(applicant.dev().call("GET",pp(post),null,null,false)).path("budgetAmountWon").asLong());
+   error(first.owner().call("POST",pp(post)+"/selection-offers",offerBody(post,old),key(),true),409,"STALE_REVISION");
+   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE recipient_id=? AND target_id=? AND event_key LIKE 'POSTING_REVISED:%'",Integer.class,applicant.dev().id,post.path("postingId").asLong()));
+  }
+  var untouched=currentApp(second);
+  var accepted=revise(first,currentApp(first),post);
+  assertEquals("SUBMITTED",accepted.path("status").asText());
+  assertEquals(post.path("postingRevisionId"),accepted.path("postingRevisionId"));
+  assertEquals(untouched,currentApp(second));
+  error(first.owner().call("POST",pp(post)+"/selection-offers",offerBody(post,untouched),key(),true),409,"STALE_REVISION");
+  assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM selection_offers WHERE posting_id=?",Integer.class,post.path("postingId").asLong()));
+  offer(new Case(first.owner(),first.dev(),post,accepted));
+  assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM selection_offers WHERE posting_id=?",Integer.class,post.path("postingId").asLong()));
  }
  @Test void postingRevisionRequiresReconfirmationAndPreservesBothImmutableVersions()throws Exception{var c=scenario(true);String old=c.posting().path("postingRevisionId").asText();var p=edit(c,c.posting());assertEquals(2,p.path("revisionNo").asInt());assertNotEquals(old,p.path("postingRevisionId").asText());assertEquals("RECONFIRM",currentApp(c).path("status").asText());assertEquals(old,currentApp(c).path("postingRevisionId").asText());var h=data(c.owner().call("GET",pp(p)+"/revisions",null,null,false));assertEquals(2,h.path("items").size());assertFalse(h.path("items").get(1).path("current").asBoolean());assertEquals(c.posting().path("snapshotHash"),h.path("items").get(1).path("snapshotHash"));error(c.owner().call("POST",pp(p)+"/selection-offers",offerBody(p,currentApp(c)),key(),true),409,"STALE_REVISION");}
  @Test void changedPostingCancelsOldInvitationsAndStalesBothAiTasks()throws Exception{var c=scenario(false);long run=recommend(c,c.posting());var invitation=invite(c.owner(),c.dev(),c.posting(),run);var x=apply(c.dev(),c.posting(),proposal(c.posting(),invitation),key());assertEquals(201,x.statusCode(),x.body());c=new Case(c.owner(),c.dev(),c.posting(),data(x));long analysis=compare(c,c.application());export("COMPARE_invalidated_by_posting",analysis);var other=member();profile(other,true);var pending=invite(c.owner(),other,c.posting(),null);var p=edit(c,c.posting());assertTrue(await(c.owner(),run,"STALE").path("result").isNull());assertTrue(await(c.owner(),analysis,"STALE").path("result").isNull());assertEquals("CANCELED",data(c.owner().call("GET","/support-invitations/"+pending.path("invitationId").asText(),null,null,false)).path("status").asText());error(c.owner().call("POST",pp(p)+"/support-invitations",inviteBody(p,other,run),key(),true),409,"STALE_REVISION");}

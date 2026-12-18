@@ -13,7 +13,7 @@ const error = ref('')
 const notice = ref('')
 const openReport = ref('')
 const reason = ref('')
-const clock = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+const clock = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
 let attempt: { body: string; key: string } | undefined
 
 async function fetchPage(more = false) {

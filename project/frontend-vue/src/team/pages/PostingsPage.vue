@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequestText from '../RequestText.vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ArrowRight, Plus } from 'lucide-vue-next'
 import CompletionDate from '../CompletionDate.vue'
@@ -17,7 +18,7 @@ const items = ref<Omit<PostingItem, 'itemId'>[]>([])
 const newRecruitDeadline = ref('')
 const actionTitles = { edit: '공고 수정', cancel: '모집 취소', delete: '공고 삭제 또는 모집 취소', reopen: '공고 재모집' }
 const submitLabels = { edit: '변경 사항 저장', cancel: '확인하고 처리하기', delete: '확인하고 처리하기', reopen: '재모집 시작' }
-const formatDeadline = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+const formatDeadline = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
 let attempt: { body: string; key: string } | null = null
 let returnFocus: HTMLElement | null = null
 const editable = (state: string) => ['OPEN', 'PAUSED', 'EXPIRED'].includes(state)
@@ -147,8 +148,8 @@ onMounted(() => load())
       <button v-if="error" type="button" :disabled="busy" @click="reloadSelected">최신 내용 다시 불러오기</button>
       <form class="fields" @submit.prevent="submit">
         <template v-if="action === 'edit'">
-          <label>공고 제목<input v-model="title" maxlength="160" required></label>
-          <label>설명<textarea v-model="brief" rows="4" maxlength="4000" required></textarea></label>
+          <RequestText label="공고 제목" v-model="title" :limit="160" required />
+          <RequestText label="설명" v-model="brief" :rows="4" :limit="4000" required />
           <div class="form-grid">
             <label>예산<select v-model="budget" aria-label="예산"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
             <label v-if="budget === 'AMOUNT'">예산 금액(원)<input v-model.number="amount" type="number" min="1" max="999999999999999" step="1" required></label>
@@ -159,9 +160,9 @@ onMounted(() => load())
             <summary>요청한 기능·조건 수정</summary>
             <fieldset v-for="item in items" :key="item.itemKey" class="edit-item fields">
               <legend>{{ item.kind === 'FEATURE' ? '기능' : '조건' }}</legend>
-              <label>항목 이름<input v-model="item.title" required maxlength="160"></label>
+              <RequestText label="항목 이름" v-model="item.title" required :limit="160" />
               <label>범위<select v-model="item.state"><option value="KNOWN">정해짐</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
-              <label>상세 내용<textarea v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2" /></label>
+              <RequestText label="상세 내용" v-model="item.text" :required="item.state === 'KNOWN'" :limit="2000" :rows="2" />
             </fieldset>
           </details>
           <p class="muted">핵심 조건이 바뀌면 기존 지원자에게 알려요.</p>

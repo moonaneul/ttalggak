@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequestText from './RequestText.vue'
 import { ChevronDown, ChevronUp, FilePenLine, Mail, Plus, Sparkles } from 'lucide-vue-next'
 import DocumentPanel from './DocumentPanel.vue'
 import InvitationRequirements from './InvitationRequirements.vue'
@@ -44,7 +45,7 @@ const directoryQuery = typeof route.query.q === 'string' ? route.query.q.slice(0
 const invitationId = routeId(route.query.invitation)
 const inInbox = Boolean(invitationId || route.query.box || route.query.section === 'invitations')
 const linkedInvitation = ref<HTMLElement>()
-const draftTitle = ref<HTMLInputElement>()
+const draftTitle = ref<InstanceType<typeof RequestText>>()
 const box = ref<'RECEIVED' | 'SENT'>(route.query.box === 'sent' ? 'SENT' : 'RECEIVED')
 const publishMode = ref<'public' | 'direct'>('public')
 const draft = ref<IntakeDraft | null>(null)
@@ -263,8 +264,8 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <form v-if="editing" class="draft-body" @submit.prevent="save">
         <fieldset :disabled="!canWrite || busy || consulting || pendingAnswers || stale || draft?.editable === false">
           <p v-if="!draft" class="muted">제목과 의뢰 내용을 저장하면 AI 상담을 시작할 수 있어요. 예산과 희망 완료일은 나중에 정해도 돼요.</p>
-          <label>의뢰 제목<input ref="draftTitle" placeholder="예) 레스토랑 메뉴와 예약 웹사이트" v-model="form.title" required maxlength="160"></label>
-          <label>의뢰 내용<textarea v-model="form.brief" placeholder="예를 들어 손님이 메뉴를 보고 테이블을 예약하면, 제가 예약을 승인하고 싶어요. 결제는 매장에서만 해요." required maxlength="4000" rows="3"></textarea></label>
+          <RequestText label="의뢰 제목" ref="draftTitle" placeholder="예) 레스토랑 메뉴와 예약 웹사이트" v-model="form.title" required :limit="160" />
+          <RequestText label="의뢰 내용" v-model="form.brief" placeholder="예를 들어 손님이 메뉴를 보고 테이블을 예약하면, 제가 예약을 승인하고 싶어요. 결제는 매장에서만 해요." required :limit="4000" :rows="3" />
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
           <label v-if="form.budgetMode === 'AMOUNT'">예산 (원)<input v-model.number="form.budgetAmountWon" type="number" min="1" max="999999999999999" required></label>
           <label>희망 납기<select v-model="form.deadlineMode"><option value="NEGOTIABLE">협의</option><option value="DATE">날짜 입력</option></select></label>
@@ -272,11 +273,11 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <fieldset v-for="(item,index) in form.items" :key="index">
             <legend>의뢰 항목 {{ index + 1 }}</legend>
             <small v-if="commercialTerm(item.itemKey)">{{ item.itemKey === 'budget' ? '희망 예산은 위의 ‘예산 방식’에서 금액을 직접 입력할 수 있어요.' : '희망 개발 기간과 별개로 위의 ‘희망 납기’에서 완료일을 정할 수 있어요.' }}</small>
-            <label>항목 이름<input placeholder="예) 날짜와 시간 선택" v-model="item.title" required maxlength="160"></label>
+            <RequestText label="항목 이름" placeholder="예) 날짜와 시간 선택" v-model="item.title" required :limit="160" />
             <label>항목 종류<select v-model="item.kind"><option value="FEATURE">기능</option><option value="CONDITION">조건</option></select></label>
             <label v-if="!commercialTerm(item.itemKey)">이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
             <label>범위 상태<select v-model="item.state"><option value="KNOWN">{{ commercialTerm(item.itemKey) ? '희망 조건' : '정해짐' }}</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
-            <label>항목 내용<textarea :placeholder="item.kind === 'FEATURE' ? '어떤 기능이 어떻게 동작하면 좋을지 적어 주세요.' : '예산이나 일정처럼 지켜야 할 조건을 적어 주세요.'" v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
+            <RequestText label="항목 내용" :placeholder="item.kind === 'FEATURE' ? '어떤 기능이 어떻게 동작하면 좋을지 적어 주세요.' : '예산이나 일정처럼 지켜야 할 조건을 적어 주세요.'" v-model="item.text" :required="item.state === 'KNOWN'" :limit="2000" :rows="2" />
             <button v-if="form.items.length > 0" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
           </fieldset>
           <small v-if="form.items.length >= 50">의뢰 항목은 50개까지 저장할 수 있어요. 기존 항목을 합치거나 지운 뒤 추가해 주세요.</small>

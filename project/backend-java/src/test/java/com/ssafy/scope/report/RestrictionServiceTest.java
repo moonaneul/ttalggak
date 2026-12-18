@@ -45,13 +45,14 @@ class RestrictionServiceTest {
         when(rows.updateMember(31, "ACTIVE", "RESTRICTED")).thenReturn(1);
         when(rows.updateMember(31, "RESTRICTED", "ACTIVE")).thenReturn(1);
         when(rows.pauseMemberRecruitment(31)).thenReturn(2);
+        when(rows.expirePausedRecruitment(31)).thenReturn(1);
 
         var restricted = service.change(new RestrictionService.Change(MEMBER, "31", ACTIVE, RESTRICTED, "  제한 사유  ", null), "restrict");
         assertEquals(RESTRICTED, restricted.target().status());
         assertEquals(2, restricted.pausedOrExpiredPostingCount());
         var released = service.change(new RestrictionService.Change(MEMBER, "31", RESTRICTED, ACTIVE, "해제 사유", null), "release");
         assertEquals(ACTIVE, released.target().status());
-        assertEquals(0, released.pausedOrExpiredPostingCount());
+        assertEquals(1, released.pausedOrExpiredPostingCount());
 
         var order = inOrder(access, rows);
         var after = ArgumentCaptor.forClass(String.class);
@@ -63,6 +64,7 @@ class RestrictionServiceTest {
         assertEquals(2, json.readTree(after.getValue()).path("pausedOrExpiredPostingCount").asInt());
         order.verify(access).requireAdmin(true);
         order.verify(rows).updateMember(31, "RESTRICTED", "ACTIVE");
+        order.verify(rows).expirePausedRecruitment(31);
         order.verify(rows).audit(eq(11L), isNull(), eq("MEMBER"), eq(31L), eq("TRADE_RESTRICTION_RELEASED"),
                 eq("해제 사유"), anyString(), anyString());
         verifyNoMoreInteractions(rows);

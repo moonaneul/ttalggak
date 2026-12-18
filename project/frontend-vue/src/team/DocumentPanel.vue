@@ -29,6 +29,7 @@ function visibility(item: AttachedDocument) {
 }
 
 function selectFile(event: Event) {
+  status.value = error.value = ''
   file.value = (event.target as HTMLInputElement).files?.[0]
   resetUploadKey()
 }
@@ -57,6 +58,8 @@ async function run(action: () => Promise<void>, item?: AttachedDocument) {
   status.value = ''
   try { await action() }
   catch (e) {
+    const completed = status.value
+    status.value = ''
     if (e instanceof ApiError && e.status === 401) {
       clearList()
       error.value = '로그인 상태를 확인한 뒤 다시 시도해 주세요.'
@@ -67,6 +70,7 @@ async function run(action: () => Promise<void>, item?: AttachedDocument) {
     } else if (e instanceof TypeError || e instanceof DOMException || (e instanceof ApiError && e.status >= 500)) {
       error.value = '지금은 첨부 파일을 확인할 수 없어요. 연결 상태를 확인하고 잠시 후 다시 시도해 주세요.'
     } else error.value = e instanceof Error ? e.message : '첨부 파일을 처리하지 못했어요.'
+    if (completed) error.value = completed + ' 목록을 갱신하지 못했어요. 새로고침해서 확인해 주세요.'
   } finally {
     busy.value = false
     if (active && refreshPending) {
@@ -88,8 +92,13 @@ async function load(more = false) {
 async function add() {
   const selected = file.value
   if (!selected) return
+  status.value = error.value = ''
+  if (selected.size === 0) {
+    error.value = '빈 파일은 첨부할 수 없어요. 내용이 있는 PDF나 TXT를 다시 선택해 주세요.'
+    return
+  }
   if (selected.size > 10 * 1024 * 1024) {
-    error.value = '파일은 최대 10MiB까지 첨부할 수 있어요.'
+    error.value = '파일은 최대 10MiB까지 첨부할 수 있어요. 더 작은 파일을 선택해 주세요.'
     return
   }
   await run(async () => {

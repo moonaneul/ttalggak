@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import ResponseHours from './recommendations/ResponseHours.vue'
 import { Send } from 'lucide-vue-next'
 import { isOpenForRecruitment } from './access'
 import { ApiError } from './session-api-client'
@@ -24,8 +25,9 @@ const choosePosting = ref<HTMLSelectElement>()
 const sent = ref<SupportRequest>()
 const greeting = '안녕하세요. 이 공고에 관심이 있으시면 내용을 살펴보고 지원해 주세요.'
 const message = ref(greeting)
+const responseHours = ref<number | ''>(48)
 const messageField = ref<HTMLTextAreaElement>()
-const dirty = computed(() => !sent.value && !!message.value.trim() && message.value.trim() !== greeting)
+const dirty = computed(() => !sent.value && (responseHours.value !== 48 || (!!message.value.trim() && message.value.trim() !== greeting)))
 function confirmLeave() {
   if (!dirty.value || window.confirm('작성 중인 지원 요청이 사라져요. 이 화면을 떠날까요?')) return true
   nextTick(() => messageField.value?.focus())
@@ -81,7 +83,9 @@ async function send() {
   const posting = current.value
   const text = message.value.trim()
   if (sending.value || !posting || !isOpenForRecruitment(posting) || !text) return
-  const input = { postingRevisionId: posting.postingRevisionId, recipientId: props.memberId, message: text }
+  const hours = responseHours.value
+  if (typeof hours !== 'number' || !Number.isInteger(hours) || hours < 1 || hours > 8760) return
+  const input = { postingRevisionId: posting.postingRevisionId, recipientId: props.memberId, message: text, responseHours: hours }
   const signature = JSON.stringify([posting.postingId, input])
   if (attempt?.signature !== signature) attempt = { signature, key: crypto.randomUUID() }
   sending.value = true
@@ -137,6 +141,7 @@ onMounted(() => { if (props.initiallyOpen) void load() })
           </select>
         </label>
         <label>개발자에게 전할 메시지<textarea ref="messageField" v-model="message" rows="3" required maxlength="4000" :disabled="sending" /></label>
+        <ResponseHours v-model="responseHours" :disabled="sending" :deadline="current?.recruitDeadline" />
         <p v-if="error" role="alert" class="error">{{ error }}</p>
         <RouterLink v-if="existingRoute === 'support-requests'"
           :to="{ name: 'support-requests', query: { box: 'sent', posting: postingId } }" class="text-link">이 공고에 보낸 지원 요청 보기</RouterLink>

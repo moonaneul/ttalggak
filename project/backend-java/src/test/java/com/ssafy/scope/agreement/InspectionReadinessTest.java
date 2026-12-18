@@ -29,6 +29,21 @@ class InspectionReadinessTest {
     }
 
     @Test
+    void noCriteriaMissingObservationBlockedAndFailureHaveDifferentRemedies() {
+        var confirmed = delivery(LocalDateTime.of(2026, 12, 18, 4, 0));
+        var absent = InspectionService.acceptanceBlock(confirmed, List.of(), Map.of(), false);
+        assertTrue(absent.contains("기준이 없어요"));
+        assertEquals(absent, InspectionService.acceptanceBlock(confirmed, List.of(optional), Map.of(), false));
+        var criteria = List.of(required);
+        assertTrue(InspectionService.acceptanceBlock(confirmed, criteria, Map.of(), false).contains("확인하지 않은"));
+        for (String state : List.of("BLOCKED", "EVIDENCE_PENDING", "FAIL", "RECHECK")) {
+            var observation = new DeliveryMapper.Observation(21, 10, 31, state, "항목 확인", "[]", 1);
+            String reason = InspectionService.acceptanceBlock(confirmed, criteria, Map.of(10L, observation), false);
+            assertTrue(reason.contains(List.of("FAIL", "RECHECK").contains(state) ? "수정 결과" : "도움이나 증빙"));
+        }
+    }
+
+    @Test
     void acceptanceNeedsAccessAndAResponseToEveryOpenHelpRequest() {
         var criteria = List.of(required, optional);
         var passed = new DeliveryMapper.Observation(19, 10, 31, "PASS", "정상", "[]", 1);

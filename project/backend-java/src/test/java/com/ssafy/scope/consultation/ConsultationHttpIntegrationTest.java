@@ -294,6 +294,107 @@ class ConsultationHttpIntegrationTest {
         var applied=b.call("POST",applyPath(d),apply(run,2,List.of(selection("ai-proposed-item"))),key(),true);ok(applied);var selected=data(applied).path("draft").path("items").get(0);
         var posted=b.call("POST","/postings",Map.of("draftId",Long.toString(d),"expectedDraftVersion",3,"recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(1).toString(),"confirmPublicContent",true),key(),true);assertEquals(201,posted.statusCode(),posted.body());var p=data(posted);assertEquals(1,p.path("items").size());var item=p.path("items").get(0);for(String field:List.of("itemKey","kind","audience","title","text","state"))assertEquals(selected.path(field),item.path(field));assertFalse(posted.body().contains("private-owner-answer"));assertFalse(posted.body().contains("consultationAnswers"));assertEquals(3,p.path("matchingRoutes").size());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM ai_runs WHERE posting_revision_id=?",Integer.class,p.path("postingRevisionId").asText()));
+        verifyProposalAndContract(b,p);
+    }
+
+    @Test void directProjectsPreserveTwoOrThreeFeaturesAudienceExclusionsAndBudgetThroughContract() throws Exception {
+        var features=List.of(
+            Map.of("kind","FEATURE","audience","CUSTOMER","title","도서 검색","text","독자가 제목을 입력하면 일치하는 도서가 표시됩니다.","state","KNOWN"),
+            Map.of("kind","FEATURE","audience","OWNER","title","대출 처리","text","사서가 대출을 승인하면 해당 도서가 대출 중으로 바뀝니다.","state","KNOWN"),
+            Map.of("kind","FEATURE","audience","CUSTOMER","title","반납 알림","text","반납 예정일에 독자에게 알림을 발송합니다.","state","EXCLUDED"));
+        for (int count:List.of(2,3)) {
+            var owner=member();
+            var input=Map.of("title","작은 도서관 대출 관리","brief","독자의 도서 검색과 사서의 대출 승인을 구분합니다.",
+                    "items",features.subList(0,count),"budgetMode","AMOUNT","budgetAmountWon",2840000,
+                    "deadlineMode","DATE","desiredCompletionDate","2028-02-29");
+            var saved=owner.call("POST","/drafts",input,key(),true);
+            ok(saved);
+            var created=data(saved);
+            var response=owner.call("POST","/postings",Map.of("draftId",created.path("draftId").asText(),
+                    "expectedDraftVersion",created.path("rowVersion").asLong(),"confirmPublicContent",true,
+                    "recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(7).toString()),key(),true);
+            assertEquals(201,response.statusCode(),response.body());
+            var posting=data(response);
+            assertEquals(count,posting.path("items").size());
+            assertEquals("2028-02-29",posting.path("desiredCompletionDate").asText());
+            assertEquals(2840000,posting.path("budgetAmountWon").asLong());
+            for (int n=0;n<count;n++) {
+                var item=posting.path("items").get(n);
+                for(var field:features.get(n).keySet()) assertEquals(features.get(n).get(field),item.path(field).asText());
+            }
+            verifyProposalAndContract(owner,posting);
+        }
+    }
+
+    private void verifyProposalAndContract(Browser owner,JsonNode posting) throws Exception {
+        var developer=member();
+        var profile=Map.of("headline","업무 시스템 개발","bio","운영자 화면과 고객 화면을 구현합니다.","field","WEB",
+                "skills",List.of(),"matchingOptIn",false,"isPublic",false,"availableForNewWork",false,
+                "expectedRowVersion",0,"consentVersion","profile-dev-v1");
+        ok(developer.call("PUT","/members/me/profile",profile,key(),true));
+        String path="/postings/"+posting.path("postingId").asText();
+        var publicRead=developer.call("GET",path,null,null,false);
+        ok(publicRead);assertEquals(posting,data(publicRead));
+        var answers=new ArrayList<Map<String,String>>();
+        for(var row:posting.path("items")) {
+            String state=switch(row.path("state").asText()) {
+                case "KNOWN" -> "INCLUDED";
+                case "EXCLUDED" -> "EXCLUDED";
+                default -> "DISCUSS";
+            };
+            answers.add(Map.of("itemId",row.path("itemId").asText(),"state",state,"text",row.path("title").asText()+" 항목의 처리 범위를 명시합니다."));
+        }
+        String revision=posting.path("postingRevisionId").asText();
+        var application=developer.call("POST",path+"/applications",Map.of("postingRevisionId",revision,
+                "quoteAmountWon",2390000,"durationDays",18,"answers",answers,"workPlan","사용자별 화면을 나누어 개발합니다.",
+                "additionalCosts","별도 비용은 없습니다."),key(),true);
+        assertEquals(201,application.statusCode(),application.body());
+        var submitted=data(application);
+        String applicationPath="/applications/"+submitted.path("applicationId").asText();
+        assertEquals(submitted,data(owner.call("GET",applicationPath,null,null,false)));
+        assertEquals(answers.size(),submitted.path("answers").size());
+        var proof=new LinkedHashMap<String,Object>();
+        proof.put("postingRevisionId",revision);
+        proof.put("applicationRevisionId",submitted.path("applicationRevisionId").asText());
+        proof.put("expectedApplicationVersion",submitted.path("rowVersion").asLong());
+        var request=new LinkedHashMap<>(proof);
+        request.put("expectedPostingVersion",posting.path("rowVersion").asLong());
+        request.put("applicationId",submitted.path("applicationId").asText());
+        request.put("expiresAt",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusHours(6).toString());
+        var offer=owner.call("POST",path+"/selection-offers",request,key(),true);
+        assertEquals(201,offer.statusCode(),offer.body());
+        var accepted=developer.call("POST","/selection-offers/"+data(offer).path("offerId").asText()+"/accept",proof,key(),true);
+        ok(accepted);
+        var latest=owner.call("GET",applicationPath,null,null,false);
+        ok(latest);
+        proof.put("expectedApplicationVersion",data(latest).path("rowVersion").asLong());
+        proof.put("expectedEpoch",1);
+        String revisions="/workspaces/"+data(accepted).path("workspaceId").asText()+"/revisions";
+        var created=owner.call("POST",revisions,proof,key(),true);
+        assertEquals(201,created.statusCode(),created.body());
+        var contract=data(created);
+        assertEquals("DRAFT",contract.path("status").asText());
+        assertEquals(2390000,contract.path("totalAmountWon").asLong());
+        assertEquals(18,contract.path("durationDays").asInt());
+        assertEquals(answers.size(),contract.path("items").size());
+        assertFalse(created.body().contains("private-owner-answer"));
+        for(var actor:List.of(owner,developer)) {
+            var loaded=actor.call("GET",revisions+"/"+contract.path("revisionId").asText(),null,null,false);
+            ok(loaded);assertEquals(contract,data(loaded));
+        }
+        for(int index=0;index<answers.size();index++) {
+            var item=posting.path("items").get(index);
+            var term=contract.path("items").get(index);
+            assertEquals(item.path("itemId"),term.path("postingItemId"));
+            assertEquals(item.path("title"),term.path("title"));
+            assertEquals(answers.get(index).get("state"),term.path("originalAnswerState").asText());
+            String state=item.path("state").asText();
+            assertEquals(state.equals("KNOWN")?"INCLUDED":state.equals("EXCLUDED")?"EXCLUDED":"DEFERRED",term.path("scopeType").asText());
+            if(!item.path("text").asText().isBlank())assertEquals(item.path("text"),term.path("text"));
+            var details=jdbc.queryForObject("SELECT details_json FROM revision_requirements WHERE revision_id=? AND requirement_id=?",
+                    String.class,contract.path("revisionId").asLong(),term.path("requirementId").asLong());
+            assertEquals(item.path("audience"),json.readTree(details).path("audience"));
+        }
     }
     @AfterAll static void stop(){AI.stop(0);}
 }

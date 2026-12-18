@@ -228,6 +228,7 @@ def isolated_database(test_dir):
                 finally:
                     print(f'isolated-db {filename} batch={batch} seconds={time.monotonic()-start:.3f}',
                           file=sys.stderr, flush=True)
+        sql((project/'docs/implementation/02_profile/기술_기준데이터.sql').read_text(encoding='utf-8'), db=True)
         sql((project/'docs/service-design-v3/verification/fixture_synthetic.sql').read_text(encoding='utf-8'), db=True)
         if args.suite in {'core', 'compare'}:
             sql((project/'docs/implementation/16_feedback/demo.sql').read_text(encoding='utf-8'), db=True)

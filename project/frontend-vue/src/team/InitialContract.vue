@@ -48,6 +48,31 @@ const submit = ref(false)
 const expiry = ref('')
 const preparedId = ref<string | null>(null)
 const scopeEdited = ref(false)
+function checkSelection() {
+  scopeEdited.value = !!draft.value?.items.some(item =>
+    choices.value[item.requirementId] !== (item.replyId ?? ''))
+}
+// The server replaces all selections. Using the saved total would charge retained replies twice.
+const selectionPreview = computed(() => {
+  if (!application.value || !draft.value) return null
+  let amount = application.value.quoteAmountWon
+  let days = application.value.durationDays
+  for (const item of draft.value.items) {
+    if (!choices.value[item.requirementId]) continue
+    const reply = selectedReply(item)
+    if (!reply) return null
+    amount += reply.additionalAmountWon
+    days += reply.additionalDays
+  }
+  if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(days)
+      || amount > 999_999_999_999_999 || days > 2_147_483_647) return null
+  return { amount, days }
+})
+function goToField(id: string) {
+  const field = document.getElementById(id)
+  field?.focus({ preventScroll: true })
+  field?.scrollIntoView({ block: 'center' })
+}
 const termsEdited = ref(false)
 const amount = ref<number | null>(null)
 const duration = ref<number | null>(null)
@@ -64,6 +89,15 @@ const sender = computed(() => selected
 const workspace = computed(() => offer.value?.workspaceId ?? invitation.value?.workspaceId ?? '')
 const mayEdit = computed(() => sender.value && phase.value === 'NEGOTIATING' && !stale.value
   && (!draft.value || (draft.value.status === 'DRAFT' && draft.value.basisCurrent)) && !proposal.value)
+const mayRefreshReplies = computed(() => {
+  const app = application.value
+  const current = draft.value
+  return selected && sender.value && phase.value === 'NEGOTIATING' && !stale.value && !proposal.value
+    && app?.status === 'ACCEPTED' && current?.status === 'DRAFT' && !current.basisCurrent
+    && current.applicationRevisionId === app.applicationRevisionId && current.postingRevisionId === app.postingRevisionId
+    && current.items.some(item => item.replyId && !replies.value.some(thread =>
+      thread.itemId === item.postingItemId && thread.latestReply?.replyId === item.replyId))
+})
 const mayCopy = computed(() => sender.value && !stale.value && phase.value === 'NEGOTIATING' &&
   draft.value?.status === 'FROZEN' && !!proposal.value && ['REJECTED', 'WITHDRAWN', 'STALE'].includes(proposal.value.status))
 const stage = computed(() => {
@@ -75,6 +109,7 @@ const stage = computed(() => {
   }
   if (!workspace.value || phase.value !== 'NEGOTIATING') return ''
   if (!sender.value) return '계약안 도착 대기'
+  if (mayRefreshReplies.value) return '답변 다시 선택 필요'
   if (!draft.value || scopeEdited.value || draft.value.items.some(item => item.scopeType === 'DEFERRED')) return '계약 범위 협의'
   if (!draft.value.terms.supplement || termsEdited.value) return '검수와 지급 조건 작성'
   return '계약안 미리보기 가능'
@@ -170,7 +205,17 @@ async function run(work: () => Promise<void>, success?: string) {
 onMounted(() => run(load))
 
 function saveScope() {
-  if (!mayEdit.value || !amount.value || !duration.value) return
+  if (!mayEdit.value) return
+  if (!Number.isSafeInteger(amount.value) || !amount.value || amount.value < 1 || amount.value > 999_999_999_999_999) {
+    error.value = '계약 금액을 1원 이상 999,999,999,999,999원 이하의 정수로 입력해 주세요.'
+    goToField('contract-amount')
+    return
+  }
+  if (!Number.isSafeInteger(duration.value) || !duration.value || duration.value < 1 || duration.value > 36500) {
+    error.value = '작업 기간을 1일 이상 36,500일 이하의 정수로 입력해 주세요.'
+    goToField('contract-days')
+    return
+  }
   const items = scope.value.map(({ draftItemId, text, scopeType }) => ({ draftItemId, text: text.trim(), scopeType }))
   if (items.some(item => !item.text)) { error.value = '각 항목에 합의할 범위나 제외 사유를 작성해 주세요.'; return }
   const input = { expectedEpoch: epoch.value, expectedDraftVersion: draft.value?.rowVersion ?? 0, amountWon: amount.value, durationDays: duration.value, items }
@@ -181,7 +226,7 @@ function saveScope() {
   }, '금액과 작업 범위를 저장했어요.')
 }
 function saveSelection(app: Application) {
-  if (!mayEdit.value) return
+  if ((!mayEdit.value && !mayRefreshReplies.value) || (draft.value && (!scopeEdited.value || !selectionPreview.value))) return
   return run(async () => {
     const current = draft.value
     if (!current) {
@@ -204,6 +249,20 @@ function saveSelection(app: Application) {
 function saveTerms() {
   const current = draft.value
   if (!mayEdit.value || !current || scopeEdited.value) return
+  const missingTerm = termInputs.find(({ key }) => !terms.value[key].trim())
+  if (missingTerm) {
+    error.value = missingTerm.label + ' 항목을 작성해 주세요.'
+    goToField('term-' + missingTerm.key)
+    return
+  }
+  const missingCriterion = criteria.value.find(item =>
+    !item.method.trim() || !item.expectedResult.trim() || !item.environmentNote.trim())
+  if (missingCriterion) {
+    const item = current.items.find(row => row.requirementId === missingCriterion.requirementId)
+    error.value = (item?.title ?? '해당 작업') + ' 검수 기준에 확인 방법, 예상 결과와 검수 환경을 작성해 주세요.'
+    goToField('criterion-' + missingCriterion.requirementId)
+    return
+  }
   const input = {
     ...terms.value, startDate: terms.value.startMode === 'FIXED_DATE' ? terms.value.startDate : null,
     explicitReviewDate: terms.value.reviewStartRule === 'EXPLICIT_DATE' ? terms.value.explicitReviewDate : null,
@@ -334,15 +393,19 @@ function copy() {
       </div>
       <RouterLink class="button-link primary" v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
       <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
-      <form v-if="mayEdit" class="fields" @submit.prevent="saveSelection(application)">
+      <form v-if="mayEdit || mayRefreshReplies" class="fields" @submit.prevent="saveSelection(application)">
+        <p v-if="mayRefreshReplies" role="alert">저장한 답변이 변경되었어요. 해당 항목의 최신 답변이나 원래 지원 범위를 선택해 다시 반영해 주세요.</p>
         <template v-if="draft">
           <h3>저장된 계약 범위 {{ won(draft.totalAmountWon) }} / {{ draft.durationDays }}일</h3>
           <div v-for="item in draft.items" :key="item.requirementId" class="scope-row">
-            <h3>{{ item.title }} <span class="badge">{{ labels[item.scopeType] }}</span></h3>
+            <h3>{{ item.title }} <span class="badge">{{ labels[item.scopeType] }}</span>
+              <span v-if="item.replyId" class="badge">개발자 답변 반영됨</span>
+            </h3>
             <p class="preserve">{{ item.text }}</p>
-            <label v-if="replies.some(t => t.itemId === item.postingItemId)">
+            <label v-if="item.replyId || replies.some(t => t.itemId === item.postingItemId)">
               포함할 답변
-              <select v-model="choices[item.requirementId]" @change="scopeEdited = true">
+              <select :id="'reply-' + item.requirementId" v-model="choices[item.requirementId]" :disabled="busy" @change="checkSelection">
+                <option v-if="item.replyId && !replies.some(t => t.latestReply?.replyId === item.replyId)" :value="item.replyId" disabled>이전 답변 · 다시 선택해 주세요</option>
                 <option value="">원래 지원 범위 사용</option>
                 <option v-for="(t, index) in replies.filter(t => t.itemId === item.postingItemId)" :key="t.threadId" :value="t.latestReply!.replyId">
                   답변 {{ index + 1 }} · 추가 {{ won(t.latestReply!.additionalAmountWon) }} · {{ t.latestReply!.additionalDays }}일
@@ -360,15 +423,39 @@ function copy() {
               이 항목에 반영할 답변이 없어요. ‘지원자 확인’에서 개발자에게 작업 범위를 확인해 주세요.
             </p>
           </div>
-          <p v-if="scopeEdited">선택한 답변을 반영한 뒤 검수와 지급 조건을 다시 입력해 주세요.</p>
+          <div v-if="scopeEdited" class="reply-preview" aria-live="polite">
+            <p>현재 계약 {{ won(draft.totalAmountWon) }} / {{ draft.durationDays }}일</p>
+            <p v-if="selectionPreview"><strong>반영 후 예상 합계 {{ won(selectionPreview.amount) }} / {{ selectionPreview.days }}일</strong></p>
+            <p v-else role="alert">합계를 저장할 수 없어요. 최신 답변과 추가 금액, 기간을 확인해 주세요.</p>
+            <div class="actions">
+              <button v-for="item in draft.items.filter(row => choices[row.requirementId] !== (row.replyId ?? ''))"
+                :key="item.requirementId" type="button" class="button" @click="goToField('reply-' + item.requirementId)">
+                {{ item.title }} 선택 위치로 이동
+              </button>
+            </div>
+            <p>아직 저장하지 않았어요. 답변을 반영하면 검수와 지급 조건을 다시 입력해야 해요.</p>
+          </div>
+          <div v-else-if="!mayRefreshReplies && draft.items.some(item => item.replyId)" class="actions">
+            <template v-for="item in draft.items.filter(row => row.replyId)" :key="item.requirementId">
+              <button v-if="draft.items.some(row => row.scopeType === 'DEFERRED')" type="button" class="button"
+                @click="goToField('reply-' + item.requirementId)">{{ item.title }} 반영 위치로 이동</button>
+              <button v-else type="button" class="button" @click="goToField('criterion-' + item.requirementId)">
+                {{ item.title }} 검수 기준으로 이동
+              </button>
+            </template>
+          </div>
         </template>
-        <button v-if="!draft || scopeEdited" class="button primary" :disabled="busy">{{ draft ? '선택한 답변 반영' : '지원서로 계약 초안 만들기' }}</button>
+        <button v-if="!draft || scopeEdited" class="button primary" :disabled="busy || (!!draft && !selectionPreview)">{{ draft ? '선택한 답변 반영' : '지원서로 계약 초안 만들기' }}</button>
       </form>
     </section>
     <form v-if="mayEdit && workspace && !selected" class="account-panel contract-grid" @input="scopeEdited = true" @submit.prevent="saveScope">
       <h2>계약 금액과 범위</h2>
-      <label>계약 금액 (원)<input v-model.number="amount" type="number" required min="1" max="999999999999999"></label>
-      <label>작업 기간 (일)<input v-model.number="duration" type="number" required min="1" max="36500"></label>
+      <label>계약 금액 (원)<input id="contract-amount" v-model.number="amount" type="number" required min="1" step="1" max="999999999999999">
+        <span v-if="amount && !Number.isSafeInteger(amount)" role="alert">계약 금액은 소수점 없이 원 단위로 입력해 주세요.</span>
+      </label>
+      <label>작업 기간 (일)<input id="contract-days" v-model.number="duration" type="number" required min="1" step="1" max="36500">
+        <span v-if="duration && !Number.isSafeInteger(duration)" role="alert">작업 기간은 소수점 없이 일 단위로 입력해 주세요.</span>
+      </label>
       <fieldset v-for="item in scope" :key="item.draftItemId" class="fields">
         <legend>{{ item.title }}</legend>
         <label>계약 범위 상태
@@ -394,14 +481,17 @@ function copy() {
       <h3>비용과 인도 조건</h3>
       <div v-for="{ key, label, hint } in termInputs" :key="key" class="contract-term">
         <label>{{ label }}
-          <textarea v-model="terms[key]" :aria-describedby="'term-hint-' + key" maxlength="2000" rows="2" required></textarea>
+          <textarea :id="'term-' + key" v-model="terms[key]" :aria-describedby="'term-hint-' + key" maxlength="2000" rows="2" required></textarea>
         </label>
         <small :id="'term-hint-' + key" class="muted">{{ hint }}</small>
       </div>
       <h3>포함 항목별 검수 기준</h3>
-      <fieldset v-for="item in criteria" :key="item.requirementId" class="fields">
+      <fieldset v-for="item in criteria" :key="item.requirementId" class="fields" :id="'criterion-' + item.requirementId" tabindex="-1">
         <legend>검수 기준 · {{ draft.items.find(row => row.requirementId === item.requirementId)?.title }}</legend>
-        <p class="preserve">{{ draft.items.find(row => row.requirementId === item.requirementId)?.text }}</p>
+        <p class="preserve">
+          <strong v-if="draft.items.find(row => row.requirementId === item.requirementId)?.replyId" class="badge">개발자 답변 반영됨</strong>
+          {{ draft.items.find(row => row.requirementId === item.requirementId)?.text }}
+        </p>
         <label>검수 주체<select v-model="item.inspectorType"><option value="CLIENT">의뢰인</option><option value="DEVELOPER">개발자</option><option value="EXTERNAL_REPORT">외부 보고서</option></select></label>
         <label>확인 방법<textarea v-model="item.method" rows="2" maxlength="2000" required></textarea></label>
         <label>예상 결과<textarea v-model="item.expectedResult" rows="2" maxlength="2000" required></textarea></label>

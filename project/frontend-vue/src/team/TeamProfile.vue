@@ -8,7 +8,7 @@ import PublicFeedback from './PublicFeedback.vue'
 import { useProfileEditor } from './useProfileEditor'
 
 const {
-  auth, profile, policy, draft, loading, busy, stale, message, error, dirty, changeSummary, load,
+  publicationIssue, auth, profile, policy, draft, loading, busy, stale, message, error, dirty, changeSummary, load,
   skillQuery, skillResults, skillError, selected, selectSkill, searching, findSkills, submitProfile,
   experience, editing, editorOpen, deleteId, editExperience, submitExperience, removeExperience, cancelEdit,
 } = useProfileEditor()
@@ -79,11 +79,10 @@ watch([error, message, loading], () => {
             </ul>
           </div>
 
-          <ProfileVisibility :policy="policy" v-model:is-public="draft.isPublic"
+          <ProfileVisibility :policy="policy" :issue="publicationIssue" :editing="editorOpen" v-model:is-public="draft.isPublic"
             v-model:matching-opt-in="draft.matchingOptIn" v-model:available="draft.availableForNewWork" />
-          <p v-if="editorOpen" class="profile-note">작업 경험 편집을 마친 뒤 프로필을 저장할 수 있어요.</p>
           <div class="save-profile">
-            <button class="button primary" type="submit" :disabled="editorOpen">{{ busy && !editorOpen && !deleteId ? '저장 중…' : '프로필 저장' }}</button>
+            <button class="button primary" type="submit" :disabled="editorOpen || !!publicationIssue">{{ busy && !editorOpen && !deleteId ? '저장 중…' : '프로필 저장' }}</button>
             <span class="profile-note">소개와 기술, 공개 설정을 함께 저장해요.</span>
           </div>
           <p v-if="error && !editorOpen && !deleteId && !stale" ref="baseError" role="alert" class="account-error">{{ error }}</p>
@@ -115,7 +114,7 @@ watch([error, message, loading], () => {
               </template>
             </ExperienceCard>
           </div>
-          <form v-if="editorOpen" class="experience-editor" @submit.prevent="submitExperience">
+          <form v-if="editorOpen" class="experience-editor" novalidate @submit.prevent="submitExperience">
             <h3>{{ editing ? '프로젝트 수정' : '프로젝트 추가' }}</h3>
             <fieldset :disabled="busy || stale" class="profile-fields">
               <p class="profile-note">여기서는 이 프로젝트만 저장해요. 소개와 기술을 바꿨다면 위에서 프로필도 저장해 주세요.</p>

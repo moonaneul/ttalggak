@@ -1,3 +1,4 @@
+import { setupProfile } from './profile-setup.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -66,8 +67,10 @@ async function freshFixtures() {
   }
   try {
     const owner = await user('o'), dev = await user('d'), empty = await user('e')
-    const policy = await dev.api('GET','/developer-profile-policy')
-    await dev.api('PUT','/members/me/profile',{ headline:'합성 개발자',bio:'통합 화면용 합성 소개',field:'WEB',skills:[],matchingOptIn:true,isPublic:true,availableForNewWork:true,expectedRowVersion:0,consentVersion:policy.version })
+    await setupProfile(dev.api, {
+      headline: '합성 개발자', bio: '통합 화면용 합성 소개', isPublic: true, matchingOptIn: true,
+      title: '메뉴 안내', summary: '메뉴와 가격을 안내하는 화면을 개발했습니다.',
+    })
     const deadline = new Date(Date.now()+172800000).toISOString()
     const posting = async label => {
       const draft = await owner.api('POST','/drafts',{ title:'화면검증_'+label+'_'+suffix,brief:'합성 입력으로 검증하는 메뉴 안내 작업',items:[{kind:'FEATURE',audience:'COMMON',title:'메뉴 안내',text:'메뉴와 가격을 표시합니다.',state:'KNOWN'}],budgetMode:'NEGOTIABLE',budgetAmountWon:null,deadlineMode:'NEGOTIABLE',desiredCompletionDate:null })
@@ -105,7 +108,7 @@ try {
     await page.getByRole('button', { name: '닉네임 저장', exact: true }).click(); await page.getByRole('alert').first().waitFor(); assert.equal(await page.getByLabel('닉네임', { exact: true }).inputValue(), value)
     await page.getByRole('button', { name: '닉네임 저장', exact: true }).click(); await text(page, '닉네임을 변경했습니다.'); await page.unroute('**/api/v1/members/me', handler); assert.equal(keys.length, 2); assert.equal(keys[0], keys[1]); await text(page, value + '님')
   })
-  await check('프로필 저장과 수정 불가 아이디 표시', async () => { assert.equal(await page.getByLabel('로그인 아이디', { exact: true }).getAttribute('readonly'), ''); await page.getByLabel('한 줄 소개', { exact: true }).fill('합성 화면에서 저장한 개발자 소개'); await page.getByLabel('소개', { exact: true }).fill('실제 개인정보가 없는 통합 검증 문구'); await page.getByLabel('프로필 공개', { exact: true }).check(); await page.getByRole('button', { name: '프로필 저장', exact: true }).click(); await text(page, '프로필을 저장했습니다.'); await page.reload(); await page.getByLabel('한 줄 소개', { exact: true }).waitFor(); assert.equal(await page.getByLabel('한 줄 소개', { exact: true }).inputValue(), '합성 화면에서 저장한 개발자 소개') })
+  await check('프로필 저장과 수정 불가 아이디 표시', async () => { assert.equal(await page.getByLabel('로그인 아이디', { exact: true }).getAttribute('readonly'), ''); await page.getByLabel('한 줄 소개', { exact: true }).fill('합성 화면에서 저장한 개발자 소개'); await page.getByLabel('소개', { exact: true }).fill('실제 개인정보가 없는 통합 검증 문구'); assert.equal(await page.getByLabel('프로필 공개', { exact: true }).isChecked(), false); await page.getByRole('button', { name: '프로필 저장', exact: true }).click(); await text(page, '프로필을 저장했습니다.'); await page.reload(); await page.getByLabel('한 줄 소개', { exact: true }).waitFor(); assert.equal(await page.getByLabel('한 줄 소개', { exact: true }).inputValue(), '합성 화면에서 저장한 개발자 소개') })
   await check('진행 계약이 있는 탈퇴 요청 접수 및 계정 유지', async () => { await page.getByRole('button', { name: '탈퇴 절차 확인', exact: true }).click(); const dialog = page.getByRole('dialog', { name: '진행 중인 계약이 있어요' }); await dialog.getByLabel('처리 내용을 확인했습니다.', { exact: true }).check(); await dialog.getByRole('button', { name: '탈퇴 요청 접수', exact: true }).click(); await text(page, '탈퇴 요청을 접수했습니다.'); const [me] = await client(page, ['/members/me']); assert.equal(me.memberId, fixture.users.owner.memberId); await page.reload(); await text(page, '탈퇴 요청 접수:') })
   await page.screenshot({ path: path.join(output, 'account-desktop.png'), fullPage: true })
   await check('모바일 배치와 가로 넘침 없음', async () => { await page.setViewportSize({ width: 390, height: 844 }); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await page.screenshot({ path: path.join(output, 'account-mobile.png'), fullPage: true }); await page.setViewportSize({ width: 1440, height: 1000 }) })

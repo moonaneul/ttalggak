@@ -38,6 +38,7 @@ const deliveryArtifacts = computed(() => {
 })
 const failed = computed(() => props.row.criteria.filter(item => ['FAIL', 'RECHECK'].includes(item.result)))
 const acceptanceBlock = computed(() => props.row.acceptanceBlockReason
+  || (!props.row.criteria.some(item => item.required) ? '필수 검수 기준이 없어요. 최신 계약과 검수 항목을 다시 확인해 주세요.' : '')
   || (!props.row.delivery.accessConfirmedAt ? '‘납품’에서 링크를 열어 보고 ‘납품본 접근 확인 기록’을 눌러 주세요.' : ''))
 const canAccept = computed(() => !acceptanceBlock.value && !failed.value.length
   && props.row.criteria.every(item => !item.required || item.result === 'PASS'))
@@ -50,7 +51,7 @@ function edit(item: InspectionObservation) {
 
 async function save(action: Parameters<typeof submitInspection>[1], details: Parameters<typeof submitInspection>[2],
   success: string) {
-  if (!writable.value || busy.value || stale.value) return
+  if (!writable.value || busy.value || stale.value || (action === 'accept' && !canAccept.value)) return
   const row = props.row
   const signature = JSON.stringify([row.inspectionId, row.rowVersion, row.stateEpoch, action, details])
   if (attempt?.signature !== signature) attempt = { signature, key: crypto.randomUUID() }

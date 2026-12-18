@@ -1,3 +1,4 @@
+import { setupProfile } from './profile-setup.mjs'
 import assert from 'node:assert/strict'
 import { captureRelease } from './release-capture.mjs'
 import { randomUUID } from 'node:crypto'
@@ -40,14 +41,10 @@ async function account(nickname, visible, optedIn = visible) {
   const policy = await api(page, '/registration-policy')
   const user = await api(page, '/members', 'POST', { loginId, password, nickname, termsVersion: policy.terms.version, privacyVersion: policy.privacy.version })
   await api(page, '/sessions', 'POST', { loginId, password })
-  const profile = await api(page, '/members/me/profile', 'PUT', {
-    headline: '고객 온라인 예약 접수 개발', bio: '합성 업무 기록', field: 'WEB', skills: [],
-    matchingOptIn: optedIn, isPublic: visible, availableForNewWork: true, expectedRowVersion: 0, consentVersion: 'profile-dev-v1',
-  })
-  await api(page, '/members/me/experiences', 'POST', {
-    expectedVersion: profile.rowVersion, title: '온라인 예약 접수 웹', roleName: '개발자',
+  await setupProfile((method, path, body) => api(page, path, method, body), {
+    headline: '고객 온라인 예약 접수 개발', bio: '합성 업무 기록', matchingOptIn: optedIn, isPublic: visible,
+    title: '온라인 예약 접수 웹',
     summary: '고객 온라인 예약 접수 화면을 구현했습니다. 점주가 예약을 확인하고 승인할 수 있습니다.',
-    startMonth: '2026-01', endMonth: null, ongoing: true, portfolioUrl: null,
   })
   return { page, id: user.memberId }
 }
@@ -145,7 +142,19 @@ try {
   await panel.getByRole('button', { name: '지원 요청', exact: true }).click()
   await owner.page.getByRole('textbox', { name: '지원 요청 메시지' }).fill('예약 접수 화면 개발에 지원해 주세요.')
   await checkDraftNavigation(owner.page, panel)
-  await owner.page.getByRole('button', { name: '지원 요청 보내기' }).click()
+  const hours = panel.getByRole('spinbutton', { name: '응답 기한(시간)', exact: true })
+  assert.equal(await hours.inputValue(), '48')
+  await hours.fill('24')
+  const [invited] = await Promise.all([
+    owner.page.waitForResponse(r => r.request().method() === 'POST' &&
+      new URL(r.url()).pathname.endsWith('/support-invitations')),
+    owner.page.getByRole('button', { name: '지원 요청 보내기' }).click(),
+  ])
+  assert.ok(invited.ok(), await invited.text())
+  const invitation = (await invited.json()).data
+  assert.equal(invitation.responseHours, 24)
+  assert.equal(invitation.status, 'PENDING')
+  assert.ok(Math.abs(Date.parse(invitation.expiresAt) - Date.now() - 86400000) < 60000)
   await owner.page.getByText('지원 요청을 보냈어요.', { exact: false }).waitFor()
   let list = await api(owner.page, '/postings/' + posting.postingId + '/applications')
   assert.equal(list.items.length, 0)

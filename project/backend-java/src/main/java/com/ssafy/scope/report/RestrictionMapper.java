@@ -44,6 +44,13 @@ interface RestrictionMapper {
         """)
     int pauseMemberRecruitment(long owner);
 
+    @Update("""
+        UPDATE postings SET status = 'EXPIRED', row_version = row_version + 1
+         WHERE owner_id = #{owner} AND status = 'PAUSED' AND deleted_at IS NULL
+           AND recruit_deadline <= UTC_TIMESTAMP(6)
+        """)
+    int expirePausedRecruitment(long owner);
+
     @Insert("""
         INSERT INTO admin_actions(created_at, admin_id, report_id, target_kind, target_id, action_code, reason, before_json, after_json)
         VALUES(UTC_TIMESTAMP(6), #{admin}, #{report,jdbcType=BIGINT}, #{kind}, #{id}, #{action}, #{reason}, #{before}, #{after})

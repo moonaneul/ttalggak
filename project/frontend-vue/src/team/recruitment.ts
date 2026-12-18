@@ -5,6 +5,7 @@ import type { InitialDraft, IntakeDraft, RequestItem, Scope } from './intake-api
 
 export type Posting = {
   postingId: string; postingRevisionId: string; rowVersion: number; status: string
+  matchingRoutes?: string[]
   title: string; brief: string; ownerNickname: string; recruitDeadline: string
   budgetMode: 'NEGOTIABLE' | 'AMOUNT'; budgetAmountWon: number | null
   deadlineMode: 'NEGOTIABLE' | 'DATE'; desiredCompletionDate: string | null
@@ -19,7 +20,17 @@ export type ApplicationDraft = {
   workPlan: string
   additionalCosts: string
 }
+export function applicationRoute(route?: string) {
+  switch (route) {
+    case 'DIRECT_APPLICATION': return '직접 지원'
+    case 'DIRECT_INVITE': return '의뢰인의 요청 후 지원'
+    case 'AI_RECOMMENDATION_INVITE': return '의뢰인의 요청 후 지원 (AI 추천)'
+    default: return '지원 경로 미확인'
+  }
+}
+
 export type Application = {
+  route?: string
   applicationId: string; applicationRevisionId: string; postingId: string; postingRevisionId: string
   applicantId: string; status: string; closeReason?: string | null; rowVersion: number; quoteAmountWon: number; durationDays: number
   answers: Answer[]; workPlan: string; additionalCosts: string; availableStartDate: string | null
@@ -44,7 +55,7 @@ export const applicationLabels: Record<string, string> = {
 }
 export type PendingSelection = Pick<Offer, 'offerId' | 'expiresAt'>
 export type ApplicationSummary = Pick<Application, 'applicationId' | 'postingId' | 'applicantId' | 'quoteAmountWon'
-  | 'durationDays' | 'status' | 'closeReason'> & { applicantNickname?: string | null; pendingSelection?: PendingSelection | null }
+  | 'durationDays' | 'status' | 'closeReason' | 'route'> & { applicantNickname?: string | null; pendingSelection?: PendingSelection | null }
 
 export function applicationState(application: Pick<ApplicationSummary, 'status' | 'closeReason' | 'pendingSelection'>) {
   if (application.status === 'SUBMITTED' && application.pendingSelection) return 'OFFERED'

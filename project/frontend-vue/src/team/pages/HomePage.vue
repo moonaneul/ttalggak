@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import { canStartTrade } from '../access'
 import { taskList, type DashboardAction } from '../change-api'
-import { taskRoute } from '../dashboard-links'
+import { projectLink, taskRoute } from '../dashboard-links'
 import TaskDeadline from '../TaskDeadline.vue'
 import { ArrowRight, ClipboardCheck, UsersRound, BookOpen, ClipboardList, MessagesSquare, Search, RefreshCw, UserRound, Archive, FolderOpen } from 'lucide-vue-next'
 import ProjectOverviewCard from '../ProjectOverviewCard.vue'
@@ -87,6 +87,21 @@ const taskError = ref(false)
 const hasMore = ref(false)
 const actions = ref<{ key: string; title: string; task: DashboardAction; to: RouteLocationRaw }[]>([])
 
+// The task feed and project cards are independent snapshots. A positive project
+// action must remain visible when the feed has no links on its first page.
+const visibleActions = computed(() => {
+  if (actions.value.length) return actions.value
+  return rows.value.flatMap(project => {
+    const task = project.nextAction
+    if (project.archived || !task?.canAct) return []
+    const link = projectLink(project)
+    return link ? [{ key: project.workspaceId, title: project.title, task, to: link.to }] : []
+  }).slice(0, 3)
+})
+const incomplete = computed(() => hasMore.value || !!cursor.value || !!error.value
+  || archived.value || phase.value !== 'ALL' || side.value !== 'ALL'
+  || rows.value.some(project => !project.archived && project.nextAction?.canAct))
+
 async function loadActions() {
   if (pending.value) return
   pending.value = true
@@ -155,13 +170,13 @@ onMounted(refresh)
       <h2 id="home-tasks-title"><ClipboardCheck :size="19" aria-hidden="true" /> 내 할 일</h2>
       <RouterLink :to="{ name: 'mypage' }" class="text-link">전체 할 일 보기</RouterLink>
     </header>
-    <p v-if="pending" class="muted" role="status">할 일을 불러오는 중…</p>
+    <p v-if="pending || (busy && !loaded)" class="muted" role="status">할 일을 불러오는 중…</p>
     <div v-else-if="taskError" class="error">
       <p role="alert">할 일을 불러오지 못했어요.</p>
       <button type="button" @click="loadActions">다시 불러오기</button>
     </div>
-    <ul v-else-if="actions.length" class="home-task-list">
-      <li v-for="action in actions" :key="action.key">
+    <ul v-else-if="visibleActions.length" class="home-task-list">
+      <li v-for="action in visibleActions" :key="action.key">
         <RouterLink :to="action.to">
           <span>
             <strong>{{ action.task.label }}</strong><small>{{ action.title }}</small>
@@ -171,7 +186,7 @@ onMounted(refresh)
         </RouterLink>
       </li>
     </ul>
-    <p v-else class="muted">{{ hasMore ? '지금 바로 열 수 있는 항목이 없어요. 전체 할 일 보기에서 자세한 내용을 확인해 주세요.' : '지금 바로 처리할 일이 없어요.' }}</p>
+    <p v-else class="muted">{{ incomplete ? '전체 할 일 보기에서 다른 프로젝트와 남은 업무를 확인해 주세요.' : '지금 바로 처리할 일이 없어요.' }}</p>
   </section>
   <div class="project-filter" role="group" aria-label="프로젝트 목록 선택">
     <button :aria-pressed="!archived" :disabled="busy" @click="load(false)"><FolderOpen :size="18" aria-hidden="true"/>내 프로젝트</button>

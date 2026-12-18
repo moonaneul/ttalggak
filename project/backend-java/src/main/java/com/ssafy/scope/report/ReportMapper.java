@@ -1,5 +1,6 @@
 package com.ssafy.scope.report;
 
+import com.ssafy.scope.profile.ProfileMapper;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Insert;
@@ -37,7 +38,9 @@ interface ReportMapper {
                 EXISTS(SELECT 1 FROM workspace_members mine JOIN workspace_members peer ON peer.workspace_id=mine.workspace_id
                        WHERE mine.member_id=#{reporter} AND peer.member_id=m.id)
                 OR (m.status='ACTIVE' AND EXISTS(SELECT 1 FROM developer_profiles p WHERE p.member_id=m.id
-                      AND p.is_public=1 AND p.matching_opt_in=1 AND p.is_restricted=0))
+                      AND p.is_public=1 AND p.matching_opt_in=1 AND p.is_restricted=0
+                      """ + ProfileMapper.COMPLETE + """
+                      ))
               )
             """)
     String visibleMember(@Param("reporter") long reporter, @Param("target") long target);

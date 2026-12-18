@@ -7,6 +7,7 @@ import java.util.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.scope.posting.PostingDtos.*;
 @Service @Profile("db")
@@ -29,7 +30,18 @@ public class PostingService {
             return detail(postings.owned(posting,owner.id()));
         });
     }
-    @Transactional(readOnly=true) public Detail get(long id){var row=postings.publicDetail(id);if(row==null)throw ApiException.hidden();return detail(row);}
+    @Transactional(readOnly=true)
+    public Detail publicView(long id) { return detail(publicRow(id),true); }
+
+    // Applications and AI must use the validated immutable snapshot.
+    @Transactional(readOnly=true)
+    public Detail get(long id) { return detail(publicRow(id)); }
+
+    private PostingMapper.Row publicRow(long id) {
+        var row=postings.publicDetail(id);
+        if(row==null) throw ApiException.hidden();
+        return row;
+    }
     @Transactional(readOnly=true)
     public Page search(String q,String cursor,int limit,String status,String sort) {
         if(!Set.of("OPEN","ENDED").contains(status))throw invalid("모집 중 또는 모집 마감을 선택해 주세요.");
@@ -66,15 +78,52 @@ public class PostingService {
     }
     private void page(Long cursor,int limit){if(limit<1||limit>50||(cursor!=null&&cursor<=0))throw invalid("조회 수는1~50, 커서는 양수로 입력해 주세요.");}
     public Detail decodeSnapshot(PostingMapper.Row r){return detail(r);}
-    private Detail detail(PostingMapper.Row r){
-        var snapshot=json.readValue(r.publicScopeJson(),Snapshot.class);if(!"posting-public-v1".equals(snapshot.schemaVersion())||!hashes.canonical(snapshot).equals(r.snapshotHash()))throw new ApiException(409,"POSTING_CONTENT_UNSUPPORTED","공고 저장 내용을 확인해야 합니다.");
-        var rows=postings.items(r.revisionId());if(rows.size()!=snapshot.items().size())throw new IllegalStateException("Posting snapshot item mismatch");var items=new ArrayList<Item>();
+    private Detail detail(PostingMapper.Row r){return detail(r,false);}
+    private Detail detail(PostingMapper.Row r,boolean allowLegacyView){
+        Snapshot snapshot;
+        try {
+            var tree=json.readTree(r.publicScopeJson());
+            if (tree==null || !tree.isObject()) throw unsupported();
+            if (tree.isEmpty() && allowLegacyView) return legacyView(r);
+            if (!"posting-public-v1".equals(tree.path("schemaVersion").asText())) throw unsupported();
+            snapshot=json.treeToValue(tree,Snapshot.class);
+        } catch (JacksonException ex) {
+            throw unsupported();
+        }
+        if(snapshot.items()==null || !hashes.canonical(snapshot).equals(r.snapshotHash()))throw unsupported();
+        var rows=postings.items(r.revisionId());if(rows.size()!=snapshot.items().size())throw unsupported();var items=new ArrayList<Item>();
         for(int n=0;n<rows.size();n++){var stored=rows.get(n);var original=snapshot.items().get(n);var state=stored.scopeState().equals("EXCLUDED")?DraftDtos.State.EXCLUDED:stored.knowledgeState().equals("UNDECIDED")?DraftDtos.State.UNDECIDED:DraftDtos.State.KNOWN;
-            if(!stored.itemKey().equals(original.itemKey())||!stored.itemType().equals(original.kind().name())||!stored.audience().equals(original.audience().name())||!stored.title().equals(original.title())||!stored.requirementText().equals(original.text())||state!=original.state())throw new IllegalStateException("Posting snapshot item mismatch");
+            if(!stored.itemKey().equals(original.itemKey())||!stored.itemType().equals(original.kind().name())||!stored.audience().equals(original.audience().name())||!stored.title().equals(original.title())||!stored.requirementText().equals(original.text())||state!=original.state())throw unsupported();
             items.add(new Item(Long.toString(stored.id()),stored.itemKey(),original.kind(),original.audience(),original.title(),original.text(),state));
         }
         return new Detail(Long.toString(r.id()),Long.toString(r.revisionId()),r.revisionNo(),r.rowVersion(),r.effectiveStatus(),r.nickname(),snapshot.title(),snapshot.brief(),r.serviceType(),r.developmentType(),List.copyOf(items),snapshot.budgetMode(),snapshot.budgetAmountWon(),snapshot.deadlineMode(),snapshot.desiredCompletionDate(),r.recruitDeadline().atOffset(ZoneOffset.UTC),r.snapshotHash(),MATCHING_ROUTES);
     }
+    // Early revisions have exactly {}. Never reconstruct missing content from the private draft.
+    private Detail legacyView(PostingMapper.Row row) {
+        var mode=switch(row.budgetType()) {
+            case "FIXED" -> DraftDtos.BudgetMode.AMOUNT;
+            case "NEGOTIABLE" -> DraftDtos.BudgetMode.NEGOTIABLE;
+            default -> throw unsupported();
+        };
+        var items=new ArrayList<Item>();
+        for(var item:postings.items(row.revisionId())) {
+            if("EXCLUDED".equals(item.scopeState())) continue;
+            var state="DEFERRED".equals(item.scopeState()) || "UNDECIDED".equals(item.knowledgeState())
+                ? DraftDtos.State.UNDECIDED : DraftDtos.State.KNOWN;
+            items.add(new Item(Long.toString(item.id()),item.itemKey(),DraftDtos.Kind.valueOf(item.itemType()),
+                DraftDtos.Audience.valueOf(item.audience()),item.title(),item.requirementText(),state));
+        }
+        return new Detail(Long.toString(row.id()),Long.toString(row.revisionId()),row.revisionNo(),row.rowVersion(),
+            row.effectiveStatus(),row.nickname(),row.title(),"이전 형식의 공고로 공개된 항목과 모집 조건만 확인할 수 있습니다.",
+            row.serviceType(),row.developmentType(),List.copyOf(items),mode,row.budgetMin(),
+            DraftDtos.DeadlineMode.valueOf(row.deadlineMode()),row.desiredCompletionDate(),
+            row.recruitDeadline().atOffset(ZoneOffset.UTC),row.snapshotHash(),List.of());
+    }
+
+    private ApiException unsupported() {
+        return new ApiException(409,"POSTING_CONTENT_UNSUPPORTED","공고의 공개 내용을 확인할 수 없어 요청을 진행할 수 없습니다.");
+    }
+
     private long id(String value){try{long id=Long.parseLong(value);if(id>0)return id;}catch(NumberFormatException ignored){}throw invalid("초안 번호를 확인해 주세요.");}
     private ApiException invalid(String message){return new ApiException(400,"VALIDATION_FAILED",message);}
 }

@@ -43,6 +43,56 @@ class PostingHttpIntegrationTest {
         var publicView=new Browser().send("GET","/postings/"+p.path("postingId").asText(),null,null,null,false);ok(publicView);assertEquals(p,data(publicView));assertFalse(publicView.body().contains("consultationAnswers"));assertFalse(publicView.body().contains("draftId"));
         var basis=builder.prepare(p.path("postingId").asLong());assertEquals(p.path("snapshotHash").asText(),basis.context().scope_hash());var f=Path.of("target/posting-contract-fixtures");Files.createDirectories(f);Files.write(f.resolve("basis.json"),json.writeValueAsBytes(basis));
     }
+    long previousFormat(Browser owner, String title, String scope) throws Exception {
+        long draft=create(owner).path("draftId").asLong();
+        jdbc.update("INSERT INTO postings(created_at,owner_id,draft_id,status,recruit_deadline) VALUES(UTC_TIMESTAMP(6),?,?,'DRAFT',DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 2 DAY))",owner.member,draft);
+        long posting=jdbc.queryForObject("SELECT id FROM postings WHERE draft_id=?",Long.class,draft);
+        jdbc.update("INSERT INTO posting_revisions(created_at,posting_id,revision_no,title,service_type,development_type,budget_type,public_scope_json,snapshot_hash) VALUES(UTC_TIMESTAMP(6),?,1,?,'WEB','NEW','NEGOTIABLE',?,?)",posting,title,scope,"a".repeat(64));
+        long revision=jdbc.queryForObject("SELECT id FROM posting_revisions WHERE posting_id=?",Long.class,posting);
+        jdbc.update("INSERT INTO posting_items(posting_id,posting_revision_id,item_key,item_type,audience,title,requirement_text,knowledge_state,scope_state) VALUES(?,?,'window','CONDITION','OWNER','대여 기준','반납 후 1시간 뒤 대여','KNOWN','INCLUDED'),(?,?,'memo','FEATURE','OWNER','제외한 메모','제외한 비공개 세부 사항','KNOWN','EXCLUDED')",posting,revision,posting,revision);
+        assertEquals(1,jdbc.update("UPDATE postings SET current_revision_id=?,status='OPEN',row_version=1 WHERE id=?",revision,posting));
+        return posting;
+    }
+
+    @Test void emptyLegacySnapshotShowsOnlyPublicRevisionAndCannotFeedAi() throws Exception {
+        var owner=member();
+        var guest=new Browser();
+        String marker="rental"+key();
+        long id=previousFormat(owner,marker,"{}");
+        var listing=guest.send("GET","/postings?q="+marker,null,null,null,false);
+        ok(listing);
+        var summary=data(listing).path("items").get(0);
+        assertEquals(id,summary.path("postingId").asLong());
+        var response=guest.send("GET","/postings/"+id,null,null,null,false);
+        ok(response);
+        var detail=data(response);
+        for(var field:List.of("postingId","postingRevisionId","title","budgetMode","budgetAmountWon","deadlineMode","desiredCompletionDate","status","recruitDeadline"))
+            assertEquals(summary.path(field),detail.path(field),field);
+        assertEquals(marker,detail.path("title").asText());
+        assertEquals(1,detail.path("items").size());
+        assertEquals("반납 후 1시간 뒤 대여",detail.path("items").get(0).path("text").asText());
+        assertTrue(detail.path("matchingRoutes").isEmpty());
+        for(var forbidden:List.of("레스토랑","메뉴 소개","제외한","draftId","ownerId","application","consultation","quoteAmountWon"))
+            assertFalse(response.body().contains(forbidden),forbidden);
+        var blocked=assertThrows(com.ssafy.scope.common.ApiException.class,()->builder.prepare(id));
+        assertEquals("POSTING_CONTENT_UNSUPPORTED",blocked.code);
+        jdbc.update("UPDATE postings SET is_restricted=1 WHERE id=?",id);
+        error(guest.send("GET","/postings/"+id,null,null,null,false),404,"RESOURCE_NOT_FOUND");
+        assertTrue(data(guest.send("GET","/postings?q="+marker,null,null,null,false)).path("items").isEmpty());
+    }
+
+    @Test void partialOrUnknownSnapshotIsNeverTreatedAsLegacyOrReturnedAsServerError() throws Exception {
+        var owner=member();
+        var guest=new Browser();
+        for(var scope:List.of("[]",json.writeValueAsString(Map.of("schemaVersion","posting-public-v1","brief","내부 문구")),
+                json.writeValueAsString(Map.of("schemaVersion","future","brief","내부 문구")))) {
+            long id=previousFormat(owner,"검증 대상"+key(),scope);
+            var result=guest.send("GET","/postings/"+id,null,null,null,false);
+            error(result,409,"POSTING_CONTENT_UNSUPPORTED");
+            assertFalse(result.body().contains("내부 문구"));
+        }
+    }
+
     @Test void publishIsIdempotentAndDraftCannotBeChangedOrRepublished()throws Exception{
         var b=member();var d=create(b);var body=publish(d);String k=key();var r=b.send("POST","/postings",body,k,null,true);assertEquals(201,r.statusCode(),r.body());var again=b.send("POST","/postings",body,k,null,true);assertEquals(201,again.statusCode());assertEquals(data(r),data(again));String pid=data(r).path("postingId").asText();assertEquals("/api/v1/postings/"+pid,r.headers().firstValue("Location").orElseThrow());
         error(b.send("POST","/postings",body,key(),null,true),409,"DRAFT_NOT_EDITABLE");error(b.send("PATCH",path(d.path("draftId").asText()),update(d),key(),null,true),409,"DRAFT_NOT_EDITABLE");assertFalse(data(b.send("GET",path(d.path("draftId").asText()),null,null,null,false)).path("editable").asBoolean());

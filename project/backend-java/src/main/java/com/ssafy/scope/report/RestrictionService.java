@@ -85,7 +85,7 @@ public class RestrictionService {
             String postingStatus = previous.postingStatus();
             if (input.targetKind() == Kind.MEMBER) {
                 if (rows.updateMember(id, previous.status().name(), input.newStatus().name()) != 1) throw stale();
-                if (restricted) closedCount = rows.pauseMemberRecruitment(id);
+                closedCount = restricted ? rows.pauseMemberRecruitment(id) : rows.expirePausedRecruitment(id);
             } else {
                 postingStatus = postingStatusAfterChange(post);
                 if (rows.updatePosting(id, restricted, postingStatus) != 1) throw stale();

@@ -1,4 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { profilePublicationIssue } from './access'
 import { notifyProfileChange } from './recommendations/profileUpdates'
 import { useAuthStore } from './auth-store'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
@@ -85,7 +86,10 @@ export function useProfileEditor() {
     return !dirty.value || window.confirm('저장하지 않은 프로필이나 프로젝트 내용이 있어요. 편집을 중단하고 이동할까요?')
   })
   function cancelEdit() {
-    if (!projectChanged.value || window.confirm('프로젝트에 입력한 내용을 지울까요?')) editorOpen.value = false
+    if (!projectChanged.value || window.confirm('프로젝트에 입력한 내용을 지울까요?')) {
+      editorOpen.value = false
+      error.value = ''
+    }
   }
 
   // On a version conflict, merge only changed input fields into the latest record.
@@ -171,9 +175,12 @@ export function useProfileEditor() {
     draft.value.skills.push(skill)
   }
 
+  const publicationIssue = computed(() =>
+    profilePublicationIssue(draft.value.isPublic, draft.value.skills, profile.value?.experiences))
+
   function submitProfile() {
     const version = policy.value?.version
-    if (!version || editorOpen.value) return
+    if (!version || editorOpen.value || publicationIssue.value) return
     return run(async () => {
       const { headline, bio, field, skills, ...settings } = draft.value
       const payload = {
@@ -189,6 +196,7 @@ export function useProfileEditor() {
   }
 
   function editExperience(existing: Experience | null) {
+    message.value = error.value = ''
     editing.value = existing
     experience.value = existing ? {
       title: existing.title, roleName: existing.roleName, summary: existing.summary,
@@ -213,6 +221,21 @@ export function useProfileEditor() {
     const current = profile.value
     if (!current) return
     const entry = experience.value
+    message.value = ''
+    const missing = !entry.title.trim() ? '프로젝트명' : !entry.roleName.trim() ? '담당 역할'
+      : !entry.summary.trim() ? '구현 내용' : ''
+    if (missing) { error.value = missing + ' 항목을 입력해 주세요.'; return }
+    const link = entry.portfolioUrl.trim()
+    if (link) {
+      try {
+        const uri = new URL(link)
+        if (!/^https?:\/\/[^\s/\\]/iu.test(link) || /[\s\\]/u.test(link)
+            || uri.username || uri.password || uri.port === '0') throw new Error()
+      } catch {
+        error.value = '포트폴리오 링크는 로그인 정보 없이 http:// 또는 https://로 시작하는 올바른 주소를 입력해 주세요.'
+        return
+      }
+    }
     if (!entry.ongoing && entry.startMonth && entry.endMonth && entry.endMonth < entry.startMonth) {
       error.value = '종료 월은 시작 월과 같거나 이후여야 해요.'
       return
@@ -237,6 +260,7 @@ export function useProfileEditor() {
     const current = profile.value
     if (!current) return
     if (current.isPublic && current.experiences.length === 1) {
+      message.value = ''
       error.value = '마지막 작업 경험을 삭제하려면 먼저 프로필 공개를 해제해 주세요.'
       return
     }
@@ -250,7 +274,7 @@ export function useProfileEditor() {
   }
 
   return {
-    auth, profile, policy, draft, loading, busy, stale, message, error, profileChanged, dirty, changeSummary, load,
+    publicationIssue, auth, profile, policy, draft, loading, busy, stale, message, error, profileChanged, dirty, changeSummary, load,
     skillQuery, skillResults, skillError, selected, selectSkill, searching, findSkills, submitProfile,
     experience, editing, editorOpen, deleteId, editExperience, submitExperience, removeExperience, cancelEdit,
   }

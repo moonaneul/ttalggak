@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 from contracts.v3.adapters.models import RecommendOK, RecommendResult, VERSION
-from app.recommend_parts import Part, format_matches, item_parts
+from app.recommend_parts import Part, format_matches, item_parts, unmet_conditions
 from ai_shared.recommend_text import artifact_only, relevant_terms
 
 
@@ -262,6 +262,8 @@ _SEARCH_NEGATED = re.compile(r"(?:검색|조회|필터링?)(?:은|는|을|를|�
 
 def incompatible(requirement, excerpt):
     """Reject an unrelated implemented action even if the model chose its ref."""
+    if re.search(r"전까지[^,.!?。]{0,25}취소", requirement) and not re.search(r"취소|철회|무르|무를", excerpt):
+        return True
     if _SEARCH_REQUEST.search(requirement) and (
             not _SEARCH_PROOF.search(excerpt) or _SEARCH_NEGATED.search(excerpt)):
         return True
@@ -307,7 +309,8 @@ def semantic_matches(pairs, model):
                 continue
             condition = {re.sub(r"\s+", "", value) for value in NUMERIC_CONDITION.findall(pair.part.text)}
             cited = {re.sub(r"\s+", "", value) for value in NUMERIC_CONDITION.findall(pair.excerpt)}
-            direct = kind == "direct" and condition <= cited and len(pair.part.text) <= 250
+            direct = (kind == "direct" and condition <= cited and len(pair.part.text) <= 250
+                      and not unmet_conditions(pair.part, pair.excerpt))
             matches.append((pair, direct))
     return matches
 

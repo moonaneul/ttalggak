@@ -94,6 +94,54 @@ class DocumentHttpIntegrationTest extends AgreementFlowFixture {
     }
 
     @Test
+    void libraryOwnerSharesOnlyThePdfWithoutGrantingAiAccess() throws Exception {
+        var owner = member();
+        var recipient = member();
+        var outsider = member();
+        var draft = createDraft(owner);
+        String path = "/drafts/" + draft.path("draftId").asText() + "/documents";
+        var bytes = pdf();
+        var design = created(upload(owner, path, "design.pdf", bytes, key(), false, true, "application/pdf"));
+        var notes = created(upload(owner, path, "notes.txt", TEXT, key(), false, true, "text/plain; charset=UTF-8"));
+        assertEquals(2, list(owner, path).size());
+        for (var actor : List.of(recipient, outsider)) {
+            assertHidden(actor, design);
+            assertHidden(actor, notes);
+        }
+        String workspace = acceptDirect(owner, recipient, draft);
+        String shared = "/workspaces/" + workspace + "/documents";
+        assertTrue(list(recipient, shared).isEmpty());
+        var granted = grant(owner, design, workspace, true, false);
+        ok(granted);
+        assertFalse(data(granted).path("aiAllowed").asBoolean(true));
+        var visible = list(recipient, shared);
+        assertEquals(1, visible.size());
+        assertEquals(design.path("documentId"), visible.get(0).path("documentId"));
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)), visible.get(0).path("sha256").asText());
+        assertDownload(recipient, design, bytes, "application/pdf");
+        assertDownload(owner, notes, TEXT, "text/plain");
+        assertHidden(recipient, notes);
+        assertHidden(outsider, design);
+        assertHidden(outsider, notes);
+    }
+
+    @Test
+    void declaredTypeAndEncodingMustAgreeWithTheUploadedBytes() throws Exception {
+        var owner = member();
+        String path = "/drafts/" + createDraft(owner).path("draftId").asText() + "/documents";
+        error(upload(owner, path, "design.pdf", pdf(), key(), false, true, "text/plain"), 415, "UNSUPPORTED_DOCUMENT");
+        error(upload(owner, path, "notes.txt", TEXT, key(), false, true, "application/pdf"), 415, "UNSUPPORTED_DOCUMENT");
+        error(upload(owner, path, "renamed.txt", pdf(), key(), false, true), 415, "UNSUPPORTED_DOCUMENT");
+        error(upload(owner, path, "encoding.txt", new byte[]{(byte) 0xc3, 0x28}, key(), false, true), 415, "UNSUPPORTED_DOCUMENT");
+        assertTrue(list(owner, path).isEmpty());
+        byte[] limit = new byte[10 * 1024 * 1024];
+        java.util.Arrays.fill(limit, (byte) 'a');
+        var valid = created(upload(owner, path, "limit.txt", limit, key(), false, true, "text/plain"));
+        assertDownload(owner, valid, limit, "text/plain");
+        assertEquals(1, list(owner, path).size());
+    }
+
+    @Test
     void rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving() throws Exception {
         var owner = member();
         String path = "/drafts/" + createDraft(owner).path("draftId").asText() + "/documents";
@@ -109,10 +157,15 @@ class DocumentHttpIntegrationTest extends AgreementFlowFixture {
 
     private HttpResponse<String> upload(Browser browser, String path, String name, byte[] bytes, String uploadKey,
                                         boolean ownerAi, boolean csrf) throws Exception {
+        return upload(browser, path, name, bytes, uploadKey, ownerAi, csrf, "application/octet-stream");
+    }
+
+    private HttpResponse<String> upload(Browser browser, String path, String name, byte[] bytes, String uploadKey,
+                                        boolean ownerAi, boolean csrf, String contentType) throws Exception {
         String boundary = "test-" + key();
         String prefix = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"ownerAiAllowed\"\r\n\r\n" + ownerAi
             + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + name
-            + "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+            + "\"\r\nContent-Type: " + contentType + "\r\n\r\n";
         String suffix = "\r\n--" + boundary + "--\r\n";
         var sender = HttpRequest.newBuilder(uri(path)).timeout(Duration.ofSeconds(20))
             .header("Content-Type", "multipart/form-data; boundary=" + boundary);

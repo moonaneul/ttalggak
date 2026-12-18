@@ -31,6 +31,38 @@ def card_title(text):
     return next((word for word in text.split() if 2 <= len(word) <= 80), "요청 내용")
 
 
+def continued_sentences(units, quotes):
+    """Group consecutive model slots by the sentence they came from."""
+    slots = {key: index for index, key in enumerate(units)}
+    for ref, (value, _) in quotes.items():
+        for sentence in SENTENCES.split(value):
+            if len(sentence) <= 320:
+                continue
+            parts = [(ref, sentence[pos:pos + 320].strip()) for pos in range(0, len(sentence), 320)]
+            relevant = [key for key in parts if len(key[1]) >= 2]
+            yield sentence, relevant, [slots.get(key) for key in relevant]
+
+
+def long_classifications(units, tags, quotes):
+    """Use the full sentence for explicit affirmative requests split mid-list.
+
+    The model often sees a fragment with nothing but list entries as context.
+    Never infer inclusion from missing spans, a negative label, or a clause
+    containing exclusions or an unresolved choice.
+    """
+    long_parts = {}
+    for sentence, relevant, slots in continued_sentences(units, quotes):
+        votes = {tags[i] if i is not None else None for i in slots}
+        positive = (votes <= {"F", "U", "N", "C"} and ACTION.search(sentence)
+                    and len(re.findall(r"[,，]", sentence)) > 1
+                    and re.search(r"(?:할|볼|받을)\s*수\s*있어야\s*(?:합니다|해요)[.!。]?$", sentence)
+                    and not re.search(r"미정|모르|제외|빼|금지|않|없|아직|보류|협의|검토|불가|불필요", sentence))
+        for key, index in zip(relevant, slots, strict=True):
+            if index is not None:
+                long_parts[key] = "F" if positive else tags[index]
+    return long_parts
+
+
 def restore_sentences(selected, quotes, saved):
     """Join only equally classified spans from one source. Never infer missing text."""
     clarify = False
@@ -43,6 +75,8 @@ def restore_sentences(selected, quotes, saved):
             found = {key: selected[key] for key in keys if key in selected
                      and selected[key].source_ids == [source]}
             if not found:
+                if not any(key in saved for key in keys):
+                    clarify = True
                 continue
             full = sentence.strip()
             if any(key in saved for key in found):

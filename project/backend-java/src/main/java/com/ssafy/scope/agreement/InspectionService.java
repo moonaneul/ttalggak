@@ -25,11 +25,18 @@ public class InspectionService {
                                Map<Long,DeliveryMapper.Observation> observed, boolean unresolvedHelp) {
   if (delivery.accessConfirmedAt() == null) return "납품 자료에 접근할 수 있는지 먼저 확인해 주세요.";
   if (unresolvedHelp) return "답변을 기다리는 도움 요청이 있어요.";
-  if (criteria.stream().noneMatch(AgreementMapper.Criterion::isRequired)
-          || observed.values().stream().anyMatch(o -> Set.of("FAIL", "RECHECK", "BLOCKED", "EVIDENCE_PENDING").contains(o.result()))
-          || criteria.stream().filter(AgreementMapper.Criterion::isRequired)
-                     .anyMatch(c -> !observed.containsKey(c.id()) || !"PASS".equals(observed.get(c.id()).result()))) {
-   return "필수 항목을 직접 확인하고 문제 및 확인이 어려운 항목을 해결한 뒤 완료해 주세요.";
+  if (criteria.stream().noneMatch(AgreementMapper.Criterion::isRequired)) {
+   return "필수 검수 기준이 없어요. 최신 계약과 검수 항목을 다시 확인해 주세요.";
+  }
+  if (observed.values().stream().anyMatch(o -> Set.of("FAIL", "RECHECK").contains(o.result()))) {
+   return "문제가 남아 있어요. 해당 항목의 수정 결과를 다시 확인해 주세요.";
+  }
+  if (observed.values().stream().anyMatch(o -> Set.of("BLOCKED", "EVIDENCE_PENDING").contains(o.result()))) {
+   return "확인이 어려운 항목이 있어요. 도움이나 증빙을 요청하고 직접 결과를 기록해 주세요.";
+  }
+  if (criteria.stream().filter(AgreementMapper.Criterion::isRequired)
+             .anyMatch(c -> !observed.containsKey(c.id()) || !"PASS".equals(observed.get(c.id()).result()))) {
+   return "아직 확인하지 않은 필수 항목이 있어요. 직접 확인한 결과를 기록해 주세요.";
   }
   return null;
  }

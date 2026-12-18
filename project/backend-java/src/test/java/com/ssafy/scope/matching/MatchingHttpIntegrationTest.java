@@ -1,4 +1,5 @@
 package com.ssafy.scope.matching;
+import com.ssafy.scope.profile.PublicProfileFixture;
 import java.net.*;import java.net.http.*;import java.nio.file.*;import java.util.*;import java.util.concurrent.*;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.*;import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -23,6 +24,7 @@ class MatchingHttpIntegrationTest {
         }catch(Exception|AssertionError ignored){}finally{exchange.close();}});AI.start();}catch(Exception ex){throw new ExceptionInInitializerError(ex);}}
     @DynamicPropertySource static void props(DynamicPropertyRegistry r){r.add("app.ai.review-guide-worker.enabled",()->false);r.add("app.ai.change-worker.enabled",()->false);r.add("app.ai.compare-worker.enabled",()->false);r.add("app.ai.base-url",()->"http://127.0.0.1:"+AI.getAddress().getPort());r.add("app.ai.service-token",()->"synthetic-matching-token");r.add("app.ai.worker.enabled",()->true);r.add("app.ai.consult-worker.enabled",()->false);r.add("app.ai.recommend-worker.enabled",()->true);r.add("app.ai.dispatch-delay-ms",()->30);r.add("app.ai.worker-initial-delay-ms",()->50);r.add("app.ai.timeout-seconds",()->3);r.add("app.ai.snapshot-directory",()->SNAPSHOTS.toString());r.add("app.ai.daily-recommendation-limit",()->2);r.add("app.matching.worker.enabled",()->true);r.add("app.matching.expiry-delay-ms",()->40);}
     @Value("${local.server.port}")int port;@Autowired JdbcTemplate jdbc;@Autowired JsonMapper json;@Autowired RecommendationWorker worker;
+    @Autowired MatchingService matchingService;
     final List<Long> created=new ArrayList<>();
     @BeforeEach void setup(){assertEquals("ddalkkak_auth_test",jdbc.queryForObject("SELECT DATABASE()",String.class));jdbc.update("UPDATE developer_profiles SET is_public=0,matching_opt_in=0,available_for_new_work=0");entered=new CountDownLatch(1);release=new CountDownLatch(1);}
     @AfterEach void cleanup(){release.countDown();ReflectionTestUtils.setField(worker,"ready",true);for(long id:created)jdbc.update("UPDATE members SET status='WITHDRAWN',auth_version=auth_version+1 WHERE id=?",id);}
@@ -32,8 +34,15 @@ class MatchingHttpIntegrationTest {
         void token()throws Exception{token=data(call("GET","/csrf",null,null,false)).path("token").asText();}}
     Browser member()throws Exception{var b=new Browser();String login="m_"+UUID.randomUUID().toString().replace("-","").substring(0,12);b.token();var r=b.call("POST","/members",Map.of("loginId",login,"nickname",login,"password","Synthetic-matching-password!","termsVersion","dev-v1","privacyVersion","dev-v3"),null,true);ok(r);b.id=data(r).path("memberId").asLong();created.add(b.id);ok(b.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));b.token();return b;}
     JsonNode data(HttpResponse<String> r){return json.readTree(r.body()).path("data");}void ok(HttpResponse<String> r){assertEquals(200,r.statusCode(),r.body());}void error(HttpResponse<String> r,int status,String code){assertEquals(status,r.statusCode(),r.body());assertEquals(code,json.readTree(r.body()).path("error").path("code").asText());}String key(){return UUID.randomUUID().toString();}
-    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",List.of(),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
-    void profile(Browser b,boolean publicFlag)throws Exception{ok(b.call("PUT","/members/me/profile",profile(0,publicFlag),key(),true));}
+    Map<String,Object> profile(long version,boolean publicFlag){return new LinkedHashMap<>(Map.of("headline","메뉴·예약 웹 개발","bio","합성 검증용 프로필","field","WEB","skills",PublicProfileFixture.skills(jdbc),"matchingOptIn",publicFlag,"isPublic",publicFlag,"availableForNewWork",publicFlag,"expectedRowVersion",version,"consentVersion","profile-dev-v1"));}
+    void profile(Browser b,boolean publicFlag)throws Exception{
+        ok(b.call("PUT","/members/me/profile",profile(0,false),key(),true));
+        if(publicFlag) publishProfile(b,key());
+    }
+    void publishProfile(Browser b,String publishKey)throws Exception{
+        ok(b.call("POST","/members/me/experiences",PublicProfileFixture.experience(1),key(),true));
+        ok(b.call("PUT","/members/me/profile",profile(2,true),publishKey,true));
+    }
     JsonNode posting(Browser owner)throws Exception{var body=new LinkedHashMap<String,Object>();body.put("title","합성 매칭 검증 "+key());body.put("brief","손님용 메뉴·예약 웹사이트 의뢰");body.put("items",List.of(Map.of("kind","FEATURE","audience","CUSTOMER","title","메뉴 소개","text","메뉴와 가격 표시","state","KNOWN"),Map.of("kind","CONDITION","audience","OWNER","title","예약 간격","text","","state","UNDECIDED")));body.put("budgetMode","NEGOTIABLE");body.put("budgetAmountWon",null);body.put("deadlineMode","NEGOTIABLE");body.put("desiredCompletionDate",null);var d=owner.call("POST","/drafts",body,key(),true);ok(d);var p=owner.call("POST","/postings",Map.of("draftId",data(d).path("draftId").asText(),"expectedDraftVersion",1,"recruitDeadline",java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(10).toString(),"confirmPublicContent",true),key(),true);assertEquals(201,p.statusCode(),p.body());return data(p);}
     Map<String,Object> recommendInput(){return Map.of("expectedVersion",1,"allowAiUse",true,"consentVersion","recommend-dev-v1");}
     long start(Browser owner,JsonNode p,String k)throws Exception{var r=owner.call("POST","/postings/"+p.path("postingId").asText()+"/recommendations",recommendInput(),k,true);assertEquals(202,r.statusCode(),r.body());return data(r).path("aiRunId").asLong();}
@@ -140,18 +149,19 @@ class MatchingHttpIntegrationTest {
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);long revision=p.path("postingRevisionId").asLong();MODES.put(revision,"BLOCK");TARGET.put(revision,dev.id);String k=key();long id=start(owner,p,k);assertTrue(entered.await(4,TimeUnit.SECONDS));assertEquals(id,start(owner,p,k));error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/recommendations",recommendInput(),key(),true),409,"AI_ALREADY_RUNNING");release.countDown();await(owner,id,"SUCCEEDED");String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,id);assertEquals(1,CALLS.get(request));var other=member();error(other.call("GET","/ai-runs/"+id,null,null,false),404,"RESOURCE_NOT_FOUND");
     }
     @Test void profileOptOutDuringModelCallMakesResultStale()throws Exception{
-        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);MODES.put(p.path("postingRevisionId").asLong(),"BLOCK");TARGET.put(p.path("postingRevisionId").asLong(),dev.id);long id=start(owner,p,key());assertTrue(entered.await(4,TimeUnit.SECONDS));ok(dev.call("PUT","/members/me/profile",profile(1,false),key(),true));release.countDown();assertTrue(await(owner,id,"STALE").path("result").isNull());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
+        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);MODES.put(p.path("postingRevisionId").asLong(),"BLOCK");TARGET.put(p.path("postingRevisionId").asLong(),dev.id);long id=start(owner,p,key());assertTrue(entered.await(4,TimeUnit.SECONDS));ok(dev.call("PUT","/members/me/profile",profile(3,false),key(),true));release.countDown();assertTrue(await(owner,id,"STALE").path("result").isNull());assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE ai_run_id=?",Integer.class,id));
         assertTrue(notices(dev).isEmpty());
     }
     @Test void unpublishingAloneHidesTheOldRecommendationEvenAfterReplay()throws Exception{
         var owner=member();var developer=member();String original=key();
-        ok(developer.call("PUT","/members/me/profile",profile(0,true),original,true));
+        profile(developer,false);
+        publishProfile(developer,original);
         var post=posting(owner);
         long id=success(owner,developer,post);
-        var privateProfile=profile(1,true);
+        var privateProfile=profile(3,true);
         privateProfile.put("isPublic",false);
         ok(developer.call("PUT","/members/me/profile",privateProfile,key(),true));
-        ok(developer.call("PUT","/members/me/profile",profile(0,true),original,true));
+        ok(developer.call("PUT","/members/me/profile",profile(2,true),original,true));
         var view=owner.call("GET","/postings/"+post.path("postingId").asText()+"/recommendations",null,null,false);
         ok(view);
         assertTrue(data(view).path("developers").isArray());
@@ -163,7 +173,7 @@ class MatchingHttpIntegrationTest {
         error(owner.call("GET","/developer-profiles/"+developer.id,null,null,false),404,"RESOURCE_NOT_FOUND");
     }
     @Test void staleSuccessfulRecommendationCannotInviteChangedProfile()throws Exception{
-        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);long id=success(owner,dev,p);var changed=profile(1,true);changed.put("headline","변경한 경험 소개");ok(dev.call("PUT","/members/me/profile",changed,key(),true));assertTrue(await(owner,id,"STALE").path("result").isNull());error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/support-invitations",inviteBody(p,dev,id),key(),true),409,"STALE_REVISION");
+        var owner=member();var dev=member();profile(dev,true);var p=posting(owner);long id=success(owner,dev,p);var changed=profile(3,true);changed.put("headline","변경한 경험 소개");ok(dev.call("PUT","/members/me/profile",changed,key(),true));assertTrue(await(owner,id,"STALE").path("result").isNull());error(owner.call("POST","/postings/"+p.path("postingId").asText()+"/support-invitations",inviteBody(p,dev,id),key(),true),409,"STALE_REVISION");
     }
     @Test void malformedUnavailableAndTimeoutResponsesNeverBecomeRecommendations()throws Exception{
         for(String mode:List.of("BAD_ID","BAD_CONTEXT","FAIL","TIMEOUT")){
@@ -271,6 +281,73 @@ class MatchingHttpIntegrationTest {
     @Test void invalidAnswerIdsAndBodiesLeaveNoApplicationOrAppliedInvitation()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var p=posting(owner);var inv=invite(owner,dev,p,null);var body=proposal(p,inv);var first=(Map<?,?>)((List<?>)body.get("answers")).get(0);body.put("answers",List.of(first,first));error(apply(dev,p,body,key()),400,"VALIDATION_FAILED");body.put("answers",List.of(Map.of("itemId","999999","state","INCLUDED","text","허위")));error(apply(dev,p,body,key()),400,"VALIDATION_FAILED");body.put("answers",List.of(Map.of("itemId",p.path("items").get(0).path("itemId").asText(),"state","INCLUDED","text","x".repeat(2001))));error(apply(dev,p,body,key()),400,"VALIDATION_FAILED");assertEquals(0,apps(p));assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,inv.path("invitationId").asLong()));
     }
+    @Test void incompletePrivateSnapshotIsRejectedWithoutReturningAnInternalError() {
+        for(String scope:List.of("{}","[]","null")) {
+            var row=new MatchingMapper.ApplicationRow(11,12,13,14,15,null,"DIRECT_APPLICATION","SUBMITTED",1,
+                1900000,14,null,scope,"{}","b".repeat(64),java.time.LocalDateTime.now(),"합성 개발자",null);
+            var failure=assertThrows(com.ssafy.scope.common.ApiException.class,()->matchingService.decodeSnapshot(row));
+            assertEquals(409,failure.status);
+            assertEquals("APPLICATION_CONTENT_UNSUPPORTED",failure.code);
+        }
+    }
+
+    private JsonNode received(Browser owner,JsonNode posting,int count)throws Exception {
+        var response=owner.call("GET","/postings/"+posting.path("postingId").asText()+"/applications",null,null,false);
+        ok(response);
+        var rows=data(response).path("items");
+        assertEquals(count,rows.size());
+        assertEquals(count,apps(posting));
+        return rows;
+    }
+
+    @Test void proposalsProgressFromZeroToOneToOneToTwoAndStayPrivate() throws Exception {
+        var client=member();var first=member();var second=member();
+        profile(first,true);profile(second,true);
+        var post=posting(client);
+        var invitation=invite(client,first,post,null);
+        received(client,post,0);
+        error(apply(second,post,proposal(post,invitation),key()),404,"RESOURCE_NOT_FOUND");
+        received(client,post,0);
+        var one=apply(first,post,proposal(post,invitation),key());
+        assertEquals(201,one.statusCode(),one.body());
+        var firstRow=received(client,post,1).get(0);
+        assertEquals("DIRECT_INVITE",firstRow.path("route").asText());
+        var next=invite(client,second,post,null);
+        assertEquals(firstRow,received(client,post,1).get(0));
+        var other=proposal(post,next);
+        other.put("quoteAmountWon",1965000L);
+        other.put("durationDays",16);
+        other.put("additionalCosts","도메인 갱신 비용만 별도입니다.");
+        var two=apply(second,post,other,key());
+        assertEquals(201,two.statusCode(),two.body());
+        var both=received(client,post,2);
+        for(var submitted:List.of(data(one),data(two))) {
+            var row=both.valueStream().filter(r->r.path("applicationId").equals(submitted.path("applicationId"))).findFirst().orElseThrow();
+            for(var field:List.of("applicantId","applicationRevisionId","route","durationDays","quoteAmountWon"))
+                assertEquals(submitted.path(field),row.path(field),field);
+            var path="/applications/"+submitted.path("applicationId").asText();
+            var mine=submitted.path("applicantId").asLong()==first.id?first:second;
+            var competitor=mine==first?second:first;
+            assertEquals(submitted,data(client.call("GET",path,null,null,false)));
+            assertEquals(submitted,data(mine.call("GET",path,null,null,false)));
+            error(competitor.call("GET",path,null,null,false),404,"RESOURCE_NOT_FOUND");
+        }
+        var guest=new Browser().call("GET","/postings/"+post.path("postingId").asText(),null,null,false);
+        ok(guest);
+        assertFalse(guest.body().contains("1965000"));
+        assertFalse(guest.body().contains("도메인 갱신 비용"));
+    }
+
+    @Test void restrictedDeveloperCannotSubmitEvenWithAPreviousInvitation() throws Exception {
+        var owner=member();var developer=member();profile(developer,true);
+        var post=posting(owner);var request=invite(owner,developer,post,null);
+        jdbc.update("UPDATE members SET status='RESTRICTED' WHERE id=?",developer.id);
+        error(apply(developer,post,proposal(post,request),key()),403,"NEW_TRADE_NOT_ALLOWED");
+        error(apply(developer,post,proposal(post,null),key()),403,"NEW_TRADE_NOT_ALLOWED");
+        received(owner,post,0);
+        assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM invitations WHERE id=?",String.class,request.path("invitationId").asLong()));
+    }
+
     @Test void proposalAndInvitationArePrivateToTheirParties()throws Exception{
         var owner=member();var dev=member();profile(dev,true);var stranger=member();var p=posting(owner);var inv=invite(owner,dev,p,null);var app=apply(dev,p,proposal(p,inv),key());assertEquals(201,app.statusCode(),app.body());String appId=data(app).path("applicationId").asText();error(stranger.call("GET","/applications/"+appId,null,null,false),404,"RESOURCE_NOT_FOUND");error(stranger.call("GET","/support-invitations/"+inv.path("invitationId").asText(),null,null,false),404,"RESOURCE_NOT_FOUND");error(stranger.call("GET","/postings/"+p.path("postingId").asText()+"/applications",null,null,false),404,"RESOURCE_NOT_FOUND");assertEquals(1,data(dev.call("GET","/members/me/applications",null,null,false)).path("items").size());assertEquals(0,data(stranger.call("GET","/members/me/applications",null,null,false)).path("items").size());ok(dev.call("GET","/members/me/support-invitations?box=RECEIVED",null,null,false));
     }

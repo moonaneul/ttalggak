@@ -167,7 +167,7 @@ function revoke(id: string) {
       </form>
       <form v-if="cards.length" class="fields" @submit.prevent="save('apply')">
         <h3>초안에 넣을 항목</h3>
-        <p v-if="cards.some(c => c.legacy)" class="reply-warning">이전 상담에서 답변만 기록된 항목은 선택할 수 없어요. 아래에서 다시 상담해 주세요.</p>
+        <p v-if="cards.some(c => c.legacy)" class="reply-warning">원문이나 짧은 답변만 담긴 항목은 선택할 수 없어요. 다시 상담하거나 직접 의뢰 항목을 작성해 주세요.</p>
         <p v-if="cards.some(c => c.selectable)">필요한 항목을 선택하세요. 미정 항목은 초안에서도 미정으로 남아요.</p>
         <div v-for="{ item, title, text, condition, term, legacy, missing, selectable } in cards" :key="item.item_id"
           class="consult-item" :data-state="item.state" :data-legacy="!!legacy">

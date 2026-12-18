@@ -80,6 +80,8 @@ export function useRecommendations(id: string) {
         error.value = '오늘의 추천 요청 한도에 도달했어요.'
       } else if (code === 'INVITATION_ALREADY_PENDING') {
         error.value = '이 개발자에게 보낸 지원 요청이 이미 응답 대기 중이에요.'
+      } else if (code === 'DEVELOPER_UNAVAILABLE' || code === 'STALE_REVISION') {
+        error.value = '개발자의 참여 여부나 공고가 바뀌어 요청을 보내지 못했어요. 최신 공개 프로필과 모집 상태를 확인해 주세요.'
       } else if (code === 'APPLICATION_EXISTS') {
         error.value = '이 개발자가 이미 지원했어요. 지원서를 확인해 주세요.'
       } else {
@@ -232,7 +234,8 @@ export function useRecommendations(id: string) {
       }
     })
   }
-  function invite(memberId: string, message: string, manual = false) {
+  function invite(memberId: string, message: string, responseHours: number | '', manual = false) {
+    if (typeof responseHours !== 'number' || !Number.isInteger(responseHours) || responseHours < 1 || responseHours > 8760) return
     const current = posting.value
     const job = result.value?.job
     if (!current || !canManage.value || hasSent(memberId)) return
@@ -245,7 +248,8 @@ export function useRecommendations(id: string) {
       aiRunId = job.aiRunId
     }
     return run(async () => {
-      const body = { postingRevisionId: current.postingRevisionId, recipientId: memberId, aiRunId, message }
+      notice.value = ''
+      const body = { postingRevisionId: current.postingRevisionId, recipientId: memberId, aiRunId, message, responseHours }
       try {
         const invitation = await sendSupportRequest(id, body, keyFor(body))
         sent.value.unshift(invitation)
@@ -261,7 +265,12 @@ export function useRecommendations(id: string) {
         attempt = undefined
         notice.value = '지원 요청을 보냈어요.'
       } catch (cause) {
-        if (cause instanceof ApiError && ['INVITATION_ALREADY_PENDING', 'APPLICATION_EXISTS'].includes(cause.code)) {
+        if (cause instanceof ApiError && ['DEVELOPER_UNAVAILABLE', 'STALE_REVISION'].includes(cause.code)) {
+          attempt = undefined
+          manualProfile.value = undefined
+          result.value = undefined
+          track(await getRecommendation(id))
+        } else if (cause instanceof ApiError && ['INVITATION_ALREADY_PENDING', 'APPLICATION_EXISTS'].includes(cause.code)) {
           attempt = undefined
           track(await getRecommendation(id))
         }

@@ -1,4 +1,5 @@
 package com.ssafy.scope.matching;
+import com.ssafy.scope.profile.ProfileMapper;
 import java.time.*;import java.util.List;
 import org.apache.ibatis.annotations.*;import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
@@ -14,6 +15,7 @@ public interface MatchingMapper {
                 JOIN skills s ON ps.skill_id=s.id WHERE ps.profile_id=q.id) AS skills
         FROM (
             SELECT p.id,p.member_id FROM developer_profiles p JOIN members m ON m.id=p.member_id WHERE p.member_id!=#{owner} AND p.is_public=1 AND p.matching_opt_in=1 AND p.available_for_new_work=1 AND p.is_restricted=0 AND m.status='ACTIVE' AND m.account_type='USER' AND NOT EXISTS(SELECT 1 FROM applications a WHERE a.posting_id=#{posting} AND a.applicant_id=p.member_id)
+            """ + ProfileMapper.COMPLETE + """
               AND p.id > #{after}
               AND (SELECT (c.granted=1 AND c.policy_version=#{version} AND c.content_hash=#{publicHash})
                    FROM consent_events c WHERE c.member_id=p.member_id AND c.purpose='PROFILE_PUBLIC' ORDER BY c.id DESC LIMIT 1)

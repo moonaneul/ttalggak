@@ -340,7 +340,8 @@ def test_excluded_sibling_is_removed_from_a_multi_feature_quote(model):
     ]
     response = ok(req)
     active = next(i for i in response.result.suggested_items if i.state == "KNOWN")
-    assert active.text == "모임 예약을 받고"
+    assert active.text == "모임 예약을 받습니다."
+    assert active.source_ids == ["draft-123-brief"] and "문자" not in active.title
 
 
 def test_bad_candidate_is_omitted_when_another_quote_is_valid(model):
@@ -352,7 +353,8 @@ def test_bad_candidate_is_omitted_when_another_quote_is_valid(model):
     ]
     response = ok(req)
     item, = response.result.suggested_items
-    assert item.title == req["payload"]["brief"]
+    assert item.title == "주민센터 강좌 신청"
+    assert item.text == req["payload"]["brief"] and item.source_ids == ["draft-123-brief"]
     assert "CONSULT_UNGROUNDED_ITEM_OMITTED" in response.warnings
 
 
@@ -392,7 +394,10 @@ def test_generated_followup_is_a_complete_question_at_the_v3_boundary(model, raw
     assert next(q.question for q in result.questions if q.question_id == "q-detail") == expected
     assert expected in result.unresolved_topics
     assert len(expected) <= 52
-    assert all(item.text == req["payload"]["brief"] for item in result.suggested_items)
+    item, = result.suggested_items
+    assert item.title == "친구와 함께 즐기는 웹 게임 제작"
+    assert item.text == "친구와 함께 즐기는 웹 게임 제작을 요청합니다."
+    assert item.source_ids == ["draft-123-brief"]
 
 
 def test_legacy_followup_keeps_the_original_reference_when_completing_a_question(model):
@@ -427,7 +432,8 @@ def test_capacity_answer_is_grounded_when_model_does_not_echo_it(model):
     draft["items"] = [proposal("registration", "강좌 신청", req["payload"]["brief"])]
     result = ok(req).result
     capacity = next(i for i in result.suggested_items if i.item_key == "capacity")
-    assert capacity.text == "최대 30명입니다." and capacity.source_ids == [answer_source("q-capacity")]
+    assert capacity.title == "참여 인원" and capacity.text == "참여 인원은 최대 30명입니다."
+    assert capacity.source_ids == [answer_source("q-capacity")]
 
 
 def test_meta_direction_does_not_enter_model_scope_or_output(model):
@@ -717,3 +723,266 @@ def test_long_source_question_does_not_get_clipped_in_clarification(model):
     result = ok(req).result
     q = next(q for q in result.questions if q.question_id == "q-detail")
     assert q.question.endswith("?") and "이전 답변" in q.reason and "이용 조건과" not in q.reason
+
+
+def indexed_reply(model, tags, question=""):
+    draft, _ = model
+    draft.clear()
+    draft.update(tags=tags, question=question)
+
+
+@pytest.mark.parametrize("tags", ["F", "U", "N", "C"])
+def test_request_rephrases_role_trigger_object_and_result_without_model_inventions(model, tags):
+    brief = "음, 운영자가 원하는 톤을 입력하면 문구를 추천하는 도구를 만들어 주세요."
+    indexed_reply(model, tags, "어떤 말투를 원하시나요?")
+    result = ok(make_wire(brief)).result
+    item, = result.suggested_items
+    assert (item.kind, item.state, item.title) == ("FEATURE", "KNOWN", "문구 추천")
+    assert item.text == "운영자가 원하는 톤을 입력하면 시스템이 그에 맞는 문구를 추천합니다."
+    assert item.source_ids == ["draft-123-brief"]
+    assert all("말투" not in q.question for q in result.questions)
+
+
+def test_distinct_positive_and_negative_predicates_keep_scope_and_evidence(model):
+    indexed_reply(model, "X", "카드를 제외하는 이유가 있나요?")
+    req = make_wire("카드 결제는 빼고 계좌이체만 허용해 주세요.")
+    result = ok(req).result
+    excluded, included = result.suggested_items
+    assert excluded.state == "EXCLUDED" and excluded.title == "카드 결제"
+    assert included.state == "KNOWN" and included.text == "계좌이체만 허용합니다."
+    assert excluded.item_id != included.item_id and excluded.source_ids == included.source_ids
+    assert all("카드" not in q.question for q in result.questions)
+
+
+def test_login_waiver_with_an_explicit_actor_is_a_condition(model):
+    indexed_reply(model, "X", "회원 가입이 필요한가요?")
+    result = ok(make_wire("보호자는 로그인 없이 일정을 조회할 수 있어야 해요.")).result
+    item, = result.suggested_items
+    assert item.state == "KNOWN" and item.kind == "CONDITION"
+    assert "보호자" in item.text and "로그인 없이" in item.text and "일정" in item.title
+    assert not result.excluded_item_keys and all("가입" not in q.question for q in result.questions)
+
+
+def test_cutoff_disagreement_preserves_both_choices_without_confirming_one(model):
+    indexed_reply(model, "FC", "취소 시간은 언제인가요?")
+    result = ok(make_wire("행사 취소는 5시간 전까지. 취소는 90분 전까지만 가능합니다.")).result
+    assert not result.suggested_items
+    question, = [q for q in result.questions if "취소" in q.question]
+    assert "5시간" in question.question and "90분" in question.question
+
+
+def test_capacity_reply_binds_only_to_the_verified_question_and_does_not_repeat_it(model):
+    indexed_reply(model, "UF", "참여 가능 인원은 몇 명인가요?")
+    req = make_wire("홈페이지가 필요해요.")
+    with_answer(req, "q-size", "강습 정원은 몇 명인가요?", "18명")
+    result = ok(req).result
+    item, = result.suggested_items
+    assert item.title == "강습 정원" and item.text == "강습 정원은 18명입니다."
+    assert item.kind == "CONDITION" and item.source_ids == [answer_source("q-size")]
+    assert all("몇 명" not in q.question for q in result.questions)
+
+
+def test_only_explicit_qualified_confirmation_preserves_the_constraint(model):
+    indexed_reply(model, "NN")
+    req = make_wire("사이트를 만들고 싶어요.")
+    with_answer(req, "q-cancel", "학생이 신청을 취소할 수 있어야 하나요?", "네, 수업 시작 전에만요.")
+    item, = ok(req).result.suggested_items
+    assert item.text == "수업 시작 전에만 학생이 신청을 취소할 수 있어야 합니다."
+    assert item.source_ids == [answer_source("q-cancel")]
+
+
+def test_long_enumeration_context_tag_does_not_remove_the_predicate(model):
+    text = "관리자가 반납 내역을 검색할 때 " + "수령일, 파손 여부, 반납 위치, " * 16 + "검수 결과를 저장할 수 있어야 합니다."
+    assert 320 < len(text) < 640
+    indexed_reply(model, "FN")
+    item, = ok(make_wire(text)).result.suggested_items
+    assert item.text == text and item.title == "반납 내역 검색"
+    assert item.state == "KNOWN" and item.source_ids == ["draft-123-brief"]
+
+
+def test_only_truncation_retries_once_and_still_requires_a_valid_classification(model, monkeypatch):
+    invocations = []
+
+    def generate(payload, schema, *_args, **kwargs):
+        invocations.append((payload, schema["properties"]["question"].copy(), kwargs["timeout"]))
+        if len(invocations) == 1:
+            raise ValueError("truncated output")
+        return {"tags": "F", "question": ""}
+
+    monkeypatch.setattr(change_v3, "ask_local_json", generate)
+    req = make_wire("물품 대여 신청")
+    item, = ok(req).result.suggested_items
+    assert item.title == "물품 대여 신청" and item.source_ids == ["draft-123-brief"]
+    first, retry = invocations
+    assert first[0] == retry[0] and retry[1]["enum"] == [""] and retry[2] <= first[2]
+
+    def fail_again(*args, **kwargs):
+        invocations.append(None)
+        raise ValueError("truncated output")
+
+    monkeypatch.setattr(change_v3, "ask_local_json", fail_again)
+    assert post(req).status_code == 502 and len(invocations) == 4
+
+
+@pytest.mark.parametrize("brief,kind,title,access", [
+    ("회원만 산책로 지도를 볼 수 있게 해 주세요.", "FEATURE", "회원 전용 산책로 지도 조회", "회원만"),
+    ("회원이 아니어도 산책로 지도를 볼 수 있게 해 주세요.", "CONDITION", "비회원 산책로 지도 조회", "회원이 아니어도"),
+    ("버스 시간표는 로그인 안 해도 보게 해 줘요.", "CONDITION", "비회원 버스 시간표 조회", "로그인 없이"),
+])
+def test_access_distinctions_survive_exclusion_vote(model, brief, kind, title, access):
+    indexed_reply(model, "X", "회원 가입이 필수인가요?")
+    result = ok(make_wire(brief)).result
+    item, = result.suggested_items
+    assert (item.state, item.kind, item.title) == ("KNOWN", kind, title)
+    assert access in item.text and "조회" in item.text and "주세요" not in item.text
+    assert not result.excluded_item_keys and all("가입" not in q.question for q in result.questions)
+
+
+def test_a_field_restriction_is_not_exclusion_of_the_export(model):
+    indexed_reply(model, "UX", "연락처도 파일에 표시할까요?")
+    result = ok(make_wire("신청 내역을 엑셀로 내려받고 싶어요. 연락처는 파일에 나오면 안 돼요.")).result
+    export, restriction = result.suggested_items
+    assert export.title == "신청 내역 엑셀 다운로드" and export.state == "KNOWN"
+    assert (restriction.state, restriction.kind) == ("KNOWN", "CONDITION")
+    assert restriction.text == "파일에 연락처를 표시하지 않습니다."
+    assert not result.excluded_item_keys and all("연락처" not in q.question for q in result.questions)
+
+
+def test_explicit_role_and_immediately_following_prohibition_share_the_object(model):
+    indexed_reply(model, "UX", "고객은 거래 내역을 조회할 수 있나요?")
+    result = ok(make_wire("거래 내역은 담당자만 조회해요. 고객한테는 보여 주면 안 돼요.")).result
+    grant, deny = result.suggested_items
+    assert grant.text == "담당자만 거래 내역을 조회할 수 있어야 합니다."
+    assert deny.text == "고객에게는 거래 내역 열람을 허용하지 않습니다." and deny.kind == "CONDITION"
+    assert all(i.state == "KNOWN" and i.source_ids == ["draft-123-brief"] for i in (grant, deny))
+    assert all("고객" not in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("brief,title,expected", [
+    ("포장 수량을 입력하면 배송비를 계산해 주세요.", "배송비 계산", "포장 수량을 입력하면 배송비를 계산합니다."),
+    ("상품 파일을 올리면 항목 수가 나왔으면 해요.", "항목 수 표시", "상품 파일을 업로드하면 항목 수를 표시합니다."),
+    ("상영 정보를 극장별로 올리고 싶어요.", "극장별 상영 정보 등록", "상영 정보를 극장별로 등록할 수 있어야 합니다."),
+    ("회의실 예약 목록을 달력으로 보고 싶어요.", "회의실 예약 목록 달력 조회", "회의실 예약 목록을 달력으로 조회할 수 있어야 합니다."),
+])
+def test_input_and_output_are_implementation_requirements_not_runtime_questions(model, brief, title, expected):
+    indexed_reply(model, "N", "수량을 알려 주세요.")
+    result = ok(make_wire(brief)).result
+    item, = result.suggested_items
+    assert (item.kind, item.state, item.title, item.text) == ("FEATURE", "KNOWN", title, expected)
+    assert item.source_ids == ["draft-123-brief"]
+    assert all("수량" not in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("brief,generated", [
+    ("잘 모르겠는데요. 그냥 편리해지면 좋겠어요.", "어떤 방식이 더 편할까요?"),
+    ("잘 모르겠다. 편해졌으면 한다.", ""),
+    ("홈페이지가 필요합니다. 그냥 알아서 해 주세요.", "어떤 기술로 구현할까요?"),
+])
+def test_ambiguous_business_intent_needs_an_actor_and_activity_before_any_card(model, brief, generated):
+    indexed_reply(model, "FF", generated)
+    result = ok(make_wire(brief)).result
+    assert result.suggested_items == [] and result.excluded_item_keys == []
+    detail, = [q for q in result.questions if q.question_id not in {"q-budget", "q-delivery_date"}]
+    assert detail.question == "누가 어떤 일을 할 때 가장 불편한가요?"
+    assert detail.related_item_ids == [] and detail.question in result.unresolved_topics
+
+
+def test_a_concrete_requirement_after_an_uncertain_intro_does_not_prompt_for_the_same_task(model):
+    indexed_reply(model, "UF")
+    result = ok(make_wire("잘 모르겠어요. 강사가 출석 내역을 확인할 수 있어야 합니다.")).result
+    item, = result.suggested_items
+    assert item.title == "출석 내역 확인" and "강사" in item.text
+    assert all("누가 어떤 일" not in q.question for q in result.questions)
+
+
+def test_pending_topic_uses_question_not_pronoun_as_subject(model):
+    indexed_reply(model, "FF")
+    req = make_wire("강의 조회")
+    with_answer(req, "q-pay", "신청할 때 결제도 받을까요?", "그건 아직 못 정했어요.")
+    result = ok(req).result
+    feature, pending = result.suggested_items
+    assert feature.title == "강의 조회" and feature.state == "KNOWN"
+    assert pending.state == "UNDECIDED" and "결제" in pending.title
+    assert "그건" not in pending.title + pending.text and pending.source_ids == [answer_source("q-pay")]
+    assert not any("결제" in q.question for q in result.questions)
+
+
+def test_unsupported_conversation_is_clarified_not_duplicated(model):
+    indexed_reply(model, "F")
+    result = ok(make_wire("전체적으로 막연하게 좀 달라졌으면 좋겠어요.")).result
+    assert not result.suggested_items
+    assert any("누가 어떤 작업" in q.question for q in result.questions)
+
+
+def test_bare_public_display_is_merged_with_its_guest_view_requirement(model):
+    indexed_reply(model, "FX")
+    req = make_wire("판매 목록을 보여 주세요. 고객은 로그인 없이 목록을 볼 수 있어야 해요.")
+    item, = ok(req).result.suggested_items
+    assert item.title == "비회원 판매 목록 조회"
+    assert item.text == "고객은 로그인 없이 판매 목록을 조회할 수 있어야 합니다."
+    assert item.source_ids == ["draft-123-brief"] and item.state == "KNOWN"
+
+
+@pytest.mark.parametrize("actor", ["회원만", "비회원도", "직원만", "로그인 없이"])
+def test_object_before_access_condition_is_preserved_even_when_the_object_has_a_schedule_word(model, actor):
+    indexed_reply(model, "X", "홈페이지를 어떤 방식으로 개발할까요?")
+    item, = ok(make_wire(f"공연 일정은 {actor} 볼 수 있게 해 주세요.")).result.suggested_items
+    assert item.state == "KNOWN" and item.item_key != "delivery_date"
+    assert actor in item.text and "공연 일정" in item.title and "조회" in item.text
+
+
+@pytest.mark.parametrize("answer", ["아직 결정하지 않았어요.", "아직 정하지 않았습니다.", "확정하지 못했어요."])
+def test_negation_of_a_decision_never_excludes_or_confirms_the_feature(model, answer):
+    indexed_reply(model, "XF")
+    req = make_wire("공연 조회")
+    with_answer(req, "news", "공연 전에 알림도 보낼까요?", answer)
+    result = ok(req).result
+    assert result.excluded_item_keys == []
+    pending, = [i for i in result.suggested_items if i.state == "UNDECIDED"]
+    assert "알림" in pending.title and "결정하지" not in pending.text
+    assert pending.source_ids == [answer_source("news")]
+
+
+def test_separate_negative_response_particle_never_becomes_a_feature(model):
+    indexed_reply(model, "FFF")
+    req = make_wire("신청 목록 조회")
+    with_answer(req, "outbound", "문자도 보낼까요?", "아니요. 문자 발송은 빼 주세요.")
+    result = ok(req).result
+    assert len(result.suggested_items) == 2 and len(result.excluded_item_keys) == 1
+    assert all("아니요" not in item.title + item.text for item in result.suggested_items)
+    omitted, = [i for i in result.suggested_items if i.state == "EXCLUDED"]
+    assert omitted.title == "문자 발송" and omitted.source_ids == [answer_source("outbound")]
+
+
+@pytest.mark.parametrize("brief,question,terms", [
+    ("직원이 주문 번호로 상품을 검색할 수 있어야 합니다.", "검색 기준을 알려 주세요.", ("주문 번호", "검색")),
+    ("회의실 대여는 한 번에 45분까지만 가능해야 합니다.", "최대 몇 분까지 가능한가요?", ("45분", "한 번에")),
+    ("좌석 예약 변경은 행사 2일 전까지 가능해야 합니다.", "예약 변경 기한을 알려 주세요.", ("2일", "변경")),
+])
+def test_operating_limit_and_search_keys_are_not_requested_again(model, brief, question, terms):
+    indexed_reply(model, "F", question)
+    result = ok(make_wire(brief)).result
+    item, = result.suggested_items
+    assert item.state == "KNOWN" and all(t in item.text for t in terms)
+    assert item.item_key != "delivery_date" and "취소" not in item.text
+    assert not any(q.question_id == "q-detail" for q in result.questions)
+
+
+def test_screen_intent_and_no_activity_intent_are_distinct(model):
+    indexed_reply(model, "U", "어떤 방식이 편할까요?")
+    empty = ok(make_wire("글쎄요, 뭘 요청해야 할지도 모르겠어요.")).result
+    assert not empty.suggested_items
+    assert any("누가 어떤 일" in q.question for q in empty.questions)
+    indexed_reply(model, "N")
+    item, = ok(make_wire("강사가 신청 내역을 확인할 수 있는 화면이 필요해요.")).result.suggested_items
+    assert item.title == "신청 내역 확인 화면"
+    assert item.text == "강사가 화면에서 신청 내역을 확인할 수 있어야 합니다."
+
+
+def test_long_source_links_continuations_and_uses_the_whole_explicit_predicate(model):
+    text = "담당자가 내역을 검색할 때 " + "품명, 수량, 기한, " * 25 + "출력 결과를 저장할 수 있어야 합니다."
+    assert 320 < len(text) < 640
+    indexed_reply(model, "NU")
+    item, = ok(make_wire(text)).result.suggested_items
+    assert item.text == text and item.state == "KNOWN"
+    assert model[1][0][0]["same_sentence_indices"] == [[0, 1]]

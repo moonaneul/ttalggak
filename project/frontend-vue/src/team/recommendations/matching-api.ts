@@ -56,7 +56,7 @@ export const startRecommendation = (id: string, expectedVersion: number, consent
     expectedVersion, consentVersion, allowAiUse: true,
   }, key)
 export const sendSupportRequest = (id: string, body: {
-  postingRevisionId: string; recipientId: string; aiRunId?: string | null; message: string
+  postingRevisionId: string; recipientId: string; aiRunId?: string | null; message: string; responseHours: number
 }, key: string) => mutate<SupportRequest>(postingPath(id) + '/support-invitations', 'POST', body, key)
 
 export function getSupportRequests(box: 'RECEIVED' | 'SENT', cursor?: string, postingId?: string) {

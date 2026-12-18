@@ -17,7 +17,7 @@ export function shareProjectProgress(workspace: string, expectedRevisionId: stri
 }
 export type Notice = { id: string; eventKey: string; targetKind: string; targetId: string | null; createdAt: string; readAt: string | null }
 export type Withdrawal = { canWithdraw: boolean; activeWorkspaces: { workspaceId: string; phase: string }[]; request: { requestedAt: string; completedAt: string | null } | null; nextAction: string }
-export type Profile = { headline: string; bio: string; field: string; skills: { skillId: string; name: string }[]; matchingOptIn: boolean; isPublic: boolean; availableForNewWork: boolean; rowVersion: number }
+export type Profile = { experiences?: { experienceId: string }[]; headline: string; bio: string; field: string; skills: { skillId: string; name: string }[]; matchingOptIn: boolean; isPublic: boolean; availableForNewWork: boolean; rowVersion: number }
 export const ownPostings = (cursor?: string) => request<Page<Summary>>('/members/me/postings?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''))
 export const postingDetail = (id: string) => request<Posting>('/postings/' + encodeURIComponent(id))
 export const cancelPosting = (posting: Posting, key: string) => mutate<Posting>('/postings/' + posting.postingId + '/cancel', 'POST', {

@@ -3,6 +3,7 @@ import java.time.*;import java.util.*;
 import com.ssafy.scope.common.*;import com.ssafy.scope.draft.DraftHash;import com.ssafy.scope.profile.*;import com.ssafy.scope.posting.*;
 import com.ssafy.scope.notification.NotificationService;
 import org.springframework.context.annotation.Profile;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;import org.springframework.transaction.annotation.Isolation;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;import tools.jackson.databind.json.JsonMapper;
 import static com.ssafy.scope.matching.MatchingDtos.*;
 @Service @Profile("db")
@@ -15,6 +16,7 @@ public class MatchingService {
     @Transactional(isolation=Isolation.READ_COMMITTED) public Invitation invite(long postingId,Invite input,String key){
         var owner=access.actor(true);return commands.run(owner.id(),"SUPPORT_INVITE",key,List.of(postingId,input),Invitation.class,()->{
             var p=access.posting(postingId,owner.id(),true);revision(p,input.postingRevisionId());long recipient=MatchingAccess.id(input.recipientId());if(recipient==owner.id())throw MatchingAccess.invalid("다른 개발자를 선택해 주세요.");
+            postings.get(postingId); // An invitation must point to an actionable, verified revision.
             if(!candidates.eligible(recipient,null,null))throw new ApiException(409,"DEVELOPER_UNAVAILABLE","현재 지원 요청을 받을 수 없는 개발자입니다.");
             Long run=input.aiRunId()==null?null:MatchingAccess.id(input.aiRunId());if(run!=null)recommendations.requireCandidate(run,postingId,recipient);
             if(rows.applicationExists(postingId,recipient)>0)throw new ApiException(409,"APPLICATION_EXISTS","이 개발자가 제출한 지원서를 확인해 주세요.");
@@ -120,13 +122,21 @@ public class MatchingService {
     }
     public Application decodeSnapshot(MatchingMapper.ApplicationRow row){return application(row);}
     private Application application(MatchingMapper.ApplicationRow row) {
-        var scope = json.readValue(row.scopeJson(), Scope.class);
-        var profile = json.readTree(row.profileSnapshotJson());
+        Scope scope;
+        JsonNode profile;
+        try {
+            scope = json.readValue(row.scopeJson(), Scope.class);
+            profile = json.readTree(row.profileSnapshotJson());
+        } catch (JacksonException ex) {
+            throw unsupportedApplication();
+        }
+        if (scope == null || scope.answers() == null || !Long.toString(row.postingRevisionId()).equals(scope.postingRevisionId())
+                || profile == null || !profile.isObject()) throw unsupportedApplication();
         String invitation = row.sourceInvitationId() == null ? null : row.sourceInvitationId().toString();
         var frozen = new FrozenProposal(Long.toString(row.postingRevisionId()), Long.toString(row.applicantId()),
                 invitation, row.entryRoute(), row.quoteAmount(), row.durationDays(), row.availableStart(), scope, profile);
         if (!hashes.canonical(frozen).equals(row.snapshotHash()))
-            throw new ApiException(409, "APPLICATION_CONTENT_UNSUPPORTED", "지원서 저장 내용을 확인해야 합니다.");
+            throw unsupportedApplication();
         var itemTitles = new HashMap<String, String>();
         for (var item : postingRows.items(row.postingRevisionId())) itemTitles.put(Long.toString(item.id()), item.title());
         return new Application(Long.toString(row.id()), Long.toString(row.revisionId()), Long.toString(row.postingId()),
@@ -134,6 +144,9 @@ public class MatchingService {
                 row.status(), row.rowVersion(), row.quoteAmount(), row.durationDays(), row.availableStart(), scope.answers(),
                 scope.workPlan(), scope.additionalCosts(), row.snapshotHash(), row.submittedAt().atOffset(ZoneOffset.UTC),
                 profile, Map.copyOf(itemTitles), row.closeReason());
+    }
+    private ApiException unsupportedApplication() {
+        return new ApiException(409,"APPLICATION_CONTENT_UNSUPPORTED","저장된 지원서의 내용을 확인할 수 없어 요청을 진행할 수 없습니다.");
     }
     private MatchingMapper.InvitationRow party(long id,long actor){var i=rows.invitation(id);if(i==null||(i.senderId()!=actor&&i.recipientId()!=actor))throw ApiException.hidden();return i;}
     private Invitation invitation(MatchingMapper.InvitationRow i){return new Invitation(Long.toString(i.id()),Long.toString(i.postingId()),i.postingRevisionId()==null?null:Long.toString(i.postingRevisionId()),Long.toString(i.senderId()),Long.toString(i.recipientId()),i.aiRunId()==null?null:Long.toString(i.aiRunId()),i.aiRunId()==null?"DIRECT_INVITE":"AI_RECOMMENDATION_INVITE",i.message(),i.responseHours(),i.expiresAt().atOffset(ZoneOffset.UTC),i.status(),i.rowVersion(),i.recipientNickname());}

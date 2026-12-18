@@ -224,6 +224,10 @@ onMounted(async () => { try { testEnvironment.value = (await publicGet<{ status:
           <RouterLink to="/admin/reports" class="text-link">신고 관리</RouterLink>
           <RouterLink to="/admin/restrictions" class="text-link">계정·공고 제한 관리</RouterLink>
         </nav>
+        <p v-if="memberNavigation && auth.member?.status === 'RESTRICTED'" class="message" role="status">
+          현재 계정은 거래 제한 상태라 새 공고 등록과 지원, 선정 요청을 할 수 없어요.
+          <RouterLink to="/my-projects" class="text-link">내 프로젝트</RouterLink>에서 기존 업무와 이력을 확인할 수 있어요.
+        </p>
         <RouterView v-if="route.meta.public || auth.member" :key="route.meta.guestOnly ? route.fullPath : [route.fullPath, auth.member?.memberId, auth.member?.accountType].join('|')" />
       </main>
     </div>

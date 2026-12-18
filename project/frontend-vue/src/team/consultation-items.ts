@@ -28,17 +28,34 @@ const indirect: Record<string, string> = {
   '시는지': '시나요', '하는지': '하나요', '되는지': '되나요', '있는지': '있나요',
   '없는지': '없나요', '한지': '한가요', '된지': '됐나요', '인지': '인가요',
 }
+// A trailing question mark can be generated after an unfinished example.
+// Match nested delimiters in the text we will actually show to the user.
+function balanced(text: string) {
+  const pair: Record<string, string> = { '(': ')', '（': '）', '[': ']', '{': '}', '‘': '’', '“': '”', '「': '」', '『': '』' }
+  const stack: string[] = []
+  for (const char of text.replace(/(?<=[a-zA-Z])['’](?=[a-zA-Z])/gu, '')) {
+    if (char === stack.at(-1)) stack.pop()
+    else if (char === '"' || char === "'") stack.push(char)
+    else if (pair[char]) stack.push(pair[char])
+    else if (')）]}’”」』'.includes(char)) return false
+  }
+  return stack.length === 0
+}
+
+const dangling = /(?:거나|또는|그리고|혹은|예를\s*들(?:어|면)|(?:이|[’'"»”」』)])나|[,，:：]|…|\.{2,})\s*[?？]$/u
 export function presentQuestion(value: string) {
   if (internal.test(value)) return { label: '이 질문의 원문을 확인할 수 없어요. 다시 상담해 주세요.', canAnswer: false }
   const text = value.trim()
+  const completePairs = balanced(text)
   // Some existing requests are complete sentences even without a question mark.
-  if (/(?:주세요|주십시오|부탁드립니다|부탁드려요|바랍니다|알려줘요)[.。!?？]?$/u.test(text))
+  if (completePairs && /(?:주세요|주십시오|부탁드립니다|부탁드려요|바랍니다|알려줘요)[.。!?？]?$/u.test(text))
     return { label: /[.。!?？]$/u.test(text) ? text : text + '.', canAnswer: true }
-  if (text.length > 2 && /[?？]$/u.test(text) && !/(?:거나|또는|그리고|혹은|예를 들어|[’'"»]나|[,，:：]|[…]|\.{2,})\s*[?？]$/u.test(text))
+  if (text.length > 2 && /[?？]$/u.test(text) && completePairs && !dangling.test(text)
+      && !/(?:예를\s*들(?:어|면)|가령|예시)[^?？]*나[?？]$/u.test(text))
     return { label: text, canAnswer: true }
   const stem = text.split(/(?:[,，:：]\s*|\s+|\s*[(（]\s*)(?:예를\s*들(?:어|면)|가령|예(?:시)?\s*[:：])/u, 1)[0]
     .trim().replace(/[,，.。?？]+$/u, '').trim()
-  if (stem.length >= 3 && !/[?？\n]/u.test(stem)) {
+  if (stem.length >= 3 && balanced(stem) && !/[?？\n]/u.test(stem)) {
     if (/(?:주세요|주십시오|부탁드립니다|부탁드려요|바랍니다)$/u.test(stem))
       return { label: stem + '.', canAnswer: true }
     if (/(?:나요|까요|가요|세요|죠|지요|어요|아요|해요|예요|이에요|니까)$/u.test(stem)) {
@@ -55,7 +72,7 @@ export function presentQuestion(value: string) {
 
 export function questionReason(value: string) {
   const reason = value.trim()
-  if (internal.test(reason) || reason === '현재 의뢰에서 함께 정할 내용입니다.') return ''
+  if (internal.test(reason) || !balanced(reason) || dangling.test(reason) || reason === '현재 의뢰에서 함께 정할 내용입니다.') return ''
   if (reason.endsWith('’') && reason.includes('‘') && reason.includes('정해지지 않았어요.')) return reason
   return /(?:다|요|죠|니다|[.。!?？])$/u.test(reason) && !/(?:…|\.{2,})$/u.test(reason) ? reason : ''
 }
@@ -73,7 +90,11 @@ function unsupportedReply(value: string) {
 
 export function presentSuggestion(item: Suggestion, sources: Map<string, SourceLines>) {
   const missing = !item.source_ids?.length || item.source_ids.some(id => !sources.has(id))
-  const legacy = unsupportedReply(item.text) ||
+  const normalize = (text: string) => text.normalize('NFC').replace(/[\s.!?。！？]+/gu, '')
+  const bodyKey = normalize(item.text)
+  const copied = bodyKey && bodyKey === normalize(item.title)
+    && item.source_ids?.some(id => sources.get(id)?.some(line => normalize(line.text) === bodyKey))
+  const legacy = (copied ? '원문을 그대로 옮긴 항목이에요. 구현할 내용을 다시 정리해 주세요.' : '') || unsupportedReply(item.text) ||
     (item.title.trim() !== '좋아요' || !item.text.trim() ? unsupportedReply(item.title) : undefined)
   const term = commercialTerm(item.item_key)
   const condition = item.kind === 'CONDITION' || term

@@ -131,6 +131,40 @@ class ReviewHttpIntegrationTest {
     @Test void newApplicationRevisionMakesOldThreadsReadOnlyAndOldAnalysisStale()throws Exception{var c=scenario();long id=success(c);var t=ask(c,id);newApplicationRevision(c);var updated=refresh(c);assertTrue(await(c.owner(),id,"STALE").path("result").isNull());var old=c.developer().call("GET",threadPath(t),null,null,false);ok(old);assertFalse(data(old).path("thread").path("basisCurrent").asBoolean());error(c.developer().call("POST",threadPath(t)+"/replies",replyBody(updated,t,0,0),key(),true),409,"STALE_REVISION");success(updated);}
     @Test void changedPostingRequiresApplicationReconfirmationBeforeAnalysisOrQuestions()throws Exception{var c=scenario();long id=success(c);var t=ask(c,id);newPostingRevision(c);assertTrue(await(c.owner(),id,"STALE").path("result").isNull());error(c.owner().call("POST",appPath(c)+"/analyses",startBody(c),key(),true),409,"STALE_REVISION");error(c.owner().call("POST",appPath(c)+"/clarifications",askBody(c,null),key(),true),409,"STALE_REVISION");assertFalse(data(c.owner().call("GET",threadPath(t),null,null,false)).path("thread").path("basisCurrent").asBoolean());}
     @Test void recruitmentDeadlineDoesNotPreventReviewOfAlreadySubmittedProposal()throws Exception{var c=scenario();jdbc.update("UPDATE postings SET recruit_deadline=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY) WHERE id=?",c.posting().path("postingId").asLong());success(c);ask(c,null);}
+    @Test void competitorAndAdministratorCannotReadOrAlterThePrivateConversation() throws Exception {
+        var c=scenario();var competitor=member();
+        profile(competitor,false);
+        var competing=apply(competitor,c.posting(),proposal(c.posting(),null),key());
+        assertEquals(201,competing.statusCode(),competing.body());
+        long administrator=member().id;
+        String login=jdbc.queryForObject("SELECT login_id FROM members WHERE id=?",String.class,administrator);
+        jdbc.update("UPDATE members SET account_type='ADMIN',auth_version=auth_version+1 WHERE id=?",administrator);
+        var admin=new Browser();admin.token();
+        ok(admin.call("POST","/sessions",Map.of("loginId",login,"password","Synthetic-matching-password!"),null,true));
+        admin.token();
+        var question=ask(c,null);
+        var path=threadPath(question);
+        var sent=c.developer().call("POST",path+"/replies",replyBody(c,question,24500,2),key(),true);
+        assertEquals(201,sent.statusCode(),sent.body());
+        var saved=data(c.owner().call("GET",path,null,null,false));
+        assertEquals(1,saved.path("replies").size());
+        assertEquals(24500,saved.path("replies").get(0).path("additionalAmountWon").asLong());
+        assertEquals(saved,data(c.developer().call("GET",path,null,null,false)));
+        var current=refresh(c);
+        for(var outsider:List.of(admin,competitor)) {
+            for(String url:List.of(path,appPath(c),appPath(c)+"/clarifications")) {
+                var denied=outsider.call("GET",url,null,null,false);
+                error(denied,404,"RESOURCE_NOT_FOUND");
+                assertFalse(denied.body().contains("사장님이 간격을 정하고"));
+            }
+            error(outsider.call("POST",path+"/replies",replyBody(current,saved,38000,3),key(),true),404,"RESOURCE_NOT_FOUND");
+        }
+        assertEquals(saved,data(c.owner().call("GET",path,null,null,false)));
+        assertEquals(saved,data(c.developer().call("GET",path,null,null,false)));
+        assertEquals(current.application(),refresh(c).application());
+        assertEquals(c.application().path("quoteAmountWon"),current.application().path("quoteAmountWon"));
+    }
+
     @Test void onlyDeveloperRepliesAndOnlyOwnerCancels()throws Exception{var c=scenario();var t=ask(c,null);error(c.owner().call("POST",threadPath(t)+"/replies",replyBody(c,t,0,0),key(),true),403,"ACTION_NOT_ALLOWED");error(c.developer().call("POST",threadPath(t)+"/cancel",Map.of("expectedVersion",1),key(),true),404,"RESOURCE_NOT_FOUND");var canceled=c.owner().call("POST",threadPath(t)+"/cancel",Map.of("expectedVersion",1),key(),true);ok(canceled);assertEquals("CANCELED",data(canceled).path("thread").path("status").asText());var reply=replyBody(c,data(canceled),0,0);error(c.developer().call("POST",threadPath(t)+"/replies",reply,key(),true),409,"QUESTION_CANCELED");}
     @Test void cancelAnsweredQuestionRemovesAdvisoryFromNewAnalysisButKeepsHistory()throws Exception{var c=scenario();var t=ask(c,null);var answered=c.developer().call("POST",threadPath(t)+"/replies",replyBody(c,t,1000,1),key(),true);assertEquals(201,answered.statusCode(),answered.body());var updated=refresh(c);long id=success(updated);var canceled=c.owner().call("POST",threadPath(t)+"/cancel",Map.of("expectedVersion",2),key(),true);ok(canceled);assertEquals(1,data(canceled).path("replies").size());await(c.owner(),id,"STALE");var newest=refresh(c);long next=success(newest);String request=jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?",String.class,next);assertFalse(json.readTree(REQUESTS.get(request)).path("sources").valueStream().anyMatch(s->s.path("role").asText().equals("ADVISORY_ONLY")));}
     @Test void questionAndReplyValidationDoesNotCreatePartialHistory()throws Exception{var c=scenario();var bad=askBody(c,null);bad.put("itemId","999999999");error(c.owner().call("POST",appPath(c)+"/clarifications",bad,key(),true),400,"VALIDATION_FAILED");var t=ask(c,null);var body=new LinkedHashMap<>(replyBody(c,t,0,0));body.put("additionalAmountWon",-1);error(c.developer().call("POST",threadPath(t)+"/replies",body,key(),true),400,"VALIDATION_FAILED");body.put("additionalAmountWon",0);body.put("answer"," ");error(c.developer().call("POST",threadPath(t)+"/replies",body,key(),true),400,"VALIDATION_FAILED");assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM clarification_replies WHERE thread_id=?",Integer.class,t.path("thread").path("threadId").asLong()));assertEquals(1,refresh(c).application().path("rowVersion").asLong());}

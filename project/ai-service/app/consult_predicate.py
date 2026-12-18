@@ -1,0 +1,170 @@
+"""Conservative Korean predicate forms for intake. Nothing here adds a new feature.
+
+Only accept a form when the original object, modifier and complete predicate
+are accounted for. Keep a role restriction separate from a project exclusion.
+"""
+import re
+
+
+GUEST = r"(?:(?:로그인|회원\s*가입)(?:을)?\s*(?:없이|하지\s*않아도|안\s*해도)|비회원(?:도|은|이)?|회원이\s*아니어도)"
+GUEST_ACCESS = re.compile(
+    r"^(?:[^.!?]{1,45}\s+)?" + GUEST + r"\s*[^.!?]{0,60}?"
+    r"(?:(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할)\s*수\s*있|보게\s*해|조회가\s*가능)"
+)
+POLICY = re.compile(
+    r"(?:하면|되면|보이면|나오면|보여\s*주면|드러나면|열리면|볼\s*수\s*있으면)\s*안\s*(?:되|돼|됩|됨)|"
+    r"(?:파일|목록|화면|보고서|내역)(?:에|에서|에는).{0,40}?(?:표시|노출|공개|포함)하지\s*(?:말|않)|"
+    r"(?:에게|한테|외에는|외의|이외).{0,40}?(?:금지|불가|보이지\s*않|허용하지\s*않)"
+)
+ROLE_ONLY = re.compile(r"(?:^|\s)(?:\w{1,14}(?:자|사|원|생|장|팀|인|님|주)|본인)만\s+.{0,52}?(?:조회|열람|볼|확인|승인|수정|삭제|추가|등록|신청|예약)")
+VAGUE = re.compile(
+    r"^(?:(?:그냥|아직|전혀|잘|저도|딱히|저는|저야)\s*)*"
+    r"(?:(?:모르겠|잘\s*모르)(?:어요|는데요|습니다|네요|어|다)|몰라요?|정한\s*(?:게|건)\s*없어요|"
+    r"(?:잘|편하게|예쁘게|알아서|좋게|멋지게|쉽게|깔끔하게|간단하게)\s*(?:만들어|해)?\s*(?:주세요|줘요?|부탁해요)|"
+    r"(?:편해지|좋아지|편하|쉬워지|편리해지|간단해지|편해졌으|편했으|좋아졌으|쉬워졌으)면\s*"
+    r"(?:좋겠(?:어요|습니다|다)|해요|한다|합니다))[.!~…]*$"
+)
+LIMIT = re.compile(r"(?:(\d{1,4})\s*(시간|분|일)|(하루|이틀|사흘|일주일))\s*(전|이내|안|후)")
+DEFERRED = re.compile(
+    r"^(.{2,50}?)(?:은|는|이|가|을|를|도)?\s*(?:아직\s*)?(?:잘\s*)?"
+    r"(?:모르겠(?:어요|습니다|는데요)|(?:못|안)\s*정했(?:어요|습니다)|나중에\s*정할게요)$"
+)
+MINIMUM = re.compile(r"^(?:꼭\s*)?(?:필요한|원하는|있어야\s*하는)\s*(?:건|것은|기능은)\s*(.+?)(?:이에요|예요|입니다)$")
+MANDATORY = re.compile(r"^(.{2,55}?)(?:은|는|이|가)\s*(?:꼭|반드시|무조건)\s*(?:필요(?:해요|합니다)|있어야\s*(?:해요|합니다))$")
+SCREEN = re.compile(r"^(.{2,75}?)(할|볼|받을|올릴|쓸)\s*수\s*있는\s*(화면|페이지|사이트|웹사이트|앱|기능)(?:이|가|도|은|는)?\s*(?:필요(?:해요|합니다)|있었으면\s*좋겠어요)$")
+OPERATING_LIMIT = re.compile(
+    r"(?:\d{1,4}|한|두|세|네|하루|이틀)\s*(?:시간|분|일)(?:씩|까지만|까지|이내|이하|이상|만|으로\s*제한|[ ]*전)|"
+    r"한\s*번에\s*\d{1,4}\s*(?:시간|분|일)|(?:최대|최소)\s*\d+\s*(?:시간|분|일)"
+)
+VIEW = r"(?:조회|확인|열람|검색|수정|등록|신청|승인|제출|다운로드|저장|발송|취소|출력|관리|정렬|발급|계산|변경|삭제|비교|배정)"
+ENDING = (r"(?:할\s*수\s*있(?:으면\s*좋겠(?:어요|습니다)|게\s*해\s*주(?:세요|셔야\s*해요)|어야\s*(?:합니다|해요))|"
+          r"하(?:고\s*싶(?:어요|습니다|은데요)|려구요|게\s*해\s*주세요)|해\s*(?:주세요|줘요?|줬으면\s*(?:해요|좋겠어요))|해요|합니다)")
+REQUEST = re.compile(r"(?:보고|올리고|내려받고|보내고)\s*싶|보여\s*(?:줘|줬|주)|" + VIEW + ENDING
+                     + r"|(?:나왔|보였|표시됐|나오면|보이면|확인됐)으면|(?:을|를)\s*올리면")
+VISUAL = re.compile(
+    r"(?P<obj>.+?)(?:을|를)\s*"
+    r"(?P<mod>(?:[\w.·/]+(?:에서|으로|로|에|마다|별|에게)\s+)?(?:직접\s*)?)"
+    r"(?P<verb>보여\s*주|보여\s*줬|보여\s*줘|보고|올리고|볼|올릴|" + VIEW + r")"
+    r"(?P<tail>.*)$"
+)
+OUTPUT = re.compile(
+    r"^(.{1,58}?)(을|를)\s*(올리|업로드하|입력하|적으|선택하|제출하|등록하)면\s*"
+    r"(.{1,58}?)(?:을|를|이|가)\s*"
+    r"(?:((?:계산|산출|표시|출력|저장|발송|검색|정렬|조회|변환))" + ENDING + r"|"
+    r"(?:나왔|보였|표시됐|나오|보이)(?:으)?면\s*(?:해요|좋겠어요|좋겠습니다))$"
+)
+
+
+def particle(word, pair):
+    """Select a Korean particle after a role or noun."""
+    return pair[int((ord(word[-1]) - 44032) % 28 == 0)]
+
+
+def restriction(text):
+    hidden = re.fullmatch(r"(.{1,30}?)(?:은|는|이|가)\s*(.{1,30}?(?:에|에서|에는))\s*(?:나오|보이|표시되|노출되)면\s*안\s*(?:됩니다|돼요|됨)", text)
+    if hidden:
+        obj, location = hidden.groups()
+        return f"{obj} 표시 제한", f"{location} {obj}{particle(obj, '을를')} 표시하지 않습니다."
+    viewer = re.fullmatch(r"(.{1,24}?)(?:에게|한테)(?:는)?\s*보여\s*주면\s*안\s*(?:됩니다|돼요|됨)", text)
+    if viewer:
+        return f"{viewer[1]} 열람 제한", f"{viewer[1]}에게는 열람을 허용하지 않습니다."
+    if POLICY.search(text):
+        return "이용 제한 조건", re.sub(r"안\s*돼요$", "안 됩니다", text) + "."
+    return None
+
+
+def structured_request(text):
+    """Derive a title and a statement from an explicit trigger, output or access mode."""
+    if (denied := restriction(text)):
+        return denied
+    if match := OUTPUT.fullmatch(text):
+        source, case, verb, result, op = match.groups()
+        verb = {"올리": "업로드하", "적으": "입력하"}.get(verb, verb)
+        op = op or "표시"
+        return (f"{result} {op}",
+                f"{source}{case} {verb}면 {result}{particle(result, '을를')} {op}합니다.")
+    object_first = re.fullmatch(
+        r"(.{1,36}?)(?:은|는|을|를)\s+(" + GUEST + r"|\w{1,16}만)\s+"
+        r"(볼|조회할|열람할|확인할|신청할|수정할|등록할)\s*수\s*있"
+        r"(?:게\s*해\s*(?:주세요|줘요)|어야\s*(?:합니다|해요)|으면\s*좋겠어요)", text)
+    if object_first:
+        obj, actor, action = object_first.groups()
+        mode = actor[:-1] + " 전용" if actor.endswith("만") else "비회원"
+        verb = "조회" if action == "볼" else action[:-1]
+        return f"{mode} {obj} {verb}", f"{actor} {obj}{particle(obj, '을를')} {verb}할 수 있어야 합니다."
+    independent = re.fullmatch(r"(.{2,35}?)(?:은|는|을|를)\s*(" + GUEST + r")\s*보게\s*해\s*(?:줘요?|주세요)", text)
+    if independent:
+        obj = independent[1]
+        gate = "회원 가입 없이" if "가입" in independent[2] else "로그인 없이"
+        return f"비회원 {obj} 조회", f"{gate} {obj}{particle(obj, '을를')} 조회할 수 있어야 합니다."
+    gated = re.fullmatch(
+        r"(" + GUEST + r"|\w{1,14}만)\s+(.{1,32}?)(?:을|를)\s*(볼|조회할|열람할|확인할)\s*수\s*있"
+        r"(?:게\s*해\s*(?:주세요|줘요)|어야\s*(?:합니다|해요)|으면\s*좋겠어요)", text)
+    if gated:
+        actor, obj, action = gated.groups()
+        if actor.endswith("만"):
+            mode = actor[:-1] + " 전용"
+        else:
+            mode = "비회원"
+        verb = "조회" if action == "볼" else action[:-1]
+        return f"{mode} {obj} {verb}", f"{actor} {obj}{particle(obj, '을를')} {verb}할 수 있어야 합니다."
+    exclusive = re.fullmatch(r"(.{1,35}?)(?:은|는|을|를)\s*(\w{1,16})만\s*(" + VIEW + ")" + ENDING, text)
+    if exclusive:
+        obj, actor, op = exclusive.groups()
+        return f"{actor} 전용 {obj} {op}", f"{actor}만 {obj}{particle(obj, '을를')} {op}할 수 있어야 합니다."
+    if LIMIT.search(text) and "취소" in text:
+        return "취소 가능 기한", re.sub(r"취소하게\s*해\s*(?:주세요|줘요)$", "취소할 수 있어야 합니다", text) + "."
+    if OPERATING_LIMIT.search(text) and re.search(r"예약|대여|이용|신청|반납|환불|변경", text):
+        target = re.split(r"(?:은|는|이|가)\s+|(?:한\s*번에|최대|최소)\s+", text, maxsplit=1)[0].strip()
+        label = "가능 기한" if LIMIT.search(text) else "시간 제한"
+        return f"{target} {label}", re.sub(r"가능해야\s*(?:합니다|해요)$", "허용합니다", text) + "."
+    return None
+
+
+def object_action(text, subject):
+    """Preserve modifiers such as device, date grouping and selection scope."""
+    match = VISUAL.fullmatch(text)
+    if not match:
+        return None
+    obj, mod, verb, rest = match.groups()
+    if verb.startswith("보여") and re.fullmatch(r"(?:세요|으면\s*(?:해요|좋겠어요)|요|고|셨으면\s*합니다)", rest):
+        action, end = "조회", "표시합니다."
+    elif verb in {"올리고", "보고"} and re.fullmatch(r"\s*싶(?:어요|습니다|은데요)", rest):
+        action = "등록" if verb == "올리고" else "조회"
+        end = f"{action}할 수 있어야 합니다."
+    elif verb in {"볼", "올릴"} and re.fullmatch(r"\s*수\s*있(?:어야\s*(?:해요|합니다)|으면\s*좋겠어요|게\s*해\s*주세요)", rest):
+        action = "등록" if verb == "올릴" else "조회"
+        end = f"{action}할 수 있어야 합니다."
+    elif re.fullmatch(VIEW, verb) and re.fullmatch(ENDING, rest):
+        action = verb
+        end = f"{verb}할 수 있어야 합니다." if re.search(r"싶|수\s*있", rest) else f"{verb}합니다."
+    else:
+        return None
+    name = subject(obj)
+    if not name:
+        return None
+    name = re.sub(r"^(?:맡긴|등록한|신청한|작성한)\s+", "", name)
+    group = re.fullmatch(r"(\w+별)로\s*", mod)
+    view = re.fullmatch(r"(\w{2,12}?)(?:으로|로)\s*", mod)
+    if group:
+        name = f"{group[1]} {name}"
+    elif view and action == "조회":
+        name += " " + view[1]
+    prefix = text[:match.start("verb")]
+    return f"{name} {action}", prefix + end
+
+
+def resolve_access_object(items, sources):
+    """Fill a pronoun-free prohibition only from the same, immediately preceding access rule."""
+    for key, item in list(items.items()):
+        if item.kind != "CONDITION" or not item.text.endswith("에게는 열람을 허용하지 않습니다."):
+            continue
+        role = item.text.partition("에게는")[0]
+        grounding = sources.get(item.source_ids[0], "") if item.source_ids else ""
+        pattern = (r"(?:^|[.!?]\s+)([^.!?]{1,35}?)(?:은|는|을|를)\s*\w{1,16}만\s*(?:조회|열람|확인)"
+                   + ENDING + r"[.!?]\s+" + re.escape(role) + r"(?:한테|에게)")
+        subjects = re.findall(pattern, grounding)
+        if len(subjects) == 1:
+            obj = subjects[0]
+            items[key] = item.model_copy(update={"title": f"{obj} 열람 제한 ({role})",
+                                                  "text": f"{role}에게는 {obj} 열람을 허용하지 않습니다."})

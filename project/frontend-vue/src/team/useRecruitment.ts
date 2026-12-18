@@ -29,6 +29,8 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   const busy = ref(false)
   const message = ref('')
   const error = ref('')
+  const failureCode = ref('')
+  const directInstead = ref(false)
   const search = ref('')
   const expandedResults = ref<Listing[] | null>(null)
   const searchError = ref('')
@@ -62,7 +64,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   })
   const canRevise = computed(() => {
     const posting = current.value
-    return canWithdraw.value && canWrite.value && !!posting && isOpenForRecruitment(posting)
+    return canWithdraw.value && canWrite.value && !!posting && posting.matchingRoutes?.length !== 0 && isOpenForRecruitment(posting)
   })
   const canResubmit = computed(() => canRevise.value && application.value?.status === 'RECONFIRM')
   const listings = computed(() => {
@@ -94,7 +96,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     ACCEPTED: '수락', SELECTED: '선정', DECLINED: '거절', PENDING: '응답 대기',
     ...answerLabels, KNOWN: '정해짐', UNDECIDED: '미정',
   }
-  const time = (value: string) => new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+  const time = (value: string) => new Date(value).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' })
   const money = (value: number) => value.toLocaleString('ko-KR') + '원'
   const title = (id: string) => application.value?.itemTitles?.[id] ?? current.value?.items.find(i => i.itemId === id)?.title ?? '이전 공고 항목'
   let pending: { signature: string; key: string } | undefined
@@ -108,10 +110,11 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   async function run(work: () => Promise<void>) {
     if (busy.value) return
     busy.value = true
-    message.value = error.value = ''
+    message.value = error.value = failureCode.value = ''
     try { await work() }
     catch (cause) {
       const code = cause instanceof ApiError ? cause.code : ''
+      failureCode.value = code
       if (publicOnly.value) {
         error.value = code === 'RESOURCE_NOT_FOUND' || (cause instanceof ApiError && cause.status === 404)
           ? '이 공고는 더 이상 공개되지 않거나 존재하지 않아요.'
@@ -121,6 +124,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
       error.value = ({
         RESOURCE_NOT_FOUND: '해당 공고나 지원서를 이 화면에서 열 수 없어요.',
         NEW_TRADE_NOT_ALLOWED: '현재 계정은 새 지원이나 선정 요청을 진행할 수 없어요.',
+        INVITATION_NOT_PENDING: '지원 요청의 응답 기한이 지났거나 이미 처리된 요청이에요. 받은 지원 요청에서 상태를 확인해 주세요. 아직 모집 중이면 직접 지원할 수 있어요.',
         PROFILE_REQUIRED: '먼저 개발자 프로필을 저장해 주세요.',
         APPLICATION_EXISTS: '이미 지원했어요. 내 지원에서 확인해 주세요.',
         POSTING_NOT_OPEN: '모집 중인 공고에서만 지원서를 제출할 수 있어요.',
@@ -134,7 +138,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     current.value = application.value = offer.value = undefined
     historicalOffer.value = undefined
     questions.value = []
-    error.value = message.value = ''
+    error.value = message.value = failureCode.value = ''
   }
   async function linkedOffer() {
     if (!options.offerId) return
@@ -258,6 +262,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     return app
   }
   async function open(id: string, requested?: Offer) {
+    directInstead.value = false
     hasProfile.value = null
     application.value = current.value = undefined
     historicalOffer.value = undefined
@@ -267,7 +272,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     }
     const posting = await (auth.member ? api<Posting>('/postings/' + id) : publicGet<Posting>('/postings/' + id))
     current.value = posting
-    if (mode === 'browse' && !owner.value && canWrite.value && !submitted.value && isOpenForRecruitment(posting)) {
+    if (mode === 'browse' && !owner.value && canWrite.value && !submitted.value && posting.matchingRoutes?.length !== 0 && isOpenForRecruitment(posting)) {
       hasProfile.value = await myProfile().then(Boolean).catch(() => null)
     }
     if (mode !== 'posted' && !owner.value) {
@@ -296,14 +301,21 @@ export function useRecruitment(mode: RecruitmentMode, options: {
       answers: answers.value.map(row => ({ ...row, text: row.state === 'UNANSWERED' ? null : row.text.trim() || null })),
     }
   }
+  function prepareDirectApplication() {
+    if (busy.value || failureCode.value !== 'INVITATION_NOT_PENDING' || !options.invitationId
+        || !current.value || !isOpenForRecruitment(current.value) || submitted.value || !canWrite.value) return
+    directInstead.value = true
+    failureCode.value = error.value = ''
+    message.value = '직접 지원으로 전환했어요. 작성한 내용을 다시 확인하고 지원서를 제출해 주세요.'
+  }
   function apply(p: Posting) {
-    if (mode !== 'browse' || !canWrite.value || owner.value) return
+    if (mode !== 'browse' || !canWrite.value || owner.value || p.matchingRoutes?.length === 0) return
     return run(async () => {
       const payload = applicationPayload(p)
       if (!payload) return
       const a = await send<Application>('/postings/' + p.postingId + '/applications', {
         ...payload,
-        invitationId: options.postingId === p.postingId ? options.invitationId : undefined,
+        invitationId: !directInstead.value && options.postingId === p.postingId ? options.invitationId : undefined,
       })
       sent.value.unshift(a)
       await inspect(a.applicationId)
@@ -399,7 +411,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     })
   }
   return {
-    guest, publicOnly, expandedResults, searchError, searchDetails,
+    guest, publicOnly, failureCode, directInstead, prepareDirectApplication, expandedResults, searchError, searchDetails,
     application, offer, historicalOffer, current, owner, recruitmentStatus, sort, boardCursor, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
     expires, question, itemId, reply, answers, form, labels, applicationLabels, time, money, title, sent, postingTitles, questions,
     run, reload, inspect, open, close, apply, revise, withdraw, select, decide, ask, answer, cancelQuestion,

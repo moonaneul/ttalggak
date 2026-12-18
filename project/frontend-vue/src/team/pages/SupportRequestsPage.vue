@@ -130,7 +130,9 @@ onMounted(() => load())
       <h2>{{ titles[row.postingId] ?? '현재 열 수 없는 공고' }}</h2>
       <p v-if="sent && row.recipientNickname" class="muted">받는 개발자 · {{ row.recipientNickname }}</p>
       <p>{{ row.message }}</p>
-      <p class="muted">응답 기한 {{ new Date(row.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</p>
+      <p class="muted">응답 기한 {{ new Date(row.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
+      <small v-if="row.responseHours">설정한 응답 시간은 {{ row.responseHours }}시간이에요. 모집이 먼저 끝나면 요청도 마감돼요.</small>
+      <small v-if="isPending(row)">아직 지원서가 제출되지 않았어요. 지원 후 선정과 계약은 별도로 진행해요.</small>
       <div class="actions">
         <RouterLink v-if="sent && titles[row.postingId] && row.status === 'APPLIED'" :to="{ name: 'posting-applicants', params: { id: row.postingId } }" class="text-link">이 공고의 지원자 확인</RouterLink>
         <RouterLink v-else-if="!sent && titles[row.postingId] && isPending(row) && canStartTrade(auth.member)"

@@ -71,6 +71,7 @@ onMounted(load)
         <div v-if="detail.budgetAmountWon !== null || detail.taxTreatment">
           <dt>공고 예산</dt>
           <dd v-if="detail.budgetAmountWon !== null">{{ money(detail.budgetAmountWon) }}</dd>
+          <dd v-else>예산 미확인</dd>
           <dd v-if="detail.taxTreatment">{{ taxLabels[detail.taxTreatment] }}</dd>
         </div>
         <div v-if="detail.periodDays || detail.periodStartBasis">
@@ -103,8 +104,9 @@ onMounted(load)
       <GalleryCard v-for="row in rows" :key="row.referenceProjectId" kind="project" heading="h2"
         :title="row.title" badge="참고 사례">
         <p>{{ row.agencyName || row.sourceName }}</p>
-        <p v-if="row.budgetAmountWon !== null || row.periodDays" class="gallery-meta">
+        <p v-if="row.budgetAmountWon !== null || row.taxTreatment || row.periodDays" class="gallery-meta">
           <span v-if="row.budgetAmountWon !== null">{{ money(row.budgetAmountWon) }}</span>
+          <span v-else-if="row.taxTreatment">예산 미확인</span>
           <span v-if="row.periodDays">{{ row.periodDays }}일</span>
         </p>
         <template #actions>

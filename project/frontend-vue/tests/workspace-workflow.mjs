@@ -9,9 +9,13 @@ export async function verifyDocuments({ api, request, home, owner, participant, 
   const panel = owner.locator('details.document-panel').filter({ hasText: '프로젝트 첨부 파일' })
   await panel.locator('summary').click()
   await panel.locator('input[type=file]').setInputFiles({ name: filename, mimeType: 'text/plain', buffer: bytes })
-  await panel.getByRole('button', { name: '첨부하기', exact: true }).click()
-  await panel.getByText(filename, { exact: false }).waitFor()
   const collection = '/workspaces/' + workspace + '/documents'
+  const [uploaded] = await Promise.all([
+    owner.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1' + collection),
+    panel.getByRole('button', { name: '첨부하기', exact: true }).click(),
+  ])
+  assert.equal(uploaded.status(), 201, await uploaded.text())
+  await panel.locator('strong').filter({ hasText: filename }).waitFor()
   const ownerDocument = (await api(owner, collection)).items.find(row => row.originalName === filename)
   assert.ok(ownerDocument)
   assert.equal(ownerDocument.sha256, createHash('sha256').update(bytes).digest('hex'))

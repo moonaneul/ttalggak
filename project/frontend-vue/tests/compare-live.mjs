@@ -1,3 +1,4 @@
+import { setupProfile } from './profile-setup.mjs'
 import assert from 'node:assert/strict'
 import { captureRelease } from './release-capture.mjs'
 import { randomUUID } from 'node:crypto'
@@ -40,15 +41,10 @@ async function account(nickname, profile = false, matchingOptIn = false) {
   const user = await api(page, '/members', 'POST', { loginId, password, nickname, termsVersion: policy.terms.version, privacyVersion: policy.privacy.version })
   await api(page, '/sessions', 'POST', { loginId, password })
   if (profile) {
-    const profilePolicy = await api(page, '/developer-profile-policy')
-    const saved = await api(page, '/members/me/profile', 'PUT', {
-      headline: nickname + ' 웹 개발', bio: '합성 개발자', field: 'WEB', skills: [],
-      matchingOptIn, isPublic: true, availableForNewWork: true, expectedRowVersion: 0, consentVersion: profilePolicy.version,
-    })
-    if (matchingOptIn) await api(page, '/members/me/experiences', 'POST', {
-      expectedVersion: saved.rowVersion, title: '온라인 예약 접수와 취소', roleName: '개발자',
+    await setupProfile((method, path, body) => api(page, path, method, body), {
+      headline: nickname + ' 웹 개발', bio: '합성 개발자', isPublic: true, matchingOptIn,
+      title: '온라인 예약 접수와 취소',
       summary: '고객이 웹에서 예약을 신청할 수 있는 화면을 구현하고 예약을 취소할 수 있는 기능을 개발했습니다.',
-      startMonth: '2026-01', endMonth: null, ongoing: true, portfolioUrl: null,
     })
   }
   return { page, id: user.memberId, loginId, nickname }
@@ -117,7 +113,16 @@ async function begin(page, section, app, applicant, again = false) {
     await new Promise(resolve => setTimeout(resolve, 400))
   } while (Date.now() < until)
   assert.ok(['SUCCEEDED', 'FAILED', 'STALE'].includes(result.status), 'New analysis did not become terminal')
-  await cell.getByText(result.error?.message || '분석 완료', { exact: !result.error }).waitFor()
+  if (result.error) {
+    assert.equal(result.status, 'FAILED')
+    const failure = cell.getByRole('status').filter({ hasText: '분석 실패' })
+    await failure.waitFor()
+    assert.match(await failure.innerText(), /지원서 원문.*다시 분석/)
+    assert.equal(await cell.getByRole('button', { name: '다시 분석', exact: true }).isVisible(), true)
+  } else {
+    assert.equal(result.status, 'SUCCEEDED')
+    await cell.getByText('분석 완료', { exact: true }).waitFor()
+  }
   return { run: job.aiRunId, result }
 }
 async function arm(mode) {

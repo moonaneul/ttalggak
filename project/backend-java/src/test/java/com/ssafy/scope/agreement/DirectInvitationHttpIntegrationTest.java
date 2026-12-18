@@ -81,6 +81,22 @@ class DirectInvitationHttpIntegrationTest extends AgreementFlowFixture {
  }
  @Override Flow flow()throws Exception{var c=invitation();var a=accept(c);var d=save(c,a,null);return new Flow(new Case(c.owner(),c.developer(),c.draft(),json.createObjectNode()),a,d);}
  @Override Map<String,Object> supplementBody(Flow f){var d=f.draft();var b=new LinkedHashMap<String,Object>();b.put("expectedEpoch",d.path("stateEpoch").asLong());b.put("expectedDraftVersion",d.path("rowVersion").asLong());b.put("taxType","INCLUDED");b.put("startMode","AGREED_START");b.put("reviewDays",3);b.put("recheckDays",2);b.put("reviewStartRule","SUBMISSION");b.put("paymentClause","검수 후 외부 지급 기록");b.put("additionalCosts","자동 추가 비용 없음");b.put("sourceCodeClause","소스와 운영 안내 전달");b.put("defectSupportClause","30일 오류 수정");b.put("cancellationClause","별도 합의");b.put("criteria",d.path("items").valueStream().filter(i->i.path("scopeType").asText().equals("INCLUDED")).map(i->Map.of("requirementId",i.path("requirementId").asText(),"inspectorType","CLIENT","method","검수용 웹에서 직접 실행","expectedResult",i.path("text").asText(),"environmentNote","테스트 계정")).toList());return b;}
+ @Test void fractionalQuoteOrDaysCannotChangeTheSavedDraft() throws Exception {
+  var c = invitation();
+  var accepted = accept(c);
+  var saved = save(c, accepted, null);
+  for (String field : List.of("amountWon", "durationDays")) {
+   var invalid = directSave(c, accepted, saved);
+   invalid.put(field, field.equals("amountWon") ? 1200000.5 : 30.5);
+   var rejected = c.owner().call("PUT", space(accepted) + "/direct-contract-draft", invalid, key(), true);
+   assertEquals(400, rejected.statusCode(), rejected.body());
+   var current = c.owner().call("GET", space(accepted) + "/revisions/latest-initial", null, null, false);
+   ok(current);
+   assertEquals(saved.path("snapshotHash"), data(current).path("snapshotHash"));
+   assertEquals(saved.path("rowVersion"), data(current).path("rowVersion"));
+  }
+ }
+
  @Test void latestInitialRestoresDirectDraftAndHidesItFromNonParticipants() throws Exception {
   var c = invitation();
   var accepted = accept(c);

@@ -8,7 +8,8 @@ from pipeline import analyze, ask_model
 from fr22_scope_matching import SCOPE_MATCHING, compare_sentences
 from quantity_conditions import allowed_upload_failure, changed_quantity
 from result_conditions import compound_display_decision, direct_result_clause, display_prerequisite
-from time_conditions import decide_window, explicit_scope_condition
+from lookup_conditions import login_lookup
+from time_conditions import decide_window, explicit_scope_condition, window_message
 
 
 GROUNDING = """\nA concrete feature request may still need clarification. If the current evidence neither
@@ -70,6 +71,7 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
     finding = None
     condition = None
     prerequisite = None
+    lookup = None
     if task == "change" and project and version and payload["requested_version"] == version and 0 < len(user_text.strip()) <= text_limit:
         condition = explicit_scope_condition(user_text, evidence)
         window = decide_window(user_text, evidence) if condition is None else None
@@ -79,10 +81,10 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
                 "approval_change": "현행 조항의 사전 승인 조건을 변경하는 요청입니다.",
                 "approval_unknown": "현행 조항은 사전 승인 후에만 동작을 허용합니다. 신고에서 승인 여부를 확인해야 합니다.",
                 "role_change": "현행 조항의 허용 사용자 역할을 넓히는 요청입니다.",
-                "window_extension": "요청 시간은 현행 조항에 허용된 시간 범위를 벗어납니다.",
             }
             classification = "needs_clarification" if rule == "approval_unknown" else "contract_change_candidate"
-            finding = clause, classification, rule, answers[rule]
+            answer = window_message(user_text, clause, rule) if rule.startswith("window_") else answers[rule]
+            finding = clause, classification, rule, answer
         elif window is None:
             quantity = changed_quantity(user_text, evidence)
             if quantity is not None:
@@ -95,6 +97,15 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
                     upload, "existing_work_candidate", "permitted_upload_rule",
                     "신고한 파일 크기는 합의 한도 안에 있습니다. 파일 형식과 다른 첨부의 합산 용량도 확인해 주세요.",
                 )
+            elif (lookup := login_lookup(user_text, evidence)) is not None:
+                clause, classification, target = lookup
+                message = {
+                    "existing_work_candidate": f"로그인한 상태에서도 ‘{target}’ 조회가 되지 않아 기존 기능의 오류로 보입니다.",
+                    "contract_change_candidate": (f"현재 합의에서는 ‘{target}’ 조회에 로그인이 필요합니다. "
+                                                  "로그인하지 않은 사람까지 조회 대상을 넓히려면 양쪽의 합의가 필요합니다."),
+                    "needs_clarification": f"‘{target}’ 조회에는 로그인이 필요합니다. 오류가 발생한 계정과 조회 대상을 확인해 주세요.",
+                }[classification]
+                finding = clause, classification, "login_lookup_rule", message
             elif (prerequisite := display_prerequisite(user_text, evidence)) is not None:
                 clause, classification, gate, outside = prerequisite
                 message = {
@@ -135,14 +146,10 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
         )
     else:
         check, row = window
-        answer = {
-            "within_time": "신고한 시각은 합의한 허용 범위에 들어갑니다. 인용 근거와 실제 동작을 확인해 주세요.",
-            "missing_time": "문제가 발생했을 때 기준 시각까지 얼마나 남았는지 확인해 주세요.",
-            "outside_time": "신고한 시각이 합의한 허용 범위 밖입니다. 시각과 변경 의도를 확인해 주세요.",
-        }[check]
+        answer = window_message(user_text, row, check)
         result = {
             "status": "draft",
-            "classification": "existing_work_candidate" if row else "needs_clarification",
+            "classification": "existing_work_candidate" if check == "within_time" else "needs_clarification",
             "handling": None, "components": [], "version": version,
             "evidence_ids": [row["id"]] if row else [],
             "citations": [{"id": row["id"], "text": row["text"]}] if row else [],
@@ -163,6 +170,10 @@ def compare_request(payload, *, port, model_call=None, text_limit=2000, evidence
           if result["classification"] == "needs_clarification" else [])
     if prerequisite and result["classification"] == "needs_clarification":
         result["questions"] = [f"합의한 표시 조건(‘{prerequisite[2]}’)을 충족한 상태에서도 같은 문제가 발생했나요?"]
+    if lookup and result["classification"] == "needs_clarification":
+        result["questions"] = [f"로그인한 상태에서 본인 계정의 ‘{lookup[2]}’ 조회를 시도했나요?"]
+    if lookup and result["classification"] == "contract_change_candidate":
+        result["questions"] = ["로그인하지 않은 사람이 조회할 수 있는 정보와 본인 확인 방법은 무엇인가요?"]
     if condition and condition[1] == "approval_unknown":
         result["questions"] = ["해당 건에서 담당자의 승인이 완료된 뒤 같은 동작을 시도했나요?"]
     if window and window[0] == "missing_time":

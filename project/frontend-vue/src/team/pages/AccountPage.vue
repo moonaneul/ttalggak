@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { profilePublicationIssue } from '../access'
 import PasswordField from '../PasswordField.vue'
 import { X } from 'lucide-vue-next'
 import SocialLinks from '../SocialLinks.vue'
@@ -36,7 +37,24 @@ function closeWithdrawal() {
 }
 async function load() { await act('load', async () => { const [security, data, leaving, terms] = await Promise.all([localSecurity(), profile(), withdrawalPreview(), profilePolicy()]); canPassword.value = security.passwordChangeAvailable; savedProfile.value = data; preview.value = leaving; policy.value = terms; nickname.value = auth.member?.nickname ?? ''; headline.value = data?.headline ?? ''; bio.value = data?.bio ?? ''; field.value = data?.field ?? 'WEB'; isPublic.value = data?.isPublic ?? false; matching.value = data?.matchingOptIn ?? false; available.value = data?.availableForNewWork ?? false; loaded.value = true }) }
 function saveNickname() { return act('nickname', async () => { if (!auth.member) return; const body = JSON.stringify([nickname.value.trim(), auth.member.nickname]); if (nicknameAttempt?.body !== body) nicknameAttempt = { body, key: crypto.randomUUID() }; await updateNickname(nickname.value.trim(), auth.member.nickname, nicknameAttempt.key); await auth.reloadMember(); notice.value = '닉네임을 변경했습니다.' }) }
-function saveIntroduction() { return act('profile', async () => { if (!policy.value) return; const input = { headline: headline.value.trim(), bio: bio.value, field: field.value.trim(), skills: (savedProfile.value?.skills ?? []).map(x => ({ skillId: x.skillId })), matchingOptIn: matching.value, isPublic: isPublic.value, availableForNewWork: available.value, expectedRowVersion: savedProfile.value?.rowVersion ?? 0, consentVersion: policy.value.version }; const body = JSON.stringify(input); if (profileAttempt?.body !== body) profileAttempt = { body, key: crypto.randomUUID() }; savedProfile.value = await saveProfile(input, profileAttempt.key); notice.value = '프로필을 저장했습니다.' }) }
+function saveIntroduction() {
+  return act('profile', async () => {
+    if (!policy.value) return
+    const skills = savedProfile.value?.skills ?? []
+    const issue = profilePublicationIssue(isPublic.value, skills, savedProfile.value?.experiences)
+    if (issue) { error.value = issue; return }
+    const input = {
+      headline: headline.value.trim(), bio: bio.value, field: field.value.trim(),
+      skills: skills.map(x => ({ skillId: x.skillId })),
+      matchingOptIn: matching.value, isPublic: isPublic.value, availableForNewWork: available.value,
+      expectedRowVersion: savedProfile.value?.rowVersion ?? 0, consentVersion: policy.value.version,
+    }
+    const body = JSON.stringify(input)
+    if (profileAttempt?.body !== body) profileAttempt = { body, key: crypto.randomUUID() }
+    savedProfile.value = await saveProfile(input, profileAttempt.key)
+    notice.value = '프로필을 저장했습니다.'
+  })
+}
 async function savePassword() {
   if (busy.value) return
   if (newPassword.value !== passwordAgain.value || [...newPassword.value].length < 12
@@ -162,7 +180,7 @@ onMounted(load)
             </li>
           </ul>
         </div>
-        <p v-if="preview?.request && !preview.request.completedAt" class="message">탈퇴 요청 접수: {{ new Date(preview.request.requestedAt).toLocaleString('ko-KR') }}</p>
+        <p v-if="preview?.request && !preview.request.completedAt" class="message">탈퇴 요청 접수: {{ new Date(preview.request.requestedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</p>
         <p v-if="area === 'withdrawal' && error && !dialog?.open" role="alert" class="error">{{ error }}</p>
         <p v-if="area === 'withdrawal' && notice" role="status" class="message">{{ notice }}</p>
         <button ref="withdrawalTrigger" class="danger-outline" :disabled="busy || !preview" @click="openWithdrawal">탈퇴 절차 확인</button>

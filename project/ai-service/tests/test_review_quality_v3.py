@@ -80,3 +80,14 @@ def test_review_role_and_approval_are_usable_in_procedure():
     approved, hints = observation_steps("운영자가 승인한 좌표에 한해 날씨 API 결과를 표시한다.", [])
     assert any("운영자" in step and "좌표" in step and "검수용" in step for step in approved)
     assert any("승인 여부" in hint for hint in hints)
+
+
+def test_review_lookup_separates_the_actor_and_preserves_the_whole_expectation():
+    from app.review_v3 import observation_steps
+    criterion = "손님이 메뉴와 가격을 조회할 수 있다."
+    steps, _ = observation_steps(criterion, [])
+    assert any("«메뉴와 가격»을 조회" in s for s in steps)
+    assert not any("«손님이 메뉴와 가격»" in s for s in steps)
+    assert any(criterion in s for s in steps)
+    steps, _ = observation_steps("직원이 재고를 열람한다.", [])
+    assert any("«재고»를 조회" in s for s in steps)
