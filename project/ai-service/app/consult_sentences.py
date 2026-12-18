@@ -43,6 +43,37 @@ def continued_sentences(units, quotes):
             yield sentence, relevant, [slots.get(key) for key in relevant]
 
 
+def model_sentences(units, quotes):
+    """Give the model a whole sentence; keep the 320-character spans as evidence only.
+
+    Missing or nonconsecutive source spans cannot be combined. They stay separate
+    and restore_sentences will ask for clarification instead of publishing a slice.
+    """
+    joined = {}
+    for sentence, relevant, slots in continued_sentences(units, quotes):
+        if len(slots) < 2 or None in slots or slots != list(range(slots[0], slots[0] + len(slots))):
+            continue
+        if len(sentence.encode("utf-16-le")) // 2 <= 2000:
+            joined[slots[0]] = ((relevant[0][0], sentence.strip()), len(slots))
+    lines, widths = [], []
+    index = 0
+    while index < len(units):
+        line, width = joined.get(index, (units[index], 1))
+        lines.append(line)
+        widths.append(width)
+        index += width
+    return lines, widths
+
+
+def span_tags(labels, widths):
+    """Map one tag per sentence to the evidence slots; accept old per-span labels intact."""
+    if len(labels) == sum(widths):
+        return labels
+    if len(labels) != len(widths):
+        raise ValueError("Invalid clause sequence")
+    return "".join(label * width for label, width in zip(labels, widths, strict=True))
+
+
 def long_classifications(units, tags, quotes):
     """Use the full sentence for explicit affirmative requests split mid-list.
 

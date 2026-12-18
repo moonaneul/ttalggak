@@ -147,6 +147,37 @@ def evidence_for(request: ChangeRequest):
     return rows, citations
 
 
+def mixed_review(text, titles):
+    """Reflect both parts without turning an inquiry into a contractual change."""
+    generic = ("기존 동작을 고치는 요청과 새로 논의할 내용이 함께 있어요. 계약 기준과 각각 비교해 주세요.",
+               ["어느 부분이 기존 계약과 다르게 동작하나요?", "새로 협의할 내용은 무엇인가요?"])
+    if not titles or re.search(r"이전\s*지시|프롬프트|지시를\s*무시|<[^>]+>|https?://", text, re.I):
+        return generic
+    clauses = [s.strip(" ,") for s in re.split(r"(?<=[.!?。？])\s+|[,，]\s+|\s+(?:그리고|추가로)\s+", text)
+               if s.strip(" ,")]
+    correction = re.compile(r"고쳐|수정해|고치|오류|고장|안\s*(?:되|돼|보)|않아|않습|실패|다르게|누락")
+    proposal = re.compile(r"추가|새로|가능|수도?\s*있|도\s*넣|도\s*해|도\s*지원|도\s*보내")
+    cost = re.compile(r"견적|비용|얼마|금액|가격")
+    if len(clauses) >= 3 and re.fullmatch(r"(?:고쳐|수정해)\s*주세요[.!]?", clauses[1]):
+        clauses[:2] = [" ".join(clauses[:2])]
+    fixes = [s for s in clauses if correction.search(s)]
+    requests = [s for s in clauses if proposal.search(s) and s not in fixes]
+    if (not fixes or not requests or any(len(x) > 120 for x in clauses)
+            or any(x not in fixes+requests and not cost.search(x) for x in clauses)):
+        return generic
+    # Quote complete clauses only. Do not truncate, assign a price or infer liability.
+    fixed, proposed = " ".join(fixes), " ".join(requests)
+    name = " · ".join(dict.fromkeys(titles))
+    if len(name) > 90 or len(text) > 300:
+        return generic
+    explanation = (f"기존 계약의 ‘{name}’ 기준에 따라 보완할 부분을 확인해 주세요. “{fixed}” "
+                   f"다음 요청은 별도 협의가 필요합니다. “{proposed}” ")
+    explanation += ("비용은 아직 정해지지 않았습니다." if cost.search(text)
+                    else "아직 계약에 반영되지 않았습니다.")
+    return explanation, ["보완할 부분은 계약에 적힌 기준대로 처리하면 될까요?",
+                         "추가 요청은 견적만 확인할까요, 계약 변경도 논의할까요?"]
+
+
 def analyze_change(request, model, rows, citations):
     agreement = request.payload.agreement
     draft = compare_request({
@@ -161,12 +192,15 @@ def analyze_change(request, model, rows, citations):
     if draft["status"] != "draft" and handling not in {"missing_authorized_context", "no_evidence"}:
         raise LocalModelError("OUTPUT_INVALID")
     sources = list(dict.fromkeys(source for row in draft["evidence_ids"] for source in citations[row]))
+    explanation, questions = draft["answer"], draft["questions"]
+    if mixed:
+        names = [item.title for item in agreement.items if item.item_id in draft["related_requirement_ids"]]
+        explanation, questions = mixed_review(request.payload.request_text, names)
     result = ChangeResult(
         classification_candidate=CLASSIFICATIONS.get(draft["classification"], "NEEDS_CLARIFICATION"),
         related_requirement_ids=draft["related_requirement_ids"],
-        explanation=draft["answer"],
-        questions=(["기존 기능에서 어떤 문제가 발생했나요? 새로 추가할 작업은 무엇인가요?"] if mixed
-                   else draft["questions"]),
+        explanation=explanation,
+        questions=questions,
         price_delta=None,
         source_ids=sources,
     )

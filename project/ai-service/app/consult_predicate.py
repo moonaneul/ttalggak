@@ -6,10 +6,21 @@ are accounted for. Keep a role restriction separate from a project exclusion.
 import re
 
 
-GUEST = r"(?:(?:로그인|회원\s*가입)(?:을)?\s*(?:없이|하지\s*않아도|안\s*해도)|비회원(?:도|은|이)?|회원이\s*아니어도)"
+UNREGISTERED = (
+    r"(?:(?:아직|사전에)\s*)?(?:(?:회원\s*가입|가입|등록|로그인|신청)(?:을)?\s*"
+    r"(?:하지\s*않은|안\s*한|하지\s*못한)|(?:회원|등록자|가입자)(?:이|가)?\s*아닌|"
+    r"미등록|미가입)\s*(?:사람|분|누구|고객|[가-힣]{1,12}(?:자|생|객|인|님|원|사|주|장))(?:도|은|는|이|가|만)?"
+)
+GUEST = (r"(?:(?:로그인|회원\s*가입|가입|등록)(?:을)?\s*(?:없이|하지\s*않아도|안\s*해도)|"
+         r"비회원(?:도|은|이)?|회원이\s*아니(?:어도|라도)|" + UNREGISTERED + r")")
 GUEST_ACCESS = re.compile(
     r"^(?:[^.!?]{1,45}\s+)?" + GUEST + r"\s*[^.!?]{0,60}?"
-    r"(?:(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할)\s*수\s*있|보게\s*해|조회가\s*가능)"
+    r"(?:(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)\s*수\s*있|보게\s*해|조회가\s*가능)"
+)
+WAIVED_PREREQUISITE = re.compile(
+    r"[^.!?]{1,45}(?:없이|하지\s*않아도|안\s*해도)\s*[^.!?]{0,55}?"
+    r"(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)"
+    r"\s*수\s*있(?:게|어야|으면)"
 )
 POLICY = re.compile(
     r"(?:하면|되면|보이면|나오면|보여\s*주면|드러나면|열리면|볼\s*수\s*있으면)\s*안\s*(?:되|돼|됩|됨)|"
@@ -18,10 +29,11 @@ POLICY = re.compile(
 )
 ROLE_ONLY = re.compile(r"(?:^|\s)(?:\w{1,14}(?:자|사|원|생|장|팀|인|님|주)|본인)만\s+.{0,52}?(?:조회|열람|볼|확인|승인|수정|삭제|추가|등록|신청|예약)")
 VAGUE = re.compile(
-    r"^(?:(?:그냥|아직|전혀|잘|저도|딱히|저는|저야)\s*)*"
+    r"^(?:(?:그냥|아직|전혀|잘|저도|딱히|저는|저야|일단|우선|좀|조금|더|정확히|어떻게|많이|솔직히)\s*)*"
     r"(?:(?:모르겠|잘\s*모르)(?:어요|는데요|습니다|네요|어|다)|몰라요?|정한\s*(?:게|건)\s*없어요|"
+    r"(?:설명|표현|정리|말씀드리|말)(?:이|을|하기|하기가|기|기가|하기는)?\s*(?:좀\s*)?(?:어렵|힘드|애매하|곤란하)(?:네요|습니다|어요|군요|다)|"
     r"(?:잘|편하게|예쁘게|알아서|좋게|멋지게|쉽게|깔끔하게|간단하게)\s*(?:만들어|해)?\s*(?:주세요|줘요?|부탁해요)|"
-    r"(?:편해지|좋아지|편하|쉬워지|편리해지|간단해지|편해졌으|편했으|좋아졌으|쉬워졌으)면\s*"
+    r"(?:편해지|좋아지|편하|쉬워지|편리해지|간단해지|편해졌으|편했으|편리했으|쉬웠으|간단했으|좋았으|좋아졌으|쉬워졌으)면\s*"
     r"(?:좋겠(?:어요|습니다|다)|해요|한다|합니다))[.!~…]*$"
 )
 LIMIT = re.compile(r"(?:(\d{1,4})\s*(시간|분|일)|(하루|이틀|사흘|일주일))\s*(전|이내|안|후)")
@@ -85,8 +97,8 @@ def structured_request(text):
                 f"{source}{case} {verb}면 {result}{particle(result, '을를')} {op}합니다.")
     object_first = re.fullmatch(
         r"(.{1,36}?)(?:은|는|을|를)\s+(" + GUEST + r"|\w{1,16}만)\s+"
-        r"(볼|조회할|열람할|확인할|신청할|수정할|등록할)\s*수\s*있"
-        r"(?:게\s*해\s*(?:주세요|줘요)|어야\s*(?:합니다|해요)|으면\s*좋겠어요)", text)
+        r"(볼|조회할|열람할|확인할|신청할|수정할|등록할|예약할|주문할|검색할|접근할|다운로드할)\s*수\s*있"
+        r"(?:게\s*해\s*(?:주세요|줘요)|게\s*하고\s*싶(?:어요|습니다)|어야\s*(?:합니다|해요)|으면\s*좋겠어요)", text)
     if object_first:
         obj, actor, action = object_first.groups()
         mode = actor[:-1] + " 전용" if actor.endswith("만") else "비회원"
@@ -98,11 +110,16 @@ def structured_request(text):
         gate = "회원 가입 없이" if "가입" in independent[2] else "로그인 없이"
         return f"비회원 {obj} 조회", f"{gate} {obj}{particle(obj, '을를')} 조회할 수 있어야 합니다."
     gated = re.fullmatch(
-        r"(" + GUEST + r"|\w{1,14}만)\s+(.{1,32}?)(?:을|를)\s*(볼|조회할|열람할|확인할)\s*수\s*있"
-        r"(?:게\s*해\s*(?:주세요|줘요)|어야\s*(?:합니다|해요)|으면\s*좋겠어요)", text)
+        r"(" + GUEST + r"|\w{1,14}만)\s+(.{1,32}?)(?:을|를)\s*"
+        r"(볼|조회할|열람할|확인할|신청할|수정할|등록할|예약할|주문할|검색할|접근할|다운로드할)\s*수\s*있"
+        r"(?:게\s*해\s*(?:주세요|줘요)|게\s*하고\s*싶(?:어요|습니다)|어야\s*(?:합니다|해요)|으면\s*좋겠어요)", text)
     if gated:
         actor, obj, action = gated.groups()
-        if actor.endswith("만"):
+        if re.fullmatch(UNREGISTERED, actor):
+            mode = ("미등록자" if "등록" in actor else "미신청자" if "신청" in actor else "비회원")
+            if actor.endswith("만"):
+                mode += " 전용"
+        elif actor.endswith("만"):
             mode = actor[:-1] + " 전용"
         else:
             mode = "비회원"
@@ -113,7 +130,8 @@ def structured_request(text):
         obj, actor, op = exclusive.groups()
         return f"{actor} 전용 {obj} {op}", f"{actor}만 {obj}{particle(obj, '을를')} {op}할 수 있어야 합니다."
     if LIMIT.search(text) and "취소" in text:
-        return "취소 가능 기한", re.sub(r"취소하게\s*해\s*(?:주세요|줘요)$", "취소할 수 있어야 합니다", text) + "."
+        body = re.sub(r"취소하게\s*해\s*(?:주세요|줘요)$", "취소할 수 있어야 합니다", text)
+        return "취소 가능 기한", re.sub(r"있어야\s*해요$", "있어야 합니다", body) + "."
     if OPERATING_LIMIT.search(text) and re.search(r"예약|대여|이용|신청|반납|환불|변경", text):
         target = re.split(r"(?:은|는|이|가)\s+|(?:한\s*번에|최대|최소)\s+", text, maxsplit=1)[0].strip()
         label = "가능 기한" if LIMIT.search(text) else "시간 제한"
@@ -168,3 +186,31 @@ def resolve_access_object(items, sources):
             obj = subjects[0]
             items[key] = item.model_copy(update={"title": f"{obj} 열람 제한 ({role})",
                                                   "text": f"{role}에게는 {obj} 열람을 허용하지 않습니다."})
+
+
+def resolve_joined_object(items, sources, saved):
+    """Carry a shared object across adjacent predicates in the same verified source.
+
+    Only fill the object of an otherwise bare modifier + action. A second
+    subject, explicit object, question, or competing antecedent blocks this.
+    """
+    for key, item in items.items():
+        if key in saved or item.state != "KNOWN" or item.kind != "FEATURE" or len(item.source_ids) != 1:
+            continue
+        bare = re.fullmatch(r"(\w+별)로\s*(검색|조회|정렬|분류|확인)합니다\.", item.text)
+        if not bare:
+            continue
+        group, action = bare.groups()
+        raw = sources.get(item.source_ids[0], "")
+        matches = re.findall(
+            r"(?:^|[.!?]\s+)(?:(\w{2,12}(?:이|가|만))\s+)?([\w ]{1,36}?)(을|를)\s*"
+            r"(?:등록|저장|관리|접수|입력|수집)하고[,\s]+" + re.escape(group) + "로\\s*" + action,
+            raw,
+        )
+        if len(matches) == 1:
+            actor, obj, case = matches[0]
+            prefix = actor + " " if actor else ""
+            items[key] = item.model_copy(update={
+                "title": f"{obj} {group} {action}",
+                "text": f"{prefix}{obj}{case} {group}로 {action}할 수 있어야 합니다.",
+            })

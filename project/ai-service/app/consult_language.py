@@ -30,7 +30,8 @@ FILLER = re.compile(
     r"^(?:(?:음+|어+|아니|글쎄요?|그냥|저기요?|있잖아요?|저도요?|혹시|근데)(?:[，,.]\s*|\s+)|"
     r"[^,，]{0,25}(?:몰라요?|모르지|모르겠어요?|정한\s*[^,，]{1,12}없고)[,，]\s*)+"
 )
-ROLES = r"(?:손님|고객|운영자|점주|사장|관리자|이용자|사용자|직원|학생|강사|비회원|회원|구매자|판매자|담당자|원장|학부모|교사|어르신|보호자|작가|독자)"
+ROLES = (r"(?:손님|고객|운영자|점주|사장|관리자|이용자|사용자|직원|학생|강사|비회원|회원|구매자|판매자|담당자|"
+         r"원장|학부모|교사|어르신|보호자|작가|독자|[가-힣]{1,12}(?:객|자|사|님|생|원|주인|주민|담당))")
 CONTEXT = re.compile(r"^.{1,36}?(?:웹|사이트|앱|홈페이지|페이지)(?:에서|에)\s+")
 DIRECT_INPUT = re.compile(r"(?P<field>.+?)(?:을|를)\s*(?:글로\s*)?(?:쓰|적으|입력하|말하|보내|설명하|알려\s*주|고르|선택하)면\s*(?P<result>.+)")
 RECOMMEND = re.compile(r"(?P<object>.*?)(?:추천(?:해|하)|골라|찾아|선택해)\s*(?:주)?(?:는|면|길|도록|었으면|줬으면|세요|줘)")
@@ -93,8 +94,10 @@ def _recommendation(text):
     if not trigger or not (action := RECOMMEND.search(trigger["result"])):
         return None
     field = re.sub(r"^(?:(?:내가|제가|그때그때|매번|그날그날|직접)\s*)+", "", trigger["field"])
-    actor = "사용자"
-    if explicit := re.match(r"(" + ROLES + r")(?:이|가|은|는)\s+", field):
+    # A role need not be in a domain dictionary. Preserve its subject marker,
+    # especially exclusive "만" or inclusive "도", rather than prepending a user.
+    actor = "사용자가"
+    if explicit := re.match(r"(" + ROLES + r"(?:이|가|은|는|만|도)|[가-힣]{2,12}(?:이|가))\s+", field):
         actor, field = explicit[1], field[explicit.end():]
     if not field:
         return None
@@ -111,7 +114,7 @@ def _recommendation(text):
     if len(title) > 55:
         return None
     target = obj if obj.endswith(("을", "를")) else obj + particle(obj, "을를")
-    return title, (f"{actor}{particle(actor, '이가')} {field}{particle(field, '을를')} 입력하면 "
+    return title, (f"{actor} {field}{particle(field, '을를')} 입력하면 "
                    f"{bot}{particle(bot, '이가')} 그에 맞는 {target} {verb}합니다.")
 
 
@@ -120,8 +123,8 @@ def _action_name(text):
         return site[1] + " 제작"
     if re.search(r"크게|확대", text) and (obj := re.search(r"(\w+)(?:을|를)\s*(?:크게|확대)", text)):
         return obj[1] + " 확대"
-    if re.search(r"올리면|등록하면|제출하면", text) and (trigger := re.search(r"(\w+)(?:을|를)\s*(?:올리면|등록하면|제출하면).+?(" + OP + ")", text)):
-        return trigger[1] + " " + trigger[2]
+    if re.search(r"올리면|등록하면|제출하면", text) and (trigger := re.search(r"^(.{2,36}?)(?:을|를)\s*(?:올리면|등록하면|제출하면).+?(" + OP + ")", text)):
+        return _subject(trigger[1]) + " " + trigger[2]
     label = re.sub(r"(?:을|를|은|는|이|가|만|도)?\s*(?:넣어|추가해|지원해|보여|제공해|받아|받고|원해|필요해|제외|빼|보내|필요\s*없|받습|넣지|포함).*$", "", text)
     label = _subject(label)
     if re.search(r"보여|볼\s*수|보고\s*싶", text) and not ACTION.search(label):
@@ -278,6 +281,8 @@ def unresolved_wording(item):
     dangling = re.compile(r"(?:하고|받고|또는|아니면|그리고|거나|할지|[,，:])$")
     colloquial = re.compile(r"(?:좋겠어요|싶어요|싶은데요|싶습니다|주세요|해줘요?|원해요?|주실래요|모르겠는데요|해줬으면\s*해요)$")
     title, body = (value.strip().rstrip(".!。~") for value in (item.title, item.text))
+    if item.kind == "FEATURE" and title == body and not SCOPE.search(body):
+        return True
     return bool(dangling.search(title) or dangling.search(body) or colloquial.search(title)
                 or colloquial.search(body) or (title == body and len(body) > 18 and " " in body))
 
@@ -308,6 +313,18 @@ def clarify_detail(question, known):
         return "" if known else "이 서비스에서 사용자가 어떤 일을 할 수 있어야 하나요?"
     if not known:
         return question
+    # Runtime input values belong to the eventual end user. A client can
+    # specify the fields and result format without trying out the workflow.
+    if "입력하면" in known and "추천" in known and not re.search(r"결과|표시|함께|항목|기준", question):
+        return missing_detail(known)
+    if re.search(r"필요하(?:세요|신가요|실까요)|필요한가요|원하시나요|포함할까요|해야\s*하나요", question) and re.search(
+            r"조회|열람|신청|예약|확인|검색|저장|발송|제출|등록|이용|알림|추천|다운로드", question):
+        return missing_detail(known)
+    if re.search(r"비회원|회원만|미등록|등록하지\s*않은|가입하지\s*않은|로그인\s*없이", known) and re.search(
+            r"권한|누구|누가|회원|로그인|자격", question):
+        return missing_detail(known)
+    if re.search(r"(?:언제|어떻게)\s*(?:등록|신청|검색|이용|다운로드|입력|승인|수정|접수|사용)|싶으신가요", question):
+        return missing_detail(known)
     if "검색" in known and SEARCH_FIELD.search(known) and re.search(r"검색|기준|입력|키워드|찾|알려", question):
         return ""
     if OPERATING_LIMIT.search(known) and re.search(r"언제|시간|분|일|얼마|최대|기간|기한", question):
