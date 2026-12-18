@@ -55,3 +55,39 @@ def test_project_cost_is_not_a_product_price():
     assert term(budget)==("budget","85만 원")
     assert not term("물건을 사는 데 쓸 돈은 85만 원입니다.")
     assert separate("표를 보여 주세요. "+budget)=="표를 보여 주세요."
+
+
+@pytest.mark.parametrize("brief,facts", [
+    ("제가 만든 배치도를 사이트에 올리려고 해요. 방문자가 배치도를 클릭하면 크게 볼 수 있으면 좋겠어요.",
+     ("작성자","방문자","배치도를 누르면","확대")),
+    ("여행 중 모은 엽서를 연도별로 정리하고 싶습니다.",("엽서","연도별","정리")),
+    ("방문자가 현장 사진을 첨부하여 견적 요청을 보낼 수 있는 앱이 필요합니다.",("방문자","현장 사진","견적 요청","보낼")),
+    ("팀원들이 출근한 시간을 입력하고, 서로 마지막으로 언제 출근했는지 확인할 수 있으면 좋겠습니다.",
+     ("팀원들","출근한 시간","서로","마지막으로")),
+    ("소비자마다 피하고 싶은 재료가 있어요. 그 항목을 하나 선택하면 그게 포함된 과자는 목록에서 안 보였으면 좋겠어요.",
+     ("소비자가","재료를 하나 선택","재료가 포함된","과자를 목록에서 숨깁니다.")),
+])
+def test_full_action_and_result(brief, facts):
+    title,body,pending=workflow(brief)
+    assert all(x in body for x in facts) and not pending and title!=body
+
+
+def test_open_field_cannot_be_a_required_input():
+    _,body,pending=workflow("다녀온 여행지를 기록하고 싶습니다. 평점까지 남길지는 조금 더 고민해 볼게요.")
+    assert "여행지" in body and "평점" not in body and pending=="평점 기록 여부"
+
+
+def test_number_correction_needs_the_same_unit_and_old_value():
+    original="작품 설명은 20자까지만 입력받아요. "
+    _,body,_=workflow(original+"아, 20자가 아니라 50자예요.")
+    assert "50자" in body and "20" not in body and "최대" in body
+    for correction in ("10자가 아니라 50자예요.","20자가 아니라 50개예요.","50자로 할지 고민 중입니다."):
+        assert not workflow(original+correction)
+
+
+def test_unverified_paraphrase_must_not_run_before_grounded_interpretation():
+    class NoGeneration:
+        deadline=float("inf")
+        def generate(self,*args,**kwargs):
+            pytest.fail("unexpected model rewrite")
+    assert not restore_workflow(NoGeneration(),("두 부품을 선택하면 제가 써 놓은 설명을 보여 주세요.","brief"),"id",{},{"missing"})

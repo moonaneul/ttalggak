@@ -39,3 +39,43 @@ def test_defer_unselected_solution_even_with_assertive_model(model, brief, tags,
 ])
 def test_never_erase_committed_scope(brief):
     assert not clarification(brief, intake_units({"brief": (brief, "s")}))
+
+
+@pytest.mark.parametrize("brief,words,forbidden", [
+    ("제가 한 분장 사진을 보러 오신 분들이 자꾸 어디로 가냐고 물으세요. 저도 뭐가 불편한지는 잘 모르겠어요.",
+     ("분장 사진", "어느", "안내"), ("지도", "화면", "길찾기")),
+    ("수정할 곳을 매번 말로 설명하니까 서로 다른 장면을 보고 있더라고요. 어떻게 해야 덜 헷갈릴까요?",
+     ("장면", "불편", "정보"), ("자막", "영상", "채팅")),
+    ("저녁마다 새로 오시는 분들이 준비물을 많이 물어보세요. 사이트에 뭘 어떻게 알려 드려야 할지 아직 모르겠습니다.",
+     ("처음", "준비물", "안내"), ("저녁", "목록")),
+    ("손님들이 출입구를 찾으러 와서 헤매세요. 어떤 게 불편한지 저도 잘 모르겠어요.",
+     ("출입구", "어느", "안내"), ("지도", "메뉴")),
+    ("설명해도 서로 다른 표를 보고 있어요. 어떻게 해야 덜 헷갈릴까요?",
+     ("표", "불편", "정보"), ("공유", "자동")),
+    ("방문객들이 운영 시간을 매번 물어봐요. 어떻게 안내할지는 아직 못 정했어요.",
+     ("운영 시간", "안내"), ("처음", "문자")),
+    ("이용자들이 자주 보관 장소를 문의합니다. 어떤 방식으로 설명할지 아직 계획이 없어요.",
+     ("보관 장소", "안내"), ("처음", "지도", "자주")),
+    ("수강생들이 자꾸 사용 순서를 물어봅니다. 어떤 식으로 알려 줄지 아직 정하지 못했습니다.",
+     ("사용 순서", "안내"), ("자꾸", "자동")),
+])
+@pytest.mark.parametrize("tag", ["F", "N"])
+def test_ask_about_the_unresolved_process_without_deciding_the_solution(model, brief, words, forbidden, tag):
+    indexed_reply(model, tag * 2, "새 기능을 추가할까요?")
+    result = ok(make_wire(brief)).result
+    assert result.suggested_items == []
+    detail, = [q for q in result.questions if q.question_id not in {"q-budget", "q-delivery_date"}]
+    assert detail.question.endswith("?") and all(s in detail.question for s in words)
+    assert not any(s in detail.question for s in forbidden)
+    assert detail.related_item_ids == [] and detail.question in result.unresolved_topics
+
+
+@pytest.mark.parametrize("brief", [
+    "손님들이 출입구를 찾으러 와서 헤매세요. 지도를 표시해 주세요.",
+    "서로 다른 사진을 보고 있어요. 사진 아래에 번호를 붙여 주세요. 어떻게 해야 덜 헷갈릴까요?",
+    "이용자가 준비물을 매번 물어봐요. 안내 문구는 관리자만 볼 수 있게 해 주세요. 어떻게 안내할지는 아직 모르겠어요.",
+    "매번 참여자에게 사용 기한을 물어보세요. 어떻게 안내할지는 잘 모르겠어요.",
+    "고객이 운영 시간을 매번 물어봐요. 운영 시간은 첫 화면에 항상 보여 주세요.",
+])
+def test_actual_request_wins_over_reports_of_difficulty(brief):
+    assert not clarification(brief, intake_units({"brief": (brief, "s")}))

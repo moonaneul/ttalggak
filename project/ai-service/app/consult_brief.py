@@ -27,8 +27,12 @@ CAP = re.compile(r"(?:제작비|제작 비용|구축비|개발비|개발 비용)
 DEADLINE = re.compile(rf"(?:이\s*)?{PROJECT}(?:은|는)\s*"
                       r"(\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[./-]\d{1,2}[./-]\d{1,2}))까지\s*"
                       r"(?:부탁드립니다|부탁드려요|부탁합니다|부탁해요|완성해 주세요)[.!。]?")
-STATED_BUDGET = re.compile(rf"{PROJECT}\s*예산(?:은|이)?\s*"
+STATED_BUDGET = re.compile(rf"(?:{PROJECT}\s*예산|제작비|개발비|구축비|개발\s*예산)(?:은|이|는|가)?\s*"
                            r"([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)(?:이에요|입니다|이요)?[.!。]?")
+SHORT_DATE = re.compile(
+    r"(?:마감일?|희망\s*완료일|납품일|완료일)(?:은|이|는|가)?\s*"
+    r"(\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[-./]\d{1,2}[-./]\d{1,2}))(?:까지)?(?:이에요|입니다|이요)?[.!。]?"
+)
 
 
 def term(text):
@@ -40,8 +44,29 @@ def term(text):
     return None
 
 
+def display_term(text):
+    """Short dates are interpreted here only after the commercial key is known."""
+    if match := SHORT_DATE.fullmatch(text.strip()):
+        return "delivery_date", match[1]
+    return term(text)
+
+
+def commercial_parts(text):
+    """Split only a fully recognized date + budget pair. Keep literal source slices."""
+    text = text.strip()
+    if len(text) > 320:
+        return []
+    if match := term(text):
+        return [(text, *match)]
+    parts = re.split(r"\s*(?:이고요?|이며|이구요|[,，](?!\d))\s*", text)
+    if len(parts) != 2:
+        return []
+    matched = [(part, *rule) for part in parts if (rule := display_term(part))]
+    return matched if {row[1] for row in matched} == {"budget", "delivery_date"} else []
+
+
 def separate(brief):
-    return " ".join(s for s in re.split(r"(?<=[.!?。])\s+|\n+",brief) if not term(s))
+    return " ".join(s for s in re.split(r"(?<=[.!?。])\s+|\n+",brief) if not commercial_parts(s))
 
 
 def item(title, text):

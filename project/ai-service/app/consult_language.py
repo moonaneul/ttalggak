@@ -293,6 +293,18 @@ def unresolved_wording(item):
                 or colloquial.search(body) or (title == body and len(body) > 18 and " " in body))
 
 
+# A named measure is the requested output, unlike an open-ended list of records.
+MEASURE_VIEW = re.compile(
+    r"(?:시간|시각|일시|날짜|금액|가격|잔액|수량|건수|인원|횟수|비율|평균|합계|"
+    r"[가-힣]{1,12}(?:률|율|액|점수)|별\s*[가-힣]{1,12}량)\s*(?:[을를]|만)?\s*(?:조회|확인|표시|열람)")
+FIXED_VIEWER = re.compile(
+    r"(?:로그인한\s*(?:사람|회원|이용자|사용자|고객)|[가-힣]{1,12}(?:자|사|원|생|장|팀|인|님|주)|본인)"
+    r"만\s+[^.!?]{0,52}(?:조회|열람|볼|확인|접근)")
+COUNT_LIMIT = re.compile(
+    r"(?P<bound>최대|최소|한도는?|당)?\s*(?:\d{1,6}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*"
+    r"(?P<unit>개|장|명|건|회|자|대)(?=까지|씩|만|이내|이하|이상|입니다|[을를]|\s|[.!?]|$)")
+
+
 def missing_detail(text):
     """An observable outcome the client can describe without implementation knowledge."""
     if "추천" in text and not re.search(r"결과|함께|표시|이유", text):
@@ -303,13 +315,14 @@ def missing_detail(text):
         return ""
     if re.search(r"(?:입력|선택)하면[^.!?]{1,60}검색", text):
         return "" if re.search(r"검색\s*결과|표시할\s*항목|정렬", text) else "검색 결과에 어떤 정보를 표시할까요?"
-    if "예약" in text and not re.search(r"취소|영업|정원|인원|명|시작|마감|시간대|조회|현황|변경", text):
+    if ("예약" in text and not re.search(r"취소|영업|시작|마감|시간대|조회|현황|변경|요일|오픈|\d+\s*시", text)
+            and (not re.search(r"정원|인원|명", text) or re.search(r"예약[을만도]?\s*(?:받|접수)", text))):
         return "예약할 수 있는 시간대는 언제인가요?"
     if "검색" in text and not SEARCH_FIELD.search(text):
         return "어떤 정보를 기준으로 검색할 수 있어야 하나요?"
     if "메뉴" in text and not re.search(r"가격|이름|사진", text):
         return "메뉴에 어떤 정보를 표시할까요?"
-    if "조회" in text and not re.search(r"상세|항목|목록|표시|허용하지|열람|전용|에게는|(?:시간|시각|일시|날짜|금액|가격|잔액|수량|건수)[을를]\s*조회", text):
+    if "조회" in text and not MEASURE_VIEW.search(text) and not re.search(r"상세|항목|목록|표시|허용하지|열람|전용|에게는", text):
         return "조회 결과에 어떤 정보를 표시할까요?"
     return ""
 
@@ -321,6 +334,21 @@ def clarify_detail(question, known):
         return "" if known else "이 서비스에서 사용자가 어떤 일을 할 수 있어야 하나요?"
     if not known:
         return question
+    if MEASURE_VIEW.search(known) and re.search(
+            r"(?:어떤|무슨)\s*(?:정보|데이터|항목|내용|값)|무엇을\s*(?:보여|표시|확인|조회)", question):
+        return ""
+    if (FIXED_VIEWER.search(known) and re.search(r"권한|누구|누가|자격|로그인", question)
+            and not re.search(r"삭제|편집|수정|등록|작성|취소|승인", question)):
+        return missing_detail(known)
+    # Do not conflate a per-file size, number of files and number of people.
+    for limit in COUNT_LIMIT.finditer(known):
+        unit = limit["unit"]
+        if (limit["bound"] == "최대" and "최소" in question) or (limit["bound"] == "최소" and "최대" in question):
+            continue
+        if re.search(rf"몇\s*{unit}|{unit}수\s*(?:제한|한도|상한|는|가)", question):
+            return missing_detail(known)
+    if re.search(r"어떤 기능이 필요|어떤 기능을 어떻게|어떤 작업을 하고|정확히 무슨", question):
+        return missing_detail(known) or question
     # Runtime input values belong to the eventual end user. A client can
     # specify the fields and result format without trying out the workflow.
     if "입력하면" in known and "추천" in known and not re.search(r"결과|표시|함께|항목|기준", question):

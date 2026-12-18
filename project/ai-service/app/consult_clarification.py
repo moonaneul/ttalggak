@@ -25,7 +25,8 @@ OPEN_METHOD = re.compile(
     r"(?:어떻게|어떤\s*(?:식|방식|형태)으로)\s*"
     r"(?P<topic>안내|설명|알려|소개|보여|표현|전시|배치)"
     r"(?:할|해야\s*할|\s*(?:줄|줘야\s*할|드릴|드려야\s*할))지(?:는|도)?\s*"
-    r"(?:(?:아직|통|잘|저도)\s*)*(?:모르겠|감이\s*안\s*와|못\s*정했|정하지\s*않았|"
+    r"(?:(?:아직|통|잘|저도)\s*)*(?:모르겠|감이\s*안\s*와|못\s*정했|정하지\s*(?:않았|못했)|"
+    r"(?:계획이|정해진\s*게)\s*없|"
     r"(?:얘기|이야기|논의|상의)해\s*본\s*(?:게|적이)\s*없)"
     r"(?:어요|습니다|네요|요)?[.。!~]*$")
 GOAL_ONLY = re.compile(
@@ -36,14 +37,34 @@ CONCRETE = re.compile(
     r"눌[러렀]|누르면|누구나|만\s*(?:보|이용)|(?:회원|관리자|담당자)만|[가-힣]게\s*해|"
     r"해야|어야|아야|[가-힣]고\s*싶|넣고|빼고|따로|따라|금액|최대|최소|마감|없이")
 
+# A repeated inquiry made by someone else is evidence of a difficulty.
+# Require a subject and an object, so an instruction to ask the visitor
+# something is not mistaken for a visitor's question.
+FREQUENCY = r"(?:매번|자주|자꾸|많이|계속|늘|항상)"
+REPORTED_INQUIRY = re.compile(
+    r"(?:^|\s)[가-힣]{1,12}(?:이|가|들은)\s+"
+    rf"(?P<before>{FREQUENCY}\s+)?"
+    r"(?P<topic>[가-힣]{1,12}(?:\s+[가-힣]{1,12})?[을를])\s*"
+    rf"(?(before)|{FREQUENCY}\s*)"
+    r"(?:물어보세요|물어봐요|물어봅니다|묻습니다|물으세요|문의하세요|문의합니다)[.。!~]*$")
+VISIT_PURPOSE = re.compile(
+    r"(?:^|\s)(?P<topic>(?:[가-힣]{2,10}\s+)?[가-힣]{1,12}[을를])\s*"
+    r"(?:보러|찾으러|확인하러)\s*(?:오|온|와)")
+MISMATCH = re.compile(
+    r"서로\s*다른\s+(?P<topic>[가-힣]{1,12}(?:\s+[가-힣]{1,12})?[을를])\s*"
+    r"(?:보고|봐서|보는|봤|가리키|확인하)")
+
 
 def open_presentation(brief, phrases, method):
     if not phrases or COMMIT.search(brief) or CONCRETE.search(brief[:method.start()]):
         return ""
-    if not all(PROBLEM.search(s) or GOAL_ONLY.search(s) or is_context(s) for s in phrases[:-1]):
+    if not all(PROBLEM.search(s) or GOAL_ONLY.search(s) or is_context(s) or REPORTED_INQUIRY.search(s)
+               for s in phrases[:-1]):
         return ""
     if method["topic"] in {"안내", "설명", "알려"}:
-        audience = "처음 이용하는 분들께 " if re.search(r"처음\s*(?:오|이용|찾)", brief) else ""
+        audience = "처음 이용하는 분들께 " if re.search(r"(?:처음|새로)\s*(?:오|온|이용|찾|방문)", brief) else ""
+        if len(phrases) == 2 and (asked := REPORTED_INQUIRY.search(phrases[0])):
+            return f"{audience}{asked['topic']} 어떤 방식으로 안내하면 좋을까요?"
         return f"{audience}어떤 내용을 어떤 방식으로 안내하면 좋을까요?"
     return "어떤 내용을 누구에게 어떤 방식으로 보여 주고 싶으세요?"
 
@@ -65,6 +86,16 @@ def clarification(brief, units):
         # A concrete commitment followed by an open presentation question
         # must not be dropped by the generic background check below.
         return open_presentation(brief, phrases, method)
+    if phrases and UNSURE.search(phrases[-1]) and PROBLEM.search(brief) and not COMMIT.search(brief):
+        # Check the statements before the open question, not "해야" in
+        # "어떻게 해야 ...?" itself. Preserve an explicitly requested fix.
+        if any(CONCRETE.search(s) for s in phrases[:-1]):
+            return ""
+        if len(phrases) == 2 and not CONCRETE.search(UNSURE.sub("", phrases[-1])):
+            if visit := VISIT_PURPOSE.search(phrases[0]):
+                return f"{visit['topic']} 찾는 과정에서 어느 부분이 어렵고 어떤 안내가 필요할까요?"
+            if mismatch := MISMATCH.search(phrases[0]):
+                return f"같은 {mismatch['topic']} 확인할 때 무엇이 불편하고 어떤 정보가 필요할까요?"
     # Short conversational wishes and fillers do not license a free-form rewrite.
     if (phrases and not COMMIT.search(brief)
             and all(not s or background(s) or is_context(s) for s in phrases)):

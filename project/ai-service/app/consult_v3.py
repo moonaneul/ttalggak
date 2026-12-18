@@ -9,7 +9,7 @@ from app.consult_display import display_items
 from app.consult_clarification import clarification
 from app.consult_intent import read_narrative
 from app.consult_narration import restore_workflow
-from app.consult_brief import term, separate, object_form, STATED_BUDGET, BUILD_COST
+from app.consult_brief import display_term as term, commercial_parts, separate, object_form, STATED_BUDGET, BUILD_COST
 from app.consult_composition import action as affirmative_clause, qualify
 from app.consult_terms import split_decisions, classify, polish, decision_clauses
 from app.consult_rewrite import recover_actions, explicit_action, concrete_request
@@ -154,12 +154,15 @@ def condition_values(key, text):
 def commercial_proposals(quotes):
     proposals = []
     for ref, (text, _) in quotes.items():
-        for statement in (part for span in CLAUSE_END.split(text) for part in split_decisions(span)):
-            contract = term(statement)
-            if contract:
-                key, amount = contract
-                proposals.append(Proposal(key=key, kind="CONDITION", state="KNOWN", title=amount,
-                    quote=statement.strip(), evidence=ref, existing_item_id=None))
+        # Recognize the full pair before clause splitting consumes its conjunction.
+        statements = (part for sentence in re.split(r"(?<=[.!?。])\s+|[\n;]+", text)
+                      for part in ([sentence] if commercial_parts(sentence) else
+                                   [piece for span in CLAUSE_END.split(sentence) for piece in split_decisions(span)]))
+        for statement in statements:
+            if parts := commercial_parts(statement):
+                for quote, key, amount in parts:
+                    proposals.append(Proposal(key=key, kind="CONDITION", state="KNOWN", title=amount,
+                        quote=quote, evidence=ref, existing_item_id=None))
                 continue
             for key, tag in CONDITION_TAGS.items():
                 statement = statement.strip()
@@ -730,7 +733,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
         parts = [line] if (ref, line) in long_parts or MIXED_RESTRICTION.search(line) else decision_clauses(line)
         clauses.extend((tag, ref, part, len(parts) > 1) for part in parts if len(part) >= 2)
     for tag, ref, text, split in clauses:
-        if (term(text) or standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
+        if (commercial_parts(text) or standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
                 or any(text == old.text for old in by_key.values())):
             continue
         if (ref, text) in long_parts:
@@ -901,7 +904,8 @@ def analyze_consult(wire, model):
         ))
         if (grounded and not review.questions and (not wire.payload.answers or missing_action)
                 and (restore_workflow(model,source,wire.context.draft_id,selected,unresolved)
-                     or read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved))):
+                     or read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved)
+                     or restore_workflow(model,source,wire.context.draft_id,selected,unresolved,allow_model=True))):
             unresolved.clear()
             draft = draft.model_copy(update={"questions": []})
         elif (grounded and not wire.payload.answers and (unresolved or not selected)):

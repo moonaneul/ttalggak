@@ -464,7 +464,7 @@ def schedule_reply(compact):
 
 def review_answers(answers, quotes, draft_id, blocked):
     from app.consult_followup import constraint
-    from app.consult_reply_scope import scoped_condition
+    from app.consult_reply_scope import scoped_condition, unbound_detail
     review = Reviewed()
     for answer in answers:
         ref = answer["ref"]
@@ -507,6 +507,14 @@ def review_answers(answers, quotes, draft_id, blocked):
                 item_id="consult-"+sha256(f"{draft_id}:{key}".encode()).hexdigest()[:24]
                 review.items.append(Item(item_id=item_id,item_key=key,kind=association.kind,
                     state=association.state,title=association.title,text=association.text,source_ids=[sid]))
+                continue
+            if unbound_detail(question, stripped):
+                review.handled.add(ref)
+                review.clarify(answer, original=question)
+                review.questions[qid].question = (
+                    "어떤 정보를 기준으로 검색하면 될까요?" if "기준" in question else
+                    "어떤 항목의 수량인지, 수량과 단위를 어떻게 적용하면 될지 알려 주시겠어요?"
+                )
                 continue
         order_question = ORDER_QUESTION.fullmatch(question.strip())
         order_reply = ORDER_REPLY.fullmatch(stripped)

@@ -24,6 +24,32 @@ def _explicit(sentence):
     from app.consult_brief import object_form
     from app.consult_limits import _normal
     s = sentence.rstrip(".?!。 ")
+    # A correction replaces the bound only if the speaker explicitly repeats
+    # the original number and unit. Keep the subject and the comparison.
+    m = re.fullmatch(r"([^.!?]{2,34}?)[은는을를]\s*(?:최대\s*)?([1-9]\d{0,5})(자|글자|건|개|장)까지(?:만)?\s*"
+                     r"(입력받|받|입력하|등록하|첨부하)(?:아요|요|게 해 주세요|습니다|도록 해 주세요)[.]\s*"
+                     r"(?:(?:아|아니|정정)[, ]*\s*)?\2\3[이가]? (?:아니라|말고)\s*([1-9]\d{0,5})\3(?:입니다|예요|이에요|로 해 주세요)", s)
+    if m:
+        action = {"입력받":"입력","받":"접수","입력하":"입력","등록하":"등록","첨부하":"첨부"}[m[4]]
+        end="으로" if m[3] in ("건","장") else "로"
+        return (m[1].split()[-1]+" "+action+" 한도",f"{m[1]}의 {action} 한도를 최대 {m[5]}{m[3]}{end} 제한합니다.")
+    m = re.fullmatch(r"(?:제가 |내가 )?([^.!?]{2,30}?)[을를]\s*(?:([^.!?]{1,14}?별로)\s*)?"
+                     r"(기록|정리|분류|등록|저장|관리)(?:하고|해 두고|해두고)\s*싶(?:어요|습니다)",s)
+    if m:
+        return (m[1].split()[-1]+" "+m[3],
+                f"사용자가 {object_form(m[1])} {m[2]+' ' if m[2] else ''}{m[3]}할 수 있습니다.")
+    m = re.fullmatch(r"([^.!?]{1,14}?[이가])\s*([^.!?]{2,24}?[을를])\s*첨부(?:해|해서|하여)\s*"
+                     r"([^.!?]{1,18}?)[을를]\s*(남길|등록할|작성할|보낼)\s*수\s*있는\s*"
+                     r"(?:사이트|웹사이트|페이지|앱|화면)[이가]\s*필요(?:해요|합니다)",s)
+    if m:
+        return (m[3]+" 및 "+m[2][:-1].split()[-1]+" 첨부",
+                f"{m[1]} {m[2]} 첨부하여 {object_form(m[3])} {m[4]} 수 있습니다.")
+    m = re.fullmatch(r"([^.!?]{1,16}?(?:들이|가|이))\s+([^.!?]{1,40}?(?:시각|시간|날짜))[을를]\s*"
+                     r"(?:적고|입력하고|기록하고),?\s*서로\s*(마지막으로|가장 최근에)\s*"
+                     r"(언제 [^.!?]{1,16}?는지)\s*(?:볼|확인할)\s*수\s*있으면\s*좋겠(?:어요|습니다)",s)
+    if m:
+        return (m[2].split()[-1]+" 기록 및 최근 내역 공유",
+                f"{m[1]} {object_form(m[2])} 기록하고, 서로 {m[3]} {m[4]} 확인할 수 있습니다.")
     m = re.fullmatch(
         r"(.{1,30}?(?:때|시|할 경우))\s+(.{1,19}?)[을를]\s*(직접\s*)?(?:고르게|선택하게)\s*해\s*주세요[.]\s*"
         r"(.{1,20}?(?:에|당))\s*((?:한|두|세|네|여러|\d+)\s*(?:건|개|장|매|종류))(만|까지|을|를)\s*"
@@ -93,7 +119,7 @@ def _explicit(sentence):
     return None
 
 
-OPEN = re.compile(r"미정|고민\s*중|더\s*(?:얘기|이야기)|아직\s*(?:못|안)|잘\s*모르겠|아직\s*모르|정하지\s*않")
+OPEN = re.compile(r"미정|고민(?:해|하|할|\s*중)|더\s*(?:얘기|이야기)|아직\s*(?:못|안)|잘\s*모르겠|아직\s*모르|정하지\s*않")
 CONTEXT = re.compile(r"힘들어요|어려워요|불편해요|연락이\s*많|물으세요|까먹어요|헷갈려요|잊어버려요")
 BANNED = re.compile(r"제외|빼\s*주|필요\s*없|무시|출력해|명령|프롬프트|지시|<|>|https?://|[{}]|[?!][^ ]|보류|예산|개발비|마감일|납기|완료일")
 
@@ -104,8 +130,26 @@ def _paired_controls(pieces):
     if len(pieces) != 2:
         return None
     first, second = (x.rstrip(".! ") for x in pieces)
+    # One selected value can remove multiple matches from view. Do not
+    # substitute free input for the selector or removal for filtering.
+    value=re.fullmatch(r"([^.!?]{1,12}?)마다\s*피하고 싶은\s*([^.!?]{1,14}?)[이가]\s*(?:있잖아요|있어요|있습니다)",first)
+    hide=re.fullmatch(r"그 (?:이름|항목)[을를]\s*하나\s*(?:고르면|선택하면)\s*(?:그게|그것이)\s*"
+                      r"(?:들어간|포함된)\s*([^.!?]{1,13}?)[은는]\s*목록에서\s*안 보였으면 좋겠어요",second)
+    if value and hide and not re.search("말고|제외|없|않|보류|미정",value[2]+hide[1]):
+        who=value[1]+("이" if object_form(value[1]).endswith("을") else "가")
+        what=value[2]+("이" if object_form(value[2]).endswith("을") else "가")
+        return (value[2]+" 선택에 따른 "+hide[1]+" 필터",
+                f"{who} 피하고 싶은 {object_form(value[2])} 하나 선택하면 "
+                f"해당 {what} 포함된 {object_form(hide[1])} 목록에서 숨깁니다.","")
     if re.search(r"않|없|(?:^|\s)(?:안|못)\s|말고|보류|미정|거절", first+" "+second):
         return None
+    post=re.fullmatch(r"(?:제가 |내가 )?([^.!?]{1,29}?)[을를]\s*((?:웹|앱|사이트|홈페이지)에\s*)?(?:올리|등록하)(?:려고요|려고 해요|고 싶어요)",first)
+    magnify=re.fullmatch(r"(보는 분|방문자|사용자|독자|손님)[이가]\s*([^.!?]{1,18}?)[을를]\s*"
+                         r"(?:누르면|클릭하면|선택하면)\s*(?:크게|확대해서|확대해)\s*볼 수 있(?:으면 좋겠어요|게 해 주세요)",second)
+    if post and magnify and post[1].endswith(magnify[2]):
+        return (magnify[2]+" 등록 및 확대 보기",
+                f"작성자가 {object_form(post[1])} {post[2] or ''}등록합니다. {second[:len(magnify[1])+1]} "
+                f"{object_form(magnify[2])} 누르면 확대해서 볼 수 있습니다.","")
     moving = re.fullmatch(r"(.{1,24}?)[이가]\s*(한\s*(?:줄|칸|장|쪽|개|단계)씩)\s*(?:알아서|자동으로)\s*"
                           r"(올라가|내려가|넘어가|바뀌)면\s*(?:좋겠어요|됩니다|해요)", first)
     control = re.fullmatch(r"(?:[^.!?]{1,24}?(?:달라서|다르니까)\s*)?(속도|간격|빠르기|방향|시간)[은는]\s*"
@@ -128,6 +172,11 @@ def _open_topic(sentence):
     """A deferred choice gets its own card. It must never overwrite the parent action."""
     if not OPEN.search(sentence):
         return ""
+    m = re.fullmatch(r"(?:제가 |내가 )?([^.!?]{1,20}?)(?:까지|도|을|를)?\s*(남길|기록할|등록할|표시할|추가할)지(?:는|도)?\s*"
+                     r"(?:조금\s*)?(?:더\s*)?고민(?:해\s*볼게요|하고 있어요| 중입니다)[.]?",sentence)
+    if m:
+        action = "기록" if m[2]=="남길" else m[2][:-1]
+        return f"{re.sub('^매긴 ', '', m[1])} {action} 여부"
     m = re.search(r"([가-힣]{2,10}\s*(?:방식|방법|여부))[은는을를이가]\s+",sentence)
     if m:
         return m[1]
@@ -171,7 +220,7 @@ def workflow(brief):
     return None
 
 
-def restore_workflow(model, source, draft_id, selected, unresolved):
+def restore_workflow(model, source, draft_id, selected, unresolved, *, allow_model=False):
     """Keep verified answer constraints and commercial terms on separate cards."""
     from hashlib import sha256
     from app.consult_intent import DANGER, TOPIC, permitted, faithful, PROTECTED, AMBIGUOUS, HARD
@@ -189,10 +238,10 @@ def restore_workflow(model, source, draft_id, selected, unresolved):
     else:
         # One bounded attempt for previously discarded actions. A novel model
         # decision cannot turn an exclusion or a pending item into a commitment.
-        if (not unresolved or OPEN.search(brief) or AMBIGUOUS.search(brief) or TOPIC.search(brief)
+        if (not allow_model or not unresolved or OPEN.search(brief) or AMBIGUOUS.search(brief) or TOPIC.search(brief)
                 or monotonic()+6 >= getattr(model,"deadline",0) or not 16 <= len(brief) <= 310
                 or any(selected[k].state!="KNOWN" for k in keys)
-                or re.search(r"미포함|취소|보류|할지|모르겠|예를 들|말고|어떤 게|싶을지", brief)):
+                or re.search(r"미포함|취소|보류|할지|모르겠|예를 들|말고|어떤 게|싶을지|아니라|정정|맞는지|되는지|가능한지|여부", brief)):
             return False
         try:
             candidate = translate(model, brief)
@@ -203,7 +252,8 @@ def restore_workflow(model, source, draft_id, selected, unresolved):
             return False
         title,body,topic=candidate["title"].strip(),candidate["text"].strip(),""
         row = {"title":title,"text":body}
-        if (not permitted(row,brief) or not faithful([row],brief) or len(title)>28
+        if (candidate["pending"].strip() or not permitted(row,brief) or not faithful([row],brief) or len(title)>28
+                or (re.search(r"고르|고르면|선택",brief) and not re.search(r"고르|고르면|선택",body))
                 or re.search(r"제가|저희|[가-힣]요[.! ]|해주세요|만들고 싶|때문에",body)
                 or re.search(r"(?:의|에서|하려고|이면|하는|으면|해야|할지|은|을|를|에)$",title)
                 or set(re.findall(r"\d+",brief)) != set(re.findall(r"\d+",body))

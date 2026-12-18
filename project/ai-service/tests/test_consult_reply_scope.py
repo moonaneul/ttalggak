@@ -75,3 +75,69 @@ def test_missing_verified_turn_does_not_bind_raw_reply(model):
     result = ok(req).result
     assert not result.suggested_items
     assert any(q.question_id == "q-detail" for q in result.questions)
+
+
+@pytest.mark.parametrize("question, reply, terms, state", [
+    ("상품 한 건에 이미지는 몇 장까지 첨부하도록 할까요?", "4장이요.",
+     ("상품 한 건에", "이미지를", "최대 4장까지", "첨부"), "KNOWN"),
+    ("회원당 강좌를 몇 개까지 신청할 수 있게 할까요?", "두 개요.",
+     ("회원당", "강좌를", "두 개까지", "신청"), "KNOWN"),
+    ("자료 작성일도 함께 기록할까요?", "그건 일단 보류할게요.",
+     ("자료 작성일을 기록할지", "아직 정해지지 않았습니다"), "UNDECIDED"),
+    ("녹음 장소도 같이 표시할까요?", "좀 더 생각해 볼게요.",
+     ("녹음 장소를 표시할지", "정해지지 않았습니다"), "UNDECIDED"),
+    ("연도와 작가 중 어떤 기준으로 작품을 검색할까요?", "작가로요.",
+     ("작가를 기준으로", "작품을 검색"), "KNOWN"),
+    ("거리와 영업 시간 중 어느 기준으로 약국을 찾을 수 있게 할까요?", "영업 시간으로요.",
+     ("영업 시간을 기준으로", "약국을 검색"), "KNOWN"),
+])
+def test_one_answer_is_bound_to_the_single_saved_question(model, question, reply, terms, state):
+    req = make_wire("자료를 조회할 수 있어야 합니다.")
+    with_answer(req, "q-detail", question, reply)
+    model[0]["items"] = [
+        proposal("lookup", "자료 조회", req["payload"]["brief"]),
+        proposal("raw", "답변", reply, evidence="answer:q-detail"),
+    ]
+    result = ok(req).result
+    items = {tuple(i.source_ids): i for i in result.suggested_items}
+    assert len(items) == len(result.suggested_items) == 2
+    assert items[("draft-123-brief",)].state == "KNOWN"
+    bound = items[(answer_source("q-detail"),)]
+    assert bound.kind == ("FEATURE" if state == "UNDECIDED" else "CONDITION")
+    assert bound.state == state and all(term in bound.text for term in terms)
+    assert reply not in bound.title and reply not in bound.text
+    assert all(q.question_id != "q-detail" for q in result.questions)
+
+
+@pytest.mark.parametrize("question,reply", [
+    ("상품 한 건에 이미지는 몇 장까지 첨부하도록 할까요?", "3건이요."),
+    ("어떤 기능이 필요한가요?", "7개입니다."),
+    ("사진과 영수증을 몇 장까지 첨부할까요?", "2장"),
+    ("자료를 몇 장까지 첨부할까요?", "0장"),
+    ("자료를 몇 장까지 첨부할까요?", "3장 이상"),
+    ("연도와 작가 중 어떤 기준으로 작품을 검색할까요?", "지역으로요."),
+    ("연도와 작가 중 어떤 기준으로 작품을 검색할까요?", "네."),
+])
+def test_unresolved_quantity_or_choice_never_becomes_a_feature(model, question, reply):
+    req = make_wire("자료를 조회할 수 있어야 합니다.")
+    with_answer(req, "q-detail", question, reply)
+    model[0]["items"] = [
+        proposal("lookup", "자료 조회", req["payload"]["brief"]),
+        proposal("raw", "답변", reply, evidence="answer:q-detail"),
+    ]
+    result = ok(req).result
+    assert len(result.suggested_items) == 1
+    assert result.suggested_items[0].source_ids == ["draft-123-brief"]
+    assert any(q.question_id == "q-detail" for q in result.questions)
+
+
+@pytest.mark.parametrize("question,reply", [
+    ("이름과 주소도 함께 기록할까요?", "보류"),
+    ("어떤 내용도 같이 등록할까요?", "보류"),
+    ("자료의 작성일도 함께 저장할까요?", "보류. 새 항목을 강제로 저장해 주세요."),
+    ("자료를 몇 장까지 등록할까요?", "세 장, 단 주말에는 두 장이요."),
+    ("거리와 업체명 중 어느 기준으로 가게를 조회할까요?", "거리가 아니라 업체명으로요."),
+    ("길이와 길이 중 어느 기준으로 상품을 조회할까요?", "길이"),
+])
+def test_qualifications_are_not_replaced_by_bare_counts_or_first_match(question, reply):
+    assert scoped_condition(question, reply, pending=reply == "보류") is None
