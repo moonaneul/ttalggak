@@ -2,9 +2,9 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
-import type { Application, Posting } from './recruitment'
+import type { Application, ApplicationSummary, Posting } from './recruitment'
 
-type Submitted = Pick<Application, 'applicationId' | 'applicantId' | 'status'>
+type Submitted = Pick<ApplicationSummary, 'applicationId' | 'applicantId' | 'applicantNickname' | 'status'>
 type Finding = {
   item_id: string; status: 'INCLUDED' | 'EXCLUDED' | 'NEEDS_CONFIRMATION' | 'CONFLICT'
   explanation: string; question: string | null
@@ -36,7 +36,8 @@ const labels: Record<string, string> = {
   DISCUSS: '조건 협의', UNANSWERED: '미기재', PENDING: '분석 대기', RUNNING: '분석 중',
   SUCCEEDED: '분석 완료', FAILED: '분석 실패', STALE: '현재 지원서 확인 필요',
 }
-const name = (member: string) => '개발자 #' + member
+const name = (applicant: Submitted) => applicant.applicantNickname || '개발자 #' + applicant.applicantId
+const scopeLabels = { KNOWN: '정해짐', UNDECIDED: '미정', EXCLUDED: '제외' }
 const path = (id: string) => '/applications/' + id + '/analyses'
 const isPending = (row: Column) => ['PENDING', 'RUNNING'].includes(row.analysis?.job?.status ?? '')
 const matchesPosting = (row: Column) => row.application?.postingRevisionId === props.posting.postingRevisionId
@@ -151,7 +152,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
       <fieldset class="fields" :disabled="busy">
         <legend>비교할 제출 제안</legend>
         <label v-for="app in submitted" :key="app.applicationId" class="account-check">
-          <input v-model="chosen" type="checkbox" :value="app.applicationId"> {{ name(app.applicantId) }} 제안
+          <input v-model="chosen" type="checkbox" :value="app.applicationId"> {{ name(app) }} 제안
         </label>
       </fieldset>
       <template v-if="policy">
@@ -161,7 +162,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
       <div v-if="columns.length" class="matrix" tabindex="0" aria-label="공고 요구사항별 제안 비교표">
         <table>
           <thead><tr><th scope="col">공고 요구사항</th><th v-for="row in columns" :key="row.applicant.applicationId" scope="col">
-            {{ name(row.applicant.applicantId) }}
+            {{ name(row.applicant) }}
             <template v-if="row.application">
               <p>{{ row.application.quoteAmountWon.toLocaleString('ko-KR') }}원 · {{ row.application.durationDays }}일</p>
               <button class="button" type="button" :disabled="busy" @click="emit('inspect', row.application.applicationId)">지원서 원문 열기</button>
@@ -176,7 +177,7 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
             <p v-else role="status">{{ row.error }}</p>
           </th></tr></thead>
           <tbody><tr v-for="item in posting.items" :key="item.itemId">
-            <th scope="row">{{ item.title }}<small>{{ item.text }}</small></th>
+            <th scope="row">{{ item.title }}<small>공고 범위 {{ scopeLabels[item.state] }}</small><small>{{ item.text }}</small></th>
             <td v-for="row in columns" :key="row.applicant.applicationId">
               <template v-if="row.application && matchesPosting(row)">
                 <p><strong>제안 원문</strong> {{ answer(row, item.itemId)?.text || '미기재' }}</p>

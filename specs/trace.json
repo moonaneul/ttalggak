@@ -5,7 +5,7 @@
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
     "project/docs/service-design-v3/API/openapi.json": "677c7dd0fa0fa9c815df02a6fcaef74c91fbfddba62395566face44dbb68f84b",
-    "specs/sdd3-review-index.json": "7f0e686a351aa8c474c20eb80828a13a4d7d77d4f000215a8a46d01b8f484783"
+    "specs/sdd3-review-index.json": "eeea3cfc19bfbcf193c9ceb16f8a4e640bca23b21fd29714d4c06b30fcbe4473"
   },
   "requirements": [
     {
@@ -497,7 +497,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
               }
             ],
-            "scope": "요구사항 전체가 공개 모집부터 계약 화면까지 동일하게 가는 실제 브라우저 확인이 남았다."
+            "scope": "5173 실제 브라우저에서 AI 선택 항목의 수동 보완, 공개 모집과 최초 계약 화면의 포함·미정·제외를 확인했다. MySQL 계약 항목의 제목·본문·범위 일치도 확인했으며 전체 인수 검증은 별도다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
@@ -524,7 +524,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java"
               }
             ],
-            "scope": "요구사항 전체가 공개 모집부터 계약 화면까지 동일하게 가는 실제 브라우저 확인이 남았다."
+            "scope": "5173 실제 브라우저에서 AI 선택 항목의 수동 보완, 공개 모집과 최초 계약 화면의 포함·미정·제외를 확인했다. MySQL 계약 항목의 제목·본문·범위 일치도 확인했으며 전체 인수 검증은 별도다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
@@ -1033,7 +1033,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
               }
             ],
-            "scope": "비교·선정 브라우저 흐름과 실모델 COMPARE 확인이 남았다."
+            "scope": "5173 실제 제출 1건·2건의 닉네임, 금액·기간·범위 비교와 선정 요청·개발자 수락·최초 계약 진입을 확인했다. COMPARE 실모델 연결은 준비 필요 오류로 남았다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
@@ -1054,7 +1054,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
               }
             ],
-            "scope": "비교·선정 브라우저 흐름과 실모델 COMPARE 확인이 남았다."
+            "scope": "5173 실제 제출 1건·2건의 닉네임, 금액·기간·범위 비교와 선정 요청·개발자 수락·최초 계약 진입을 확인했다. COMPARE 실모델 연결은 준비 필요 오류로 남았다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java",
@@ -4041,7 +4041,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
               }
             ],
-            "scope": "Java 모의 HTTP, 독립 상담 검증과 실제 FastAPI v3·Qwen·팀 Vue 연결은 별도다."
+            "scope": "5173 실제 Java·FastAPI 상담 요청·결과·선택 반영과 이전 결과 만료를 확인했다. 배제 범위와 충돌한 모델 제안은 사용자가 수정해 저장할 수 있음을 확인했다. 전체 재상담 및 동의 철회 시나리오는 별도다."
           },
           "test_candidates": [
             "project/ai-preview/verify_followup.py",
@@ -4072,7 +4072,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
               }
             ],
-            "scope": "Java 모의 HTTP, 독립 상담 검증과 실제 FastAPI v3·Qwen·팀 Vue 연결은 별도다."
+            "scope": "5173 실제 Java·FastAPI 상담 요청·결과·선택 반영과 이전 결과 만료를 확인했다. 배제 범위와 충돌한 모델 제안은 사용자가 수정해 저장할 수 있음을 확인했다. 전체 재상담 및 동의 철회 시나리오는 별도다."
           },
           "test_candidates": [
             "project/ai-preview/verify_followup.py",
@@ -4398,7 +4398,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
               }
             ],
-            "scope": "실제 COMPARE 모델과 Vue 시나리오가 남았다."
+            "scope": "5173의 실제 분석 요청은 서비스 연결 준비 필요로 실패하고 지원서 원문·수동 비교는 유지되었다. COMPARE 실모델 연결 및 분석 결과 검증이 남았다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",
@@ -4424,7 +4424,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
               }
             ],
-            "scope": "실제 COMPARE 모델과 Vue 시나리오가 남았다."
+            "scope": "5173의 실제 분석 요청은 서비스 연결 준비 필요로 실패하고 지원서 원문·수동 비교는 유지되었다. COMPARE 실모델 연결 및 분석 결과 검증이 남았다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java",

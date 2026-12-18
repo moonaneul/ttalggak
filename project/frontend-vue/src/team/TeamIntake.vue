@@ -38,6 +38,7 @@ const linkedInvitation = ref<HTMLElement>()
 const draftTitle = ref<HTMLInputElement>()
 const inInbox = Boolean(invitationId || route.query.box || route.query.section === 'invitations')
 const inviteSent = ref(false)
+const publishedPostingId = ref<string | null>(null)
 const publishMode = ref<'public' | 'direct' | null>(null)
 const box = route.query.box === 'sent' ? 'SENT' : 'RECEIVED'
 const inboxTitle = box === 'SENT' ? '보낸 초대' : '받은 초대'
@@ -52,6 +53,8 @@ const stale = ref(false)
 let pending: { signature: string; key: string } | undefined
 
 const dirty = computed(() => draft.value && JSON.stringify(inputFor(draft.value)) !== JSON.stringify(form.value))
+const hasRecruitableFeature = computed(() => draft.value?.items.some(item =>
+  item.kind === 'FEATURE' && item.state !== 'EXCLUDED') ?? false)
 const states: Record<string, string> = {
   PENDING: '응답 대기', ACCEPTED: '수락', DECLINED: '거절', CANCELED: '취소', EXPIRED: '기한 지남',
 }
@@ -111,6 +114,7 @@ onMounted(async () => {
 })
 function newDraft() {
   inviteSent.value = false
+  publishedPostingId.value = null
   editing.value = true
   draft.value = null
   form.value = blankDraft()
@@ -121,6 +125,8 @@ function newDraft() {
 function editDraft(id: string) {
   return run(async () => {
     draft.value = await getDraft(id)
+    inviteSent.value = false
+    publishedPostingId.value = null
     form.value = inputFor(draft.value)
     editing.value = true
     stale.value = false
@@ -154,7 +160,7 @@ const confirmed = ref(false)
 watch([draft, dirty, deadline], () => { confirmed.value = false })
 function publishDraft() {
   const selected = draft.value
-  if (!selected?.editable || dirty.value || stale.value || !confirmed.value) return
+  if (!selected?.editable || dirty.value || stale.value || !confirmed.value || !hasRecruitableFeature.value) return
   if (!(Date.parse(deadline.value) > Date.now())) {
     error.value = '모집 마감은 현재 시각 이후로 정해 주세요.'
     return
@@ -162,6 +168,8 @@ function publishDraft() {
   return run(async () => {
     const posting = await publish(selected, deadline.value, key('publish', [selected.draftId, selected.rowVersion, deadline.value]))
     draft.value = { ...selected, editable: false }
+    publishedPostingId.value = posting.postingId
+    pending = undefined
     if (requestDeveloper) {
       await router.push({ name: 'developer-portfolio', params: { memberId: requestDeveloper },
         query: { from: 'directory', q: directoryQuery, request: 'yes', requestPosting: posting.postingId } })
@@ -257,18 +265,19 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
         <ConsultPanel v-if="editing && draft?.editable && !dirty && !stale && canWrite" :key="draft.draftId + ':' + draft.rowVersion"
           :draft="draft" @working="consulting = $event" @updated="editDraft" />
         <p v-if="dirty && draft?.consultationAnswers?.length">의뢰 내용을 직접 수정해 저장하면 기존 상담 답변이 초기화돼요.</p>
-        <div v-if="canWrite && draft?.editable && draft.items.length" class="publish-controls">
+        <div v-if="canWrite && draft?.editable" class="publish-controls">
           <h2>개발자 모집</h2>
           <p v-if="dirty" class="muted">수정 내용을 저장하면 모집할 수 있어요.</p>
+          <p v-else-if="!hasRecruitableFeature" class="muted">공고를 올리려면 정해짐 또는 미정 상태의 기능을 하나 이상 저장해 주세요.</p>
           <p v-else-if="requestDeveloper" class="muted">공고를 등록하면 선택한 개발자에게 지원 요청을 보낼 수 있어요.</p>
           <div class="actions" role="group" aria-label="모집 방식">
-            <button type="button" :aria-pressed="publishMode === 'public'" :disabled="!!dirty || busy || consulting"
+            <button type="button" :aria-pressed="publishMode === 'public' && hasRecruitableFeature" :disabled="!!dirty || busy || consulting || stale || !hasRecruitableFeature"
               @click="publishMode = 'public'">공고 올리기</button>
-            <button type="button" :aria-pressed="publishMode === 'direct'" :disabled="!!dirty || busy || consulting"
+            <button type="button" :aria-pressed="publishMode === 'direct' && draft.items.length > 0" :disabled="!!dirty || busy || consulting || stale || !draft.items.length"
               @click="publishMode = 'direct'">개발자 직접 초대</button>
           </div>
         </div>
-        <form v-if="canWrite && draft?.editable && draft.items.length && publishMode === 'public'" @submit.prevent="publishDraft">
+        <form v-if="canWrite && draft?.editable && hasRecruitableFeature && publishMode === 'public'" @submit.prevent="publishDraft">
           <fieldset :disabled="busy || consulting || !!dirty || stale">
             <legend>공개 모집</legend>
             <label>모집 마감 (현지 시각)<input v-model="deadline" type="datetime-local" required></label>
@@ -277,6 +286,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           </fieldset>
         </form>
         <div v-if="draft && !draft.editable" class="actions">
+          <RouterLink v-if="publishedPostingId" :to="{ name: 'posting-detail', params: { id: publishedPostingId }, query: { from: 'postings' } }" class="button-link primary">등록한 공고 확인</RouterLink>
           <RouterLink :to="{ name: 'postings' }" class="button-link">내 공고 보기</RouterLink>
           <RouterLink :to="{ name: 'intake', query: { box: 'sent' } }" class="button-link">보낸 초대 보기</RouterLink>
         </div>
