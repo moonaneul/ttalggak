@@ -11,6 +11,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ inspectionUpdated: [] }>()
 const panel = ref<HTMLElement>()
+const manualSection = ref<HTMLElement>()
 const inspections = ref<Inspection[]>([])
 const selected = ref('')
 const cursor = ref<string | null>(null)
@@ -36,6 +37,17 @@ let key = ''
 let guideGeneration = 0
 let activeOperations = 0
 onUnmounted(() => pending.abort())
+
+function criterionTitle(id: string) {
+  return current.value?.criteria.find(item => item.criterionId === id)?.title
+}
+
+function focusManual(id?: string) {
+  const section = manualSection.value
+  const criterion = id && section?.querySelector<HTMLElement>(`[data-criterion-id="${CSS.escape(id)}"]`)
+  if (criterion) criterion.focus()
+  else section?.focus()
+}
 
 async function act(action: () => Promise<void>, onError = '검수 정보를 불러오지 못했어요. 다시 조회해 주세요.') {
   activeOperations++
@@ -175,9 +187,11 @@ function guide() {
         <p>거래에 적용되는 법정 기한은 위탁 유형, 목적물 수령일 및 예외를 확인해 별도로 판단해 주세요.</p>
         <a href="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1033916807" target="_blank" rel="noopener noreferrer">국가법령정보센터 하도급법 제9조</a>
       </details>
-      <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
+      <div ref="manualSection" tabindex="-1" aria-label="계약 항목별 직접 검수">
+        <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
                         :initial-help="current.inspectionId === linkedHelpInspection ? initialHelp : undefined"
                         @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
+      </div>
       <p v-if="!current.basisCurrent">이전 납품본의 검수 기록입니다.</p>
       <template v-else-if="client && !archived && policy && current.status === 'OPEN'">
         <details><summary>AI 검수 안내 이용 정책</summary><p>{{ policy.content }}</p></details>
@@ -193,13 +207,20 @@ function guide() {
           <h3>AI 검수 절차 초안</h3>
           <p>실행 전 · 합격 판정 전</p>
           <article v-for="item in job.result.guide_items" :key="item.criterion_id">
-            <strong>{{ item.expected_result }}</strong>
+            <h4>{{ criterionTitle(item.criterion_id) ?? '검수 항목' }}</h4>
+            <p><strong>예상 결과</strong> {{ item.expected_result }}</p>
             <ol><li v-for="step in item.steps" :key="step">{{ step }}</li></ol>
-            <small>근거 {{ item.source_ids.join(', ') }}</small>
+            <details><summary>근거 식별자</summary><small>{{ item.source_ids.join(', ') }}</small></details>
+            <button v-if="criterionTitle(item.criterion_id)" type="button" @click="focusManual(item.criterion_id)">이 계약 항목 직접 확인</button>
           </article>
-          <ul v-if="job.result.missing_environment.length" aria-label="추가로 확인할 환경과 증빙">
-            <li v-for="missing in job.result.missing_environment" :key="missing">{{ missing }}</li>
-          </ul>
+          <template v-if="job.result.missing_environment.length">
+            <h4>추가로 확인할 환경과 증빙</h4>
+            <ul aria-label="추가로 확인할 환경과 증빙">
+              <li v-for="missing in job.result.missing_environment" :key="missing">{{ missing }}</li>
+            </ul>
+            <p v-if="client && !archived && current.basisCurrent && current.status === 'OPEN'">직접 확인하기 어려운 항목은 검수 결과에 확인 어려움 또는 증빙 대기를 기록한 뒤 개발자에게 도움을 요청할 수 있어요.</p>
+            <button type="button" @click="focusManual()">직접 검수 항목으로 이동</button>
+          </template>
         </template>
       </div>
     </template>

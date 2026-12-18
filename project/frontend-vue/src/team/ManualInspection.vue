@@ -109,7 +109,7 @@ function record() {
         <span v-else>{{ artifact.label }}</span>
       </li>
     </ul>
-    <article v-for="item in criteria" :key="item.criterionId" class="fields">
+    <article v-for="item in criteria" :key="item.criterionId" :data-criterion-id="item.criterionId" class="fields" tabindex="-1">
       <h4>{{ item.title }} <small v-if="item.required">필수</small></h4>
       <dl>
         <dt>확인 방법</dt><dd>{{ item.method }}</dd>

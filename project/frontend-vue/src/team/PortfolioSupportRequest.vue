@@ -4,13 +4,15 @@ import { Send } from 'lucide-vue-next'
 import { isOpenForRecruitment } from './access'
 import { ApiError } from './session-api-client'
 import { ownPostings, type Page, type Summary } from './policy-api'
-import { sendSupportRequest, type SupportRequest } from './recommendations/matching-api'
+import { defaultResponseHours, sendSupportRequest, validResponseHours, type SupportRequest } from './recommendations/matching-api'
 
 const props = defineProps<{
   memberId: string
   directoryQuery?: string
   initialPosting?: string
   initiallyOpen?: boolean
+  recommendationPosting?: string
+  recommendationRun?: string
 }>()
 const expanded = ref(false)
 const loading = ref(false)
@@ -22,8 +24,9 @@ const postingId = ref('')
 const choosePosting = ref<HTMLSelectElement>()
 const sent = ref<SupportRequest>()
 const message = ref('안녕하세요. 이 공고에 관심이 있으시면 내용을 살펴보고 지원해 주세요.')
+const responseHours = ref<number | null>(defaultResponseHours)
 const current = computed(() => postings.value.find(posting => posting.postingId === postingId.value))
-const existingRoute = ref<'posting-applicants' | 'support-requests'>()
+const existingRoute = ref<'posting-applicants' | 'support-requests' | 'posting-recommendations'>()
 let attempt: { signature: string; key: string } | undefined
 
 async function load() {
@@ -60,8 +63,9 @@ function changePosting() {
 async function send() {
   const posting = current.value
   const text = message.value.trim()
-  if (sending.value || !posting || !isOpenForRecruitment(posting) || !text) return
-  const input = { postingRevisionId: posting.postingRevisionId, recipientId: props.memberId, message: text }
+  if (sending.value || !posting || !isOpenForRecruitment(posting) || !text || !validResponseHours(responseHours.value)) return
+  const aiRunId = posting.postingId === props.recommendationPosting ? props.recommendationRun : undefined
+  const input = { postingRevisionId: posting.postingRevisionId, recipientId: props.memberId, message: text, responseHours: responseHours.value, ...(aiRunId ? { aiRunId } : {}) }
   const signature = JSON.stringify([posting.postingId, input])
   if (attempt?.signature !== signature) attempt = { signature, key: crypto.randomUUID() }
   sending.value = true
@@ -79,6 +83,10 @@ async function send() {
     } as Record<string, string>)[code] ?? '지원 요청을 보내지 못했어요. 다시 시도해 주세요.'
     if (code === 'INVITATION_ALREADY_PENDING') existingRoute.value = 'support-requests'
     if (code === 'APPLICATION_EXISTS') existingRoute.value = 'posting-applicants'
+    if (aiRunId && ['STALE_REVISION', 'AI_NOT_READY', 'RESOURCE_NOT_FOUND', 'VALIDATION_FAILED'].includes(code)) {
+      error.value = '추천 결과를 다시 확인한 뒤 지원 요청을 보내 주세요.'
+      existingRoute.value = 'posting-recommendations'
+    }
   } finally {
     sending.value = false
   }
@@ -97,6 +105,7 @@ onMounted(() => { if (props.initiallyOpen) void load() })
       <p v-if="loading" role="status" class="muted">내 모집 공고를 불러오는 중…</p>
       <div v-else-if="sent" class="fields">
         <p class="message" role="status">지원 요청을 보냈어요. 개발자가 받는 알림에서 공고를 열 수 있어요.</p>
+        <p class="muted">응답 기한 {{ new Date(sent.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
         <RouterLink :to="{ name: 'support-requests', query: { box: 'sent', request: sent.invitationId, posting: sent.postingId } }"
           class="button-link">보낸 요청 확인</RouterLink>
       </div>
@@ -117,13 +126,17 @@ onMounted(() => { if (props.initiallyOpen) void load() })
           </select>
         </label>
         <label>개발자에게 전할 메시지<textarea v-model="message" rows="3" required maxlength="4000" :disabled="sending" /></label>
+        <label>응답 기한 (시간)<input v-model.number="responseHours" type="number" min="1" max="8760" step="1" required :disabled="sending"></label>
+        <small>기본 48시간이며 공고 모집 마감을 넘길 수 없어요.</small>
         <p v-if="error" role="alert" class="error">{{ error }}</p>
         <RouterLink v-if="existingRoute === 'support-requests'"
           :to="{ name: 'support-requests', query: { box: 'sent', posting: postingId } }" class="text-link">이 공고에 보낸 지원 요청 보기</RouterLink>
         <RouterLink v-if="existingRoute === 'posting-applicants'"
           :to="{ name: 'posting-applicants', params: { id: postingId } }" class="text-link">이 공고의 지원자 보기</RouterLink>
+        <RouterLink v-if="existingRoute === 'posting-recommendations'"
+          :to="{ name: 'posting-recommendations', params: { id: postingId } }" class="text-link">추천 후보 다시 확인</RouterLink>
         <div class="actions">
-          <button type="submit" class="primary" :disabled="sending || !current || !message.trim() || !!existingRoute">
+          <button type="submit" class="primary" :disabled="sending || !current || !message.trim() || !validResponseHours(responseHours) || !!existingRoute">
             {{ sending ? '보내는 중…' : '지원 요청 보내기' }}
           </button>
           <button type="button" :disabled="sending" @click="load">공고 목록 다시 불러오기</button>

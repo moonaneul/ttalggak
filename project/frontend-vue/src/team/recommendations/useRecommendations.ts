@@ -5,7 +5,7 @@ import { canStartTrade, isOpenForRecruitment } from '../access'
 import type { Posting } from '../recruitment'
 import { ApiError, request } from '../session-api-client'
 import {
-  canRequestCandidate, getRecommendation, getRecommendationPolicy, sendSupportRequest, startRecommendation,
+  canRequestCandidate, getRecommendation, getRecommendationPolicy, sendSupportRequest, startRecommendation, validResponseHours,
   type Candidate, type Recommendation,
 } from './matching-api'
 
@@ -104,13 +104,13 @@ export function useRecommendations(id: string) {
       pending.value = true
     })
   }
-  function invite(candidate: Candidate, message: string) {
+  function invite(candidate: Candidate, message: string, responseHours: number) {
     const current = posting.value
     const recommendation = result.value
     const job = recommendation?.job
-    if (!current || !recommendation || job?.status !== 'SUCCEEDED' || !canManage.value || !canRequestCandidate(candidate)) return
+    if (!current || !recommendation || job?.status !== 'SUCCEEDED' || !canManage.value || !canRequestCandidate(candidate) || !validResponseHours(responseHours)) return
     return run(async () => {
-      const body = { postingRevisionId: current.postingRevisionId, recipientId: candidate.memberId, aiRunId: job.aiRunId, message }
+      const body = { postingRevisionId: current.postingRevisionId, recipientId: candidate.memberId, aiRunId: job.aiRunId, message, responseHours }
       try {
         const { invitationId, status } = await sendSupportRequest(id, body, keyFor(body))
         track({

@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '../auth-store'
 import { errorMessage, postingDetail, type Page } from '../policy-api'
 import { ApiError } from '../session-api-client'
-import { adjustSupportRequest, decideSupportRequest, getSupportRequests, getSupportRequest, supportRequestLabels, type SupportRequest } from '../recommendations/matching-api'
+import { adjustSupportRequest, decideSupportRequest, getSupportRequests, getSupportRequest, supportRequestLabels, validResponseHours, type SupportRequest } from '../recommendations/matching-api'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -82,7 +82,7 @@ function editDeadline(row: SupportRequest) {
 
 function saveDeadline(row: SupportRequest) {
   const responseHours = hours.value
-  if (!sent || !isPending(row) || typeof responseHours !== 'number' || !Number.isInteger(responseHours) || responseHours < 1 || responseHours > 8760) return
+  if (!sent || !isPending(row) || !validResponseHours(responseHours)) return
   const signature = [row.invitationId, row.rowVersion, responseHours].join('/')
   if (adjustment?.signature !== signature) adjustment = { signature, key: crypto.randomUUID() }
   const key = adjustment.key
@@ -139,7 +139,7 @@ onMounted(() => load())
         <label>지금부터 응답까지 허용할 시간<input v-model.number="hours" type="number" required min="1" max="8760" step="1" :disabled="busy"></label>
         <small>시간 단위로 입력하세요. 공고 마감까지만 응답을 받을 수 있어요.</small>
         <div class="actions">
-          <button class="primary" :disabled="busy">변경 저장</button>
+          <button class="primary" :disabled="busy || !validResponseHours(hours)">변경 저장</button>
           <button type="button" :disabled="busy" @click="editing = ''">닫기</button>
         </div>
       </form>

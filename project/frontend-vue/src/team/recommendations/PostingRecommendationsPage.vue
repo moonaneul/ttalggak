@@ -3,13 +3,14 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import GalleryCard from '../GalleryCard.vue'
 import { applicationLabels } from '../recruitment'
-import { canRequestCandidate, supportRequestLabels, type Candidate } from './matching-api'
+import { canRequestCandidate, defaultResponseHours, supportRequestLabels, validResponseHours, type Candidate } from './matching-api'
 import { useRecommendations } from './useRecommendations'
 
 const id = String(useRoute().params.id)
 const { posting, result, policy, consent, canManage, busy, pending, error, notice, reload, start, invite } = useRecommendations(id)
 const recipient = ref('')
 const message = ref('')
+const responseHours = ref<number | null>(defaultResponseHours)
 const job = computed(() => result.value?.job)
 const modelUnavailable = computed(() => ['AI_SERVICE_NOT_CONFIGURED', 'MODEL_NOT_CONFIGURED', 'MODEL_UNAVAILABLE']
   .includes(job.value?.error?.code ?? ''))
@@ -18,9 +19,11 @@ const itemTitle = (itemId: string) => posting.value?.items.find(item => item.ite
 function openRequest(id: string) {
   recipient.value = id
   message.value = ''
+  responseHours.value = defaultResponseHours
 }
 async function send(candidate: Candidate) {
-  await invite(candidate, message.value.trim())
+  if (!validResponseHours(responseHours.value)) return
+  await invite(candidate, message.value.trim(), responseHours.value)
   const updated = result.value?.developers.find(row => row.memberId === candidate.memberId)
   if (updated && !canRequestCandidate(updated)) recipient.value = ''
 }
@@ -78,11 +81,13 @@ async function send(candidate: Candidate) {
           <form v-if="canManage && recipient === candidate.memberId && canRequestCandidate(candidate)"
             class="fields" @submit.prevent="send(candidate)">
             <label>지원 요청 메시지<textarea v-model="message" rows="3" maxlength="4000" required /></label>
-            <div class="actions"><button class="primary" :disabled="busy || !message.trim()">지원 요청 보내기</button><button type="button" :disabled="busy" @click="recipient = ''">닫기</button></div>
+            <label>응답 기한 (시간)<input v-model.number="responseHours" type="number" min="1" max="8760" step="1" required :disabled="busy"></label>
+            <small>기본 48시간이며 공고 모집 마감을 넘길 수 없어요.</small>
+            <div class="actions"><button class="primary" :disabled="busy || !message.trim() || !validResponseHours(responseHours)">지원 요청 보내기</button><button type="button" :disabled="busy" @click="recipient = ''">닫기</button></div>
           </form>
           <template #actions>
             <RouterLink class="button-link"
-              :to="{ name: 'developer-portfolio', params: { memberId: candidate.memberId }, query: { posting: id } }">프로필·프로젝트</RouterLink>
+              :to="{ name: 'developer-portfolio', params: { memberId: candidate.memberId }, query: { posting: id, recommendationRun: job.aiRunId } }">프로필·프로젝트</RouterLink>
             <RouterLink v-if="candidate.application" class="button-link"
               :to="{ name: 'posting-applicants', params: { id }, query: { application: candidate.application.applicationId } }">
               {{ applicationLabels[candidate.application.status] ?? '지원서 보기' }}

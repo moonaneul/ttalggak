@@ -41,6 +41,11 @@ export const supportRequestLabels: Record<string, string> = {
   PENDING: '응답 대기', APPLIED: '지원 완료', DECLINED: '거절', CANCELED: '취소', EXPIRED: '기한 만료',
 }
 
+export const defaultResponseHours = 48
+export function validResponseHours(hours: unknown): hours is number {
+  return typeof hours === 'number' && Number.isInteger(hours) && hours >= 1 && hours <= 8760
+}
+
 export function canRequestCandidate(candidate: Candidate): boolean {
   const status = candidate.supportRequest?.status
   return !candidate.application && status !== 'PENDING' && status !== 'APPLIED'
@@ -54,7 +59,7 @@ export const startRecommendation = (id: string, expectedVersion: number, consent
     expectedVersion, consentVersion, allowAiUse: true,
   }, key)
 export const sendSupportRequest = (id: string, body: {
-  postingRevisionId: string; recipientId: string; aiRunId?: string; message: string
+  postingRevisionId: string; recipientId: string; aiRunId?: string; message: string; responseHours?: number
 }, key: string) => mutate<SupportRequest>(postingPath(id) + '/support-invitations', 'POST', body, key)
 
 export function getSupportRequests(box: 'RECEIVED' | 'SENT', cursor?: string, postingId?: string) {

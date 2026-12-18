@@ -5,7 +5,7 @@
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
     "project/docs/service-design-v3/API/openapi.json": "677c7dd0fa0fa9c815df02a6fcaef74c91fbfddba62395566face44dbb68f84b",
-    "specs/sdd3-review-index.json": "eeea3cfc19bfbcf193c9ceb16f8a4e640bca23b21fd29714d4c06b30fcbe4473"
+    "specs/sdd3-review-index.json": "a2a2ce7b540b8dea221a979c304cf91b20ecf80d242b2e14243f336b39b49429"
   },
   "requirements": [
     {
@@ -4041,7 +4041,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
               }
             ],
-            "scope": "5173 실제 Java·FastAPI 상담 요청·결과·선택 반영과 이전 결과 만료를 확인했다. 배제 범위와 충돌한 모델 제안은 사용자가 수정해 저장할 수 있음을 확인했다. 전체 재상담 및 동의 철회 시나리오는 별도다."
+            "scope": "5173 실제 상담 요청·선택 반영·답변 저장·이전 결과 만료·재상담·동의 철회 후 결과 사용 제한과 수동 초안 보존을 확인했다. 모델이 제외 결제를 재제안하고 이미 답한 예약 인원과 취소 기준을 다시 질문한 사례가 있어 내용 정확성 조건은 미충족이다."
           },
           "test_candidates": [
             "project/ai-preview/verify_followup.py",
@@ -4072,7 +4072,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
               }
             ],
-            "scope": "5173 실제 Java·FastAPI 상담 요청·결과·선택 반영과 이전 결과 만료를 확인했다. 배제 범위와 충돌한 모델 제안은 사용자가 수정해 저장할 수 있음을 확인했다. 전체 재상담 및 동의 철회 시나리오는 별도다."
+            "scope": "5173 실제 상담 요청·선택 반영·답변 저장·이전 결과 만료·재상담·동의 철회 후 결과 사용 제한과 수동 초안 보존을 확인했다. 모델이 제외 결제를 재제안하고 이미 답한 예약 인원과 취소 기준을 다시 질문한 사례가 있어 내용 정확성 조건은 미충족이다."
           },
           "test_candidates": [
             "project/ai-preview/verify_followup.py",
@@ -4232,7 +4232,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
               }
             ],
-            "scope": "요청 기한/포트폴리오의 실제 두 화면과 v3 실모델 연결이 남았다."
+            "scope": "5173 실모델 추천에서 공개 합성 작업 경험과 포함 기능이 연결되었다. 추천 카드 기본 48시간, 포트폴리오 지정 36시간과 재조정 24시간, 추천 포트폴리오의 72시간 재요청·추천 출처·양측 기한 일치와 실제 제출 1건을 확인했다. 전체 만료 경계와 조합 검증은 별도다."
           },
           "test_candidates": [
             "project/ai-preview/verify_followup.py",
@@ -4261,7 +4261,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
               }
             ],
-            "scope": "요청 기한/포트폴리오의 실제 두 화면과 v3 실모델 연결이 남았다."
+            "scope": "5173 실모델 추천에서 공개 합성 작업 경험과 포함 기능이 연결되었다. 추천 카드 기본 48시간, 포트폴리오 지정 36시간과 재조정 24시간, 추천 포트폴리오의 72시간 재요청·추천 출처·양측 기한 일치와 실제 제출 1건을 확인했다. 전체 만료 경계와 조합 검증은 별도다."
           },
           "test_candidates": [
             "project/ai-preview/verify_followup.py",
@@ -4549,7 +4549,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
               }
             ],
-            "scope": "실모델 안내와 무권한 상태 불변을 검사하며 전체 운영 자료/도움 UI는 미검증이다."
+            "scope": "5173 실제 검수 안내의 두 계약 항목의 예상 결과와 미실행 상태, 해당 수동 검수 항목으로의 초점 이동, 증빙 대기·도움 요청·개발자 답변 이후 검수 미완료를 확인했다. 모델은 이번 사례에서 부족 환경을 반환하지 않았으며 새 납품본 및 전체 운영 자료 조합 검증은 별도다."
           },
           "test_candidates": [
             "project/ai-service/tests/test_phase2.py",
@@ -4582,7 +4582,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
               }
             ],
-            "scope": "실모델 안내와 무권한 상태 불변을 검사하며 전체 운영 자료/도움 UI는 미검증이다."
+            "scope": "5173 실제 검수 안내의 두 계약 항목의 예상 결과와 미실행 상태, 해당 수동 검수 항목으로의 초점 이동, 증빙 대기·도움 요청·개발자 답변 이후 검수 미완료를 확인했다. 모델은 이번 사례에서 부족 환경을 반환하지 않았으며 새 납품본 및 전체 운영 자료 조합 검증은 별도다."
           },
           "test_candidates": [
             "project/ai-service/tests/test_phase2.py",

@@ -17,6 +17,7 @@ const memberId = String(route.params.memberId)
 const numericId = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) ? value : undefined
 const applicationId = numericId(route.query.application)
 const recommendationPostingId = numericId(route.query.posting)
+const recommendationRunId = numericId(route.query.recommendationRun)
 const requestPostingId = numericId(route.query.requestPosting) ?? recommendationPostingId
 const directoryQuery = typeof route.query.q === 'string' ? route.query.q.slice(0, 100) : undefined
 const canRequest = computed(() => !applicationId && auth.member?.memberId !== memberId && canStartTrade(auth.member)
@@ -79,7 +80,8 @@ onMounted(load)
           <li v-for="skill in profile.skills" :key="skill.skillId" class="badge">{{ skill.name }}</li>
         </ul>
         <PortfolioSupportRequest v-if="canRequest" :member-id="memberId" :directory-query="directoryQuery"
-          :initial-posting="requestPostingId" :initially-open="route.query.request === 'yes'" />
+          :initial-posting="requestPostingId" :initially-open="route.query.request === 'yes'"
+          :recommendation-posting="recommendationPostingId" :recommendation-run="recommendationRunId" />
         <PostingReport v-if="!applicationId && auth.member?.accountType === 'USER' && auth.member.memberId !== memberId && profile.isPublic && profile.matchingOptIn"
           :key="memberId" :member-id="memberId" />
       </section>
