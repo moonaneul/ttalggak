@@ -1,6 +1,7 @@
 """Extract current-run Surefire method outcomes without copying properties or logs."""
 import json
 import re
+from pathlib import Path
 from collections import Counter, defaultdict
 from xml.etree import ElementTree
 
@@ -36,6 +37,39 @@ def surefire_cases(backend, started, filters=None):
             'skipped': sum(x['status']=='SKIP' for x in cases)}
 
 
+def parameterized_coverage(repo, unique):
+    """Reconcile a disabled method only if every declared String row passed together."""
+    passed = defaultdict(set)
+    for item in unique:
+        match = re.fullmatch(r'(.+?\(String\))\[(\d+)\]', item['method'])
+        if match and item['status'] == 'PASS':
+            for run in item['observations']:
+                if run['status'] == 'PASS':
+                    passed[item['class'], match[1], run['file']].add(int(match[2]))
+    covered = []
+    for item in unique:
+        if item['status'] != 'SKIP' or not item['method'].endswith('(String)'):
+            continue
+        cls, method = item['class'], item['method']
+        if not re.fullmatch(r'\w+(?:\.\w+)+', cls):
+            continue
+        source = repo/'project/backend-java/src/test/java'/Path(*cls.split('.')).with_suffix('.java')
+        if not source.is_file():
+            continue
+        signature = re.escape(method.split('(')[0])
+        # Other providers and dynamic tests stay unresolved.
+        rows = re.findall(r'@ValueSource\(\s*strings\s*=\s*\{([^}]+)\}\s*\)\s*(?:public\s+)?void\s+'
+                          + signature + r'\s*\(\s*String\s+\w+\s*\)', source.read_text(encoding='utf-8'))
+        if len(rows) != 1 or not re.fullmatch(r'\s*"\w+"(?:\s*,\s*"\w+")*\s*', rows[0]):
+            continue
+        expected = set(range(1, len(rows[0].split(','))+1))
+        for (name, base, file), seen in passed.items():
+            if (name, base) == (cls, method) and expected == seen:
+                covered.append(dict(**item, verified_by=file, passed_indices=sorted(seen)))
+                break
+    return covered
+
+
 def summarize(repo, run_dir, head):
     """Combine only the method evidence produced in this run, retaining skipped profiles."""
     observations = defaultdict(list)
@@ -53,7 +87,10 @@ def summarize(repo, run_dir, head):
         unique.append({'class':cls,'method':method,'status':status,'observations':results})
     lookup = {(case['class'],case['method']):case for case in unique}
     by_condition = Counter(case['condition'] for case in default_data['cases'] if case['status']=='SKIP')
-    still_skipped = [case for case in unique if case['status']=='SKIP']
+    resolved = parameterized_coverage(repo, unique)
+    covered = {(r['class'],r['method']) for r in resolved}
+    still_skipped = [case for case in unique if case['status']=='SKIP'
+                     and (case['class'],case['method']) not in covered]
     review = json.loads((repo/'specs/sdd3-review-index.json').read_text(encoding='utf-8'))
     acceptance = []
     for aid, row in review['acceptance'].items():
@@ -67,4 +104,5 @@ def summarize(repo, run_dir, head):
         acceptance.append({'id':aid, 'status':status, 'scope':row['scope'], 'tests':links})
     return {'head':head,'default_skip_by_condition':dict(by_condition),
             'java_counts':dict(Counter(case['status'] for case in unique)), 'remaining_skip':still_skipped,
+            'covered_parameterized_skips':resolved,
             'acceptance_counts':dict(Counter(x['status'] for x in acceptance)), 'acceptance':acceptance}

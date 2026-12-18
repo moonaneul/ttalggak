@@ -206,7 +206,7 @@ def test_runner(repo, cfg, profile, *, browser=False, mode="development"):
     if profile in {'java','full'}:
         write_json(run_dir/'acceptance-evidence.json',summarize(repo,run_dir,tested_head))
     report={'head':tested_head,'end_head':end_head,'tree_clean':tree_clean,'profile':profile,'mode':mode,'report_dir':str(run_dir),'at_kst':now(),'results':results,
-            'all_pass':tested_head==end_head and bool(results) and all(r['status']=='PASS' for r in results)}
+            'user_acceptance':'SEPARATE_REVIEW_REQUIRED','all_pass':tested_head==end_head and bool(results) and all(r['status']=='PASS' for r in results)}
     write_json(run_dir/'summary.json',report)
     # Keep each profile independently; do not overwrite earlier evidence.
     write_json(state/f'tests-{profile}.json',report)
@@ -260,6 +260,8 @@ def finish(repo,cfg,args):
             'missing_or_failed':[p for p in args.require if not any(t['profile']==p and t['head']==head and t.get('tree_clean') and t['all_pass'] for t in test_reports)]}
     architecture=architecture_check(repo)
     compliance=compliance_check(repo)
+    review=read_json(state/'user-acceptance.json') if (state/'user-acceptance.json').is_file() else {}
+    status['user_acceptance']=review if review.get('head')==head and not remote['worktree'] else {'status':'NOT_RUN'}
     status['quality']={'head':head,'architecture':architecture['passed'],'development_compliance':compliance['passed'],
                        'submission_ready':compliance['submission_ready'],
                        'blocking_architecture':[r['id'] for r in architecture['findings'] if r['blocks']],
@@ -278,6 +280,8 @@ def main():
     sub.add_parser('check-environment')
     backend=sub.add_parser('check-backend-updates');backend.add_argument('--offline',action='store_true');backend.add_argument('--baseline',type=Path);backend.add_argument('--record',action='store_true')
     context=sub.add_parser('sync-context');context.add_argument('--mode',choices=['offline','check','pull','push','seed'],default='offline');context.add_argument('--local',type=Path);context.add_argument('--metadata',type=Path);context.add_argument('--apply',action='store_true')
+    review=sub.add_parser('review-acceptance',help='check a local user-review bundle against all 104 conditions')
+    review.add_argument('--manifest',required=True,type=Path)
     trace=sub.add_parser('trace');trace.add_argument('--id');trace.add_argument('--output',type=Path)
     begin=sub.add_parser('start-task');begin.add_argument('--purpose',required=True);begin.add_argument('--feature',action='append',default=[]);begin.add_argument('--offline',action='store_true');begin.add_argument('--new',action='store_true')
     tests=sub.add_parser('run-tests');tests.add_argument('--profile',choices=['smoke','java','ai','vue','contract','real','social','security','harness','architecture','compliance','full'],default='smoke');tests.add_argument('--browser',action='store_true');tests.add_argument('--mode',choices=['development','submission'],default='development')
@@ -301,6 +305,12 @@ def main():
                 if not args.apply or not args.local or not args.metadata: raise ValueError('seed requires verified --local, --metadata, --apply')
                 result=seed(directory,args.local,args.metadata)
             else: result=synchronize(directory,args.local,DriveApi(os.getenv('DDALKKAK_DRIVE_ACCESS_TOKEN')),mode=args.mode,apply=args.apply)
+        elif args.action=='review-acceptance':
+            from user_acceptance import check
+            if git(repo,'status','--porcelain'):
+                raise ValueError('review a clean checkout')
+            result=check(repo,args.manifest,git(repo,'rev-parse','HEAD'))
+            write_json(state/'user-acceptance.json',result)
         elif args.action=='trace':
             result=validate(repo)
             if args.output: write_json(args.output,result)
@@ -335,7 +345,7 @@ def main():
             if not existing: git(repo,'config','--local','ddalkkak.harnessPython',python)
             result={'status':'installed','path':str(target)}
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return int(bool(result.get('errors')) or bool(result.get('conflicts')) or ('all_pass' in result and not result['all_pass'])
+        return int(result.get('gate_pass') is False or bool(result.get('errors')) or bool(result.get('conflicts')) or ('all_pass' in result and not result['all_pass'])
                    or (args.action=='check-backend-updates' and not args.offline and not result['fresh']))
     except (ValueError,OSError,KeyError,subprocess.TimeoutExpired) as exc:
         print(json.dumps({'status':'BLOCKED','reason':str(exc)},ensure_ascii=False));return 1

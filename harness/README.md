@@ -70,3 +70,17 @@ specs/reference-index.json은 원본 v19 ZIP의 화면/UC 식별자와 해시만
 4. 파일을 수정하거나 다른 전체 회차를 시작한 뒤에는 해당 회차를 다시 확인한다. 이전 자료가 달라졌을 때 덮어쓰지 않는다. 소스 변경 시 새 커밋에서 전체 검사를 다시 진행한다.
 
 로컬 기술 자료를 확인한 결과는 실제 외부 계정 연동, 개인정보 보관·파기 기준, 다른 문서의 검토, 팀과 학교의 승인을 대신하지 않는다. 실행 도중의 개발 검사와 종료 후 별도 제출 검사도 별개다.
+
+
+## 사용자 인수 검사
+
+전체 기술 검사 뒤 같은 커밋에서 다음 명령을 실행한다. 역할별 평가는 별도 검토자가 조건별 기대·거절 사례를 실제 관찰과 대조해 기록한다. 이 명령은 문장 의미의 자동 판정이나 서비스 공개 승인을 수행하지 않는다.
+
+```powershell
+.\harness.ps1 review-acceptance --manifest <로컬_검토_묶음>/manifest.json
+```
+
+- 묶음 루트의 manifest.json은 head, full, independent, conditions를 담는다. 파일 참조는 묶음 내부의 상대 경로 file과 SHA-256인 sha256을 묶는다. full은 해당 커밋의 전체 기술 검사 summary.json을 가리킨다.
+- conditions의 키는 specs/trace.json의 수용 조건 104개다. 각 행은 source에 승인 원문, role에 검증 역할, positive와 negative에 확인할 동작과 거부 사례, observed에 관찰과 검토 근거, proof에 실제 자료 참조 목록, status에 PASS·FAIL·PARTIAL·BLOCKED·NOT_RUN 중 하나, remaining에 남은 조건을 쓴다. 조건을 나누어 분모를 바꾸지 않는다.
+- independent가 가리키는 JSON에는 해당 head, type 값 synthetic-held-out, 검증 전 고정한 plan과 실행한 output에 대한 파일 참조, 사례 ID별 reviews를 둔다. plan은 합성 사례 ID별 레코드이며 독립군에만 role이 있다. output은 id, http, pair, mode, inference_build와 result를 포함하는 JSONL이다. reviews는 각 독립 입력에 status와 observed를 기록한다. 원본 응답과 기술 기록, 개인정보·비밀값은 분리 관리한다. 비공개 자료와 평가 정답은 저장소에 올리지 않는다.
+- target_reached는 94개 이상을 확인한 경우다. all_conditions_passed는 104개가 모두 확인될 때만 참이다. 사용자 인수 검사 종료 코드는 기술 실패나 명시적인 인수 실패가 있으면 0이 될 수 없다. 미확인은 unverified에 그대로 남는다. finish-task의 사용자 인수 상태와 학교 제출 판정은 독립적으로 확인한다.
