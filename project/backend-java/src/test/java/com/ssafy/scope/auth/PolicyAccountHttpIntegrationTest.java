@@ -48,7 +48,7 @@ class PolicyAccountHttpIntegrationTest {
  Browser register()throws Exception{var b=new Browser();b.csrf();b.login="x_"+UUID.randomUUID().toString().replace("-","").substring(0,12);var p=data(b.call("GET","/registration-policy",null,false,false));var r=b.call("POST","/members",Map.of("loginId",b.login,"nickname",b.login,"password",PASSWORD,"termsVersion",p.path("terms").path("version").asText(),"privacyVersion",p.path("privacy").path("version").asText()),false,true);ok(r);b.id=data(r).path("memberId").asLong();return b;}
  Browser another(Browser b){var n=new Browser();n.login=b.login;n.id=b.id;return n;}
  Browser withRefresh(String value)throws Exception{var b=new Browser();b.csrf();var cookie=new HttpCookie(TokenSessionController.REFRESH_COOKIE,value);cookie.setVersion(0);cookie.setPath("/api/v1/token-sessions");b.cookies.getCookieStore().add(URI.create("http://127.0.0.1:"+port),cookie);return b;}
- Map<String,Object> profile(){return Map.of("headline","합성 소개","bio","삭제할 합성 개인정보","field","WEB","skills",List.of(),"matchingOptIn",true,"isPublic",true,"availableForNewWork",true,"expectedRowVersion",0,"consentVersion","profile-dev-v1");}
+ Map<String,Object> profile(){return Map.of("headline","합성 소개","bio","삭제할 합성 개인정보","field","WEB","skills",List.of(),"matchingOptIn",true,"isPublic",false,"availableForNewWork",true,"expectedRowVersion",0,"consentVersion","profile-dev-v1");}
 
  @Test void nicknameChangesImmediatelyWithoutChangingIdentityAndRejectsMassAssignment()throws Exception{
   var b=register();b.cookieLogin();String before=b.login;

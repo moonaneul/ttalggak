@@ -1,5 +1,6 @@
 """Native development smoke using clearly labelled synthetic accounts; retains audit history."""
 from pathlib import Path
+from smoke_profile import publish_profile
 import json,urllib.request,http.cookiejar,time,secrets,uuid
 from datetime import datetime,timedelta,timezone
 from mysql_local import LocalMySQL
@@ -26,7 +27,7 @@ try:
   call(b,'POST','/sessions',{'loginId':name,'password':password},write=True);b['csrf']=call(b,'GET','/csrf')['data']['token'];return ident
  owner=register(client,'o');dev=register(developer,'d')
  profile={'headline':'합성 검증 · 메뉴 예약 개발자','bio':'합성 실행 확인용 데이터입니다.','field':'WEB','skills':[],'matchingOptIn':True,'isPublic':True,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':'profile-dev-v1'}
- call(developer,'PUT','/members/me/profile',profile,write=True)
+ public_profile=publish_profile(lambda method,path,body=None: call(developer,method,path,body,write=method!='GET')['data'],profile)
  draft=call(client,'POST','/drafts',{'title':'SYNTH_CHANGE_'+prefix,'brief':'합성 검증용 메뉴·예약 웹사이트 의뢰입니다.','items':[{'kind':'FEATURE','audience':'CUSTOMER','title':'메뉴 소개','text':'메뉴와 가격을 표시합니다.','state':'KNOWN'},{'kind':'CONDITION','audience':'OWNER','title':'예약 간격','text':'','state':'UNDECIDED'}],'budgetMode':'NEGOTIABLE','budgetAmountWon':None,'deadlineMode':'NEGOTIABLE','desiredCompletionDate':None},write=True)['data'];draft_id=int(draft['draftId'])
  posting=call(client,'POST','/postings',{'draftId':str(draft_id),'expectedDraftVersion':1,'recruitDeadline':(datetime.now(timezone.utc)+timedelta(days=10)).isoformat(),'confirmPublicContent':True},write=True)['data'];posting_id=int(posting['postingId']);pid=str(posting_id)
  proposal={'postingRevisionId':posting['postingRevisionId'],'quoteAmountWon':3000000,'durationDays':21,'availableStartDate':None,'answers':[{'itemId':posting['items'][0]['itemId'],'state':'INCLUDED','text':'메뉴와 가격 화면을 구현합니다.'}],'workPlan':'합성 실행 확인용 개발 계획입니다.','additionalCosts':'문자·서버 비용 별도.'}
@@ -141,7 +142,7 @@ try:
  assert call(client,'GET','/deliveries/'+accepted['deliveryId'])['data']['basisCurrent']
  call(client,'DELETE','/ai-runs/'+job['aiRunId']+'/consent',write=True)
  call(client,'DELETE','/ai-runs/'+change_run+'/consent',write=True)
- profile.update(expectedRowVersion=1,matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
+ profile.update(expectedRowVersion=public_profile['rowVersion'],matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
  call(client,'DELETE','/sessions/current',write=True);call(developer,'DELETE','/sessions/current',write=True)
  report={'status':'PASS','phase':'10','database':db,'classification':'SYNTHETIC_RUNTIME_SMOKE','http_events':events,'real_model_configured':False,'actual_model_calls':0,'ai_change_failure_visible':ai_result['error']['code'],'confirmed_amounts':[3007000,3207000,3257000],'confirmed_duration_days':[23,26,28],'confirmed_versions':[1,2,3],'each_change_uses_latest_confirmed_base':True,'same_full_change_contract_dual_consent':True,'original_contract_hash_preserved':True,'synthetic_owner_id':owner,'synthetic_developer_id':dev,'synthetic_posting_id':posting_id,'synthetic_workspace_id':workspace_id,'settlement_completion':{'settlement_id':settlement['settlementId'],'payment_record_id':payment['paymentRecordId'],'completion_snapshot_hash':completion['snapshotHash'],'agreed_total_won':amount_before,'received_total_won':received['receivedTotalWon'],'contract_history_count':len(summary['contracts']),'inspection_history_count':len(summary['inspections']),'same_summary_for_both_parties':True,'actual_bank_transfers':0},'delivery_review':{'confirmed_revision_id':base['revisionId'],'contract_amount_before':amount_before,'contract_amount_after':amount_after,'inspection_ids':[first['inspectionId'],second['inspectionId']],'delivery_ids':[first['deliveryId'],second['deliveryId']],'same_final_contract_hash':True,'redelivery_observations_reset':True,'final_phase':'CLOSED_NORMAL','ai_guide_failure_visible':guide_result['error']['code']},'cleanup':'SYNTHETIC_ACCOUNTS_WITHDRAWN_WORKSPACE_MEMBERS_ARCHIVED_CONFIRMED_HISTORY_RETAINED'}
 finally:

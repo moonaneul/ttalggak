@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { inject, ref } from 'vue'
+import { inject, ref, watch } from 'vue'
 import { ApiError } from './session-api-client'
 import { errorMessage, profileFeedback, reportProfileFeedback, tagNames, type FeedbackProfile } from './policy-api'
 import FeedbackReport from './FeedbackReport.vue'
 
-const props = defineProps<{ member: string; label: string }>()
+const props = defineProps<{ member: string; label: string; inline?: boolean }>()
 const demo = inject('testEnvironment', ref(false))
-const expanded = ref(false)
+const expanded = ref(Boolean(props.inline))
 const profile = ref<FeedbackProfile | null>(null)
 const busy = ref(false)
 const error = ref('')
@@ -29,6 +29,8 @@ async function load(more = false) {
     busy.value = false
   }
 }
+
+watch(demo, enabled => { if (props.inline && enabled) void load() }, { immediate: true })
 
 function toggle() {
   expanded.value = !expanded.value
@@ -54,16 +56,19 @@ async function report(id: string, reason: string, evidenceUrl?: string) {
 </script>
 
 <template>
-  <div v-if="demo" class="profile-feedback">
-    <button type="button" :disabled="busy" :aria-expanded="expanded" @click="toggle">{{ label }}{{ expanded ? ' 접기' : '' }}</button>
-    <section v-if="expanded" :aria-label="label" :aria-busy="busy">
+  <div v-if="demo" class="profile-feedback" :class="{ panel: inline }">
+    <button v-if="!inline" type="button" :disabled="busy" :aria-expanded="expanded" @click="toggle">{{ label }}{{ expanded ? ' 접기' : '' }}</button>
+    <section v-if="expanded" :class="{ 'inline-feedback': inline }" :aria-label="label" :aria-busy="busy">
+      <h2 v-if="inline">{{ label }}</h2>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <p v-if="busy || notice" role="status">{{ busy ? '확인 중…' : notice }}</p>
-      <button v-if="!busy" type="button" @click="load()">프로필 새로고침</button>
+      <button v-if="!busy" type="button" @click="load()">{{ inline ? '후기 새로고침' : '프로필 새로고침' }}</button>
       <template v-if="profile">
-        <h3>{{ profile.headline }}</h3>
-        <p v-if="profile.bio">{{ profile.bio }}</p>
-        <h4>완료한 거래에서 받은 후기</h4>
+        <template v-if="!inline">
+          <h3>{{ profile.headline }}</h3>
+          <p v-if="profile.bio">{{ profile.bio }}</p>
+          <h4>완료한 거래에서 받은 후기</h4>
+        </template>
         <p v-if="!profile.items.length && !profile.nextCursor">공개된 후기가 없어요.</p>
         <article v-for="item in profile.items" :key="item.feedbackId">
           <span v-for="tag in item.tags" :key="tag" class="badge">{{ tagNames[tag] }}</span>
@@ -80,5 +85,7 @@ async function report(id: string, reason: string, evidenceUrl?: string) {
 .profile-feedback { margin-top: 14px; overflow-wrap: anywhere; }
 section, article { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
 p { white-space: pre-wrap; }
+.inline-feedback { border-top: 0; padding-top: 0; margin-top: 0; }
+.inline-feedback h2 { margin-bottom: 10px; }
 .badge { margin: 0 6px 6px 0; }
 </style>

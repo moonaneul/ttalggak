@@ -93,6 +93,8 @@ public class ProfileService {
                 if (!selected.add(id)) throw invalid("사용 기술을 중복 선택할 수 없습니다.");
                 if (profiles.skill(id)==null) throw invalid("기술 검색 결과에 있는 항목을 선택해 주세요.");
             }
+            if (input.isPublic() && (selected.isEmpty() || old==null || profiles.experiences(old.id()).isEmpty()))
+                throw new ApiException(409,"PROFILE_INCOMPLETE","공개하려면 사용 기술과 저장한 작업 경험이 각각 하나 이상 필요합니다.");
             if (old==null) profiles.insert(member.id(),input);
             else if (profiles.update(old.id(),input)!=1) throw new ApiException(409,"STALE_REVISION","최신 프로필을 다시 불러와 주세요.");
             var saved=profiles.find(member.id());
@@ -134,6 +136,8 @@ public class ProfileService {
         Member member=user(true);
         return commands.run(member.id(),"EXPERIENCE_DELETE",key,List.of(id,version),ExperienceDeleted.class,()->{
             var profile=requiredProfile(member.id());var old=requiredExperience(profile.id(),id);VersionGuard.matches(old.rowVersion(),version);
+            if (profile.isPublic() && profiles.experiences(profile.id()).size()==1)
+                throw new ApiException(409,"PROFILE_INCOMPLETE","마지막 작업 경험을 삭제하려면 먼저 프로필 공개를 해제해 주세요.");
             if (profiles.deleteExperience(profile.id(),id,version)!=1) throw new ApiException(409,"STALE_REVISION","최신 작업 경험을 다시 불러와 주세요.");
             profiles.touch(profile.id());return new ExperienceDeleted(Long.toString(id),true,profiles.find(member.id()).rowVersion());
         });

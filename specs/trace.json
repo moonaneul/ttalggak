@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
-    "project/docs/service-design-v3/API/openapi.json": "0fb34b6c89ab52cc9e019663411492c31584d88ef0e58b9bd6a6f981718779ff",
-    "specs/sdd3-review-index.json": "55804e5c5338758c9376d27baade965dd72eb9eb7664722b9c33f6b74fa575a0"
+    "project/docs/service-design-v3/API/openapi.json": "677c7dd0fa0fa9c815df02a6fcaef74c91fbfddba62395566face44dbb68f84b",
+    "specs/sdd3-review-index.json": "e100899390e6a6dbca45190845692da2f489b68f8b1b8f543bd1717a52db0a65"
   },
   "requirements": [
     {
@@ -374,9 +374,14 @@
                 "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
                 "method": "failedValidationAndStaleVersionRollbackTheReservation",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+                "method": "publicationRequiresSavedSkillsAndExperienceAndProtectsLastExperience",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
               }
             ],
-            "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+            "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위. 공개에 필요한 기술과 저장된 작업 경험 검증, 공개 중 마지막 경험 삭제 거절을 검사한다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"

@@ -175,7 +175,7 @@
       "path": "/api/v1/members/me/profile",
       "summary": "내 프로필 저장",
       "actor": "본인",
-      "preconditions": "최초 expectedRowVersion=0, 생성 버전=1. 기술 ID 다중 선택. 정확한 공개/추천 안내 버전 필요. 거래 제한 중 신규 매칭 opt-in 금지. 저장·동의·멱등 결과는 같은 트랜잭션.",
+      "preconditions": "최초 expectedRowVersion=0, 생성 버전=1. 기술 ID 다중 선택. 정확한 공개/추천 안내 버전 필요. 거래 제한 중 신규 매칭 opt-in 금지. 저장·동의·멱등 결과는 같은 트랜잭션. 공개 저장에는 기술과 저장 작업 경험을 각각 하나 이상 요구한다.",
       "request": {
         "schema": "ProfileSave",
         "notes": "정확한 입력 필드는 최신 openapi.json 참조"
@@ -2553,7 +2553,7 @@
         "FR-02"
       ],
       "actor": "개발자",
-      "preconditions": "If-Match는 큰따옴표 숫자 버전. 본인 경험 삭제와 부모 버전 증가를 원자 처리. 동일 키 재시도 가능.",
+      "preconditions": "If-Match는 큰따옴표 숫자 버전. 본인 경험 삭제와 부모 버전 증가를 원자 처리. 동일 키 재시도 가능. 공개 상태에서 마지막 작업 경험 삭제는 공개 해제 후 허용한다.",
       "idempotency_required": true,
       "source": "final requirements v19",
       "contract_level": "V3_TYPED",

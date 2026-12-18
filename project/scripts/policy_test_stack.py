@@ -113,7 +113,8 @@ def main():
             b=Browser(); login='web_'+label+'_'+suffix; p=b.call('GET','/registration-policy'); m=b.call('POST','/members',{'loginId':login,'nickname':'검증_'+label+'_'+suffix,'password':synthetic_password,'termsVersion':p['terms']['version'],'privacyVersion':p['privacy']['version']}); b.call('POST','/sessions',{'loginId':login,'password':synthetic_password}); b.csrf=None
             return b, {'loginId':login,'memberId':m['memberId'],'nickname':m['nickname']}
         owner, o=account('owner'); dev, d=account('dev'); empty, e=account('empty'); social, so=account('social')
-        p=dev.call('GET','/developer-profile-policy'); dev.call('PUT','/members/me/profile',{'headline':'합성 개발자','bio':'화면 통합 검증용 소개','field':'WEB','skills':[],'matchingOptIn':True,'isPublic':True,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':p['version']}, secrets.token_hex(12))
+        from smoke_profile import publish_profile
+        p=dev.call('GET','/developer-profile-policy'); publish_profile(lambda method,path,body=None: dev.call(method,path,body,secrets.token_hex(12) if method!='GET' else None),{'headline':'합성 개발자','bio':'화면 통합 검증용 소개','field':'WEB','skills':[],'matchingOptIn':True,'isPublic':True,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':p['version']})
         from datetime import datetime,timedelta,timezone
         deadline=(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()
         def posting(label):

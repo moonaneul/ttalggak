@@ -1,5 +1,6 @@
 """Native development smoke using clearly labelled synthetic accounts; retains audit history."""
 from pathlib import Path
+from smoke_profile import publish_profile
 import json,urllib.request,http.cookiejar,time,secrets,uuid
 from datetime import datetime,timedelta,timezone
 from mysql_local import LocalMySQL
@@ -26,7 +27,7 @@ try:
   call(b,'POST','/sessions',{'loginId':name,'password':password},write=True);b['csrf']=call(b,'GET','/csrf')['data']['token'];return ident
  owner=register(client,'o');dev=register(developer,'d')
  profile={'headline':'합성 검증 · 메뉴 예약 개발자','bio':'합성 실행 확인용 데이터입니다.','field':'WEB','skills':[],'matchingOptIn':True,'isPublic':True,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':'profile-dev-v1'}
- call(developer,'PUT','/members/me/profile',profile,write=True)
+ public_profile=publish_profile(lambda method,path,body=None: call(developer,method,path,body,write=method!='GET')['data'],profile)
  draft=call(client,'POST','/drafts',{'title':'SYNTH_REVIEW_'+prefix,'brief':'합성 검증용 메뉴·예약 웹사이트 의뢰입니다.','items':[{'kind':'FEATURE','audience':'CUSTOMER','title':'메뉴 소개','text':'메뉴와 가격을 표시합니다.','state':'KNOWN'},{'kind':'CONDITION','audience':'OWNER','title':'예약 간격','text':'','state':'UNDECIDED'}],'budgetMode':'NEGOTIABLE','budgetAmountWon':None,'deadlineMode':'NEGOTIABLE','desiredCompletionDate':None},write=True)['data'];draft_id=int(draft['draftId'])
  posting=call(client,'POST','/postings',{'draftId':str(draft_id),'expectedDraftVersion':1,'recruitDeadline':(datetime.now(timezone.utc)+timedelta(days=10)).isoformat(),'confirmPublicContent':True},write=True)['data'];posting_id=int(posting['postingId']);pid=str(posting_id)
  proposal={'postingRevisionId':posting['postingRevisionId'],'quoteAmountWon':3000000,'durationDays':21,'availableStartDate':None,'answers':[{'itemId':posting['items'][0]['itemId'],'state':'INCLUDED','text':'메뉴와 가격 화면을 구현합니다.'}],'workPlan':'합성 실행 확인용 개발 계획입니다.','additionalCosts':'문자·서버 비용 별도.'}
@@ -47,7 +48,7 @@ try:
  current=call(client,'GET','/applications/'+aid)['data'];assert current['quoteAmountWon']==3000000 and current['answers'][1]['state']=='UNANSWERED' and current['applicationRevisionId']==application['applicationRevisionId']
  assert len(call(client,'GET','/applications/'+aid+'/clarifications')['data']['items'])==1
  call(client,'DELETE','/ai-runs/'+run+'/consent',write=True)
- profile.update(expectedRowVersion=1,matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
+ profile.update(expectedRowVersion=public_profile['rowVersion'],matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
  call(client,'DELETE','/sessions/current',write=True);call(developer,'DELETE','/sessions/current',write=True)
  report={'status':'PASS','phase':'05A','database':db,'classification':'SYNTHETIC_RUNTIME_SMOKE','http_events':events,'comparison_failure_visible':result['error']['code'],'real_model_configured':False,'actual_model_calls':0,'condition_question_reply_persisted':True,'application_version_incremented':True,'original_quote_and_unanswered_preserved':True,'additional_amount_not_auto_added':True,'history_visible_to_parties':True,'synthetic_owner_id':owner,'synthetic_developer_id':dev,'synthetic_posting_id':posting_id,'cleanup':'SYNTHETIC_ACCOUNTS_WITHDRAWN_POSTING_RESTRICTED_CANCELED_APPLICATION_CLOSED_AUDIT_RETAINED'}
 finally:

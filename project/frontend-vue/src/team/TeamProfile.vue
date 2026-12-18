@@ -61,6 +61,7 @@ async function report(cause: unknown) {
     ACTION_NOT_ALLOWED: '일반 회원으로 로그인하면 프로필을 관리할 수 있어요.',
     VALIDATION_FAILED: '입력값을 확인해 주세요. 포트폴리오는 http 또는 https 주소를 입력해 주세요.',
     NEW_TRADE_NOT_ALLOWED: '현재 계정 상태에서는 추천 참여 또는 신규 작업 가능을 켤 수 없어요.',
+    PROFILE_INCOMPLETE: failure?.message || '프로필 공개에는 사용 기술과 저장한 작업 경험이 각각 하나 이상 필요해요.',
     RESOURCE_NOT_FOUND: '선택한 작업 경험을 찾을 수 없어요. 프로필을 다시 불러와 주세요.',
     CSRF_INVALID: '요청을 확인하지 못했어요. 다시 시도해 주세요.',
   } as Record<string, string>)[failure?.code ?? ''] ?? '요청을 완료하지 못했어요. 다시 시도해 주세요.'

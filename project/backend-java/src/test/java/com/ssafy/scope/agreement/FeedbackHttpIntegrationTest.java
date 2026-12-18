@@ -159,8 +159,8 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         String developer="/developer-profiles/"+dev.id+"/feedback";
         String client="/developer-profiles/"+owner.id+"/feedback";
         error(viewer.call("GET",developer,null,null,false),404,"RESOURCE_NOT_FOUND");
-        ok(dev.call("PUT","/members/me/profile",profile(1,true),key(),true));
-        ok(owner.call("PUT","/members/me/profile",profile(0,true),key(),true));
+        com.ssafy.scope.profile.ProfileFixtures.publish(dev::call,jdbc,profile(1,true));
+        com.ssafy.scope.profile.ProfileFixtures.publish(owner::call,jdbc,profile(0,true));
         ok(owner.call("POST",path,feedback("검수 안내가 좋았어요."),key(),true));
         assertEquals(0,read(viewer,developer).path("items").size());
         assertEquals(0,read(dev,developer).path("items").size());
@@ -176,9 +176,9 @@ class FeedbackHttpIntegrationTest extends AgreementFlowFixture {
         var id=review.path("feedbackId").asText();
         assertEquals(0,read(viewer,developer+"?cursor="+id).path("items").size());
         error(viewer.call("GET",developer+"?limit=0",null,null,false),400,"VALIDATION_FAILED");
-        ok(dev.call("PUT","/members/me/profile",profile(2,false),key(),true));
+        ok(dev.call("PUT","/members/me/profile",profile(3,false),key(),true));
         error(viewer.call("GET",developer,null,null,false),404,"RESOURCE_NOT_FOUND");
-        ok(dev.call("PUT","/members/me/profile",profile(3,true),key(),true));
+        com.ssafy.scope.profile.ProfileFixtures.publish(dev::call,jdbc,profile(4,true));
         var reason=Map.of("reason","ABUSE");
         var reportKey=key();
         error(viewer.call("POST",client+"/"+id+"/report",reason,key(),true),404,"RESOURCE_NOT_FOUND");

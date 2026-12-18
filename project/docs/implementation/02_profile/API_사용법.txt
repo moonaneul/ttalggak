@@ -11,8 +11,8 @@
 2. GET /api/v1/members/me/profile로 본인 프로필을 불러옵니다. 아직 없으면 data=null입니다.
 3. GET /api/v1/skills?q=Java&limit=20으로 기술을 검색합니다. 선택한 skillId만 다중 저장합니다. 최대 50개, 중복/미등록 기술은 거절합니다.
 4. PUT /api/v1/members/me/profile로 저장합니다. 최초 expectedRowVersion=0, 이후 GET에 나온 rowVersion을 보냅니다.
-5. 작업했던 프로젝트마다 POST /api/v1/members/me/experiences를 한 번씩 보냅니다.
-6. PATCH/DELETE는 해당 경험의 rowVersion을 사용합니다. 저장할 때 profileRowVersion도 함께 갱신됩니다.
+5. 첫 저장은 isPublic=false로 저장한 후 작업했던 프로젝트마다 POST /api/v1/members/me/experiences를 한 번씩 보냅니다. 기술과 저장된 작업 경험을 각각 하나 이상 준비한 다음 최신 프로필 rowVersion으로 공개를 저장합니다. 조건이 부족하면 409 PROFILE_INCOMPLETE입니다.
+6. PATCH/DELETE는 해당 경험의 rowVersion을 사용합니다. 저장할 때 profileRowVersion도 함께 갱신됩니다. 공개 상태에서 마지막 경험을 삭제하려면 본인 프로필을 먼저 비공개로 저장합니다.
 
 쓰기 공통 헤더
 Content-Type: application/json

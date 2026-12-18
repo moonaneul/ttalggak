@@ -1,5 +1,6 @@
 """Native development smoke using clearly labelled synthetic accounts; retains audit history."""
 from pathlib import Path
+from smoke_profile import publish_profile
 import json,urllib.request,http.cookiejar,time,secrets,uuid
 from datetime import datetime,timedelta,timezone
 from mysql_local import LocalMySQL
@@ -26,7 +27,7 @@ try:
   call(b,'POST','/sessions',{'loginId':name,'password':password},write=True);b['csrf']=call(b,'GET','/csrf')['data']['token'];return ident
  owner=register(client,'o');dev=register(developer,'d')
  profile={'headline':'합성 검증 · 메뉴 예약 개발자','bio':'합성 실행 확인용 데이터입니다.','field':'WEB','skills':[],'matchingOptIn':True,'isPublic':True,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':'profile-dev-v1'}
- call(developer,'PUT','/members/me/profile',profile,write=True)
+ public_profile=publish_profile(lambda method,path,body=None: call(developer,method,path,body,write=method!='GET')['data'],profile)
  draft=call(client,'POST','/drafts',{'title':'SYNTH_MATCHING_'+prefix,'brief':'합성 검증용 메뉴·예약 웹사이트 의뢰입니다.','items':[{'kind':'FEATURE','audience':'CUSTOMER','title':'메뉴 소개','text':'메뉴와 가격을 표시합니다.','state':'KNOWN'},{'kind':'CONDITION','audience':'OWNER','title':'예약 간격','text':'','state':'UNDECIDED'}],'budgetMode':'NEGOTIABLE','budgetAmountWon':None,'deadlineMode':'NEGOTIABLE','desiredCompletionDate':None},write=True)['data'];draft_id=int(draft['draftId'])
  posting=call(client,'POST','/postings',{'draftId':str(draft_id),'expectedDraftVersion':1,'recruitDeadline':(datetime.now(timezone.utc)+timedelta(days=10)).isoformat(),'confirmPublicContent':True},write=True)['data'];posting_id=int(posting['postingId']);pid=str(posting_id)
  policy=call(client,'GET','/ai-recommendation-policy')['data'];job=call(client,'POST','/postings/'+pid+'/recommendations',{'expectedVersion':1,'allowAiUse':True,'consentVersion':policy['version']},write=True)['data'];run=job['aiRunId']
@@ -53,7 +54,7 @@ try:
  assert call(developer,'GET','/support-invitations/'+invitation['invitationId'])['data']['status']=='APPLIED'
  assert len(call(client,'GET','/postings/'+pid+'/applications')['data']['items'])==1
  call(client,'DELETE','/ai-runs/'+run+'/consent',write=True)
- profile.update(expectedRowVersion=1,matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
+ profile.update(expectedRowVersion=public_profile['rowVersion'],matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
  call(client,'DELETE','/sessions/current',write=True);call(developer,'DELETE','/sessions/current',write=True)
  report={'status':'PASS','phase':'04B','database':db,'classification':'SYNTHETIC_RUNTIME_SMOKE','http_events':events,'recommendation_failure_visible':result['error']['code'],'real_model_configured':False,'actual_model_calls':0,'default_48h_and_adjustment_verified':True,'expiration_not_acceptance':True,'request_only_application_count':0,'submitted_application_count':1,'invitation_applied_atomically':True,'duplicate_submission_saved_once':True,'missing_answer_preserved':True,'synthetic_owner_id':owner,'synthetic_developer_id':dev,'synthetic_posting_id':posting_id,'cleanup':'SYNTHETIC_ACCOUNTS_WITHDRAWN_POSTING_RESTRICTED_CANCELED_APPLICATION_CLOSED_AUDIT_RETAINED'}
 finally:

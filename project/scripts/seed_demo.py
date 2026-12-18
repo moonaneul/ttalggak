@@ -165,12 +165,15 @@ class Seed:
     def profiles(self, consent, skills):
         for alias, developer in self.catalog["developers"].items():
             status = developer["status"]
-            profile = self.step(f"{alias}/profile", alias, "PUT", "/members/me/profile", {
+            fields = {
                 "headline": developer["headline"], "bio": f"[합성 시연 · {developer['career']}] {developer['bio']}",
                 "field": developer["field"],
                 "skills": [{"skillId": skills[code]} for code in developer["skills"]],
-                "matchingOptIn": status not in ("PRIVATE", "OPT_OUT"), "isPublic": status != "PRIVATE",
-                "availableForNewWork": status != "BUSY", "expectedRowVersion": 0, "consentVersion": consent,
+                "matchingOptIn": status not in ("PRIVATE", "OPT_OUT"),
+                "availableForNewWork": status != "BUSY", "consentVersion": consent,
+            }
+            profile = self.step(f"{alias}/profile", alias, "PUT", "/members/me/profile", {
+                **fields, "isPublic": False, "expectedRowVersion": 0,
             })
             version = profile["rowVersion"]
             for index, experience in enumerate(developer["experiences"], start=1):
@@ -178,6 +181,10 @@ class Seed:
                     **experience, "expectedVersion": version,
                 })
                 version = saved["profileRowVersion"]
+            if status != "PRIVATE" and not profile["isPublic"]:
+                self.step(f"{alias}/profile-public", alias, "PUT", "/members/me/profile", {
+                    **fields, "isPublic": True, "expectedRowVersion": version,
+                })
 
     def publish(self, row):
         key, owner = row["key"], row["owner"]

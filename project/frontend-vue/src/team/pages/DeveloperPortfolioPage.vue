@@ -5,6 +5,7 @@ import { useRoute, type RouteLocationRaw } from 'vue-router'
 import PortfolioSupportRequest from '../PortfolioSupportRequest.vue'
 import PostingReport from '../PostingReport.vue'
 import ExperienceCard from '../ExperienceCard.vue'
+import PublicFeedback from '../PublicFeedback.vue'
 import { canStartTrade } from '../access'
 import { useAuthStore } from '../auth-store'
 import { ApiError, developerProfile, type DeveloperProfile } from '../change-api'
@@ -89,6 +90,8 @@ onMounted(load)
         </div>
         <p v-else class="panel">등록한 프로젝트가 없어요.</p>
       </section>
+      <PublicFeedback v-if="!applicationId && profile.isPublic && profile.matchingOptIn && auth.member"
+        :key="memberId" :member="memberId" label="완료한 거래에서 받은 후기" inline />
     </template>
     <p v-else class="panel" role="status">볼 수 있는 프로필이 없어요.</p>
   </div>

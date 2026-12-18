@@ -59,9 +59,14 @@
           "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
           "method": "failedValidationAndStaleVersionRollbackTheReservation",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+          "method": "publicationRequiresSavedSkillsAndExperienceAndProtectsLastExperience",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
         }
       ],
-      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위. 공개에 필요한 기술과 저장된 작업 경험 검증, 공개 중 마지막 경험 삭제 거절을 검사한다."
     },
     "FR-03-AC01": {
       "target": "PARTIAL",

@@ -41,7 +41,12 @@ async function freshFixtures() {
   try {
     const owner = await user('o'), dev = await user('d'), empty = await user('e')
     const policy = await dev.api('GET','/developer-profile-policy')
-    await dev.api('PUT','/members/me/profile',{ headline:'합성 개발자',bio:'통합 화면용 합성 소개',field:'WEB',skills:[],matchingOptIn:true,isPublic:true,availableForNewWork:true,expectedRowVersion:0,consentVersion:policy.version })
+    const skill = (await dev.api('GET','/skills?limit=1')).items[0]
+    assert.ok(skill, '기술 기준데이터 필요')
+    const profile = { headline:'합성 개발자',bio:'통합 화면용 합성 소개',field:'WEB',skills:[{skillId:skill.skillId}],matchingOptIn:true,isPublic:true,availableForNewWork:true,expectedRowVersion:0,consentVersion:policy.version }
+    const savedProfile = await dev.api('PUT','/members/me/profile',{...profile,isPublic:false})
+    const experience = await dev.api('POST','/members/me/experiences',{title:'합성 메뉴·예약 프로젝트',roleName:'개발',summary:'메뉴 안내와 예약 API 구현',ongoing:false,expectedVersion:savedProfile.rowVersion})
+    await dev.api('PUT','/members/me/profile',{...profile,expectedRowVersion:experience.profileRowVersion})
     const deadline = new Date(Date.now()+172800000).toISOString()
     const posting = async label => {
       const draft = await owner.api('POST','/drafts',{ title:'화면검증_'+label+'_'+suffix,brief:'합성 입력으로 검증하는 메뉴 안내 작업',items:[{kind:'FEATURE',audience:'COMMON',title:'메뉴 안내',text:'메뉴와 가격을 표시합니다.',state:'KNOWN'}],budgetMode:'NEGOTIABLE',budgetAmountWon:null,deadlineMode:'NEGOTIABLE',desiredCompletionDate:null })
