@@ -4,6 +4,7 @@ Substitution uses the operands in the current request, never profile or evaluati
 An unmatched or mixed construction falls through to the ordinary consultation flow.
 """
 import re
+from app.consult_composition import operational, triggered
 
 PROJECT = r"(?:홈페이지|웹\s*사이트|서비스|프로그램|웹|앱|사이트|시스템|이번\s*(?:의뢰|작업|개발))"
 MONEY = re.compile(
@@ -20,8 +21,16 @@ CAP = re.compile(r"(?:제작비|제작 비용|구축비|개발비|개발 비용)
                  r"\s*(?:생각해요|생각합니다|잡았어요|가능합니다|예상해요|입니다)?[.!。]?")
 
 
+DEADLINE = re.compile(rf"(?:이\s*)?{PROJECT}(?:은|는)\s*"
+                      r"(\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[./-]\d{1,2}[./-]\d{1,2}))까지\s*"
+                      r"(?:부탁드립니다|부탁드려요|부탁합니다|부탁해요|완성해 주세요)[.!。]?")
+STATED_BUDGET = re.compile(rf"{PROJECT}\s*예산(?:은|이)?\s*"
+                           r"([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)(?:이에요|입니다|이요)?[.!。]?")
+
+
 def term(text):
-    for key,pattern in (("budget",MONEY),("budget",CAP),("delivery_date",WHEN)):
+    for key,pattern in (("budget",MONEY),("budget",CAP),("budget",STATED_BUDGET),
+                        ("delivery_date",WHEN),("delivery_date",DEADLINE)):
         m=pattern.fullmatch(text.strip())
         if m:
             return key,m[1]
@@ -52,6 +61,8 @@ def object_form(noun):
 def structured(brief):
     if len(brief)>500 or re.search(r"[<>{}]|시스템\s*지시|프롬프트|제외|빼고|기능은\s*미정|아직\s*고민",brief):
         return []
+    if rows:=operational(brief) or triggered(brief):
+        return rows
     # Presenting a prewritten explanation is not a request to infer the answer.
     m=re.fullmatch(r"(.{1,52}?)\s+((?:한|두|세|네|다섯|\d+)\s*(?:종류|개|장|건|명))[을를]\s*"
                    r"(고르면|선택하면)\s+(.{2,42}?(?:인지|되는지|있는지|맞는지))\s*"

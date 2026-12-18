@@ -6,8 +6,10 @@ import unicodedata
 
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_display import display_items
+from app.consult_clarification import clarification
 from app.consult_intent import read_narrative
-from app.consult_brief import term, separate, object_form
+from app.consult_brief import term, separate, object_form, STATED_BUDGET
+from app.consult_composition import action as affirmative_clause, qualify
 from app.consult_terms import split_decisions, classify, polish, decision_clauses
 from app.consult_rewrite import recover_actions, explicit_action, concrete_request
 
@@ -733,7 +735,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
                     state="KNOWN" if tag in "FC" else "UNDECIDED", title=card_title(text),
                     quote=text, evidence=ref, existing_item_id=None))
             continue
-        tag = classify(text, "F" if concrete_request(text) else tag)
+        tag = classify(text, "F" if concrete_request(text) or affirmative_clause(text) else tag)
         mandatory = bool(re.search(r"반드시|필수|꼭\s", text) and ACTION_CLAUSE.search(text))
         pending = pending_name(text)
         if pending and confirmed_feature(f"이번 범위에 ‘{pending}’ 기능을 포함할까요?"):
@@ -846,12 +848,15 @@ def analyze_consult(wire, model):
             continue
         contract = term(item.text) if key in COMMERCIAL else None
         if contract and contract[0]==key and item.state=="KNOWN":
-            title, content = (("개발 예산", f"개발 예산은 {contract[1]} 이내입니다.") if key=="budget"
+            budget_tail = "입니다." if STATED_BUDGET.fullmatch(item.text.strip()) else " 이내입니다."
+            title, content = (("개발 예산", f"개발 예산은 {contract[1]}{budget_tail}") if key=="budget"
                               else ("희망 완료일",f"희망 완료일은 {contract[1]}입니다."))
             selected[key] = item.model_copy(update={"title":title,"text":content})
             continue
         origin = wire.payload.brief if quotes["brief"][1] in item.source_ids else ""
-        clean = explicit_action(polish(item, origin)) if key not in by_key and isinstance(draft, IndexedAnalysis) else item
+        clean = qualify(item,origin) if key not in by_key and isinstance(draft, IndexedAnalysis) else item
+        if clean is item and key not in by_key and isinstance(draft, IndexedAnalysis):
+            clean = explicit_action(polish(item, origin))
         selected[key] = clean if clean is not item else render(item, by_key)
     combine_guest_view(selected, by_key)
     wording_sources = {sid: text for text, sid in quotes.values() if sid}
@@ -861,6 +866,7 @@ def analyze_consult(wire, model):
     resolve_joined_object(selected, wording_sources, by_key)
     display_items(selected, by_key, remaining, quotes)
     unresolved = set()
+    missing_intent = ""
     if isinstance(draft, IndexedAnalysis):
         unresolved = {key for key, item in selected.items() if unresolved_wording(item)}
         # An incomplete sentence must not survive just because the classifier supplied a label.
@@ -874,7 +880,14 @@ def analyze_consult(wire, model):
                 unresolved.add(key)
         for key in unresolved:
             selected.pop(key)
-        grounded = not conflicts and not by_key and not META_DIRECTION.search(wire.payload.brief)
+        missing_intent = (not conflicts and not by_key and not wire.payload.answers
+                          and not any(key in COMMERCIAL or i.state=="EXCLUDED" for key,i in selected.items())
+                          and clarification(wire.payload.brief,units))
+        if missing_intent:
+            selected.clear()
+            unresolved.clear()
+            draft=draft.model_copy(update={"questions": []})
+        grounded = not missing_intent and not conflicts and not by_key and not META_DIRECTION.search(wire.payload.brief)
         source = (separate(quotes["brief"][0]), quotes["brief"][1])
         missing_action = (review.items and not remaining and unresolved and not any(
             i.kind == "FEATURE" and i.state == "KNOWN" and source[1] in i.source_ids for i in selected.values()
@@ -960,6 +973,11 @@ def analyze_consult(wire, model):
                           else f"누가 {action}할 수 있어야 하나요?")
         questions.append(Question(question_id="q-primary_action", related_item_ids=[],
                                   question=prompt, reason="공고를 게시하려면 기능을 한 가지 이상 정해야 합니다."))
+    if isinstance(draft, IndexedAnalysis) and missing_intent:
+        questions=[Question(question_id="q-detail",related_item_ids=[],
+                            question=missing_intent,
+                            reason="구체적인 동작을 정하기 전에 불편했던 상황을 먼저 확인할게요."),
+                   *(q for q in questions if q.question_id in ("q-budget","q-delivery_date"))]
     if "DRAFT_EXCLUSION_REQUIRES_EDIT" in warnings:
         reason = "제외한 기능과 요청이 겹쳐 기존 제외 설정을 유지했습니다. 변경하려면 초안에서 해당 항목의 범위를 직접 수정해 주세요."
         primary = next((q for q in questions if q.question_id == "q-primary_action"), None)

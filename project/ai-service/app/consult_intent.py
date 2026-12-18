@@ -72,7 +72,7 @@ ORAL = re.compile(r"(?:건에만요|다가요|거든요|부탁드|싶어요|했�
 ACTION = re.compile(r"적|닫|쓰|보[여이]|봐야|볼 수|열|이어|만들|작성|저장|지우|표시|등록|남기|남겨|남길|받|담|띄|작성|붙|"
                     r"확인|알리|비교|놓|복사|찾|검색|입력|정리|정렬|계산|늘|올리|보내|바꾸|변경|수정|나오|나왔|"
                     r"그대로|다시|차이|전송|기간|시간|매일|이용|나누|공유|감추|숨기|듣|추천|기록|수집|갱신|표현|제공|"
-                    r"\w[을를] 수 있|[가-힣]해\s*주|[가-힣]할\s*수|[가-힣]해야|[가-힣]고\s*싶|[가-힣]으면\s*좋겠|[가-힣]게\s*해\s*주")
+                    r"\w[을를] 수 있|[가-힣]해\s*주|[가-힣]할\s*수|[가-힣]해야|[가-힣]고\s*싶|[가-힣]게\s*해\s*주")
 EXPLICIT_POLICY = re.compile(r"안\s*돼|보이면\s*안|승인|만\s*미리|그대로|하기\s*전|확인\s*(?:눌러|버튼)|반대로|"
                              r"(?:전|후)에만|하자마자|지나면|넘어가|다음\s*날|이튿날|자정|나서야|곤란해|취소하면")
 HARD = re.compile(r"로그인|회원|비회원|로그아웃|관리자|운영자|판매자|구매자|승인|자동|주문|결제|무료|유료|알림|공개|"
@@ -85,6 +85,31 @@ NEGATIVE = re.compile(r"않|안\s*(?:돼|되|보이|해|하|되게)|없|막|금�
 
 def grams(text):
     return {word[i:i+2] for word in re.findall(r"[\w가-힣]{2,}",text.lower()) for i in range(len(word)-1)}
+
+
+def faithful(rows,brief):
+    """Reject additions and dropped prerequisites even in grammatical model output."""
+    if not rows:
+        return False
+    body=" ".join(row["text"] for row in rows)
+    if not compatible(brief,body):
+        return False
+    if re.search(r"동작하지 않|기능을 중단|제공하지 않|실행되지 않|처리되지 않|사용이 중지",body) and not re.search(
+            r"않|없|중지|중단|금지|차단|막아|안 되|곤란|누른 후|후에만|하기 전",brief):
+        return False
+    if "자동 입력" in body+" ".join(r["title"] for r in rows) and not re.search(r"입력|자동 완성|써 주|적어 주|채워",brief):
+        return False
+    if len(body)>max(135,len(brief)*3) and len(body.split(". "))>2:
+        return False
+    if re.search(r"올려놓|올려 놓|올리고|등록하고",brief) and not re.search(r"올리|올린|올릴|올려|등록|업로드|게시",body):
+        return False
+    if re.search(r"같은\s*창|현재\s*창",brief) and "새 창" in body and "새 창" not in brief:
+        return False
+    if re.search(r"새\s*창",brief) and not re.search(r"새(?:로운)?\s*창",body):
+        return False
+    if re.search(r"빈\s*(칸|자리|공간|좌석)",brief) and not re.search(r"빈\s*|비어|비었|공석",body):
+        return False
+    return True
 
 
 def needs_reading(brief, items, unresolved):
@@ -207,10 +232,10 @@ def read_narrative(model, source, draft_id, selected, saved, unresolved):
             rows=reconcile(extract(model,brief),brief)
         except ValueError:
             rows=[]
-        if rows and not compatible(brief," ".join(r["text"] for r in rows)):
-            rows=[]
-        if not rows and (unresolved or not keys):
-            rows=concise(model,brief)
+        if not faithful(rows,brief):
+            rows=concise(model,brief) if rows or unresolved or not keys else []
+            if not faithful(rows,brief):
+                return False
     if not rows:
         return False
     rendered=" ".join(r["text"] for r in rows)

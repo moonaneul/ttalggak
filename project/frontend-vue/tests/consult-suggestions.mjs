@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+import vue from '@vitejs/plugin-vue'
 import { verifyCompletionDate, verifyPostingDates } from './completion-date.mjs'
 
 // Exercise /team/ with the actual DraftView, ConsultationAnswer and CONSULT result shapes.
@@ -41,7 +44,52 @@ async function measure(page, panel, name, width) {
   }
 }
 
+// Exercise labels that do not occur in the current forms without changing the product or its data.
+async function verifyRequestText(browser) {
+  const cases = [
+    ['항목 이름', '항목 이름을'], ['항목 내용', '항목 내용을'], ['추가 정보', '추가 정보를'],
+    ['사유', '사유를'], ['연락처 2', '‘연락처 2’에 들어갈 내용을'], ['API', '‘API’에 들어갈 내용을'],
+    ['어떤 작업이 필요한가요?', '‘어떤 작업이 필요한가요?’에 대한 답변을'],
+  ]
+  const entry = 'virtual:request-text'
+  const fixture = [
+    "import { createApp, h } from 'vue'",
+    "import RequestText from '/src/team/RequestText.vue'",
+    "createApp({ render: () => window.labels.map((label, i) => h(RequestText, {",
+    "  label, limit: 4, rows: i % 2 ? 2 : undefined, required: true, modelValue: ''",
+    "})) }).mount(document.body)",
+  ].join('\n')
+  const { output } = await build({
+    root: fileURLToPath(new URL('../', import.meta.url)), configFile: false, logLevel: 'error',
+    plugins: [vue(), { name: 'fixture', resolveId: id => id === entry ? id : null, load: id => id === entry ? fixture : null }],
+    build: { write: false, rollupOptions: { input: entry } },
+  })
+  const page = await browser.newPage()
+  try {
+    await page.evaluate(labels => { window.labels = labels }, cases.map(([label]) => label))
+    await page.addScriptTag({ content: output.find(file => file.type === 'chunk' && file.isEntry).code })
+    assert.equal(await page.getByRole('alert').count(), 0)
+    for (const [label, target] of cases) {
+      const input = page.getByLabel(label, { exact: true })
+      for (const [text, message] of [
+        ['', target + ' 입력해 주세요.'], ['   ', target + ' 입력해 주세요.'],
+        ['가😀끝', ''], ['가😀끝!', target + ' 4자 이내로 줄여 주세요. 현재 5자예요.'], ['정상', ''],
+      ]) {
+        await input.fill(text)
+        assert.equal(await input.evaluate(el => el.checkValidity()), !message)
+        assert.equal(await input.inputValue(), text)
+        assert.equal(await input.evaluate(el => el.validationMessage), message)
+        assert.equal(await input.getAttribute('aria-invalid'), String(!!message))
+        const id = await input.getAttribute('aria-describedby')
+        if (message) assert.equal(await page.locator('#' + id).innerText(), message)
+        else assert.equal(id, null)
+      }
+    }
+  } finally { await page.close() }
+}
+
 export async function verifyConsultSuggestions(page, origin) {
+  await verifyRequestText(page.context().browser())
   const draft = {
     draftId: '31', title: '식당 예약 웹사이트', brief: '테이블 예약과 취소가 필요합니다. 메뉴 사진을 보여 주세요.',
     items: [], editable: true, archived: false, rowVersion: 7, scopeHash: sha('draft-31-v7'),
@@ -237,8 +285,13 @@ export async function verifyConsultSuggestions(page, origin) {
 
   await verifyCompletionDate(page, measure)
   assert.equal(writes.length, 2, 'An invalid date must not be submitted')
-  for (const [name, limit] of [['의뢰 제목', 160], ['의뢰 내용', 4000], ['항목 이름', 160], ['항목 내용', 2000]]) {
-    const input = page.getByLabel(name, { exact: true }).first()
+  // The first item is undecided. Its body may be empty, unlike the next confirmed item.
+  for (const [name, limit, required, index = 0] of [
+    ['의뢰 제목', 160, true], ['의뢰 내용', 4000, true], ['항목 이름', 160, true],
+    ['항목 내용', 2000, false], ['항목 내용', 2000, true, 1],
+  ]) {
+    const input = page.getByLabel(name, { exact: true }).nth(index)
+    assert.equal(await input.evaluate(field => field.required), required)
     const savedValue = await input.inputValue()
     for (const size of [limit - 1, limit, limit + 1]) {
       const raw = '한'.repeat(size - 1) + '끝'
@@ -249,10 +302,22 @@ export async function verifyConsultSuggestions(page, origin) {
     await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
     const alert = page.getByRole('alert').filter({ hasText: name })
     assert.match(await alert.innerText(), new RegExp(limit + '자 이내로 줄여'))
+    assert.equal(await alert.innerText(), name + '을 ' + limit + '자 이내로 줄여 주세요. 현재 ' + (limit + 1) + '자예요.')
     assert.equal(writes.length, 2, name + ' 초과 시 서버 요청 금지')
+    await input.fill('')
+    if (required) {
+      await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
+      assert.equal(await alert.innerText(), name + '을 입력해 주세요.')
+      assert.equal(writes.length, 2, name + ' 필수값 누락 시 서버 요청 금지')
+    } else {
+      assert.ok(await input.evaluate(field => field.validity.valid))
+      assert.equal(await alert.count(), 0)
+    }
     await input.fill(savedValue)
     assert.ok(await input.evaluate(field => field.validity.valid))
+    assert.equal(await alert.count(), 0)
   }
+  console.log('TEAM_REQUEST_TEXT_PASS label grammar, UTF-16 limits, required and optional inputs, accessible recovery')
   await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
   await page.getByText('의뢰 초안을 저장했어요.').waitFor()
   assert.equal(writes.length, 3)
