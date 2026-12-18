@@ -7,7 +7,7 @@ import re
 
 from app.consult_answers import AFFIRM, DECLINE, DEFERRED_DECISION, UNKNOWN, pending_name
 from app.consult_predicate import (
-    DEFERRED, MANDATORY, MINIMUM, OPERATING_LIMIT, POLICY, REQUEST, ROLE_ONLY, SCREEN, VAGUE,
+    DEFERRED, GUEST, MANDATORY, MINIMUM, OPERATING_LIMIT, POLICY, REQUEST, ROLE_ONLY, SCREEN, VAGUE,
     object_action, particle, structured_request,
 )
 
@@ -238,11 +238,12 @@ def render(item, saved):
         start = actor.end() if actor else 0
         body = description if medium == "기능" else f"{description[:start]}{medium}에서 {description[start:]}"
     elif minimum := MINIMUM.fullmatch(text) or MANDATORY.fullmatch(text):
-        title = minimum[1]
+        title = minimum[1].removesuffix(" 기능")
         body = _statement(title, title)
-        if body == title:
-            body = f"{title} 기능을 제공합니다."
-        body = "필수 기능으로 " + body
+        if body.endswith("할 수 있어야 합니다."):
+            body = body.removesuffix("할 수 있어야 합니다.") + "하는 기능을 필수로 제공합니다."
+        else:
+            body = f"{title} 기능을 필수로 제공합니다."
     elif excel := re.search(r"(.+?)(?:만|을|를)\s*(?:모아서?|추려서?|골라서?)?\s*(엑셀|CSV|xlsx)(?:\s*파일)?(?:로|을)\s*(?:받|다운로드|내려받|저장)", text, re.I):
         operation = "저장" if excel[0].endswith("저장") else "다운로드"
         title = f"{_subject(excel[1])} {excel[2]} {operation}"
@@ -295,6 +296,8 @@ def missing_detail(text):
         return "파일에 어떤 항목을 담아야 하나요?"
     if OPERATING_LIMIT.search(text):
         return ""
+    if re.search(r"(?:입력|선택)하면[^.!?]{1,60}검색", text):
+        return "" if re.search(r"검색\s*결과|표시할\s*항목|정렬", text) else "검색 결과에 어떤 정보를 표시할까요?"
     if "예약" in text and not re.search(r"취소|영업|정원|인원|명|시작|마감|시간대|조회|현황|변경", text):
         return "예약할 수 있는 시간대는 언제인가요?"
     if "검색" in text and not SEARCH_FIELD.search(text):
@@ -317,10 +320,13 @@ def clarify_detail(question, known):
     # specify the fields and result format without trying out the workflow.
     if "입력하면" in known and "추천" in known and not re.search(r"결과|표시|함께|항목|기준", question):
         return missing_detail(known)
+    if re.search(r"(?:입력|선택)하면[^.!?]{1,60}검색", known) and not re.search(
+            r"결과|항목|정렬|필터|표시|개수|기준", question):
+        return missing_detail(known)
     if re.search(r"필요하(?:세요|신가요|실까요)|필요한가요|원하시나요|포함할까요|해야\s*하나요", question) and re.search(
             r"조회|열람|신청|예약|확인|검색|저장|발송|제출|등록|이용|알림|추천|다운로드", question):
         return missing_detail(known)
-    if re.search(r"비회원|회원만|미등록|등록하지\s*않은|가입하지\s*않은|로그인\s*없이", known) and re.search(
+    if re.search(GUEST + r"|회원만", known) and re.search(
             r"권한|누구|누가|회원|로그인|자격", question):
         return missing_detail(known)
     if re.search(r"(?:언제|어떻게)\s*(?:등록|신청|검색|이용|다운로드|입력|승인|수정|접수|사용)|싶으신가요", question):

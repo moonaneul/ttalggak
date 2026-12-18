@@ -158,10 +158,18 @@ def mixed_review(text, titles):
     correction = re.compile(r"고쳐|수정해|고치|오류|고장|안\s*(?:되|돼|보)|않아|않습|실패|다르게|누락")
     proposal = re.compile(r"추가|새로|가능|수도?\s*있|도\s*넣|도\s*해|도\s*지원|도\s*보내")
     cost = re.compile(r"견적|비용|얼마|금액|가격")
-    if len(clauses) >= 3 and re.fullmatch(r"(?:고쳐|수정해)\s*주세요[.!]?", clauses[1]):
-        clauses[:2] = [" ".join(clauses[:2])]
-    fixes = [s for s in clauses if correction.search(s)]
-    requests = [s for s in clauses if proposal.search(s) and s not in fixes]
+    # An error description and its repair verb can share one sentence with
+    # a separate request. Only separate the explicit conjunction at that boundary.
+    tail = (re.fullmatch(r"(?:이\s*)?(?:오류|문제|부분)(?:를|을)\s*(?:고치고|수정하고|해결하고)\s+(.+)", clauses[1])
+            if len(clauses) == 2 else None)
+    if tail and proposal.search(tail[1]) and not cost.search(clauses[0]):
+        clauses = [clauses[0], tail[1]]
+        fixes, requests = clauses[:1], clauses[1:]
+    else:
+        if len(clauses) >= 3 and re.fullmatch(r"(?:고쳐|수정해)\s*주세요[.!]?", clauses[1]):
+            clauses[:2] = [" ".join(clauses[:2])]
+        fixes = [s for s in clauses if correction.search(s)]
+        requests = [s for s in clauses if proposal.search(s) and s not in fixes]
     if (not fixes or not requests or any(len(x) > 120 for x in clauses)
             or any(x not in fixes+requests and not cost.search(x) for x in clauses)):
         return generic

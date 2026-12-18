@@ -15,16 +15,20 @@ GUEST = (r"(?:(?:로그인|회원\s*가입|가입|등록)(?:을)?\s*(?:없이|�
          r"비회원(?:도|은|이)?|회원이\s*아니(?:어도|라도)|" + UNREGISTERED + r")")
 GUEST_ACCESS = re.compile(
     r"^(?:[^.!?]{1,45}\s+)?" + GUEST + r"\s*[^.!?]{0,60}?"
-    r"(?:(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)\s*수\s*있|보게\s*해|조회가\s*가능)"
+    r"(?:(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)\s*수\s*있|"
+    r"보게\s*해|조회가\s*가능|(?:보|조회하|열람하|확인하|검색하|다운로드하)고\s*싶)"
 )
 WAIVED_PREREQUISITE = re.compile(
     r"[^.!?]{1,45}(?:없이|하지\s*않아도|안\s*해도)\s*[^.!?]{0,55}?"
     r"(?:볼|조회할|열람할|접근할|신청할|예약할|검색할|주문할|이용할|등록할|다운로드할|제출할)"
     r"\s*수\s*있(?:게|어야|으면)"
 )
+HIDDEN_FIELD = r"(?:표시|노출|공개|포함|기재|출력|수록)"
+NEGATIVE_END = r"하지\s*(?:마세요|마십시오|말아\s*(?:주세요|줘요?)|않게\s*해\s*주세요|않습니다)"
 POLICY = re.compile(
     r"(?:하면|되면|보이면|나오면|보여\s*주면|드러나면|열리면|볼\s*수\s*있으면)\s*안\s*(?:되|돼|됩|됨)|"
-    r"(?:파일|목록|화면|보고서|내역)(?:에|에서|에는).{0,40}?(?:표시|노출|공개|포함)하지\s*(?:말|않)|"
+    r"(?:파일|목록|화면|보고서|내역|명단|인쇄물|결과)(?:에|에서|에는).{0,40}?" + HIDDEN_FIELD + r"하지\s*(?:마|말|않)|"
+    r"(?:표시|노출|공개|기재|출력|수록)" + NEGATIVE_END + r"|"
     r"(?:에게|한테|외에는|외의|이외).{0,40}?(?:금지|불가|보이지\s*않|허용하지\s*않)"
 )
 ROLE_ONLY = re.compile(r"(?:^|\s)(?:\w{1,14}(?:자|사|원|생|장|팀|인|님|주)|본인)만\s+.{0,52}?(?:조회|열람|볼|확인|승인|수정|삭제|추가|등록|신청|예약)")
@@ -42,7 +46,10 @@ DEFERRED = re.compile(
     r"(?:모르겠(?:어요|습니다|는데요)|(?:못|안)\s*정했(?:어요|습니다)|나중에\s*정할게요)$"
 )
 MINIMUM = re.compile(r"^(?:꼭\s*)?(?:필요한|원하는|있어야\s*하는)\s*(?:건|것은|기능은)\s*(.+?)(?:이에요|예요|입니다)$")
-MANDATORY = re.compile(r"^(.{2,55}?)(?:은|는|이|가)\s*(?:꼭|반드시|무조건)\s*(?:필요(?:해요|합니다)|있어야\s*(?:해요|합니다))$")
+MANDATORY = re.compile(
+    r"^(.{2,55}?)(?:은|는|이|가)\s*(?:(?:꼭|반드시|무조건)\s*(?:필요(?:해요|합니다)|있어야\s*(?:해요|합니다))|"
+    r"(?:꼭\s*)?필수(?:\s*기능)?(?:입니다|예요|이에요|로\s*넣어\s*주세요)?)$"
+)
 SCREEN = re.compile(r"^(.{2,75}?)(할|볼|받을|올릴|쓸)\s*수\s*있는\s*(화면|페이지|사이트|웹사이트|앱|기능)(?:이|가|도|은|는)?\s*(?:필요(?:해요|합니다)|있었으면\s*좋겠어요)$")
 OPERATING_LIMIT = re.compile(
     r"(?:\d{1,4}|한|두|세|네|하루|이틀)\s*(?:시간|분|일)(?:씩|까지만|까지|이내|이하|이상|만|으로\s*제한|[ ]*전)|"
@@ -73,6 +80,14 @@ def particle(word, pair):
 
 
 def restriction(text):
+    # Rendering an excluded *field* as an excluded download discards the
+    # operation itself. Retain both the target surface and the prohibited field.
+    denied = re.fullmatch(r"(.{1,75}?)\s*(" + HIDDEN_FIELD + ")" + NEGATIVE_END, text)
+    if denied and POLICY.search(text):
+        target, action = denied.groups()
+        obj = re.sub(r"^.{1,18}?(?:에는|에서|에)\s+", "", target)
+        obj = re.split(r"(?:은|는|을|를)\s*($|.+)", obj, maxsplit=1)[0]
+        return f"{obj} {action} 제한", f"{target} {action}하지 않습니다."
     hidden = re.fullmatch(r"(.{1,30}?)(?:은|는|이|가)\s*(.{1,30}?(?:에|에서|에는))\s*(?:나오|보이|표시되|노출되)면\s*안\s*(?:됩니다|돼요|됨)", text)
     if hidden:
         obj, location = hidden.groups()
@@ -95,6 +110,19 @@ def structured_request(text):
         op = op or "표시"
         return (f"{result} {op}",
                 f"{source}{case} {verb}면 {result}{particle(result, '을를')} {op}합니다.")
+    # Topic-first and gate-first word orders are equivalent for access wishes.
+    # Keep any actor and input condition intact in the statement.
+    wish = re.fullmatch(r"(.+?)\s+(보|조회하|열람하|확인하|검색하|다운로드하)고\s*싶(?:어요|습니다|은데요)", text)
+    if wish and (gate := re.search(GUEST, wish[1])):
+        prefix = wish[1][:gate.start()].strip()
+        suffix = wish[1][gate.end():].strip()
+        subject = suffix or prefix
+        obj = re.sub(r"(?:은|는|을|를)$", "", subject)
+        if obj:
+            action = "조회" if wish[2] == "보" else wish[2].removesuffix("하")
+            mode = "미등록자" if "등록" in gate[0] else "비회원"
+            scope = (prefix + " " if prefix and suffix else "") + gate[0]
+            return f"{mode} {obj} {action}", f"{scope} {obj}{particle(obj, '을를')} {action}할 수 있어야 합니다."
     object_first = re.fullmatch(
         r"(.{1,36}?)(?:은|는|을|를)\s+(" + GUEST + r"|\w{1,16}만)\s+"
         r"(볼|조회할|열람할|확인할|신청할|수정할|등록할|예약할|주문할|검색할|접근할|다운로드할)\s*수\s*있"

@@ -1063,3 +1063,56 @@ def test_nonspecific_difficulty_and_satisfaction_do_not_become_feature_names(mod
     result = ok(make_wire("설명하기 어렵네요. 우선 조금 편리했으면 좋겠습니다.")).result
     assert not result.suggested_items
     assert any("누가 어떤 일" in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("brief", [
+    "공연 시간표는 로그인 없이 보고 싶어요.",
+    "로그인 없이 공연 시간표를 보고 싶습니다.",
+    "비회원도 공연 시간표를 조회하고 싶어요.",
+    "공연 시간표를 로그인하지 않아도 확인하고 싶은데요.",
+])
+def test_guest_access_wish_preserves_the_display_object_in_both_word_orders(model, brief):
+    indexed_reply(model, "X", "로그인이 필요한가요?")
+    result = ok(make_wire(brief)).result
+    item, = result.suggested_items
+    assert item.kind == "CONDITION" and item.state == "KNOWN"
+    assert "공연 시간표" in item.title and "공연 시간표" in item.text
+    assert "로그인" in item.text or "비회원도" in item.text
+    assert not result.excluded_item_keys and all("로그인" not in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("denial,field", [
+    ("집 주소는 파일에 표시하지 마세요.", "집 주소"),
+    ("보고서에는 사번을 출력하지 마십시오.", "사번"),
+    ("휴대폰 번호는 목록에 공개하지 말아 주세요.", "휴대폰 번호"),
+    ("담당자 이름을 화면에 노출하지 마세요.", "담당자 이름"),
+])
+def test_denied_field_is_a_required_constraint_on_the_output_not_an_excluded_export(model, denial, field):
+    indexed_reply(model, "FX", f"{field}도 표시할까요?")
+    result = ok(make_wire("회원 명단을 엑셀로 저장하고 싶어요. " + denial)).result
+    feature, condition = result.suggested_items
+    assert (feature.kind, feature.state) == ("FEATURE", "KNOWN") and "엑셀" in feature.text
+    assert (condition.kind, condition.state) == ("CONDITION", "KNOWN")
+    assert field in condition.title and field in condition.text and "하지 않습니다." in condition.text
+    assert not result.excluded_item_keys and all(field not in q.question for q in result.questions)
+
+
+@pytest.mark.parametrize("need", ["필수입니다", "필수예요", "필수 기능입니다", "반드시 필요합니다"])
+def test_required_form_uses_an_action_and_keeps_the_related_option_open(model, need):
+    indexed_reply(model, "NU", "어떤 재고를 조회하고 싶으신가요?")
+    result = ok(make_wire(f"재고 조회는 {need}. 발주 알림은 미정입니다.")).result
+    required, pending = result.suggested_items
+    assert required.state == "KNOWN" and required.title == "재고 조회"
+    assert "재고를 조회" in required.text and "필수" in required.text
+    assert pending.state == "UNDECIDED" and pending.title == "발주 알림"
+    assert all("재고" not in q.question for q in result.questions)
+
+
+def test_search_asks_for_the_result_fields_without_running_the_users_future_search(model):
+    indexed_reply(model, "F", "부품 번호를 입력하면 어떤 부품을 찾을 수 있나요?")
+    result = ok(make_wire("부품 번호를 입력하면 관련 부품을 검색할 수 있어야 합니다.")).result
+    item, = result.suggested_items
+    assert item.title == "관련 부품 검색" and item.text == "부품 번호를 입력하면 관련 부품을 검색합니다."
+    followup, = [q.question for q in result.questions if q.question_id == "q-detail"]
+    assert followup == "검색 결과에 어떤 정보를 표시할까요?"
+    assert all("추천" not in part for part in (item.title, item.text, followup))
