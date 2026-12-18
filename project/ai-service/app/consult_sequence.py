@@ -6,6 +6,7 @@ refer to the same operands across clauses. Leave other requests to CONSULT.
 import re
 
 from app.consult_brief import object_form
+from app.consult_role_actions import role_action
 
 
 def _particle(noun, consonant, vowel):
@@ -152,10 +153,25 @@ _UNSUPPORTED = re.compile(
     r"|[^\s가-힣.,。]")
 
 
-def sequence(text):
+def _normalized(text):
     if not text or len(text) > 310:
+        return ""
+    return " ".join(text.replace("。", ".").replace(".", ". ").split()).removesuffix(".")
+
+
+def is_negative_filter(text):
+    """An entire record + missing-action query, never a substring exception."""
+    return role_action(_normalized(text), filter_only=True) is not None
+
+
+def sequence(text):
+    text = _normalized(text)
+    if not text:
         return None
-    text = " ".join(text.replace("。", ".").replace(".", ". ").split()).removesuffix(".")
+    # A negative predicate can be a filter on the result, not an exclusion.
+    # Only the complete role-bound constructions may consume that predicate.
+    if row := role_action(text):
+        return row
     if _UNSUPPORTED.search(text):
         return None
     for render in (_records, _availability, _aggregate, _location, _status, _remaining, _memo):

@@ -120,12 +120,21 @@ def anchored(text):
 
 
 def replace_primary(rows,source,draft_id,selected):
+    from app.consult_fields import field_action
+    from app.consult_sequence import is_negative_filter, sequence
     text,sid=source
     if not sid or not rows or UNSAFE.search(text):
         return False
     keys={k for k,i in selected.items() if i.source_ids==[sid] and k not in {"budget","delivery_date"}}
-    neg={i.title for i in selected.values() if i.state=="EXCLUDED"}
-    if any(i.state=="EXCLUDED" and i.title not in {t for t,_,s in rows if s=="EXCLUDED"}
+    # A field omission and a filter for incomplete records can be mistaken
+    # for removal of the entire action. Resolve only newly generated cards
+    # that were derived exclusively from this request.
+    field_rows=field_action(text)
+    scoped = bool(field_rows and field_rows==rows)
+    if not scoped and is_negative_filter(text) and (query:=sequence(text)):
+        scoped = not query[2] and rows==[(query[0],query[1],"KNOWN")]
+    neg={i.title for k,i in selected.items() if i.state=="EXCLUDED" and not (scoped and k in keys)}
+    if not scoped and any(i.state=="EXCLUDED" and i.title not in {t for t,_,s in rows if s=="EXCLUDED"}
            for k,i in selected.items() if k in keys):
         return False
     changes={}

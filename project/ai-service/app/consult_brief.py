@@ -5,6 +5,7 @@ An unmatched or mixed construction falls through to the ordinary consultation fl
 """
 import re
 from app.consult_composition import operational, triggered
+from app.consult_deferred import pending_term
 
 PROJECT = r"(?:홈페이지|웹\s*사이트|웹\s*페이지|페이지|서비스|프로그램|웹|앱|사이트|시스템|이번\s*(?:의뢰|작업|개발))"
 BUILD_COST = re.compile(
@@ -28,7 +29,8 @@ DEADLINE = re.compile(rf"(?:이\s*)?{PROJECT}(?:은|는)\s*"
                       r"(\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[./-]\d{1,2}[./-]\d{1,2}))까지\s*"
                       r"(?:부탁드립니다|부탁드려요|부탁합니다|부탁해요|완성해 주세요)[.!。]?")
 STATED_BUDGET = re.compile(rf"(?:{PROJECT}\s*예산|제작비|개발비|구축비|(?:제작|개발|구축)\s*예산)(?:은|이|는|가)?\s*"
-                           r"([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)(?:이에요|입니다|이요)?[.!。]?")
+                           r"([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)(?:이에요|입니다|이요|(?:으로|을)?\s*"
+                           r"(?:생각하고 있어요|생각합니다|생각 중입니다|잡았어요|계획하고 있습니다))?[.!。]?")
 SHORT_DATE = re.compile(
     r"(?:마감일?|희망\s*완료일|납품일|완료일)(?:은|이|는|가)?\s*"
     r"(\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[-./]\d{1,2}[-./]\d{1,2}))(?:까지)?(?:이에요|입니다|이요)?[.!。]?"
@@ -71,7 +73,8 @@ def commercial_parts(text):
 
 
 def separate(brief):
-    return " ".join(s for s in re.split(r"(?<=[.!?。])\s+|\n+",brief) if not commercial_parts(s))
+    return " ".join(s for s in re.split(r"(?<=[.!?。])\s+|\n+",brief)
+                    if not commercial_parts(s) and not pending_term(s))
 
 
 def item(title, text):

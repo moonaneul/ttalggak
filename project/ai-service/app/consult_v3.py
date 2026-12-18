@@ -11,6 +11,9 @@ from app.consult_intent import read_narrative
 from app.consult_narration import restore_workflow, direct_action
 from app.consult_scope_list import EXPORT, MASK, anchored, replace_primary
 from app.consult_sequence import sequence
+from app.consult_deferred import pending_term
+from app.consult_fields import clean_label, invalid_surface, field_action, FIELD_HINT, to_rows
+from app.consult_language import repeated_permission
 from app.consult_brief import display_term as term, commercial_parts, separate, object_form, STATED_BUDGET, BUILD_COST
 from app.consult_composition import action as affirmative_clause, qualify
 from app.consult_terms import split_decisions, classify, polish, decision_clauses
@@ -161,6 +164,10 @@ def commercial_proposals(quotes):
                       for part in ([sentence] if commercial_parts(sentence) else
                                    [piece for span in CLAUSE_END.split(sentence) for piece in split_decisions(span)]))
         for statement in statements:
+            if deferred := pending_term(statement):
+                proposals.append(Proposal(key=deferred,kind="CONDITION",state="UNDECIDED",
+                    title=statement.strip().split()[0],quote=statement.strip(),evidence=ref,existing_item_id=None))
+                continue
             if parts := commercial_parts(statement):
                 for quote, key, amount in parts:
                     proposals.append(Proposal(key=key, kind="CONDITION", state="KNOWN", title=amount,
@@ -735,7 +742,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
         parts = [line] if (ref, line) in long_parts or MIXED_RESTRICTION.search(line) else decision_clauses(line)
         clauses.extend((tag, ref, part, len(parts) > 1) for part in parts if len(part) >= 2)
     for tag, ref, text, split in clauses:
-        if (commercial_parts(text) or standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
+        if (commercial_parts(text) or pending_term(text) or standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
                 or any(text == old.text for old in by_key.values())):
             continue
         if (ref, text) in long_parts:
@@ -859,6 +866,12 @@ def analyze_consult(wire, model):
         if reviewed_sources.intersection(item.source_ids):
             continue
         contract = term(item.text) if key in COMMERCIAL else None
+        if item.state=="UNDECIDED" and key in COMMERCIAL and pending_term(item.text)==key:
+            label="개발 예산" if key=="budget" else "희망 완료일"
+            wording="협의 중이며 아직 정해지지 않았습니다." if re.search("협의|논의",item.text) else "아직 정해지지 않았습니다."
+            selected[key]=item.model_copy(update={"title":label,"text":f"{label}은 {wording}"})
+            specified.add(key)
+            continue
         if contract and contract[0]==key and item.state=="KNOWN":
             budget_tail = "입니다." if any(p.fullmatch(item.text.strip()) for p in (STATED_BUDGET,BUILD_COST)) else " 이내입니다."
             title, content = (("개발 예산", f"개발 예산은 {contract[1]}{budget_tail}") if key=="budget"
@@ -912,14 +925,18 @@ def analyze_consult(wire, model):
         missing_action = (review.items and not remaining and not any(
             i.kind == "FEATURE" and i.state == "KNOWN" and source[1] in i.source_ids for i in selected.values()
         ))
-        rows = anchored(source[0]) if grounded else []
+        rows = (to_rows(source[0]) or anchored(source[0])) if grounded else []
         if grounded and not rows and (ordered := sequence(source[0])):
             rows = [(ordered[0],ordered[1],"KNOWN")]
+            if ordered[2]:
+                rows.append((ordered[2],f"‘{ordered[2]}’ 항목은 아직 정해지지 않았습니다.","UNDECIDED"))
             rendered_sequence = True
         linked_action = review.items and not remaining and (rows or direct_action(source[0]))
-        if (grounded and not review.questions and (not wire.payload.answers or missing_action or linked_action)
-                and (replace_primary(rows,source,wire.context.draft_id,selected)
-                     or restore_workflow(model,source,wire.context.draft_id,selected,unresolved)
+        explicit = bool(rows and (not remaining or review.questions)
+                        and replace_primary(rows,source,wire.context.draft_id,selected))
+        rendered_sequence = rendered_sequence and explicit
+        if explicit or (grounded and not review.questions and (not wire.payload.answers or missing_action or linked_action)
+                and (restore_workflow(model,source,wire.context.draft_id,selected,unresolved)
                      or read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved)
                      or restore_workflow(model,source,wire.context.draft_id,selected,unresolved,allow_model=True))):
             unresolved.clear()
@@ -938,16 +955,25 @@ def analyze_consult(wire, model):
                 selected[key]=item.model_copy(update={"title":title,"text":f"{message[1]}에게 {object_form(message[2])} 보낼지는 아직 정해지지 않았습니다."})
     # Free-form model text must never replace a redaction with disclosure.
     # A question is safer than publishing an unverified field selection.
-    private_export = MASK.search(wire.payload.brief) and EXPORT.search(wire.payload.brief)
+    private_export = (MASK.search(wire.payload.brief) and EXPORT.search(wire.payload.brief)) or FIELD_HINT.search(wire.payload.brief)
     if private_export:
         literal = separate(quotes["brief"][0])
-        safe_rows = anchored(literal)
+        safe_rows = field_action(literal) or anchored(literal)
         suggestions = {(i.title,i.text,i.state) for k,i in selected.items() if k not in COMMERCIAL}
         if not safe_rows or suggestions != set(safe_rows):
             selected = {k:i for k,i in selected.items() if k in COMMERCIAL}
             unresolved.clear()
             if isinstance(draft, IndexedAnalysis):
                 missing_intent = "파일에 표시할 항목과 가릴 항목을 나누어 알려 주실 수 있나요?"
+    if isinstance(draft, IndexedAnalysis):
+        for key,item in list(selected.items()):
+            if key in by_key:
+                continue
+            if invalid_surface(item):
+                unresolved.add(key)
+                selected.pop(key)
+            else:
+                selected[key]=clean_label(item)
     selected = {key: item for key, item in selected.items() if key not in by_key
                 or (item.text, item.state) != (by_key[key].text, by_key[key].state)}
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
@@ -978,6 +1004,11 @@ def analyze_consult(wire, model):
     # Detail questions clarify a missing requirement; they must not ask the
     # client to enter actual product data or repeat the requested feature.
     if has_action and not review.questions:
+        if rendered_sequence and not re.search(r"추천(?:하|해|받|을| 결과)",wire.payload.brief):
+            # An operator can publish recommended titles without asking this
+            # product to make recommendations.
+            questions=[q for q in questions if not (
+                q.question_id=="q-detail" and q.question.startswith("추천 결과에 "))]
         questions = [q for q in questions if not (q.question_id=="q-detail" and re.search(
             r"(?:기능|서비스)(?:은|는|이|가) (?:무엇|어떤)|몇 (?:개|명|건)인지 (?:알려|적어)|"
             r"(?:몇|얼마)인가요|어떤 작업을 하고|정확히 무슨|어떻게 구현|어떻게 만들|어떤 부분이 바뀌었|"
@@ -1015,6 +1046,7 @@ def analyze_consult(wire, model):
             if action:
                 prompt = (f"{action} 요청을 처리한 뒤 어떤 내용을 보여 주면 될까요?"
                           if re.search(r"고객|담당자|운영자|관리자|신청자|본인|직접", facts)
+                          or repeated_permission(f"누가 {action}할 수 있어야 하나요?",facts)
                           else f"누가 {action}할 수 있어야 하나요?")
         questions.append(Question(question_id="q-primary_action", related_item_ids=[],
                                   question=prompt, reason="공고를 게시하려면 기능을 한 가지 이상 정해야 합니다."))

@@ -38,21 +38,22 @@ DETAIL_FIELD = re.compile(
     r"(?P<name>[\w ]{2,36}?)(?:도|을|를)\s*(?:함께|같이|추가로)?\s*"
     r"(?P<action>기록|저장|등록|표시|입력|기재|첨부|수집|보관)할까요"
 )
-UNITS = r"(?:장|개|건|줄|편|권|대|종류)"
+UNITS = r"(?:장|개|건|줄|편|권|대|종류|팀|매|부|글자|자|칸|쪽|점|곳|회)"
 NUMBER = r"(?:[1-9]\d{0,5}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)"
 COUNT_REPLY = re.compile(
     rf"(?P<maximum>최대)?(?P<count>{NUMBER})(?P<unit>{UNITS}|명)(?P<cap>까지(?:만)?)?(?:로|으로)?(?:이요|요|입니다|해주세요)?"
 )
 PER_ACTION = re.compile(
-    r"(한\s*번에|1\s*회에|한\s*건당)\s*(?:최대\s*)?몇\s*명까지\s*(신청|예약|등록|접수)"
-    r"(?:할까요|하도록\s*할까요|할\s*수\s*있(?:게|도록)\s*할까요|할\s*수\s*있어야\s*하나요)"
+    r"(한\s*번에|1\s*회에|한\s*건당|(?:신청|예약|등록|접수)\s*(?:한\s*건에|1\s*건당|건당))"
+    r"\s*(?:최대\s*)?몇\s*(명|팀)까지\s*(신청|예약|등록|접수)"
+    r"(?:할까요|하도록\s*할까요|할\s*수\s*있(?:게|도록)\s*할까요|할\s*수\s*있어야\s*하나요|할\s*수\s*있나요)"
 )
-CORRECTION = re.compile(r"[.。,，!](?:아니요?|정정(?:할게요|합니다)?)[,，.]?")
+CORRECTION = re.compile(r"(?:[.。,，!](?:아니요?|정정(?:할게요|합니다)?)|[이가]?(?:아니라|아니고|말고))[,，.]?")
 COUNT_QUESTION = re.compile(
     r"(?P<scope>[\w ]{1,18}?(?:한\s*(?:건|개|번|장|편|대)|1\s*(?:건|개|번|장|편|대|회))?(?:당|마다|에|에서))?\s*"
     r"(?P<field>[\w ]{1,18}?)[은는을를]\s*(?:최대\s*)?"
     rf"몇\s*(?P<unit>{UNITS})까지\s*(?P<action>첨부|등록|선택|추가|제출|업로드|신청|예약|표시|입력)"
-    r"(?:할까요|하도록\s*할까요|할\s*수\s*있게\s*할까요|할\s*수\s*있어야\s*하나요)"
+    r"(?:할까요|하도록\s*할까요|할\s*수\s*있(?:게|도록)\s*할까요|할\s*수\s*있어야\s*하나요|할\s*수\s*있나요)"
 )
 FILTER_CHOICE = re.compile(
     r"(?P<first>[\w ]{1,18}?)(?:과|와|또는|하고|이랑|랑)\s*(?P<second>[\w ]{1,18}?)\s*중(?:에서)?\s+"
@@ -80,9 +81,12 @@ def _quantity(label, response):
         if not original or original["unit"] != count["unit"]:
             return None
     amount = count["count"] + ("" if count["count"].isdigit() else " ") + count["unit"]
-    if count["unit"] == "명" and (per := PER_ACTION.fullmatch(label)):
-        scope, action = per.groups()
-        return Reply(f"{action} 건별 인원 제한", f"{scope} 최대 {amount}까지 {action}할 수 있습니다.")
+    if per := PER_ACTION.fullmatch(label):
+        scope, unit, action = per.groups()
+        if unit != count["unit"]:
+            return None
+        kind = "인원" if unit == "명" else "팀 수"
+        return Reply(f"{action} 건별 {kind} 제한", f"{scope} 최대 {amount}까지 {action}할 수 있습니다.")
     if not (question := COUNT_QUESTION.fullmatch(label)):
         return None
     if question["unit"] != count["unit"] or label.count("몇") != 1:

@@ -147,7 +147,7 @@ FEATURE_WORD = re.compile(
     r"예약|취소|조회|신청|접수|등록|검색|결제|알림|발송|다운로드|업로드|수정|변경|승인|"
     r"관리|문의|회원\s*가입|로그인|필터|공유|게시|메뉴|장바구니|리뷰|댓글|지도|사진|내역|"
     r"표시|확인|입력|저장|인증|보내|선택|주문|재고|배송|통계|문자|이메일|발송|전송|푸시|반납|반환|"
-    r"숨김|채우기|삭제|복구|복원|비공개|보관"
+    r"숨김|채우기|삭제|복구|복원|비공개|보관|보낼|인쇄"
 )
 INCLUDE = re.compile(
     r"(.{2,65}?)(?:\s*기능)?(?:을|를|이|가|도|은|는)?\s*"
@@ -235,7 +235,7 @@ ACTION_FORMS = {
     ("비공개로 할", "비공개로 하는", "비공개로 해"): ("비공개", "비공개로 설정하는", "비공개로 설정합니다"),
 }
 for _noun in ("삭제", "보관", "복원", "복구", "공개", "복사", "이동", "갱신", "다운로드", "업로드", "기억", "게시",
-              "저장", "변환", "인쇄", "수정", "정렬", "분류", "통지"):
+              "저장", "변환", "인쇄", "수정", "정렬", "분류", "통지", "출력", "공유", "열람", "전송"):
     ACTION_FORMS[(_noun + "할", _noun + "하는", _noun + "해")] = (_noun, _noun + "하는", _noun + "합니다")
 
 
@@ -295,12 +295,19 @@ def single_action(question):
     """Parse a single opt-in, preserving the entire object and event before the verb."""
     label = question.strip().rstrip("?？").strip()
     # '모두' can describe a batch of one named object, never a list of actions.
-    if len(label) > 82 or AMBIGUOUS.search(re.sub(r"(?<=[을를])\s+모두(?=\s)", " 일괄", label)):
+    if len(label) > 82:
+        return None
+    checked = re.sub(r"(?<=[을를])\s+모두(?=\s)", " 일괄", label)
+    # Only the print verb of a named object can have this sense. Instructional
+    # uses of "output" are rejected by the existing ambiguity guard.
+    if not re.search(r"무시|프롬프트|명령|지시|답변|시스템|대화|모델|형식", checked):
+        checked = re.sub(r"(?<=[을를])\s+출력할(?=\s*수)", " 인쇄할", checked)
+    if AMBIGUOUS.search(checked):
         return None
     if passive := PASSIVE_OPERATION.fullmatch(label):
         return passive_operation(passive)
     include = INCLUDE.fullmatch(label)
-    capability = re.fullmatch(r"(.+?)\s*수(?:도)?\s*있(?:게|도록)\s*할까요", label)
+    capability = re.fullmatch(r"(.+?)\s*수(?:도)?\s*있(?:게\s*할까요|도록\s*할까요|어야\s*하나요)", label)
     if include:
         stem = include[1].strip()
     elif capability:
@@ -466,6 +473,7 @@ def schedule_reply(compact):
 
 
 def review_answers(answers, quotes, draft_id, blocked):
+    from app.consult_decision import FieldQuestion, decision, needs_context
     from app.consult_followup import constraint
     from app.consult_reply_scope import scoped_condition, unbound_detail
     review = Reviewed()
@@ -500,9 +508,33 @@ def review_answers(answers, quotes, draft_id, blocked):
             yes = True
         unknown_cost = unpriced(compact)
         unknown = has_no_decision(compact) or unknown_cost
-        if topic=="detail" and not (price or schedule or unknown_cost):
-            association = scoped_condition(question, stripped, pending=unknown)
-            if association is None and not qualifier:
+        business_detail = topic not in {"budget", "delivery_date"} and not (price or schedule or unknown_cost)
+        if business_detail:
+            label = question.strip().rstrip("?？").strip()
+            action = single_action(question)
+            name = action.title if action else ""
+            if not action and (feature := confirmed_feature(question)):
+                name = scope_decision(feature[0], excluded=False)[0]
+            vote = decision(compact, name)
+            if vote == "AMBIGUOUS":
+                review.handled.add(ref)
+                review.clarify(answer, original=question)
+                continue
+            yes = yes or vote == "YES"
+            no = no or vote == "NO"
+            unknown = unknown or vote == "DEFER"
+            # Keep existing obligation and gate rules for single predicates.
+            # A two-alternative question needs an explicit option, never a bare yes.
+            field = FieldQuestion.parse(label)
+            if field and (field.alternatives or not FIELD_ACTION.fullmatch(label)):
+                association = field.resolve(compact, yes=yes, no=no, pending=unknown)
+                if not association:
+                    review.handled.add(ref)
+                    review.clarify(answer, original=question)
+                    continue
+            else:
+                association = scoped_condition(question, stripped, pending=unknown)
+            if association is None and topic == "detail" and not qualifier:
                 association = constraint(question, stripped, positive=yes, negative=no, pending=unknown)
             if association:
                 review.handled.add(ref)
@@ -526,6 +558,9 @@ def review_answers(answers, quotes, draft_id, blocked):
             review.clarify(answer, original=question)
             continue
         if not (yes or no or price or period or capacity or interval or unknown or optional or order_question or order_reply):
+            if needs_context(stripped, commercial=not business_detail):
+                review.handled.add(ref)
+                review.clarify(answer, original=question)
             continue
         review.handled.add(ref)
         key, kind, state = topic, "CONDITION", "KNOWN"
@@ -655,7 +690,7 @@ def merge_replies(review, selected, saved, fixed, conflicts, warnings):
         if key in conflicts or key in fixed:
             continue
         pool = {**saved, **selected}
-        if item.kind == "FEATURE":
+        if item.kind == "FEATURE" or item.title.endswith(" 조건"):
             excluded = [i for i in pool.values() if i.state == "EXCLUDED"]
             signature = feature_signature(item.title)
             if any(i.item_key == key or i.title in item.title or item.title in i.text or
@@ -664,6 +699,7 @@ def merge_replies(review, selected, saved, fixed, conflicts, warnings):
                 if key not in saved and key in selected and selected[key].state != "EXCLUDED":
                     selected.pop(key)
                 continue
+        if item.kind == "FEATURE":
             match = next((i for i in pool.values() if i.kind == "FEATURE"
                           and signature and feature_signature(i.title) == signature), None)
             if match:

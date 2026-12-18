@@ -303,11 +303,12 @@ MEASURE_VIEW = re.compile(
     r"(?:시간|시각|일시|날짜|금액|가격|잔액|수량|건수|인원|횟수|비율|평균|합계|"
     r"[가-힣]{1,12}(?:률|율|액|점수)|별\s*[가-힣]{1,12}량)\s*(?:[을를]|만)?\s*(?:조회|확인|표시|열람)")
 PERMISSION_ACTION = re.compile(
-    r"조회|열람|접근|확인|수정|편집|삭제|등록|작성|승인|취소|다운로드|업로드|공유|제출|신청|"
+    r"(?:조회|열람|접근|확인|수정|편집|삭제|등록|작성|승인|취소|다운로드|업로드|공유|제출|신청|예약|변경)"
+    r"(?!자|한\s|하지\s*않은|[을를]\s*(?:취소|변경|승인)|\s+(?:내역|목록|담당|명단))|"
     r"볼(?=\s*수)|올릴(?=\s*수)")
 ACTOR = re.compile(
-    rf"(?:^|\s)(?:누구나|누구든지?|(?:{ROLES}|사람|본인|사서|[가-힣]{{1,8}}(?:팀|인|장))"
-    r"(?:만|이|가|은|는))\s+")
+    rf"(?:^|\s)(?:누구나|누구든지?|(?:{ROLES}|사람|분|본인|사서|[가-힣]{{1,8}}(?:팀|인|장))"
+    r"들?(?:만[이가]?|이|가|은|는|도))\s+")
 ACTION_GROUP = {"편집": "수정", "열람": "조회", "볼": "조회", "올릴": "업로드"}
 
 
@@ -326,23 +327,69 @@ def repeated_permission(question, known):
     targets = re.findall(r"(?:^|\s)((?:[가-힣]{1,12}\s+){0,2}[가-힣]{1,16})[을를은는도](?=\s|$)",
                          re.sub(r"누가\s*", "", prefix))
     for clause in re.split(r"[.!?。\n]", known):
-        verbs = PERMISSION_ACTION.findall(clause)
-        if len(verbs) != 1 or ACTION_GROUP.get(verbs[0], verbs[0]) != action:
+        # A waived prerequisite can itself contain a verb (등록하지 않은 사람).
+        # It identifies a viewer, not another action to be implemented.
+        clause = re.sub(GUEST, "비회원도 ", clause)
+        verbs = list(PERMISSION_ACTION.finditer(clause))
+        if len(verbs) != 1 or ACTION_GROUP.get(verbs[0][0], verbs[0][0]) != action:
             continue
-        before, after = clause.split(verbs[0], 1)
+        before, after = clause[:verbs[0].start()], clause[verbs[0].end():]
         if re.search(r"않|없|불가|금지|거부|제외|미정|보류|제한|논의|고민", after):
             continue
         if any(t not in before for t in targets):
             continue
         actor = ACTOR.search(before)
+        if actor and actor[0].strip().endswith("만") and re.fullmatch(
+                r"(?:따로|별도로|모아서)\s*", before[actor.end():]):
+            continue
         if actor and not re.search(r"올린|[가-힣]{1,12}한\s|만든|쓴\s|준\s|받은|하면|하고|하지\s*못", before[actor.end():]):
             return True
         if action in {"조회", "확인", "접근"} and re.search(GUEST, before):
             return True
     return False
+
+
 COUNT_LIMIT = re.compile(
     r"(?P<bound>최대|최소|한도는?|당)?\s*(?:\d{1,6}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*"
     r"(?P<unit>개|장|명|건|회|자|대)(?=까지|씩|만|이내|이하|이상|입니다|[을를]|\s|[.!?]|$)")
+
+# A request to view the original media or a named value does not imply
+# an additional table of fields. An open-ended record or list can need one.
+EXPLICIT_VIEW = re.compile(
+    r"(?:사진|영상|이미지|원본|녹음|파일|위치|상태|여부|결과값|날짜|일시|번호|이름|주소)"
+    r"(?:[을를]|만)?\s*(?:직접\s*|따로\s*|그대로\s*)?(?:조회|열람|확인|볼\s*수|표시)|"
+    r"[가-힣]+만\s*(?:따로|별도로|모아서)\s*(?:조회|확인|열람)")
+VIEW_TARGET = re.compile(r"(내역|시간표|일정|명단|지도|현황)[을를]?\s*조회")
+EXPLICIT_CAPTION = re.compile(
+    r"[가-힣a-zA-Z0-9’”'\"](?:이?라고|이?라는\s*(?:표시|글자|문구)[를로]?)\s*"
+    r"(?:표시|보여|노출|기재)(?!하지\s*않)")
+CHOICE_OF_PRESENCE = re.compile(
+    r"(?P<object>[가-힣]{1,16}?)(?:[이가]\s*(?:있는지\s*없는지|있는지\s*여부)|"
+    r"(?:[을를]\s*)?\s*(?:보유|소지|지참|소유)?\s*(?:여부|유무))[을를]?\s*"
+    r"(?:선택|고르|체크|입력|표시)")
+
+
+def redundant_detail(question, known):
+    """Distinguish a supplied output or choice from a genuinely open detail."""
+    if re.search(r"추가|다른|외에|별도|함께|정렬|위치|색상|크기|순서|기간|형식|예외|필수|선택 사항", question):
+        return False
+    if EXPLICIT_CAPTION.search(known) and re.search(
+            r"(?:어떻게|무엇으로|어떤\s*문구로|뭐라고|무엇이라고)\s*(?:표시|노출|보여|기재)|"
+            r"(?:표시|보여|노출|기재)할\s*문구", question):
+        # 'Sold out' does not settle the label for a different state.
+        if state := re.search(r"([가-힣]{2,16})일\s*(?:때|경우)", question):
+            if state[1] not in known:
+                return False
+        return True
+    if EXPLICIT_VIEW.search(known) and not VIEW_TARGET.search(known) and re.search(
+            r"(?:어떤|무슨)\s*(?:정보|데이터|항목|내용|값)|무엇을\s*(?:보여|표시|확인|조회)", question):
+        return True
+    # A presence/absence selector does not need the client's own inventory.
+    if re.search(r"어떤|무엇|무슨|뭔가요", question):
+        for field in CHOICE_OF_PRESENCE.finditer(known):
+            if field["object"] in question and not re.search(r"경우|없으면|있으면|선택하면|선택한\s*뒤", question):
+                return True
+    return False
 
 
 def missing_detail(text):
@@ -372,7 +419,12 @@ def missing_detail(text):
         return "어떤 정보를 기준으로 검색할 수 있어야 하나요?"
     if "메뉴" in text and not re.search(r"가격|이름|사진", text):
         return "메뉴에 어떤 정보를 표시할까요?"
-    if "조회" in text and not MEASURE_VIEW.search(text) and not re.search(r"상세|항목|목록|표시|허용하지|열람|전용|에게는", text):
+    for clause in re.split(r"[.!?。\n]", text):
+        if ("조회" not in clause or MEASURE_VIEW.search(clause) or EXPLICIT_VIEW.search(clause)
+                or re.search(r"상세|항목|목록|표시|허용하지|열람|전용|에게는", clause)):
+            continue
+        if target := VIEW_TARGET.search(clause):
+            return f"{target[1]}에 어떤 정보를 표시하면 될까요?"
         return "조회 결과에 어떤 정보를 표시할까요?"
     return ""
 
@@ -392,6 +444,8 @@ def clarify_detail(question, known):
     repeated = repeated_permission(question, known)
     if repeated is not None:
         return missing_detail(known) if repeated else question
+    if redundant_detail(question, known):
+        return ""
     if FIELD_TO_RESULT.search(known) and re.search(
             r"검색어|키워드|무엇으로|어떤\s*(?:내용|정보|항목|값|필드|기준)|무엇을\s*(?:표시|검색|입력)", question):
         return ""
@@ -406,7 +460,7 @@ def clarify_detail(question, known):
         if re.search(rf"몇\s*{unit}|{unit}수\s*(?:제한|한도|상한|는|가)", question):
             return missing_detail(known)
     if re.search(r"어떤 기능이 필요|어떤 기능을 어떻게|어떤 작업을 하고|정확히 무슨", question):
-        return missing_detail(known) or question
+        return missing_detail(known) or (question if "제작을 요청" in known else "")
     # Runtime input values belong to the eventual end user. A client can
     # specify the fields and result format without trying out the workflow.
     if "입력하면" in known and "추천" in known and not re.search(r"결과|표시|함께|항목|기준", question):
@@ -421,6 +475,8 @@ def clarify_detail(question, known):
             r"권한|누구|누가|회원|로그인|자격", question):
         return missing_detail(known)
     if re.search(r"(?:언제|어떻게)\s*(?:등록|신청|검색|이용|다운로드|입력|승인|수정|접수|사용)|싶으신가요", question):
+        return missing_detail(known)
+    if "기록" in known and re.search(r"어떻게\s*(?:기록|저장|남기)", question):
         return missing_detail(known)
     if "검색" in known and SEARCH_FIELD.search(known) and re.search(r"검색|기준|입력|키워드|찾|알려", question):
         return ""

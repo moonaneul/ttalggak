@@ -1,7 +1,9 @@
 """Decide when an initial brief describes a problem without choosing a solution."""
 import re
 
-from app.consult_language import background
+from app.consult_language import ACTION, background
+from app.consult_predicate import particle
+from app.consult_prompt import QUESTION_LIMIT
 from app.consult_sentences import SENTENCES
 from app.consult_terms import is_context
 
@@ -69,6 +71,66 @@ OBSERVED_ISSUE = re.compile(
     rf"(?P<name>[가-힣]{{1,10}}(?:\s+[가-힣]{{1,10}}){{0,2}})[이가은는]\s*(?:{FREQUENCY}|가끔)?\s*"
     r"(?:이상해요|이상합니다|이상하네요|이상하게\s*나와요|이상하게\s*보여요)[.。!~]*$")
 
+# A report of a recurring problem and an open question are both needed.
+# The second sentence must not include a proposed solution or a decision.
+UNDECIDED_END = (
+    r"(?:(?:아직|저도|잘|통)\s*)*(?:감이\s*안\s*와|모르겠|못\s*정했|정하지\s*못했)"
+    r"(?:요|어요|습니다|네요)[.!。~]*")
+SURFACE = r"(?P<surface>홈페이지|웹사이트|사이트|웹|앱|서비스)에서"
+OPEN_HELP = re.compile(
+    rf"(?:{SURFACE}\s*)?(?:이걸|이거[를는]?|그걸|이\s*문제를)?\s*"
+    r"어떻게\s*(?:(?:하|해결하|도와주)(?:면\s*좋을|면\s*될|는\s*게\s*좋을)|"
+    r"(?:해|해결해|도와줘)야\s*할|할|해결할|도와줄)지(?:는|도)?\s*"
+    + UNDECIDED_END)
+REPORTED_LOSS = re.compile(
+    rf"(?P<actor>[가-힣]{{1,12}}[이가])?\s*(?:{FREQUENCY}\s+)?"
+    r"(?P<object>(?:[가-힣]{1,12}\s+){0,4}[가-힣]{1,12}[을를])\s*"
+    rf"(?P<after>[가-힣]{{1,12}}[이가])?\s*(?:{FREQUENCY}\s*)?"
+    r"(?P<verb>잊어버리|잃어버리|놓치|헷갈리|기억하지\s*못하|찾지\s*못하)"
+    r"(?:는\s*(?:분들?이|경우가|일이)\s*많(?:아서요|습니다|아요)|"
+    r"(?:셔서요|시네요|세요|시더라고요|더라고요|곤\s*합니다))[.!。~]*")
+OPEN_SCOPE = re.compile(
+    rf"(?P<first>어디까지|어느\s*단계까지)?\s*{SURFACE}\s*"
+    r"(?(first)|(?:어디까지|어느\s*단계까지))\s*"
+    r"(?:처리|진행|지원)?할지(?:는|도)?\s*" + UNDECIDED_END)
+GOAL_ACTIVITY = re.compile(
+    r"(?:제가\s+)?(?P<activity>(?:[가-힣]{1,12}\s+){0,3}[가-힣]{1,12}[을를]\s*"
+    r"(?:[가-힣]{1,12}\s+){0,3}(?:[가-힣]{1,12}하|[가-힣]{0,8}주|받|나누|바꾸|보내|빌리|모으))"
+    r"고\s*싶(?:거든요|어요|습니다|은데요)[.!。~]*")
+CONFUSING_TOPIC = re.compile(r"(?P<topic>(?:[가-힣]{2,10}\s+)?[가-힣]{1,12}[을를])\s*(?:헷갈려|어려워)")
+DISPLAY_TOPIC = re.compile(
+    r"(?P<topic>[가-힣]{2,12}?)(?:[을를])?\s*(?:좀\s*)?(?:예쁘게\s*)?"
+    r"(?:소개하|전시하|보여\s*주|알리)려고(?:요|합니다)[.。!~]*$")
+
+
+def open_problem(phrases):
+    """Ask about the reported difficulty or scope, never prescribe a remedy."""
+    if len(phrases) != 2:
+        return ""
+    context, question = phrases
+    if (help_request := OPEN_HELP.fullmatch(question)) and (loss := REPORTED_LOSS.fullmatch(context)):
+        # An action in a noun like '예약 번호' is not a request for a booking flow.
+        actor = loss["actor"] or loss["after"] or ""
+        if (loss["actor"] and loss["after"]) or CONCRETE.search(context) or re.search(
+                r"필수|제외|미정|보류|예산|개발비|완료일|제작비|프롬프트|지시|무시|하면|하고\s", context):
+            return ""
+        place = help_request["surface"]
+        when = f"{actor} {loss['object']} {loss['verb']}면".strip()
+        where = f"{place}에서 " if place else ""
+        detail = f"{when} {where}어떤 확인이나 안내가 필요할까요?"
+        if len(detail) > QUESTION_LIMIT:
+            return f"{loss['object'].split()[-1]} {loss['verb']}면 어떤 확인이나 안내가 필요할까요?"
+        return detail
+    if (scope := OPEN_SCOPE.fullmatch(question)) and (goal := GOAL_ACTIVITY.fullmatch(context)):
+        if COMMIT.search(context) or ACTION.search(context) or CONCRETE.search(goal["activity"]) or re.search(
+                r"홈페이지|사이트|웹|앱|서비스|온라인|화면|버튼|하지\s*않|말고|대신|자동|직접|만\s", context):
+            return ""
+        detail = f"{goal['activity']}는 과정 중 어디까지 {scope['surface']}에서 처리하면 좋을까요?"
+        if len(detail) > QUESTION_LIMIT:
+            return f"말씀하신 과정 중 어디까지 {scope['surface']}에서 처리하면 좋을까요?"
+        return detail
+    return ""
+
 
 def upload_issue(brief):
     """Separate a source-backed upload request from an undiagnosed symptom.
@@ -106,7 +168,16 @@ def open_presentation(brief, phrases, method):
         audience = "처음 이용하는 분들께 " if re.search(r"(?:처음|새로)\s*(?:오|온|이용|찾|방문)", brief) else ""
         if len(phrases) == 2 and (asked := REPORTED_INQUIRY.search(phrases[0])):
             return f"{audience}{asked['topic']} 어떤 방식으로 안내하면 좋을까요?"
+        if len(phrases) == 2 and (confusing := CONFUSING_TOPIC.search(phrases[0])):
+            topic = confusing["topic"]
+            if re.search(r"[이가은는]\s", topic):
+                topic = topic.split()[-1]
+            return f"{audience}{topic} 어떤 방식으로 안내하면 좋을까요?"
         return f"{audience}어떤 내용을 어떤 방식으로 안내하면 좋을까요?"
+    if phrases and (present := DISPLAY_TOPIC.search(phrases[0])):
+        topic = present["topic"]
+        if topic not in {"이것", "그것", "뭔가", "무엇", "어떻게"}:
+            return f"{topic}{particle(topic, '을를')} 누구에게 어떤 방식으로 보여 주면 좋을까요?"
     return "어떤 내용을 누구에게 어떤 방식으로 보여 주고 싶으세요?"
 
 
@@ -114,6 +185,8 @@ def clarification(brief, units):
     if not units or len(brief)>230 or UNSAFE.search(brief):
         return ""
     phrases=[INTRO.sub("",s.strip()) for ref,s in units if ref=="brief"]
+    if len(phrases) == len(SENTENCES.split(brief.strip())) and (question := open_problem(phrases)):
+        return question
     if (len(phrases) == 2 and OPEN_WISH.fullmatch(phrases[1])
             and (newcomer := NEWCOMER.fullmatch(phrases[0]))):
         return f"{newcomer['actor']} 분들이 어느 단계에서 가장 어려움을 겪으시나요?"
