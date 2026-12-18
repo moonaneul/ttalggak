@@ -42,6 +42,8 @@ EXTRA = {
                UI+'src/team/AgreementVersions.vue', UI+'src/team/ContractPreview.vue'],
               [TEST+'agreement/DashboardHttpIntegrationTest.java', UI+'tests/unified-session.mjs']),
     'FR-08': ([BASE+'agreement/NegotiationService.java', BASE+'agreement/NegotiationMapper.java',
+               BASE+'workspace/WorkspaceProgressService.java', BASE+'workspace/WorkspaceHistoryService.java',
+               BASE+'workspace/WorkspaceHistoryMapper.java', UI+'src/team/WorkspaceHistory.vue',
                UI+'src/team/NegotiationClose.vue', UI+'src/team/InitialContract.vue',
                UI+'src/team/pages/HomePage.vue'], [TEST+'agreement/DashboardHttpIntegrationTest.java']),
     'FR-31': ([BASE+'workspace/DashboardService.java', BASE+'workspace/DashboardMapper.java',

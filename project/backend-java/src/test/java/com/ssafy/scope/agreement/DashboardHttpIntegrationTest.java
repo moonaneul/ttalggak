@@ -427,6 +427,68 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
     return data(response);
  }
 
+ @Test void developerProgressCanBeSharedAndReadOnlyByProjectParticipants() throws Exception {
+    var a=active();
+    var f=a.flow();
+    var developer=f.c().developer();
+    var owner=f.c().owner();
+    var outsider=member();
+    String workspace=space(f.offer());
+    String path=workspace+"/progress";
+    String revision=a.agreement().path("revisionId").asText();
+    var body=Map.of("expectedRevisionId",revision,"note","첫 번째 화면 구현을 완료했습니다.\n합성 진행 공유");
+    error(owner.call("POST",path,body,key(),true),403,"ACTION_NOT_ALLOWED");
+    error(outsider.call("POST",path,body,key(),true),404,"RESOURCE_NOT_FOUND");
+    error(developer.call("POST",path,Map.of("expectedRevisionId",revision,"note"," "),key(),true),400,"VALIDATION_FAILED");
+    error(developer.call("POST",path,Map.of("expectedRevisionId",revision,"note","가".repeat(2001)),key(),true),400,"VALIDATION_FAILED");
+    String command=key();
+    var response=developer.call("POST",path,body,command,true);
+    assertEquals(201,response.statusCode(),response.body());
+    var shared=data(response);
+    var retry=developer.call("POST",path,body,command,true);
+    assertEquals(201,retry.statusCode(),retry.body());
+    assertEquals(shared,data(retry));
+    error(developer.call("POST",path,Map.of("expectedRevisionId",revision,"note","다른 내용"),command,true),409,"IDEMPOTENCY_CONFLICT");
+    assertEquals(a.epoch(),current(a).epoch());
+    var page=history(owner,f,"?limit=1");
+    var item=page.path("items").get(0);
+    assertEquals("PROGRESS_SHARED",item.path("kind").asText());
+    assertEquals(shared.path("eventId"),item.path("eventId"));
+    assertEquals(body.get("note"),item.path("note").asText());
+    assertEquals(1,item.path("sequenceNo").asInt());
+    assertEquals(page,history(developer,f,"?limit=1"));
+    assertFalse(history(owner,f,"?limit=1&cursor="+page.path("nextCursor").asText()).path("items").get(0).path("eventId").equals(item.path("eventId")));
+    error(outsider.call("GET",workspace+"/history",null,null,false),404,"RESOURCE_NOT_FOUND");
+    long count=jdbc.queryForObject("SELECT COUNT(*) FROM audit_events WHERE workspace_id=? AND event_type='PROJECT_PROGRESS_SHARED'",
+            Long.class,f.offer().path("workspaceId").asLong());
+    assertEquals(1,count);
+ }
+
+ @Test void progressUsesTheCurrentContractAndPreservesEarlierSharedHistory() throws Exception {
+    var a=active();
+    var f=a.flow();
+    var developer=f.c().developer();
+    String workspace=space(f.offer());
+    String path=workspace+"/progress";
+    String revision=a.agreement().path("revisionId").asText();
+    var first=Map.of("expectedRevisionId",revision,"note","계약 1차 진행 내용");
+    assertEquals(201,developer.call("POST",path,first,key(),true).statusCode());
+    approve(a,sendChange(a,changeDraft(a,request(a),200000,3)));
+    var changed=current(a);
+    error(developer.call("POST",path,first,key(),true),409,"STALE_REVISION");
+    var second=Map.of("expectedRevisionId",changed.agreement().path("revisionId").asText(),"note","계약 2차 진행 내용");
+    ok(developer.call("PUT",workspace+"/my-archive",Map.of("archived",true),null,true));
+    error(developer.call("POST",path,second,key(),true),409,"STATE_CONFLICT");
+    ok(developer.call("PUT",workspace+"/my-archive",Map.of("archived",false),null,true));
+    assertEquals(201,developer.call("POST",path,second,key(),true).statusCode());
+    reviewing(changed);
+    error(developer.call("POST",path,second,key(),true),409,"STATE_CONFLICT");
+    var notes=history(f.c().owner(),f,"?limit=50").path("items").valueStream()
+            .filter(e->e.path("kind").asText().equals("PROGRESS_SHARED")).toList();
+    assertEquals(List.of("계약 2차 진행 내용","계약 1차 진행 내용"),notes.stream().map(e->e.path("note").asText()).toList());
+    assertEquals(List.of(2,1),notes.stream().map(e->e.path("sequenceNo").asInt()).toList());
+ }
+
  @Test void historyPagesCoverConfirmedChangesThroughCompletion() throws Exception {
     var r=ready(true);
     var f=r.a().flow();

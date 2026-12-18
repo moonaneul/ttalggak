@@ -384,7 +384,9 @@
       "postings",
       "selection_offers",
       "workspace_members",
-      "workspaces"
+      "workspaces",
+      "audit_events",
+      "agreement_revisions"
     ],
     "scenario_ids": [
       "SC-04"
@@ -400,6 +402,16 @@
         "method": "GET",
         "path": "/api/v1/members/me/workspaces",
         "contract_level": "BASELINE_REFERENCE"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/workspaces/{workspaceId}/progress",
+        "contract_level": "V3_TYPED"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/workspaces/{workspaceId}/history",
+        "contract_level": "V3_TYPED"
       }
     ]
   },

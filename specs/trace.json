@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "67d9076571cf0a9803f0fc7d3173a8d68dd0c6b3ffbf967c3220a4cccb19e93a",
-    "project/docs/service-design-v3/API/openapi.json": "6f5a0e463a016e604bd5a92cec54945ec63110e81080021fb389cbba98c073cc",
-    "specs/sdd3-review-index.json": "4d518d0f813f507b8656425b8f6d585ae7c3abd56b09d0c9f57f289b3a46e41e"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "58ce7b63475b80dec4de4b47bedd00c64b046a8d7c65acfc3dc0cdfe0c3a1013",
+    "project/docs/service-design-v3/API/openapi.json": "ab173dfe155eadf1de7e56f991766c70c50953c19f30bd21f7e1454640eb2840",
+    "specs/sdd3-review-index.json": "a7fbc1ff1d25c6992cb5006ce2bf0fde93c5b38fea84b1c4e668bb91b7acd8db"
   },
   "requirements": [
     {
@@ -1090,6 +1090,24 @@
           "java_controllers": [
             "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java"
           ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/workspaces/{workspaceId}/progress",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspaces/{workspaceId}/history",
+          "contract_level": "V3_TYPED",
+          "openapi": true,
+          "java_controllers": [
+            "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java"
+          ]
         }
       ],
       "runtime_api_candidates": [],
@@ -1105,6 +1123,12 @@
         ],
         "workspaces": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
+        "agreement_revisions": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ]
       },
       "implementation_candidates": [
@@ -1112,12 +1136,18 @@
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationMapper.java",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationService.java",
         "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceHistoryMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceHistoryService.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/WorkspaceProgressService.java",
         "project/frontend-vue/src/team/InitialContract.vue",
         "project/frontend-vue/src/team/NegotiationClose.vue",
+        "project/frontend-vue/src/team/WorkspaceHistory.vue",
         "project/frontend-vue/src/team/pages/HomePage.vue"
       ],
       "test_candidates": [
-        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
       ],
       "acceptance_trace": [
         {
@@ -1128,6 +1158,11 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "developerProgressCanBeSharedAndReadOnlyByProjectParticipants",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
                 "method": "rolesAndUnrelatedMembersCannotWriteOrReadFinancialData",
@@ -1147,7 +1182,8 @@
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
           ]
         },
         {
@@ -1158,6 +1194,11 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "progressUsesTheCurrentContractAndPreservesEarlierSharedHistory",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
                 "method": "workspaceAccessIsScopedAndRestrictedUsersKeepExistingWork",
@@ -1182,7 +1223,8 @@
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
           ]
         }
       ],
@@ -6429,8 +6471,8 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 184,
-    "static_java_routes": 174,
+    "api_operations": 185,
+    "static_java_routes": 175,
     "tables": 68,
     "with_code_candidates": 48,
     "with_test_candidates": 45

@@ -5,11 +5,15 @@ export type PostingItem = RequestItem & { itemId: string; itemKey: string }
 export type Posting = { postingId: string; postingRevisionId: string; rowVersion: number; status: string; title: string; brief: string; ownerNickname: string; budgetMode: 'AMOUNT' | 'NEGOTIABLE'; budgetAmountWon: number | null; deadlineMode: 'DATE' | 'NEGOTIABLE'; desiredCompletionDate: string | null; recruitDeadline: string; items: PostingItem[] }
 export type Summary = Pick<Posting, 'postingId' | 'postingRevisionId' | 'title' | 'status' | 'budgetMode' | 'budgetAmountWon' | 'deadlineMode' | 'desiredCompletionDate' | 'recruitDeadline'>
 export type Page<T> = { items: T[]; nextCursor: string | null }
-export type HistoryEvent = { eventId: string; kind: string; occurredAt: string; sequenceNo: number | null; inspectionId?: string | null }
+export type HistoryEvent = { eventId: string; kind: string; occurredAt: string; sequenceNo: number | null; inspectionId?: string | null; note?: string | null }
 export function projectHistory(workspace: string, cursor: string | null = null) {
   const query = new URLSearchParams({ limit: '10' })
   if (cursor) query.set('cursor', cursor)
   return request<Page<HistoryEvent>>('/workspaces/' + encodeURIComponent(workspace) + '/history?' + query)
+}
+export function shareProjectProgress(workspace: string, expectedRevisionId: string, note: string, key: string) {
+  return mutate<{ eventId: string }>('/workspaces/' + encodeURIComponent(workspace) + '/progress',
+    'POST', { expectedRevisionId, note }, key)
 }
 export type Notice = { id: string; eventKey: string; targetKind: string; targetId: string | null; createdAt: string; readAt: string | null }
 export type Withdrawal = { canWithdraw: boolean; activeWorkspaces: { workspaceId: string; phase: string }[]; request: { requestedAt: string; completedAt: string | null } | null; nextAction: string }

@@ -281,7 +281,8 @@ function analyze() {
           </div>
           <AgreementVersions :key="selectedId + ':' + agreement.revisionId" :workspace="selectedId"
             :current-id="agreement.revisionId" :busy="busy" @refresh="openProject" />
-          <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId" />
+          <WorkspaceHistory :key="selectedId + ':' + agreement.revisionId + ':history'" :workspace="selectedId"
+            :progress-revision="selected.mySide === 'DEVELOPER' && selected.phase === 'DEVELOPING' && !selected.archived ? agreement.revisionId : undefined" />
         </section>
       </template>
       <DocumentPanel v-else-if="section === 'documents'" :key="selectedId" scope="workspace" :target-id="selectedId" standalone

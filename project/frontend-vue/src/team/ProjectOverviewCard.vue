@@ -31,7 +31,8 @@ const destination = computed(() => projectLink(props.project))
           <span v-if="project.agreedAmountWon != null"> / {{ project.agreedAmountWon.toLocaleString('ko-KR') }}원</span>
           <span v-if="project.durationDays != null"> / {{ project.durationDays }}일</span>
         </p>
-        <WorkspaceHistory v-if="project.phase !== 'NEGOTIATION_CLOSED'" :key="project.stateEpoch" :workspace="project.workspaceId" />
+        <WorkspaceHistory v-if="project.phase !== 'NEGOTIATION_CLOSED'" :key="project.stateEpoch" :workspace="project.workspaceId"
+          :progress-revision="project.mySide === 'DEVELOPER' && project.phase === 'DEVELOPING' && !project.archived ? project.currentRevisionId ?? undefined : undefined" />
         <PublicFeedback v-if="project.counterpartId" :member="project.counterpartId" label="상대방 프로필과 후기" />
         <FeedbackPanel v-if="project.phase === 'CLOSED_NORMAL' && !project.archived" :workspace="project.workspaceId" />
         <NegotiationClose v-if="!project.archived && project.phase === 'NEGOTIATING'"
