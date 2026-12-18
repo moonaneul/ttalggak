@@ -45,10 +45,10 @@ interface RestrictionMapper {
     int pauseMemberRecruitment(long owner);
 
     @Insert("""
-        INSERT INTO admin_actions(created_at, admin_id, target_kind, target_id, action_code, reason, before_json, after_json)
-        VALUES(UTC_TIMESTAMP(6), #{admin}, #{kind}, #{id}, #{action}, #{reason}, #{before}, #{after})
+        INSERT INTO admin_actions(created_at, admin_id, report_id, target_kind, target_id, action_code, reason, before_json, after_json)
+        VALUES(UTC_TIMESTAMP(6), #{admin}, #{report,jdbcType=BIGINT}, #{kind}, #{id}, #{action}, #{reason}, #{before}, #{after})
         """)
-    void audit(@Param("admin") long admin, @Param("kind") String kind, @Param("id") long id,
+    void audit(@Param("admin") long admin, @Param("report") Long report, @Param("kind") String kind, @Param("id") long id,
                @Param("action") String action, @Param("reason") String reason,
                @Param("before") String before, @Param("after") String after);
 }

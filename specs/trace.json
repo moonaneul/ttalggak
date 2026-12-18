@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "3a324632316cd8283ca18268b0548734b420927ca88fd84e11c977717ad0100c",
-    "project/docs/service-design-v3/API/openapi.json": "a32d4090cf313e9726f59fba7c7854279554d2f96610225cf672f097b2e7a7c0",
-    "specs/sdd3-review-index.json": "4dfa4522bc158e91a21f3a6c29a65555e0b6cd789585fb0f27b05070d8936f6f"
+    "project/docs/service-design-v3/API/openapi.json": "ff7ac74bfc2b9e94dd0fc92a24319937f27ab2a93a90c54e74bc639affac5e47",
+    "specs/sdd3-review-index.json": "49d7f47f674b93da3a7bd6f7809709e3fa5cb34d23242eecb78e83ed46017d0e"
   },
   "requirements": [
     {
@@ -4746,7 +4746,10 @@
       },
       "implementation_candidates": [
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryAccess.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/FeedbackMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/FeedbackService.java",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/NegotiationMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ProfileFeedbackService.java",
         "project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java",
         "project/backend-java/src/main/java/com/ssafy/scope/report/ReportController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/report/ReportMapper.java",
@@ -4755,6 +4758,7 @@
         "project/backend-java/src/main/java/com/ssafy/scope/report/RestrictionMapper.java",
         "project/backend-java/src/main/java/com/ssafy/scope/report/RestrictionService.java",
         "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardService.java",
+        "project/frontend-vue/src/team/FeedbackReport.vue",
         "project/frontend-vue/src/team/PostingReport.vue",
         "project/frontend-vue/src/team/pages/AdminReportsPage.vue",
         "project/frontend-vue/src/team/pages/AdminRestrictionsPage.vue",
@@ -4778,6 +4782,11 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "memberAndPostingReportsRetainEvidenceAndLinkedAdministratorActions",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.report.ReportServiceTest",
                 "method": "guideDecisionRecordsItsReasonAndDoesNotChangeTradeState",
@@ -4818,6 +4827,11 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.FeedbackHttpIntegrationTest",
+                "method": "bothPartiesMustSubmitAndReportsSurviveReplay",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/FeedbackHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.report.ReportServiceTest",
                 "method": "onlyAdminCanReadPagedReportDataIncludingStoredReason",

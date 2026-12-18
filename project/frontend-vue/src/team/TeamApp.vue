@@ -32,7 +32,7 @@ const navigation: { label: string; links: Link[] }[] = [
   ] },
 ]
 const adminNavigation = [{ label: '운영', links: [
-  { to: '/admin/reports', text: '공고 신고 관리', icon: Flag, keys: ['admin-reports'] },
+  { to: '/admin/reports', text: '신고 관리', icon: Flag, keys: ['admin-reports'] },
   { to: '/admin/restrictions', text: '계정·공고 제한 관리', icon: Shield, keys: ['admin-restrictions'] },
 ] }]
 

@@ -1092,6 +1092,11 @@
       "if_unexecuted": "NOT_RUN",
       "tests": [
         {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "memberAndPostingReportsRetainEvidenceAndLinkedAdministratorActions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
           "class": "com.ssafy.scope.report.ReportServiceTest",
           "method": "guideDecisionRecordsItsReasonAndDoesNotChangeTradeState",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
@@ -1118,6 +1123,11 @@
       "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
       "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.FeedbackHttpIntegrationTest",
+          "method": "bothPartiesMustSubmitAndReportsSurviveReplay",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/FeedbackHttpIntegrationTest.java"
+        },
         {
           "class": "com.ssafy.scope.report.ReportServiceTest",
           "method": "onlyAdminCanReadPagedReportDataIncludingStoredReason",

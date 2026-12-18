@@ -1,6 +1,7 @@
 package com.ssafy.scope.report;
 
 import com.ssafy.scope.auth.AccessPolicy;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ssafy.scope.auth.Member;
 import com.ssafy.scope.auth.MemberMapper;
 import com.ssafy.scope.common.ApiException;
@@ -25,20 +26,23 @@ public class RestrictionService {
     enum Status { ACTIVE, RESTRICTED }
     record Target(Kind targetKind, String targetId, String label, Status status, String postingStatus) {}
     record Change(@NotNull Kind targetKind, @NotNull @Pattern(regexp = TARGET_ID) String targetId,
-                  Status expectedStatus, @NotNull Status newStatus, @NotBlank @Size(max = 500) String reason) {}
+                  Status expectedStatus, @NotNull Status newStatus, @NotBlank @Size(max = 500) String reason,
+                  @JsonInclude(JsonInclude.Include.NON_NULL) @Pattern(regexp = TARGET_ID) String reportId) {}
     record Result(Target target, int pausedOrExpiredPostingCount) {}
 
     private final AccessPolicy access;
     private final MemberMapper members;
     private final RestrictionMapper rows;
+    private final ReportMapper reports;
     private final IdempotentCommands commands;
     private final JsonMapper json;
 
-    RestrictionService(AccessPolicy access, MemberMapper members, RestrictionMapper rows,
+    RestrictionService(AccessPolicy access, MemberMapper members, RestrictionMapper rows, ReportMapper reports,
                        IdempotentCommands commands, JsonMapper json) {
         this.access = access;
         this.members = members;
         this.rows = rows;
+        this.reports = reports;
         this.commands = commands;
         this.json = json;
     }
@@ -58,6 +62,17 @@ public class RestrictionService {
         long admin = access.requireAdmin(true).id();
         long id = ReportService.identifier(input.targetId());
         return commands.run(admin, "TRADE_RESTRICTION", key, input, Result.class, () -> {
+            Long reportId = input.reportId() == null ? null : ReportService.identifier(input.reportId());
+            var report = reportId == null ? null : reports.lock(reportId);
+            if (reportId != null) {
+                if (report == null) throw ApiException.hidden();
+                boolean review = "REVIEW".equals(report.targetKind());
+                String kind = review ? "MEMBER" : report.targetKind();
+                String reportTarget = review ? report.reviewAuthorId() : Long.toString(report.targetId());
+                if (!kind.equals(input.targetKind().name()) || !input.targetId().equals(reportTarget)) {
+                    throw new ApiException(400,"VALIDATION_FAILED","신고의 대상과 조치 대상을 확인해 주세요.");
+                }
+            }
             var post = input.targetKind() == Kind.POSTING ? rows.lockPosting(id) : null;
             var previous = input.targetKind() == Kind.MEMBER ? member(members.lock(id)) : posting(post);
             if (input.expectedStatus() != null && input.expectedStatus() != previous.status()) {
@@ -78,8 +93,9 @@ public class RestrictionService {
             var next = new Target(previous.targetKind(), previous.targetId(), previous.label(), input.newStatus(), postingStatus);
             var after = snapshot(next);
             after.put("pausedOrExpiredPostingCount", closedCount);
-            rows.audit(admin, input.targetKind().name(), id, restricted ? "TRADE_RESTRICTED" : "TRADE_RESTRICTION_RELEASED",
+            rows.audit(admin, reportId, input.targetKind().name(), id, restricted ? "TRADE_RESTRICTED" : "TRADE_RESTRICTION_RELEASED",
                     input.reason().strip(), json.writeValueAsString(snapshot(previous)), json.writeValueAsString(after));
+            if (report != null && restricted && !"RESOLVED".equals(report.status()) && reports.resolve(reportId, "RESTRICTION") != 1) throw stale();
             return new Result(next, closedCount);
         });
     }

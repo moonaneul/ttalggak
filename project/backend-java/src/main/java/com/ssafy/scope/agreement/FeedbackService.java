@@ -3,6 +3,8 @@ package com.ssafy.scope.agreement;
 import com.ssafy.scope.common.ApiException;
 import com.ssafy.scope.common.IdempotentCommands;
 import com.ssafy.scope.notification.NotificationService;
+import com.ssafy.scope.report.ReportService;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.*;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -21,7 +23,7 @@ public class FeedbackService {
     public record Submit(@NotBlank @Size(max=300) String body,
                          @NotNull @Size(max=3) List<@NotNull String> tags,
                          @NotNull @AssertTrue Boolean confirmProfileSharing) {}
-    public record Report(@NotBlank String reason) {}
+    public record Report(@NotBlank String reason, @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=1000) String evidenceUrl) {}
     public record Entry(String body, List<String> tags, OffsetDateTime submittedAt) {}
     public record View(Entry mine, Entry received, boolean reported) {}
     private record Parties(long space, long me, long other) {}
@@ -37,15 +39,17 @@ public class FeedbackService {
     private final IdempotentCommands commands;
     private final JsonMapper json;
     private final NotificationService notifications;
+    private final ReportService reports;
 
     public FeedbackService(ChangeAccess access, SettlementService settlements, FeedbackMapper rows,
-                           IdempotentCommands commands, JsonMapper json, NotificationService notifications) {
+                           IdempotentCommands commands, JsonMapper json, NotificationService notifications, ReportService reports) {
         this.access = access;
         this.settlements = settlements;
         this.rows = rows;
         this.commands = commands;
         this.json = json;
         this.notifications = notifications;
+        this.reports = reports;
     }
 
     // Reuse the completion read's participant checks, workspace lock and snapshot verification.
@@ -93,6 +97,9 @@ public class FeedbackService {
         commands.run(p.me(), "FEEDBACK_REPORT", key, List.of(space, input), Boolean.class, () -> {
             if (rows.find(space, p.me(), p.other()) == null ||
                     rows.report(space, p.other(), p.me(), input.reason()) != 1) throw ApiException.hidden();
+            var target = rows.reportedInWorkspace(space, p.other(), p.me());
+            if (target == null) throw ApiException.hidden();
+            reports.recordReview(p.me(), target.id(), target.authorId(), target.body(), input.reason(), input.evidenceUrl());
             return true;
         });
         return view(p);
@@ -100,6 +107,7 @@ public class FeedbackService {
 
     static void validateReason(Report input) {
         if (!REASONS.contains(input.reason())) throw invalid("신고 사유를 선택해 주세요.");
+        ReportService.evidenceLink(input.evidenceUrl());
     }
 
     private View view(Parties p) {

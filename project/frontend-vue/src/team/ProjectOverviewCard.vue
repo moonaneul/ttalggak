@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ArrowRight } from 'lucide-vue-next'
 import GalleryCard from './GalleryCard.vue'
 import PublicFeedback from './PublicFeedback.vue'
+import PostingReport from './PostingReport.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import WorkspaceHistory from './WorkspaceHistory.vue'
 import NegotiationClose from './NegotiationClose.vue'
@@ -34,6 +35,7 @@ const destination = computed(() => projectLink(props.project))
         <WorkspaceHistory v-if="project.phase !== 'NEGOTIATION_CLOSED'" :key="project.stateEpoch" :workspace="project.workspaceId"
           :progress-revision="project.mySide === 'DEVELOPER' && project.phase === 'DEVELOPING' && !project.archived ? project.currentRevisionId ?? undefined : undefined" />
         <PublicFeedback v-if="project.counterpartId" :member="project.counterpartId" label="상대방 프로필과 후기" />
+        <PostingReport v-if="project.counterpartId" :key="project.counterpartId" :member-id="project.counterpartId" />
         <FeedbackPanel v-if="project.phase === 'CLOSED_NORMAL' && !project.archived" :workspace="project.workspaceId" />
         <NegotiationClose v-if="!project.archived && project.phase === 'NEGOTIATING'"
           :workspace="project.workspaceId" :epoch="project.stateEpoch" :direct="project.entryRoute === 'DIRECT_INVITATION'"

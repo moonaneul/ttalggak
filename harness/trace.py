@@ -60,6 +60,8 @@ EXTRA = {
     'FR-28': (['project/ai-preview/semantic_recommendation.py', BASE+'matching/MatchingController.java', BASE+'profile/ProfileController.java'], ['project/ai-preview/verify_followup.py', TEST+'matching/MatchingHttpIntegrationTest.java']),
     'FR-29': ([BASE+'review/ReviewController.java'], [TEST+'review/ReviewHttpIntegrationTest.java']),
     'FR-32': ([BASE+'report/ReportService.java', BASE+'report/ReportMapper.java', BASE+'auth/AccessPolicy.java',
+               BASE+'agreement/FeedbackService.java', BASE+'agreement/ProfileFeedbackService.java',
+               BASE+'agreement/FeedbackMapper.java', UI+'src/team/FeedbackReport.vue',
                BASE+'report/RestrictionService.java', BASE+'report/RestrictionMapper.java',
                BASE+'agreement/DeliveryAccess.java', BASE+'agreement/NegotiationMapper.java', BASE+'workspace/DashboardService.java',
                UI+'src/team/PostingReport.vue', UI+'src/team/pages/AdminReportsPage.vue', UI+'src/team/report-api.ts',
