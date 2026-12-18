@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { captureRelease } from './release-capture.mjs'
+import { completionDate } from './completion-date.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { createServer } from 'vite'
@@ -162,7 +163,10 @@ try {
   await page.getByLabel('예산 방식').selectOption('AMOUNT')
   await page.getByLabel('예산 (원)', { exact: true }).fill('3000000')
   await page.getByLabel('희망 납기').selectOption('DATE')
-  await page.getByLabel('희망 완료일', { exact: true }).fill(dueDate)
+  const completion = completionDate(page)
+  await completion.year.focus()
+  await page.keyboard.type(dueDate.replaceAll('-', ''))
+  assert.equal(await completion.value(), dueDate)
   for (const [index, title, description, state] of [
     [1, manualTitle, '매장의 영업시간을 공개합니다.', 'KNOWN'],
     [2, excludedTitle, '이번 계약에 포함하지 않습니다.', 'EXCLUDED'],
@@ -257,7 +261,7 @@ try {
   assert.equal(unavailable.error?.code, 'MODEL_UNAVAILABLE')
   await panel.getByRole('alert').filter({ hasText: '지금 AI 상담을 연결할 수 없어요.' }).waitFor()
   assert.equal(await page.getByLabel('예산 (원)', { exact: true }).inputValue(), '3000000')
-  assert.equal(await page.getByLabel('희망 완료일', { exact: true }).inputValue(), dueDate)
+  assert.equal(await completion.value(), dueDate)
   assert.equal(await page.getByLabel('항목 이름', { exact: true }).count(), 6)
   assert.equal(postingRequests, 0)
 

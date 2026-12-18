@@ -366,6 +366,43 @@ def test_question_does_not_emit_unlinked_item_reference(model):
     assert all(q.question_id != "q-capacity" for q in response.result.questions)
 
 
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("어떤 게임의 느낌을 원하시는지, 예를 들어 '아이템을 수집하고 스킬을 키우는 심플한 RPG'나",
+     "어떤 게임의 느낌을 원하시나요?"),
+    ("어떤 게임의 느낌을 원하시는지, 예를 들어 아이템을 수집하고 스킬을 키우는 심플한 RPG나",
+     "어떤 게임의 느낌을 원하시나요?"),
+    ("예약 가능 시간은 언제인지, 예를 들면 오전이나", "예약 가능 시간은 언제인가요?"),
+    ("어떤 기능이 필요한가요？", "어떤 기능이 필요한가요?"),
+    ("알림을 보낼까요", "알림을 보낼까요?"),
+    ("알림을 보낼까요?", "알림을 보낼까요?"),
+    ("가" * 47 + "원하시나요", "의뢰 내용 중 더 자세히 설명하고 싶은 부분은 무엇인가요?"),
+    ("문자나 이메일 중 어느 쪽을 사용하길 원하시",
+     "의뢰 내용 중 더 자세히 설명하고 싶은 부분은 무엇인가요?"),
+    ("직접 결제하거나?", "의뢰 내용 중 더 자세히 설명하고 싶은 부분은 무엇인가요?"),
+])
+def test_generated_followup_is_a_complete_question_at_the_v3_boundary(model, raw, expected):
+    draft, calls = model
+    draft.clear()
+    draft.update(tags="F", question=raw)
+    req = make_wire("친구와 함께 즐기는 웹 게임을 만들고 싶어요.")
+    result = ok(req).result
+    assert len(calls) == 1
+    assert next(q.question for q in result.questions if q.question_id == "q-detail") == expected
+    assert expected in result.unresolved_topics
+    assert len(expected) <= 52
+    assert all(item.text == req["payload"]["brief"] for item in result.suggested_items)
+
+
+def test_legacy_followup_keeps_the_original_reference_when_completing_a_question(model):
+    draft, _ = model
+    req = make_wire("강좌 신청을 웹에서 받습니다.")
+    draft["items"] = [proposal("signup", "강좌 신청", req["payload"]["brief"])]
+    draft["questions"] = [question("capacity", "수업 정원은 몇 명인지, 예를 들어 5명이나", "signup")]
+    result = ok(req).result
+    first = result.questions[0]
+    assert (first.question_id, first.question) == ("q-capacity", "수업 정원은 몇 명인가요?")
+    assert first.related_item_ids == [result.suggested_items[0].item_id]
+
 
 def test_explicit_exclusion_and_undecided_scope_survive_model_omission(model):
     draft, _ = model

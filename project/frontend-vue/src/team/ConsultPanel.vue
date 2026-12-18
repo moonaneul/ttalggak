@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
 import type { IntakeDraft, RequestItem } from './intake-api'
-import { consultationSources, presentSuggestion, questionLabel, requirementLabel, type SourceLines, type Suggestion } from './consultation-items'
+import { consultationSources, presentSuggestion, presentQuestion, questionReason, requirementLabel, type SourceLines, type Suggestion } from './consultation-items'
 
 type Result = {
   suggested_items: Suggestion[]
@@ -33,6 +33,9 @@ const waiting = computed(() => job.value?.status === 'PENDING' || job.value?.sta
 const controller = new AbortController()
 const sources = shallowRef(new Map<string, SourceLines>())
 const cards = computed(() => job.value?.result?.suggested_items.map(item => presentSuggestion(item, sources.value)) ?? [])
+const questions = computed(() => job.value?.result?.questions.map(q => ({
+  ...q, ...presentQuestion(q.question), reason: questionReason(q.reason),
+})) ?? [])
 const pendingAnswers = computed(() => Object.values(answers.value).some(a => a.trim()))
 watch(pendingAnswers, value => emit('pending', value))
 function audienceFor(item: Suggestion) {
@@ -100,7 +103,7 @@ function start() {
 function save(action: 'answer' | 'apply') {
   const current = job.value
   if (!current?.result || current.status !== 'SUCCEEDED') return
-  const items = current.result.questions.map(q => ({
+  const items = questions.value.filter(q => q.canAnswer).map(q => ({
     questionId: q.question_id, answerText: answers.value[q.question_id]?.trim(),
   })).filter(a => a.answerText)
   if (action === 'answer' ? !items.length : pendingAnswers.value || !selectedItems.value.length) return
@@ -139,7 +142,7 @@ function revoke(id: string) {
     <details v-if="draft.consultationAnswers?.length">
       <summary>저장한 답변 보기</summary>
       <dl v-for="a in draft.consultationAnswers" :key="a.aiRunId + ':' + a.questionId" class="consult-history">
-        <dt>{{ questionLabel(a.questionText) }}</dt><dd>{{ a.answerText }}</dd>
+        <dt>{{ presentQuestion(a.questionText).label }}</dt><dd>{{ a.answerText }}</dd>
       </dl>
     </details>
     <p v-if="waiting" role="status">의뢰 내용을 정리하고 있어요. 응답을 기다리는 동안에도 저장한 초안은 남아 있어요.</p>
@@ -150,8 +153,9 @@ function revoke(id: string) {
       <p class="muted">긴 의뢰는 일부만 분석될 수 있어요. 금액과 기한, 제외할 기능을 원문과 비교해 주세요.</p>
       <form v-if="job.result.questions.length" class="fields" @submit.prevent="save('answer')">
         <h3>추가 질문</h3>
-        <label v-for="q in job.result.questions" :key="q.question_id">{{ questionLabel(q.question) }}
-          <small>{{ questionLabel(q.reason) }}</small><textarea v-model="answers[q.question_id]" maxlength="2000" :disabled="questionLabel(q.question) !== q.question"></textarea>
+        <label v-for="q in questions" :key="q.question_id">{{ q.label }}
+          <small v-if="q.reason && q.canAnswer">{{ q.reason }}</small>
+          <textarea v-model="answers[q.question_id]" maxlength="2000" :disabled="!q.canAnswer"></textarea>
         </label>
         <p>답변을 저장하면 현재 제안은 만료돼요. 저장 후 다시 상담해 주세요.</p>
         <button class="button" :disabled="!pendingAnswers">답변 저장</button>

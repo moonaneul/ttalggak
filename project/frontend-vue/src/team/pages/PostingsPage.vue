@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ArrowRight, Plus } from 'lucide-vue-next'
+import CompletionDate from '../CompletionDate.vue'
 import GalleryCard from '../GalleryCard.vue'
 import { ownPostings, postingDetail, cancelPosting, deletePosting, revisePosting, reopenPosting, errorMessage, postingState, type Posting, type PostingItem, type Summary } from '../policy-api'
 import { useAuthStore } from '../auth-store'
@@ -152,7 +153,7 @@ onMounted(() => load())
             <label>예산<select v-model="budget" aria-label="예산"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
             <label v-if="budget === 'AMOUNT'">예산 금액(원)<input v-model.number="amount" type="number" min="1" max="999999999999999" step="1" required></label>
             <label>희망 완료일<select v-model="deadline" aria-label="희망 완료일"><option value="NEGOTIABLE">협의</option><option value="DATE">날짜 입력</option></select></label>
-            <label v-if="deadline === 'DATE'">완료 희망 날짜<input v-model="date" type="date" required></label>
+            <CompletionDate v-if="deadline === 'DATE'" :key="selected?.postingId" v-model="date" label="완료 희망 날짜" required />
           </div>
           <details v-if="items.length">
             <summary>요청한 기능·조건 수정</summary>

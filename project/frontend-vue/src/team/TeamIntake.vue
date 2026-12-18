@@ -11,6 +11,7 @@ import { publish } from './recruitment'
 import { decideInvitation, getDraft, getInvitation, invite, listDrafts, listInvitations, saveDraft } from './intake-api'
 import type { DraftInput, IntakeDraft, Invitation, RequestItem } from './intake-api'
 
+import CompletionDate from './CompletionDate.vue'
 import ConsultPanel from './ConsultPanel.vue'
 import { commercialTerm, requirementLabel } from './consultation-items'
 const consulting = ref(false)
@@ -263,7 +264,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
           <label v-if="form.budgetMode === 'AMOUNT'">예산 (원)<input v-model.number="form.budgetAmountWon" type="number" min="1" max="999999999999999" required></label>
           <label>희망 납기<select v-model="form.deadlineMode"><option value="NEGOTIABLE">협의</option><option value="DATE">날짜 입력</option></select></label>
-          <label v-if="form.deadlineMode === 'DATE'">희망 완료일<input v-model="form.desiredCompletionDate" type="date" required></label>
+          <CompletionDate v-if="form.deadlineMode === 'DATE'" :key="opened" v-model="form.desiredCompletionDate" label="희망 완료일" required />
           <fieldset v-for="(item,index) in form.items" :key="index">
             <legend>의뢰 항목 {{ index + 1 }}</legend>
             <small v-if="commercialTerm(item.itemKey)">{{ requirementLabel(item.itemKey, item.kind) }} · {{ item.itemKey === 'budget' ? '금액' : '완료일' }}은 위에서 별도로 정할 수 있어요.</small>

@@ -22,8 +22,33 @@ const price = /^(?:비용|견적|가격|개발비|예산)?[이가은는]?얼마(
 const period = /^(?:(?:최대|약|대략)?(?:\d+|한|두|세|네|일|이|삼|사)(?:개월|달|주일|주|일)(?:이?내|안|정도)?(?:에|로)?(?:되었으면좋겠어요|됐으면좋겠어요|이면좋겠어요|해주세요|요)?|다음달까지|일정협의가능)$/
 const internal = /(?:\b[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\b|\b[a-f\d]{64}\b|\bdraft-\d+-(?:title|brief|deadline|budget|item)|\bq-(?:budget|delivery_date|scope_[\da-f]+|primary_action)\b|\b(?:FEATURE|CONDITION|UNDECIDED|KNOWN|EXCLUDED)\b)/i
 
-export function questionLabel(value: string) {
-  return internal.test(value) ? '이 질문의 원문을 확인할 수 없어요. 다시 상담해 주세요.' : value
+// Earlier consultation runs can end inside a model-generated example.
+// Only repair an unambiguous prefix. Keep the original source and question ID.
+const indirect: Record<string, string> = {
+  '시는지': '시나요', '하는지': '하나요', '되는지': '되나요', '있는지': '있나요',
+  '없는지': '없나요', '한지': '한가요', '된지': '됐나요', '인지': '인가요',
+}
+export function presentQuestion(value: string) {
+  if (internal.test(value)) return { label: '이 질문의 원문을 확인할 수 없어요. 다시 상담해 주세요.', canAnswer: false }
+  const text = value.trim()
+  if (/[?？]$/.test(text)) return { label: text, canAnswer: true }
+  const stem = text.split(/(?:[,，:：]\s*|\s+|\s*[(（]\s*)(?:예를\s*들(?:어|면)|가령|예(?:시)?\s*[:：])/u, 1)[0]
+    .trim().replace(/[,，.。?？]+$/u, '').trim()
+  if (stem.length >= 3 && !/[?？\n]/u.test(stem)) {
+    if (/(?:나요|까요|가요|세요|죠|지요|어요|아요|해요|예요|이에요|니까)$/u.test(stem)) {
+      return { label: stem + '?', canAnswer: true }
+    }
+    if (/어떤|어느|어떻게|언제|몇|무엇|누가|누구|어디/u.test(stem)) {
+      for (const [suffix, ending] of Object.entries(indirect)) {
+        if (stem.endsWith(suffix)) return { label: stem.slice(0, -suffix.length) + ending + '?', canAnswer: true }
+      }
+    }
+  }
+  return { label: '이전 질문이 중간에 끊겼어요. 다시 상담해 주세요.', canAnswer: false }
+}
+
+export function questionReason(value: string) {
+  return internal.test(value) ? '' : value
 }
 
 function unsupportedReply(value: string) {

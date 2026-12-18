@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { verifyCompletionDate, verifyPostingDates } from './completion-date.mjs'
 
 // Exercise /team/ with the actual DraftView, ConsultationAnswer and CONSULT result shapes.
 const sha = text => createHash('sha256').update(text, 'utf8').digest('hex')
@@ -77,6 +78,9 @@ export async function verifyConsultSuggestions(page, origin) {
       return route.fallback()
     }
     writes.push([path, request.postDataJSON()])
+    if (request.method() === 'PATCH' && path === '/drafts/31') {
+      return ok({ ...draft, ...request.postDataJSON(), rowVersion: draft.rowVersion + 1, consultationAnswers: [] })
+    }
     if (path === '/drafts/31/consultations') return ok({ ...job('903'), status: 'PENDING' })
     if (path !== '/drafts/31/consultation-results/apply') return route.fulfill({ status: 400 })
     const { selectedItems } = request.postDataJSON()
@@ -176,7 +180,11 @@ export async function verifyConsultSuggestions(page, origin) {
       { ...suggestions[3], title: '예약 취소', text: '3일 이내에 예약 취소를 허용합니다.' },
       ...oldForms.map((title, index) => ({ ...suggestions[2], item_id: 'period-' + index, title })),
     ],
-    questions: [{ question_id: 'q-scope', question: '어떤 기능이 필요하세요?', reason: '짧은 답변만으로는 범위를 정하기 어려워요.' }],
+    questions: [
+      { question_id: 'q-scope', question: '어떤 기능이 필요하세요?', reason: '짧은 답변만으로는 범위를 정하기 어려워요.' },
+      { question_id: 'q-game', question: "어떤 게임의 느낌을 원하시는지, 예를 들어 '아이템을 수집하고 스킬을 키우는 심플한 RPG'나",
+        reason: '현재 의뢰에서 함께 정할 내용입니다.' },
+    ],
   }
   await page.reload()
   await page.getByRole('button', { name: draft.title + ' 열기' }).click()
@@ -192,15 +200,33 @@ export async function verifyConsultSuggestions(page, origin) {
   assert.doesNotMatch(await panel.textContent(), /q-budget|ba19dcd0|answer-[a-f0-9]{64}/)
   await cards.first().getByRole('checkbox').check()
   assert.ok(await apply.isEnabled())
-  await panel.getByRole('textbox').fill('추가 답변을 작성하고 있습니다.')
+  const scope = panel.getByRole('textbox', { name: /어떤 기능이 필요하세요\?/ })
+  await scope.fill('추가 답변을 작성하고 있습니다.')
   assert.ok(await apply.isDisabled())
   assert.ok(await page.getByLabel('의뢰 제목', { exact: true }).isDisabled())
   page.once('dialog', dialog => dialog.dismiss())
   await page.getByRole('button', { name: '새 의뢰 작성' }).click()
-  assert.equal(await panel.getByRole('textbox').inputValue(), '추가 답변을 작성하고 있습니다.')
-  await panel.getByRole('textbox').fill('')
+  assert.equal(await scope.inputValue(), '추가 답변을 작성하고 있습니다.')
+  await scope.fill('')
+  assert.ok(await apply.isEnabled())
+  const game = panel.getByRole('textbox', { name: /^어떤 게임의 느낌을 원하시나요\?/ })
+  assert.doesNotMatch(await panel.innerText(), /심플한 RPG|원하시는지, 예를 들어/)
+  assert.ok(await game.isEditable())
+  await game.fill('차분한 분위기의 게임을 원해요.')
+  assert.ok(await panel.getByRole('button', { name: '답변 저장' }).isEnabled())
+  assert.ok(await apply.isDisabled())
+  await game.fill('')
   assert.ok(await apply.isEnabled())
   assert.equal(writes.length, 2)
+
+  await verifyCompletionDate(page, measure)
+  assert.equal(writes.length, 2, 'An invalid date must not be submitted')
+  await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
+  await page.getByText('의뢰 초안을 저장했어요.').waitFor()
+  assert.equal(writes.length, 3)
+  assert.equal(writes[2][0], '/drafts/31')
+  assert.equal(writes[2][1].deadlineMode, 'DATE')
+  assert.equal(writes[2][1].desiredCompletionDate, '2027-02-14')
 
   await page.goto(new URL('/team/#/postings/78?from=recruitment', origin).href)
   const posting = page.locator('.posting-overview')
@@ -213,5 +239,6 @@ export async function verifyConsultSuggestions(page, origin) {
   assert.doesNotMatch(publicText, /이용 대상|공고 #|answer-[a-f0-9]{64}|메뉴 사진을 보여 주세요\.\s*메뉴 사진을 보여 주세요\./)
   assert.equal(await posting.locator('.requirements-grid li').count(), 3)
   for (const width of [320, 390, 1440]) await measure(page, posting, 'consult-posting', width)
+  await verifyPostingDates(page, origin, measure)
   console.log('TEAM_CONSULT_PASS mock saved answers, legacy review, evidence, audience, explicit draft selection')
 }
