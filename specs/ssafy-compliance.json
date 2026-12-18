@@ -858,9 +858,15 @@
         {
           "path": "02_WBS.pdf",
           "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        },
+        {
+          "path": "project/docs/submission/WBS.pdf"
+        },
+        {
+          "path": "project/docs/submission/schedule.json"
         }
       ],
-      "needs": "기존 제출 PDF. 공식 부족 기능의 일정과 담당 갱신."
+      "needs": "기존 18개 작업·담당·목표 구간 유지. 12/18 확인 범위와 잔여 공동 인수 작업을 반영한 WBS 3쪽 생성 및 검증 완료. 공동 일정 확정 필요."
     },
     {
       "id": "A05",
@@ -874,9 +880,15 @@
         {
           "path": "03_Gantt_Chart.pdf",
           "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
+        },
+        {
+          "path": "project/docs/submission/Gantt.pdf"
+        },
+        {
+          "path": "project/docs/submission/schedule.json"
         }
       ],
-      "needs": "최신 검증과 제출 작업의 의존성 갱신."
+      "needs": "기존 12월 4~24일 목표 막대와 12/18 확인 상태, 후속 일정 미정 구분한 최신 Gantt 1쪽 검증 완료. 공식 마감 및 공동 일정 확정 필요."
     },
     {
       "id": "A06",
@@ -892,11 +904,16 @@
           "ref": "94d1f6a905412192fbf83571b84f460062aa359c"
         },
         {
-          "path": "project/frontend-vue/src/team/main.ts",
-          "ref": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b"
+          "path": "project/frontend-vue/src/team/main.ts"
+        },
+        {
+          "path": "project/docs/submission/ScreenMap.pdf"
+        },
+        {
+          "path": "project/docs/submission/screen-map.json"
         }
       ],
-      "needs": "이전 v19 36개와 실제 팀 Router 및 삭제·탈퇴의 상태 추적."
+      "needs": "기획 36개 화면 ID를 실제 Router 57개 경로 참조 및 컴포넌트·역할·권한에 대응한 화면 설계 7쪽 검증 완료. FR-26 연동 대기 1개 표시. 공동 통합판 실제 화면 및 사용성 최종 인수 필요."
     },
     {
       "id": "A07",
