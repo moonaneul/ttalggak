@@ -3381,6 +3381,7 @@
         "project/ai-service/app/change_v3.py",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/consultation/ConsultationController.java",
+        "project/frontend-vue/src/team/ChangeFeedback.vue",
         "project/frontend-vue/src/team/TeamChange.vue",
         "project/frontend-vue/src/team/change-api.ts"
       ],

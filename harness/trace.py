@@ -53,7 +53,7 @@ EXTRA = {
                BASE+'notification/NotificationService.java', UI+'src/team/pages/HomePage.vue',
                UI+'src/team/pages/NotificationsPage.vue'], [TEST+'agreement/DashboardHttpIntegrationTest.java']),
     'FR-01': ([BASE+'auth/SocialSignupController.java', BASE+'auth/SocialSignupService.java', BASE+'auth/SocialOAuth.java', BASE+'auth/MemberSession.java'], [TEST+'auth/SocialSignupDatabaseTest.java', TEST+'auth/SocialOAuthEntryTest.java', TEST+'auth/SocialSignupServiceTest.java', TEST+'auth/SocialTokenResponseTest.java']),
-    'FR-22': ([PY+'app/change_v3.py', UI+'src/team/TeamChange.vue', UI+'src/team/change-api.ts'], [PY+'tests/test_change_v3.py', TEST+'agreement/ChangeHttpIntegrationTest.java', UI+'tests/change-live.mjs']),
+    'FR-22': ([PY+'app/change_v3.py', UI+'src/team/TeamChange.vue', UI+'src/team/ChangeFeedback.vue', UI+'src/team/change-api.ts'], [PY+'tests/test_change_v3.py', TEST+'agreement/ChangeHttpIntegrationTest.java', UI+'tests/change-live.mjs']),
     'FR-30': ([PY+'app/review_v3.py', UI+'src/team/ReviewPanel.vue', UI+'src/team/change-api.ts'], [PY+'tests/test_phase2.py', TEST+'agreement/DeliveryHttpIntegrationTest.java', UI+'tests/change-live.mjs']),
     'FR-26': (['project/ai-preview/followup.py', 'project/ai-preview/pdf_ingestion.py'], ['project/ai-preview/verify_followup.py']),
     'FR-27': (['project/ai-preview/intake.py', BASE+'consultation/ConsultationController.java'], ['project/ai-preview/verify_followup.py', TEST+'consultation/ConsultationHttpIntegrationTest.java']),
@@ -280,7 +280,7 @@ def validate(repo=ROOT):
         findings.append({'type':'MAPPER_TABLE_CANDIDATE','ref':table,'path':file})
     critical={
         'project/frontend-vue/src/team/change-api.ts':['/work-requests/','/analyses','/inspections/','/guides'],
-        'project/frontend-vue/src/team/TeamChange.vue':['FAILED'],
+        'project/frontend-vue/src/team/ChangeFeedback.vue':['FAILED'],
         'project/frontend-vue/src/team/ReviewPanel.vue':['FAILED'],
         BASE+'agreement/ChangeWorker.java':['502','504'],
         BASE+'agreement/ReviewGuideWorker.java':['502','504'],
