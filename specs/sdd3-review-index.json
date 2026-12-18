@@ -541,6 +541,11 @@
       "tests": [
         {
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "criterionEvidenceIsBoundToEachDeliveryAndVisibleDuringReinspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
         },

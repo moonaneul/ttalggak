@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import InspectionHelpPanel from './InspectionHelpPanel.vue'
+import DeliveryCheckDetails from './DeliveryCheckDetails.vue'
 import { ApiError, submitInspection } from './change-api'
 import type { Inspection, InspectionObservation, InspectionResult } from './change-api'
 import { developerCheckLabels, inspectionStatusLabels } from './contract-format'
@@ -27,7 +28,8 @@ const criteria = computed(() => {
   return props.row.criteria.map(item => {
     const correction = corrections.get(item.criterionId)
     const correctionArtifact = props.row.delivery.artifacts.find(artifact => artifact.artifactId === correction?.artifactId)
-    return { ...item, correction, correctionArtifact }
+    const verification = props.row.delivery.checks.find(check => check.criterionId === item.criterionId)?.verification
+    return { ...item, correction, correctionArtifact, verification }
   })
 })
 const deliveryArtifacts = computed(() => {
@@ -127,7 +129,9 @@ function record() {
         </template>
         <template v-if="item.developerResult">
           <dt>개발자 자체 확인</dt>
-          <dd>{{ developerCheckLabels[item.developerResult] }}<template v-if="item.developerEvidence"> · {{ item.developerEvidence }}</template></dd>
+          <dd>{{ developerCheckLabels[item.developerResult] }}<template v-if="item.developerEvidence"> · {{ item.developerEvidence }}</template>
+            <DeliveryCheckDetails v-if="item.verification" :verification="item.verification" :artifacts="row.delivery.artifacts" />
+          </dd>
         </template>
         <dt>검수 결과</dt><dd><span class="badge" :data-state="item.result">{{ results[item.result] }}</span></dd>
         <template v-if="item.actualResult"><dt>직접 확인한 내용</dt><dd>{{ item.actualResult }}</dd></template>

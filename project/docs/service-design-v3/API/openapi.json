@@ -36584,6 +36584,64 @@
         ],
         "additionalProperties": false
       },
+      "DeliveryCheckVerificationInput": {
+        "type": "object",
+        "properties": {
+          "testEnvironment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "testInput": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "evidenceArtifactIndices": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 19
+            }
+          }
+        },
+        "required": [
+          "testEnvironment",
+          "testInput",
+          "evidenceArtifactIndices"
+        ],
+        "additionalProperties": false
+      },
+      "DeliveryCheckVerificationView": {
+        "type": "object",
+        "properties": {
+          "testEnvironment": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "testInput": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "evidenceArtifactIds": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        },
+        "required": [
+          "testEnvironment",
+          "testInput",
+          "evidenceArtifactIds"
+        ],
+        "additionalProperties": false
+      },
       "DeliveryCheckInput": {
         "type": "object",
         "properties": {
@@ -36598,6 +36656,9 @@
               "FAIL",
               "NOT_RUN"
             ]
+          },
+          "verification": {
+            "$ref": "#/components/schemas/DeliveryCheckVerificationInput"
           },
           "evidence": {
             "type": "string",
@@ -36784,6 +36845,9 @@
               "FAIL",
               "NOT_RUN"
             ]
+          },
+          "verification": {
+            "$ref": "#/components/schemas/DeliveryCheckVerificationView"
           },
           "evidence": {
             "type": "string",

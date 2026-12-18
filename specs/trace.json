@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "58ce7b63475b80dec4de4b47bedd00c64b046a8d7c65acfc3dc0cdfe0c3a1013",
-    "project/docs/service-design-v3/API/openapi.json": "ab173dfe155eadf1de7e56f991766c70c50953c19f30bd21f7e1454640eb2840",
-    "specs/sdd3-review-index.json": "a7fbc1ff1d25c6992cb5006ce2bf0fde93c5b38fea84b1c4e668bb91b7acd8db"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "3a324632316cd8283ca18268b0548734b420927ca88fd84e11c977717ad0100c",
+    "project/docs/service-design-v3/API/openapi.json": "a32d4090cf313e9726f59fba7c7854279554d2f96610225cf672f097b2e7a7c0",
+    "specs/sdd3-review-index.json": "4dfa4522bc158e91a21f3a6c29a65555e0b6cd789585fb0f27b05070d8936f6f"
   },
   "requirements": [
     {
@@ -2479,6 +2479,9 @@
       ],
       "runtime_api_candidates": [],
       "tables": {
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
         "deliveries": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ],
@@ -2493,10 +2496,16 @@
         ]
       },
       "implementation_candidates": [
-        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryService.java",
+        "project/frontend-vue/src/team/DeliveryCheckDetails.vue",
+        "project/frontend-vue/src/team/DeliveryPanel.vue",
+        "project/frontend-vue/src/team/ManualInspection.vue"
       ],
       "test_candidates": [
-        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/InspectionReadinessTest.java"
       ],
       "acceptance_trace": [
         {
@@ -2507,6 +2516,11 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+                "method": "criterionEvidenceIsBoundToEachDeliveryAndVisibleDuringReinspection",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
                 "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
@@ -2521,7 +2535,8 @@
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/InspectionReadinessTest.java"
           ]
         },
         {
@@ -2546,7 +2561,8 @@
             "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
           },
           "test_candidates": [
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/InspectionReadinessTest.java"
           ]
         }
       ],

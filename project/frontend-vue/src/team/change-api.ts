@@ -57,7 +57,14 @@ export type Job<T = DraftResult> = {
   result: T | null; error: { code: string } | null
 }
 
-export type DeliveryCheck = { criterionId: string; result: 'PASS' | 'FAIL' | 'NOT_RUN'; evidence: string }
+export type DeliveryCheckVerification = { testEnvironment: string; testInput: string; evidenceArtifactIds: string[] }
+export type DeliveryCheck = {
+  criterionId: string; result: 'PASS' | 'FAIL' | 'NOT_RUN'; evidence: string
+  verification?: DeliveryCheckVerification
+}
+export type DeliveryCheckInput = Omit<DeliveryCheck, 'verification'> & {
+  verification?: { testEnvironment: string; testInput: string; evidenceArtifactIndices: number[] }
+}
 export type DeliveryCorrection = {
   criterionId: string; workRequestId: string; correctionText: string; verificationText: string
 }
@@ -71,7 +78,7 @@ export type Delivery = {
 }
 export type DeliveryInput = {
   revisionId: string; expectedEpoch: number; previousDeliveryId: string | null; releaseRef: string; notes: string
-  artifacts: { label: string; url: string }[]; checks: DeliveryCheck[]
+  artifacts: { label: string; url: string }[]; checks: DeliveryCheckInput[]
   corrections: (DeliveryCorrection & { evidenceArtifactIndex: number | null })[]
 }
 type Workspace = { phase: string; currentRevisionId: string | null; currentDeliveryId: string | null; stateEpoch: number }

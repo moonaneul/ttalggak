@@ -22,6 +22,12 @@ public interface DeliveryMapper {
  @Insert("INSERT INTO developer_checks(created_at,workspace_id,revision_id,delivery_id,criterion_id,result,evidence) VALUES(UTC_TIMESTAMP(6),#{space},#{revision},#{delivery},#{criterion},#{result},#{evidence})") void check(@Param("space")long space,@Param("revision")long revision,@Param("delivery")long delivery,@Param("criterion")long criterion,@Param("result")String result,@Param("evidence")String evidence);
  record Check(long id,long criterionId,String result,String evidence) {}
  @Select("SELECT id,criterion_id,result,evidence FROM developer_checks WHERE delivery_id=#{delivery} ORDER BY criterion_id") List<Check> checks(long delivery);
+ @Select("""
+   SELECT JSON_EXTRACT(details_json,'$.checkDetails') FROM audit_events
+   WHERE workspace_id=#{space} AND actor_id=#{actor} AND target_kind='DELIVERY'
+     AND target_id=#{delivery} AND event_type='DELIVERY_DRAFT_CREATED'
+   """)
+ String checkDetails(@Param("space")long space,@Param("actor")long actor,@Param("delivery")long delivery);
  record Correction(long id,long criterionId,long workRequestId,long previousDeliveryId,long originInspectionId,int observedSequence,String observedProblem,String correctionText,String verificationText,Long artifactId) {}
  @Select("SELECT c.id,c.criterion_id,c.work_request_id,c.previous_delivery_id,c.origin_inspection_id,w.origin_observed_sequence AS observed_sequence,r.actual_result AS observed_problem,c.correction_text,c.verification_text,c.artifact_id FROM delivery_corrections c JOIN work_requests w ON w.id=c.work_request_id JOIN inspection_results r ON r.inspection_id=c.origin_inspection_id AND r.criterion_id=c.criterion_id AND r.sequence_no=w.origin_observed_sequence WHERE c.delivery_id=#{delivery} ORDER BY c.criterion_id") List<Correction> corrections(long delivery);
  @Insert("INSERT INTO delivery_corrections(workspace_id,revision_id,delivery_id,previous_delivery_id,origin_inspection_id,criterion_id,work_request_id,correction_text,verification_text,artifact_id) VALUES(#{space},#{revision},#{delivery},#{previous},#{inspection},#{criterion},#{request},#{text},#{verification},#{artifact})") void correction(@Param("space")long space,@Param("revision")long revision,@Param("delivery")long delivery,@Param("previous")long previous,@Param("inspection")long inspection,@Param("criterion")long criterion,@Param("request")long request,@Param("text")String text,@Param("verification")String verification,@Param("artifact")Long artifact);

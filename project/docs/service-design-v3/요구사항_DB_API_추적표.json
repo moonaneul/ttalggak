@@ -829,6 +829,7 @@
       "8.6"
     ],
     "tables": [
+      "audit_events",
       "deliveries",
       "delivery_artifacts",
       "delivery_corrections",
