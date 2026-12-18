@@ -33,7 +33,32 @@ AFFIRM = re.compile(
     r"(?:그(?:랬|렇게\s*(?:했|됐|되었))으면\s*좋겠(?:어요|습니다)|"
     r"그렇게\s*(?:해\s*주(?:세요|시면\s*좋겠어요)|하면\s*좋겠어요)|부탁드려요)?[.!\s~]*"
 )
-DECLINE = re.compile(r"(?:아니요|아니오|아뇨|안\s*해도\s*돼요|필요\s*없어요)[.!\s~]*")
+# Classify the whole utterance. A named exception, alternative, or time limit
+# after the reply belongs to the normal evidence path, never to this shortcut.
+REFERENT = r"(?:(?:그건|그거는|그것은|그걸|그거|그부분은|그기능은|그항목은|그부분도)[,，]?)?"
+YES_PREFIX = r"(?:(?:네+|예+|넵|응|맞아요|좋아요)[,，.!~]*)?"
+NO_WORD = r"(?:아니요|아니오|아뇨)"
+NO_PREFIX = r"(?:" + NO_WORD + r"[,，.!~]*)?"
+NEED = r"(?:필수(?:예요|이에요|에요|입니다|로요|로해주세요)?|필요(?:해요|합니다|한기능입니다))"
+REQUIRED = re.compile(YES_PREFIX + REFERENT + r"(?:꼭|반드시)?" + NEED + r"[.!~。]*")
+NOT_REQUIRED = re.compile(
+    NO_PREFIX + REFERENT + r"(?:필수(?:는|가)?아(?:니에요|니예요|닙니다)|선택사항(?:이에요|입니다))[.!~。]*"
+)
+IN_SCOPE = re.compile(
+    YES_PREFIX + REFERENT + r"(?:넣어|포함해|추가해|지원해|진행해|해)(?:주세요|주시면좋겠어요|줘요?)[.!~。]*"
+)
+DECLINE = re.compile(
+    r"(?:" + NO_WORD + r"|" + NO_PREFIX + REFERENT + r"(?:이번(?:엔|에는|에)|이번범위에서)?"
+    r"(?:(?:빼|제외해|생략해)(?:주세요|줘요?|주시면좋겠어요|도돼요)|"
+    r"(?:제외|생략)(?:합니다|할게요)?|안(?:해|넣어|보내)(?:주셔|셔)?도(?:돼요|됩니다)|"
+    r"필요(?:가|는)?없(?:어요|습니다)|필요하지않(?:아요|습니다)|하지말아주세요))[.!~。]*"
+)
+CONSIDERING = re.compile(
+    r"(?:(?:글쎄요|음+)[,，. …]*)?" + REFERENT + r"(?:아직|일단|우선|지금은)?(?:좀더|조금더|더|조금|좀|한번)?"
+    r"(?:(?:생각|고민|검토)(?:을|를)?(?:좀|더|좀더)?(?:해)?(?:볼게요|보겠습니다|봐야(?:겠어요|해요|합니다)|할게요|하겠습니다)|"
+    r"(?:나중에|추후에?|다음에|이따가)(?:정|결정|선택|확정)(?:할게요|하겠습니다)|"
+    r"(?:보류|유보)(?:할게요|하겠습니다|해주세요))[.!~。…]*"
+)
 QUALIFIED = re.compile(r"(?:네+|예+|넵|응|맞아요)\s*[,!.]?\s*(?:단,?\s*)?([가-힣0-9 ]{1,26}?(?:에만|에서만|까지만|일만|때만|후에만|만))요?[.!~]*")
 REPLY_PREFIX = re.compile(r"^(?:네+|예+|넵|응|아니요|아니오|아뇨)(?:\s*[,!.]\s*|\s+)")
 HEADCOUNT = re.compile(r"(?P<prefix>최대|최소|정원)?\s*(?P<n>\d[\d,]*)\s*명(?:까지|으로|입니다|으로\s*제한|이요|요)?[.!。]?$")
@@ -74,7 +99,7 @@ INCOMPLETE_TOPIC = re.compile(
 
 
 def has_no_decision(compact):
-    if UNKNOWN.fullmatch(compact):
+    if UNKNOWN.fullmatch(compact) or CONSIDERING.fullmatch(compact):
         return True
     context = EXPLANATION.match(compact)
     return bool(context and UNKNOWN.fullmatch(compact[context.end():]))
@@ -126,6 +151,51 @@ OPEN_CHOICE = re.compile(
     r"(?:\s*기능)?(?:을|를|은|는|이|가)?\s*(?:추가할지|넣을지|포함할지|할지|여부)?"
     r"(?:는|가|을)?\s*(?:아직\s*)?(?:미정|고민\s*중|검토\s*중)(?:입니다|이에요|해요)?[.。]?$"
 )
+FIELD_ACTION = re.compile(
+    r"(?P<subject>[\w ]{1,62}?)(?:을|를|은|는)?\s*"
+    r"(?P<obligation>꼭|반드시|필수로|의무적으로)?\s*"
+    r"(?P<action>입력|기재|작성|선택|첨부|제출|업로드)"
+    r"(?P<ending>하(?:게|도록)\s*(?:할까요|해야\s*하나요)|해야\s*(?:하나요|합니까|할까요)|"
+    r"(?:을|를|이|가|은|는)?\s*필수(?:인가요|입니까|로\s*할까요))"
+)
+
+
+def field_obligation(question, required, no, unknown):
+    """Rejecting a requirement does not reject the form, the input, or the workflow."""
+    label = question.strip().rstrip("?？").strip()
+    if AMBIGUOUS.search(label):
+        return None
+    field = FIELD_ACTION.fullmatch(label)
+    if not field or not (required or field["obligation"] or re.search("해야|필수", field["ending"])):
+        return None
+    subject = field["subject"].strip()
+    name = re.sub(r"^.+?(?:할\s*때|할\s*경우|하려면|\s시)\s+", "", subject)
+    if (not name or re.search(r"^(?:해당|그|이)?\s*(?:항목|정보|내용|필드|값)$", name)
+            or re.search(r"(?:할\s*때|할\s*경우|하려면|\s시|필수로|반드시|꼭)$|(?:^|\s)(?:안|못|말고)(?:\s|$)", name)):
+        return None
+    action = field["action"]
+    particle = "을" if "가" <= name[-1] <= "힣" and (ord(name[-1]) - 0xAC00) % 28 else "를"
+    key = "field_" + sha256(f"{subject}:{action}".encode()).hexdigest()[:14]
+    title = f"{name} {action}"
+    if unknown:
+        return key, title + " 조건", f"{subject}{particle} 반드시 {action}해야 할지는 아직 정해지지 않았습니다."
+    if no:
+        return key, title + " 조건", f"{subject}{particle} {action}하지 않아도 됩니다."
+    return key, title + " 필수", f"{subject}{particle} 반드시 {action}해야 합니다."
+
+
+def scope_decision(name, excluded):
+    """Keep the full trigger, object and addressee of a verified delivery verb."""
+    delivery = re.fullmatch(r"(.+?)(?:도|을|를)?\s*(보내는|발송하는|전송하는) 기능", name)
+    if delivery:
+        channel = "전송" if delivery[2] == "전송하는" else "발송"
+        title = f"{delivery[1].strip()} {channel}"
+        if excluded:
+            return title, f"{name}은 이번 작업에서 제외합니다."
+        return title, f"{name}의 포함 여부는 아직 정해지지 않았습니다."
+    if excluded:
+        return name, f"이번 작업 범위에서 ‘{name}’ 항목을 제외합니다."
+    return name, f"‘{name}’ 항목의 포함 여부는 아직 정해지지 않았습니다."
 
 
 def pending_name(text):
@@ -176,6 +246,8 @@ class Reviewed:
         alternatives = re.match(r"^([\w ]{2,26}?)\s+(?:또는|아니면|혹은)\s+([\w ]{2,26}?)\s+중", original)
         if alternatives:
             prompt = f"‘{alternatives[1]}’와 ‘{alternatives[2]}’ 중 어느 기능을 포함할까요?"
+        elif re.search(r"입력|첨부|제출|선택", original) and re.search(r"꼭|필수|반드시|해야", original):
+            prompt = "어떤 항목이 필수이고 어떤 항목이 선택 사항인가요?"
         elif original and "취소" in original and re.search(r"언제|몇|며칠|기한", original):
             prompt = "어떤 시점을 기준으로 언제까지 취소할 수 있나요?"
         self.questions[qid] = Question(
@@ -216,8 +288,11 @@ def review_answers(answers, quotes, draft_id, blocked):
             continue
         qid = answer["question_id"]
         topic = qid.removeprefix("q-")
-        yes = bool(AFFIRM.fullmatch(stripped) and re.search("[가-힣]", stripped))
-        no = bool(DECLINE.fullmatch(stripped))
+        required = bool(REQUIRED.fullmatch(compact))
+        optional = bool(NOT_REQUIRED.fullmatch(compact))
+        yes = bool(required or IN_SCOPE.fullmatch(compact)
+                   or AFFIRM.fullmatch(stripped) and re.search("[가-힣]", stripped))
+        no = bool(DECLINE.fullmatch(compact))
         if not sid or not question or blocked.search(question) or blocked.search(text):
             review.handled.add(ref)
             review.clarify(answer)
@@ -234,15 +309,27 @@ def review_answers(answers, quotes, draft_id, blocked):
             yes = True
         unknown_cost = unpriced(compact)
         unknown = has_no_decision(compact) or unknown_cost
-        if REPLY_PREFIX.search(stripped) and not (yes or no) and not FEATURE_WORD.search(stripped):
+        if REPLY_PREFIX.search(stripped) and not (yes or no or unknown or optional) and not FEATURE_WORD.search(stripped):
             review.handled.add(ref)
             review.clarify(answer, original=question)
             continue
-        if not (yes or no or price or period or capacity or interval or unknown):
+        if not (yes or no or price or period or capacity or interval or unknown or optional):
             continue
         review.handled.add(ref)
         key, kind, state = topic, "CONDITION", "KNOWN"
-        if yes or no:
+        if no and "안보내" in compact and not re.search(r"보내|보낼|전송|발송|알림", question):
+            review.clarify(answer, original=question)
+            continue
+        if (topic not in {"budget", "delivery_date"} and not qualifier and not unknown_cost
+                and (yes or no or unknown or optional)
+                and (rule := field_obligation(question, required or optional, no or optional, unknown))):
+            key, title, summary = rule
+            state = "UNDECIDED" if unknown else "KNOWN"
+        elif optional:
+            # An optional feature may still be wanted. Do not treat it as rejected.
+            review.clarify(answer, original=question)
+            continue
+        elif yes or no:
             feature = confirmed_feature(question)
             if not feature or topic in {"budget", "delivery_date"}:
                 review.clarify(answer, original=question)
@@ -257,7 +344,10 @@ def review_answers(answers, quotes, draft_id, blocked):
                 key = "feature_" + sha256(title.encode()).hexdigest()[:14]
             kind = "FEATURE"
             if no:
-                state, summary = "EXCLUDED", f"이번 작업 범위에서 ‘{title}’ 항목을 제외합니다."
+                state = "EXCLUDED"
+                title, summary = scope_decision(title, excluded=True)
+            elif required:
+                summary = f"‘{title}’ 항목은 이번 작업의 필수 요건입니다."
         elif unknown:
             state = "UNDECIDED"
             if unknown_cost:
@@ -269,16 +359,15 @@ def review_answers(answers, quotes, draft_id, blocked):
                 tentative = confirmed_feature(question)
                 proposed = re.fullmatch(r"(.{1,42}?)(?:도|은|는|을|를)?\s*(?:받을|할|제공할|쓸|지원할)까요[?？]?", question)
                 if tentative:
-                    title = re.sub(r"(?:도|을|를)?\s*(?:보내는|발송하는) 기능$", " 발송", tentative[0])
-                    title = title.strip() or tentative[0]
+                    title = tentative[0]
                 elif proposed and not AMBIGUOUS.search(proposed[1]) and FEATURE_WORD.search(proposed[1]):
                     title = proposed[1]
                 else:
                     review.clarify(answer, original=question)
                     continue
                 kind = "FEATURE"
+                title, summary = scope_decision(title, excluded=False)
                 key = topic if re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", topic) and topic != "detail" else "feature_" + sha256(title.encode()).hexdigest()[:14]
-                summary = f"‘{title}’ 항목의 포함 여부는 아직 정해지지 않았습니다."
             else:
                 title = "개발 예산" if topic == "budget" else "희망 완료일"
                 summary = f"{title}은 아직 정해지지 않았습니다."
@@ -327,6 +416,7 @@ def review_answers(answers, quotes, draft_id, blocked):
 def feature_signature(title):
     """Compare a short feature name and a simple inflected capability, retaining qualifiers."""
     name = pending_name(title) or title
+    name = re.sub(r"(?:도|을|를)?\s*(?:보내는|발송하는|전송하는) 기능$", " 발송", name)
     name = re.sub(r"(?:할\s*수\s*있는|하는)?\s*기능[.!。]?$", "", name)
     name = re.sub(r"(?:을|를|이|가)(?=\s)", "", name)
     name = re.sub(r"\s+|[.!。]|직접", "", name).casefold()

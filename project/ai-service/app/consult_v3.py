@@ -6,6 +6,8 @@ import unicodedata
 
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_display import display_items
+from app.consult_terms import split_decisions, classify, polish
+from app.consult_rewrite import recover_actions, explicit_action, concrete_request
 
 from app.consult_sentences import (
     SENTENCES, card_title, long_classifications, model_sentences, restore_sentences, scope_key, span_tags,
@@ -27,14 +29,14 @@ COMMERCIAL = {
     "budget": ("budget", "예산: ", "개발 예산이 정해졌나요, 협의 예정인가요?"),
     "delivery_date": ("deadline", "희망 완료일: ", "희망 완료일이 정해졌나요, 협의 예정인가요?"),
 }
-NEGATED = re.compile(r"제외|빼[고주요기겠]|뺍|빼\s|없어도|없이|넣지|하지\s*않|필요\s*없|하지\s*말|미포함|불필요|금지")
+NEGATED = re.compile(r"제외|빼[고주요기겠]|뺍|빼\s|없어도|없이|넣지|하지\s*않|필요\s*없|하지\s*말|미포함|불필요|금지|안\s*넣(?:을게요|겠습니다|어요|고|지만)")
 UNCERTAIN = re.compile(r"미정|협의\s*(?:예정|중|가능)|모르겠|고민\s*중|아직\s*(?:안|못|정)|정하지|검토\s*중|있을지|할지|추후\s*결정")
 AMOUNT = re.compile(r"([\d,]+(?:\.\d+)?)\s*(억\s*원|만\s*원|천\s*원|원)")
 DATE = re.compile(r"(\d{4})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})")
 DURATION = re.compile(r"\d+\s*(?:일|주|개월|달)(?:\s*이내)?")
 CONDITION_TAGS = {
     "budget": re.compile(r"(?:(?:(?:희망|예상|개발|제작|사업|총)\s*){0,2}예산|개발\s*비용|개발비)"),
-    "delivery_date": re.compile(r"(?:희망\s*완료일|완료\s*희망일|완료일|납품\s*희망일|납품일|개발\s*기간|개발\s*일정|일정|^기간(?=\s*(?:은|는|:)?\s*\d+\s*(?:일|주|달|개월)))"),
+    "delivery_date": re.compile(r"(?:희망\s*완료일|완료\s*희망일|완료일|납품\s*희망일|납품일|개발\s*기간|개발\s*일정|일정|^기간(?=\s*(?:은|는|:)?\s*\d+\s*(?:일|주|달|개월))|^\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[-./]\d{1,2}[-./]\d{1,2})(?=\s*까지\s*(?:부탁|완료|납품)))"),
 }
 CLAUSE_END = re.compile(r"(?<=[.!?。])\s+|[\n;]+|,\s+")
 NEGOTIABLE = re.compile(r"협의\s*(?:예정|가능)|상담\s*후|협의\s*(?:할|합니다)")
@@ -147,7 +149,7 @@ def condition_values(key, text):
 def commercial_proposals(quotes):
     proposals = []
     for ref, (text, _) in quotes.items():
-        for statement in CLAUSE_END.split(text):
+        for statement in (part for span in CLAUSE_END.split(text) for part in split_decisions(span)):
             for key, tag in CONDITION_TAGS.items():
                 statement = statement.strip()
                 match = tag.search(statement)
@@ -397,29 +399,84 @@ def candidate_items(wire, draft, quotes, fixed, by_key, wire_answers):
     return remove_excluded_scope(selected, by_key), specified, conflicts, warnings
 
 
-def cutoff_conflicts(selected, by_key, conflicts):
+def cutoff_conflicts(selected, by_key, conflicts, choices=None, replies=()):
     """Resolve only matching operational deadlines; never conflate fees or delivery dates."""
-    values = {}
-    for key, item in {**by_key, **selected}.items():
+    differences = {}
+    resolved = set()
+    for key, (options, answer, sid) in (choices or {}).items():
+        current = by_key[key]
+        periods = list(CUTOFF.finditer(current.text))
+        if len(periods) != 1 or key in conflicts:
+            conflicts.setdefault(key, []).append(sid)
+            continue
+        saved = periods[0]
+        if not options:
+            # A first answer gives a value, not permission to replace the saved one.
+            if normalized(saved[0]) != normalized(answer):
+                revised = current.text[:saved.start()] + answer + current.text[saved.end():]
+                selected[key] = current.model_copy(update={"text": revised, "source_ids": [sid]})
+            continue
+        matches = []
+        # Do not strip a decimal point, minus sign or question mark from input.
+        reply = re.sub(r"\s+", "", answer).rstrip(".!。")
+        for option in options:
+            # Replace only the duration. Keep the actor, action and any restrictions.
+            revised = current.text[:saved.start()] + option + current.text[saved.end():]
+            label = normalized(option)
+            amount = label.removesuffix(CUTOFF.fullmatch(option)[4])
+            short = rf"(?:{label}|{amount})(?:까지)?(?:(?:으)?로(?:해주세요|할게요)?|이맞아요|요)?"
+            if reply == re.sub(r"\s+", "", revised).rstrip(".!。") or re.fullmatch(short, reply):
+                matches.append((option, revised))
+        if len(matches) == 1:
+            option, text = matches[0]
+            if normalized(saved[0]) == normalized(option):
+                continue
+            # An answer to an earlier draft cannot overwrite a newer third value.
+            if normalized(saved[0]) == normalized(options[0]):
+                resolved.add(key)
+                selected[key] = current.model_copy(update={"text": text, "source_ids": [*current.source_ids, sid]})
+                continue
+        conflicts[key] = [*current.source_ids, sid]
+        differences[key] = list(dict.fromkeys([saved[0], *options]))
+
+    # The proposed replacement normally has the same key as the saved item.
+    # Compare both versions before deciding which proposals can be displayed.
+    entries = []
+    rejected = [(i.item_key, i) for i in replies if i.item_key in conflicts]
+    for key, item in (*by_key.items(), *selected.items(), *rejected):
+        if key in resolved and item is by_key[key]:
+            continue
         if item.state != "KNOWN" or "취소" not in item.text:
             continue
+        subject = re.search(r"주문|방문|수업|배송|대여|구매|행사|이용(?!자)|모임", item.text)
         for period in CUTOFF.finditer(item.text):
             number, unit, relative, direction = period.groups()
             minutes = ({"하루": 1, "이틀": 2, "사흘": 3, "일주일": 7}[relative] * 1440
                        if relative else int(number) * {"분": 1, "시간": 60, "일": 1440}[unit])
-            before = direction == "전"
-            values.setdefault((minutes, before), []).append((key, item, period[0]))
-    if len(values) < 2:
-        return {}
-    entries = [row for rows in values.values() for row in rows]
-    subjects = {match[0] for _, item, _ in entries
-                if (match := re.search(r"주문|방문|수업|배송|대여|구매", item.text))}
-    if len(subjects) > 1:
-        return {}
-    for key, _, _ in entries:
-        selected.pop(key, None)
-    conflicts["cancellation"] = list(dict.fromkeys(s for _, item, _ in entries for s in item.source_ids))
-    return {"cancellation": [rows[0][2] for rows in values.values()]}
+            window = (minutes, "이내" if direction == "안" else direction)
+            entries.append((subject[0] if subject else None, window, key, item, period[0]))
+
+    # An unqualified second sentence may refer to the only named activity.
+    # A different activity must neither hide a conflict nor lose its own terms.
+    subjects = {subject for subject, *_ in entries if subject}
+    groups = {}
+    for subject, window, key, item, label in entries:
+        group = groups.setdefault(subject if len(subjects) > 1 else None, {})
+        group.setdefault(window, []).append((key, item, label))
+
+    for values in groups.values():
+        if len(values) < 2:
+            continue
+        rows = [row for matches in values.values() for row in matches]
+        topic = next((key for key, _, _ in rows if key in by_key), "cancellation")
+        sources = list(conflicts.get(topic, []))
+        for key, item, _ in rows:
+            if selected.get(key) is item:
+                selected.pop(key)
+            sources.extend(item.source_ids)
+        conflicts[topic] = list(dict.fromkeys(sources))
+        differences.setdefault(topic, [matches[0][2] for matches in values.values()])
+    return differences
 
 
 def build_questions(draft, by_key, selected, fixed, specified, conflicts, answers, saved_questions, warnings, differences):
@@ -651,7 +708,8 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
     long_parts = long_classifications(units, tags, quotes)
     clauses = []
     for tag, (ref, line) in zip(tags, units, strict=True):
-        parts = [line] if (ref, line) in long_parts or MIXED_RESTRICTION.search(line) else scoped_clauses(line)
+        parts = [line] if (ref, line) in long_parts or MIXED_RESTRICTION.search(line) else [
+            part for phrase in split_decisions(line) for part in scoped_clauses(phrase)]
         clauses.extend((tag, ref, part, len(parts) > 1) for part in parts if len(part) >= 2)
     for tag, ref, text, split in clauses:
         if (standalone_terms(text) or background(text) or GENERAL_SITE.fullmatch(text)
@@ -666,6 +724,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
                     state="KNOWN" if tag in "FC" else "UNDECIDED", title=card_title(text),
                     quote=text, evidence=ref, existing_item_id=None))
             continue
+        tag = classify(text, "F" if concrete_request(text) else tag)
         mandatory = bool(re.search(r"반드시|필수|꼭\s", text) and ACTION_CLAUSE.search(text))
         pending = pending_name(text)
         if pending and confirmed_feature(f"이번 범위에 ‘{pending}’ 기능을 포함할까요?"):
@@ -694,6 +753,9 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
             tag = "F"
         elif tag == "X":
             tag = "U"
+        tag = classify(text, tag)
+        if tag == "N":
+            continue
         title = card_title(text)
         key = scope_key(text)
         proposals.append(Proposal(key=key,kind="CONDITION" if tag=="C" else "FEATURE",
@@ -716,7 +778,34 @@ def analyze_consult(wire, model):
     draft = indexed_intake(model, prompt, quotes, by_key, units=units)
     # The model sees each answer alongside the original question. Resolve short
     # replies from the verified source, never by the tag or the array position.
-    review = review_answers(prompt["answers"], quotes, wire.context.draft_id, META_DIRECTION)
+    # Only a verified reply to our own choice question can resolve a saved deadline.
+    # Keep a bare number in that exchange out of the list of suggested features.
+    choices = {}
+    for answer in prompt["answers"]:
+        key = answer["question_id"].removeprefix("q-")
+        saved = by_key.get(key)
+        text, sid = quotes[answer["ref"]]
+        if (not sid or not saved or saved.state != "KNOWN" or "취소" not in saved.text
+                or answer["question_id"] != f"q-{key}"):
+            continue
+        topic = "취소 기한" if key == "cancellation" else saved.title
+        choice = re.fullmatch(rf"‘{re.escape(topic)}’ 값이 서로 달라요\. (.+) 중 어느 값을 반영할까요\?",
+                              answer["question"] or "")
+        if choice:
+            options = choice[1].split(" / ")
+            if 2 <= len(options) <= 4 and all(CUTOFF.fullmatch(s) for s in options):
+                choices[key] = (options, text, sid)
+            continue
+        question = answer["question"] or ""
+        anchor = re.search(r"(예약|방문|이용|수업|행사|모임)\s*(?:몇\s*(?:시간|분)|며칠)\s*전", question)
+        duration = re.fullmatch(r"(\d{1,4}\s*(?:시간|분|일))\s*(?:전(?:까지)?)?(?:요|입니다)?[.!。]?", text.strip())
+        if (anchor and duration and anchor[1] in saved.text and "취소" in question
+                and not re.search(r"환불|수수료|변경|아니면|또는", question)):
+            choices[key] = ([], duration[1] + " 전", sid)
+    handled_choices = {f"answer:q-{key}" for key in choices}
+    review = review_answers([a for a in prompt["answers"] if a["ref"] not in handled_choices],
+                            quotes, wire.context.draft_id, META_DIRECTION)
+    review.handled.update(handled_choices)
     if review.handled:
         draft = draft.model_copy(update={
             "items": [p for p in draft.items if p.evidence not in review.handled],
@@ -736,15 +825,18 @@ def analyze_consult(wire, model):
         warnings.add("CONSULT_SCOPE_SAMPLED")
     clarify_long = restore_sentences(selected, quotes, by_key)
     draft, selected = deduplicate_cards(draft, selected, by_key)
-    differences = cutoff_conflicts(selected, by_key, conflicts)
+    differences = cutoff_conflicts(selected, by_key, conflicts, choices, review.items)
     for key in conflicts.keys() & fixed.keys():
         pattern = AMOUNT if key == "budget" else DATE
         sources = [fixed[key][0], *(text for text, sid in quotes.values() if sid in conflicts[key])]
         differences[key] = list(dict.fromkeys(m[0] for value in sources for m in pattern.finditer(value)))
     # Wording is produced only after proving the original quotation and turn.
     reviewed_sources = {sid for item in review.items for sid in item.source_ids}
-    selected = {key: item if reviewed_sources.intersection(item.source_ids) else render(item, by_key)
-                for key, item in selected.items()}
+    for key, item in list(selected.items()):
+        if reviewed_sources.intersection(item.source_ids):
+            continue
+        clean = explicit_action(polish(item)) if key not in by_key and isinstance(draft, IndexedAnalysis) else item
+        selected[key] = clean if clean is not item else render(item, by_key)
     combine_guest_view(selected, by_key)
     wording_sources = {sid: text for text, sid in quotes.values() if sid}
     resolve_access_actions(selected, by_key)
@@ -757,6 +849,14 @@ def analyze_consult(wire, model):
         unresolved = {key for key, item in selected.items() if unresolved_wording(item)}
         for key in unresolved:
             selected.pop(key)
+        if (not conflicts and not by_key and not wire.payload.answers and
+                (unresolved or not selected) and not META_DIRECTION.search(wire.payload.brief)):
+            recovered = recover_actions(model, quotes["brief"], wire.context.draft_id, selected, by_key)
+            for item in recovered:
+                selected[item.item_key] = item
+            if recovered:
+                unresolved.clear()
+                draft = draft.model_copy(update={"questions": []})
     selected = {key: item for key, item in selected.items() if key not in by_key
                 or (item.text, item.state) != (by_key[key].text, by_key[key].state)}
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
@@ -779,6 +879,9 @@ def analyze_consult(wire, model):
     sources = list(dict.fromkeys(sources + [sid for ids in conflicts.values() for sid in ids]))
     current = {**by_key, **selected}
     has_action = any(i.kind == "FEATURE" and i.state == "KNOWN" for i in current.values())
+    if any(i.state != "KNOWN" and re.search(r"문자|메일|알림|발송", i.title) for i in current.values()):
+        questions = [q for q in questions if not (q.question_id == "q-detail" and
+                     re.search(r"문자|메일|알림|알려|보내|발송", q.question))]
     constraints = [i for i in current.values() if i.kind == "CONDITION"
                    and i.item_key not in COMMERCIAL and i.state == "KNOWN"]
     if not has_action and constraints and not review.questions and not conflicts:
@@ -793,6 +896,12 @@ def analyze_consult(wire, model):
             prompt = ("이 이용 조건으로 어떤 기능을 사용할 수 있어야 하나요?"
                       if any(GUEST_ACCESS.match(i.text) for i in constraints)
                       else "정해 주신 조건을 어떤 기능에 적용하면 될까요?")
+            facts = " ".join(i.text for i in constraints)
+            action = next((verb for verb in ("취소", "변경", "예약", "신청") if verb in facts), "")
+            if action:
+                prompt = (f"{action} 요청을 처리한 뒤 어떤 내용을 보여 주면 될까요?"
+                          if re.search(r"고객|담당자|운영자|관리자|신청자|본인|직접", facts)
+                          else f"누가 {action}할 수 있어야 하나요?")
         questions.append(Question(question_id="q-primary_action", related_item_ids=[],
                                   question=prompt, reason="공고를 게시하려면 기능을 한 가지 이상 정해야 합니다."))
     if "DRAFT_EXCLUSION_REQUIRES_EDIT" in warnings:

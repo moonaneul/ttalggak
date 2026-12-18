@@ -11,7 +11,7 @@ UNREGISTERED = (
     r"(?:하지\s*않은|안\s*한|하지\s*못한)|(?:회원|등록자|가입자)(?:이|가)?\s*아닌|"
     r"미등록|미가입)\s*(?:사람|분|누구|고객|[가-힣]{1,12}(?:자|생|객|인|님|원|사|주|장))(?:도|은|는|이|가|만)?"
 )
-GUEST = (r"(?:(?:로그인|회원\s*가입|가입|등록)(?:을)?\s*(?:없이|하지\s*않아도|안\s*해도)|"
+GUEST = (r"(?:(?:로그인|회원\s*가입|가입|등록)(?:을)?\s*(?:없이도?|하지\s*않아도|안\s*해도)|"
          r"비회원(?:도|은|이)?|회원이\s*아니(?:어도|라도)|" + UNREGISTERED + r")")
 GUEST_ACCESS = re.compile(
     r"^(?:[^.!?]{1,45}\s+)?" + GUEST + r"\s*[^.!?]{0,60}?"
@@ -283,6 +283,11 @@ def resolve_output_fields(items, sources, saved):
         # Adjacency matters when an intake contains several unrelated operations.
         matches = list(re.finditer(EXPORT.pattern + r"[^.!?。;\n]{0,30}?[.!?。;\n,，]+\s*"
                                    + re.escape(field) + r"(?:은|는|을|를)\s*(?:제외|빼)", source, re.I))
+        if not matches:
+            # The correction may precede a restricted list of fields in the same sentence.
+            matches = list(re.finditer(re.escape(field) + r"(?:은|는|을|를)\s*(?:빼고|제외하고)\s*"
+                                       r"[\w ·,]{1,48}?만\s*(?P<format>엑셀|xlsx|csv|스프레드시트)"
+                                       r"(?:\s*파일)?로\s*(?:뽑|내보내|다운로드|저장|출력)", source, re.I))
         if len(matches) != 1:
             continue
         typed = re.search(r"엑셀|xlsx|csv|스프레드시트", matches[0][0], re.I)
