@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "3a324632316cd8283ca18268b0548734b420927ca88fd84e11c977717ad0100c",
-    "project/docs/service-design-v3/API/openapi.json": "8c739a891c27f32fc7c8b19a985b95d6dc30994b518c74bc563416e697dd1492",
-    "specs/sdd3-review-index.json": "a17d6d4c167654ff313fc971f09d1f17aa87781da2cafd12f3688ab7c8534534"
+    "project/docs/service-design-v3/API/openapi.json": "2fd1400d0488fdd6fd67b403a1c979f78e8b9cac03bcf5595a9eaa9136850d96",
+    "specs/sdd3-review-index.json": "7fcaee030e8e55a5008d9a22fa00679feadc3987b8d85e32f212538e94e42a8a"
   },
   "requirements": [
     {
@@ -2074,6 +2074,11 @@
             "tests": [
               {
                 "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+                "method": "counterProposalCanBeRevisedByItsAuthorAndMustUseCurrentRejectedBasis",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
                 "method": "anotherConfirmedChangeInvalidatesOtherRequestsAndAi",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
               },
@@ -2098,6 +2103,11 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+                "method": "clientCanCounterARejectedDeveloperProposalAndDeveloperAloneCanAccept",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
                 "method": "rejectAndWithdrawKeepCurrentContractAndResponseHistory",

@@ -47,6 +47,7 @@ export type ChangeDraftInput = {
   requestKind: 'CHANGE' | 'CORRECTION'; classificationReason: string; amountDeltaWon: number; durationDeltaDays: number
   patches: ChangeScopeInput[]
   conditions?: ChangeConditionsInput
+  counterProposalId?: string
 }
 export type Policy = { version: string; content: string }
 export type DraftResult = {

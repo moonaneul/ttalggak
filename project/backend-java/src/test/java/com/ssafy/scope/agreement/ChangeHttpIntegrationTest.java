@@ -385,6 +385,90 @@ class ChangeHttpIntegrationTest {
  @Test void anotherConfirmedChangeInvalidatesOtherRequestsAndAi()throws Exception{var a=active();var oldRequest=request(a);long run=analyze(a,oldRequest);await(a,run,"SUCCEEDED");var other=request(a);approve(a,sendChange(a,changeDraft(a,other,200000,3)));await(a,run,"STALE");assertFalse(data(a.flow().c().owner().call("GET",rp(oldRequest),null,null,false)).path("basisCurrent").asBoolean());error(a.flow().c().developer().call("POST",rp(oldRequest)+"/change-drafts",draftBody(current(a),oldRequest,100,1),key(),true),409,"STALE_REVISION");}
  @Test void approvedChangePreservesOriginsAndRequiresIncludedItemCriteria()throws Exception{var a=active();var r=request(a);var body=draftBody(a,r,200000,3);var patch=new LinkedHashMap<String,Object>(newPatch());patch.put("criteria",List.of());body.put("patches",List.of(patch));error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",body,key(),true),400,"VALIDATION_FAILED");var p=sendChange(a,changeDraft(a,r,200000,3));approve(a,p);long revision=p.path("revisionId").asLong();assertEquals(3,jdbc.queryForObject("SELECT COUNT(*) FROM revision_item_origins WHERE revision_id=?",Integer.class,revision));assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM revision_item_origins WHERE revision_id=? AND posting_item_id IS NULL",Integer.class,revision));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("UPDATE revision_requirements SET description='changed' WHERE revision_id=?",revision));}
  @Test void moneyAndDurationMayDecreaseButCannotOverflowOrBecomeNonPositive()throws Exception{var a=active();var r=request(a);error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",draftBody(a,r,-3010000,0),key(),true),400,"VALIDATION_FAILED");error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",draftBody(a,r,999999999999999L,0),key(),true),400,"VALIDATION_FAILED");error(a.flow().c().developer().call("POST",rp(r)+"/change-drafts",draftBody(a,r,0,-23),key(),true),400,"VALIDATION_FAILED");var p=changeDraft(a,r,-100000,-1);assertEquals(2910000,p.path("contract").path("amountWon").asLong());assertEquals(22,p.path("contract").path("durationDays").asInt());}
+ @Test void clientCanCounterARejectedDeveloperProposalAndDeveloperAloneCanAccept()throws Exception {
+  var a=active();
+  var owner=a.flow().c().owner();
+  var developer=a.flow().c().developer();
+  var outsider=member();
+  var request=request(a);
+  String path=rp(request)+"/change-drafts";
+  var draft=changeDraft(a,request,200000,3);
+  var pending=sendChange(a,draft);
+  var body=draftBody(current(a),request,50000,1);
+  error(owner.call("POST",path,body,key(),true),403,"ACTION_NOT_ALLOWED");
+  body.put("counterProposalId",pending.path("proposalId").asText());
+  error(owner.call("POST",path,body,key(),true),409,"STATE_CONFLICT");
+  ok(owner.call("POST",pp(pending)+"/reject",decision(pending),key(),true));
+  assertEquals(a.agreement(),current(a).agreement());
+  var counterBody=draftBody(current(a),request,50000,1);
+  counterBody.put("counterProposalId",pending.path("proposalId").asText());
+  error(outsider.call("POST",path,counterBody,key(),true),404,"RESOURCE_NOT_FOUND");
+  String key=key();
+  var created=owner.call("POST",path,counterBody,key,true);
+  assertEquals(201,created.statusCode(),created.body());
+  var counter=data(created);
+  assertEquals(counter,data(owner.call("POST",path,counterBody,key,true)));
+  assertEquals(Long.toString(owner.id),counter.path("proposerId").asText());
+  assertEquals(Long.toString(developer.id),counter.path("responderId").asText());
+  assertEquals(3060000,counter.path("contract").path("amountWon").asLong());
+  assertEquals(24,counter.path("contract").path("durationDays").asInt());
+  assertEquals(pending.path("proposalId"),counter.path("contract").path("terms").path("change").path("counterProposalId"));
+  error(developer.call("GET",pp(counter),null,null,false),404,"RESOURCE_NOT_FOUND");
+  var developerHistory=data(developer.call("GET",space(a.flow().offer())+"/proposals",null,null,false));
+  assertFalse(developerHistory.path("items").valueStream().anyMatch(p->p.path("proposalId").equals(counter.path("proposalId"))));
+  error(developer.call("POST",pp(counter)+"/submit",submitBody(counter),key(),true),404,"RESOURCE_NOT_FOUND");
+  var submitted=owner.call("POST",pp(counter)+"/submit",submitBody(counter),key(),true);
+  ok(submitted);
+  var proposal=data(submitted);
+  assertEquals("PENDING",proposal.path("status").asText());
+  assertEquals(a.agreement(),current(a).agreement());
+  var counterpart=data(developer.call("GET",pp(proposal),null,null,false));
+  assertTrue(counterpart.path("canAccept").asBoolean());
+  error(owner.call("POST",pp(proposal)+"/accept",decision(proposal),key(),true),403,"ACTION_NOT_ALLOWED");
+  String acceptKey=key();
+  var accepted=developer.call("POST",pp(proposal)+"/accept",decision(proposal),acceptKey,true);
+  ok(accepted);
+  assertEquals(data(accepted),data(developer.call("POST",pp(proposal)+"/accept",decision(proposal),acceptKey,true)));
+  assertEquals(3060000,current(a).agreement().path("contract").path("amountWon").asLong());
+  assertEquals(2,current(a).agreement().path("versionNo").asInt());
+  assertEquals("REJECTED",data(owner.call("GET",pp(pending),null,null,false)).path("status").asText());
+  assertNotice(developer,"CHANGE_PROPOSAL_SUBMITTED:"+counter.path("proposalId").asText(),counter.path("workspaceId"));
+  assertNotice(owner,"CHANGE_AGREEMENT_CONFIRMED:"+counter.path("proposalId").asText(),counter.path("workspaceId"));
+ }
+
+ @Test void counterProposalCanBeRevisedByItsAuthorAndMustUseCurrentRejectedBasis()throws Exception {
+  var a=active();
+  var owner=a.flow().c().owner();
+  var developer=a.flow().c().developer();
+  var request=request(a);
+  var rejected=sendChange(a,changeDraft(a,request,200000,3));
+  ok(owner.call("POST",pp(rejected)+"/reject",decision(rejected),key(),true));
+  var firstBody=draftBody(current(a),request,100000,2);
+  firstBody.put("counterProposalId",rejected.path("proposalId").asText());
+  var firstResponse=owner.call("POST",rp(request)+"/change-drafts",firstBody,key(),true);
+  assertEquals(201,firstResponse.statusCode(),firstResponse.body());
+  var first=data(firstResponse);
+  var secondBody=draftBody(current(a),request,50000,1);
+  secondBody.put("counterProposalId",rejected.path("proposalId").asText());
+  var secondResponse=owner.call("POST",rp(request)+"/change-drafts",secondBody,key(),true);
+  assertEquals(201,secondResponse.statusCode(),secondResponse.body());
+  var second=data(secondResponse);
+  assertNotEquals(first.path("proposalId"),second.path("proposalId"));
+  var submitOld=owner.call("POST",pp(first)+"/submit",submitBody(first),key(),true);
+  assertEquals(409,submitOld.statusCode());
+  var submitted=owner.call("POST",pp(second)+"/submit",submitBody(second),key(),true);
+  ok(submitted);
+  ok(developer.call("POST",pp(second)+"/reject",decision(data(submitted)),key(),true));
+  assertEquals(a.agreement(),current(a).agreement());
+  var devBody=draftBody(current(a),request,75000,2);
+  devBody.put("counterProposalId",second.path("proposalId").asText());
+  var devCounter=developer.call("POST",rp(request)+"/change-drafts",devBody,key(),true);
+  assertEquals(201,devCounter.statusCode(),devCounter.body());
+  var staleBody=draftBody(current(a),request,20000,1);
+  staleBody.put("counterProposalId",rejected.path("proposalId").asText());
+  error(owner.call("POST",rp(request)+"/change-drafts",staleBody,key(),true),409,"STALE_REVISION");
+ }
+
  @Test void rejectAndWithdrawKeepCurrentContractAndResponseHistory() throws Exception {
   for (boolean reject : List.of(true, false)) {
    var active = active();
