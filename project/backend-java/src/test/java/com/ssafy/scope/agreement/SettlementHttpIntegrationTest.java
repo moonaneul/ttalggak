@@ -19,6 +19,46 @@ class SettlementHttpIntegrationTest extends AgreementFlowFixture {
  }
  @Test void installmentsCountOnlyDeveloperConfirmedAmounts()throws Exception{var r=ready(false);var s=open(r);s=pay(r,s,1000000,null);assertEquals(0,s.path("receivedTotalWon").asLong());assertEquals(1000000,s.path("pendingTotalWon").asLong());assertEquals(3210000,s.path("remainingWon").asLong());s=received(r,s,"CONFIRM",null);assertEquals(2210000,s.path("remainingWon").asLong());s=received(r,pay(r,s,2210000,null),"CONFIRM",null);assertEquals("COMPLETE",settled(r,s).path("status").asText());}
  @Test void disputeAndReplacementKeepHistoryWithoutDoubleCounting()throws Exception{var r=ready(false);var s=received(r,pay(r,open(r),3210000,null),"DISPUTE","지급 날짜와 금액을 다시 확인해 주세요.");String old=s.path("payments").get(0).path("paymentRecordId").asText();assertEquals(1,s.path("unresolvedDisputes").asInt());error(r.a().flow().c().owner().call("POST",st(s)+"/payments",paymentBody(s,3210000,null),key(),true),409,"STATE_CONFLICT");s=received(r,pay(r,s,3210000,old),"CONFIRM",null);assertEquals(3210000,s.path("receivedTotalWon").asLong());assertEquals(0,s.path("unresolvedDisputes").asInt());assertEquals("DISPUTED",s.path("payments").get(0).path("status").asText());assertEquals(old,s.path("payments").get(1).path("supersedesRecordId").asText());closed(r,settled(r,s));}
+ @Test void paymentEvidenceIsSharedWithParticipantsAndPreservedAcrossDisputeAndCompletion() throws Exception {
+  var r=ready(false);
+  var client=r.a().flow().c().owner();
+  var developer=r.a().flow().c().developer();
+  var stranger=member();
+  var settlement=open(r);
+  String path=st(settlement)+"/payments";
+  var body=paymentBody(settlement,3210000,null);
+  body.put("evidenceUrl","javascript:alert(1)");
+  error(client.call("POST",path,body,key(),true),400,"VALIDATION_FAILED");
+  body.put("evidenceUrl","https://user:secret@example.test/receipt");
+  error(client.call("POST",path,body,key(),true),400,"VALIDATION_FAILED");
+  assertEquals(0,data(client.call("GET",st(settlement),null,null,false)).path("payments").size());
+  String first="https://example.test/receipt/initial";
+  body.put("evidenceUrl",first);
+  String command=key();
+  var recorded=data(client.call("POST",path,body,command,true));
+  assertEquals(recorded,data(client.call("POST",path,body,command,true)));
+  assertEquals(0,recorded.path("receivedTotalWon").asLong());
+  var developerView=data(developer.call("GET",st(settlement),null,null,false));
+  assertEquals(first,developerView.path("payments").get(0).path("evidenceUrl").asText());
+  error(stranger.call("GET",st(settlement),null,null,false),404,"RESOURCE_NOT_FOUND");
+
+  var disputed=received(r,recorded,"DISPUTE","증빙을 다시 확인해 주세요.");
+  String old=disputed.path("payments").get(0).path("paymentRecordId").asText();
+  var replacement=paymentBody(disputed,3210000,old);
+  String second="https://example.test/receipt/corrected";
+  replacement.put("evidenceUrl",second);
+  var corrected=data(client.call("POST",path,replacement,key(),true));
+  assertEquals(first,corrected.path("payments").get(0).path("evidenceUrl").asText());
+  assertEquals(second,corrected.path("payments").get(1).path("evidenceUrl").asText());
+  var done=closed(r,settled(r,received(r,corrected,"CONFIRM",null)));
+  var history=done.path("summary").path("settlement").path("payments");
+  assertEquals(first,history.get(0).path("evidenceUrl").asText());
+  assertEquals(second,history.get(1).path("evidenceUrl").asText());
+  assertEquals(done,data(developer.call("GET",cp(r),null,null,false)));
+  assertThrows(Exception.class,()->jdbc.update(
+      "UPDATE audit_events SET details_json=JSON_OBJECT() WHERE workspace_id=? AND event_type='PAYMENT_RECORDED'",
+      r.a().flow().offer().path("workspaceId").asLong()));
+ }
  @Test void settlementEventsNotifyOnlyTheCounterpartyOnce() throws Exception {
   var ready = ready(false);
   var flow = ready.a().flow();

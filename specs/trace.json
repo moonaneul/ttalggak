@@ -3,9 +3,9 @@
   "peer_acknowledged": false,
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
-    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "319e331716764a7cb106bee0ddc2b6911b16bb49ef2dc976bcd4235f778319f5",
-    "project/docs/service-design-v3/API/openapi.json": "20865c3d9c497073bb187c166d47e401095e76e0c69c8682e7fb7f249e709e1f",
-    "specs/sdd3-review-index.json": "4f2595964895b54bdbd06212b4735118bf70544985989a77c11f5bb40cbad70c"
+    "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "67d9076571cf0a9803f0fc7d3173a8d68dd0c6b3ffbf967c3220a4cccb19e93a",
+    "project/docs/service-design-v3/API/openapi.json": "6f5a0e463a016e604bd5a92cec54945ec63110e81080021fb389cbba98c073cc",
+    "specs/sdd3-review-index.json": "4d518d0f813f507b8656425b8f6d585ae7c3abd56b09d0c9f57f289b3a46e41e"
   },
   "requirements": [
     {
@@ -6333,6 +6333,9 @@
       ],
       "runtime_api_candidates": [],
       "tables": {
+        "audit_events": [
+          "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
+        ],
         "completion_snapshots": [
           "project/docs/service-design-v3/DB/01_schema_mysql84.sql"
         ],
@@ -6364,6 +6367,11 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+                "method": "paymentEvidenceIsSharedWithParticipantsAndPreservedAcrossDisputeAndCompletion",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
                 "method": "installmentsCountOnlyDeveloperConfirmedAmounts",

@@ -2055,6 +2055,7 @@
       "S-09-SETTLEMENT"
     ],
     "tables": [
+      "audit_events",
       "completion_snapshots",
       "payment_receipt_events",
       "payment_records",

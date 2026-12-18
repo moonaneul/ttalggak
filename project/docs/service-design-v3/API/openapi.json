@@ -37347,6 +37347,11 @@
             "type": "string",
             "format": "date"
           },
+          "evidenceUrl": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "외부 지급 증빙 HTTP(S) 링크 (선택)"
+          },
           "methodMemo": {
             "type": "string",
             "minLength": 1,
@@ -37467,6 +37472,11 @@
           "paidOn": {
             "type": "string",
             "format": "date"
+          },
+          "evidenceUrl": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "외부 지급 증빙 HTTP(S) 링크 (선택)"
           },
           "methodMemo": {
             "type": "string",

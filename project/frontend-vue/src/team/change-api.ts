@@ -254,6 +254,7 @@ export type PaymentRecord = {
   paymentRecordId: string; rowVersion: number; amountWon: number; paidOn: string; methodMemo: string
   status: 'PENDING' | 'CONFIRMED' | 'DISPUTED'; supersedesRecordId: string | null; receiptReason: string | null
   receiptAt: string | null
+  evidenceUrl?: string | null
 }
 export type Settlement = {
   settlementId: string; basisHash: string; basisCurrent: boolean; rowVersion: number; stateEpoch: number
@@ -283,6 +284,7 @@ export const startSettlement = (workspace: string, agreement: Agreement, row: In
   }, key)
 export const recordExternalPayment = (row: Settlement, input: {
   amountWon: number; paidOn: string; methodMemo: string; supersedesRecordId: string | null
+  evidenceUrl?: string
 }, key: string) => post<Settlement>('/settlements/' + row.settlementId + '/payments', {
   ...settlementBasis(row), ...input,
 }, key)

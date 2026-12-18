@@ -33,6 +33,7 @@ const message = ref('')
 const amount = ref<number | ''>('')
 const paidOn = ref('')
 const memo = ref('')
+const evidenceUrl = ref('')
 const replacement = ref('')
 const reason = ref('')
 const receiptAcknowledged = ref(false)
@@ -89,7 +90,7 @@ async function run(work: () => Promise<void>, success?: string) {
       STATE_CONFLICT: '정산 상태가 바뀌었어요. 최신 상태와 수령 확인 기록을 확인해 주세요.',
       UNFINISHED_WORK_REQUESTS: '변경 요청 탭에서 미처리 요청을 해결하거나 취소한 뒤 완료해 주세요.',
       SUMMARY_TOO_LARGE: '완료 이력의 크기를 확인해야 해요. 프로젝트는 완료 처리되지 않았어요.',
-      VALIDATION_FAILED: '금액, 지급일 또는 재확인 사유를 확인해 주세요.',
+      VALIDATION_FAILED: '금액, 지급일, 증빙 링크 또는 재확인 사유를 확인해 주세요.',
     } as Record<string, string>)[code] ?? '요청을 처리하지 못했어요. 기록을 확인하거나 다시 시도해 주세요.'
   } finally { busy.value = false }
 }
@@ -166,10 +167,10 @@ function pay() {
   if (!current || !canPay.value || typeof amount.value !== 'number' || !Number.isSafeInteger(amount.value)
     || amount.value < 1 || amount.value > current.remainingWon || !memo.value.trim()) return
   if (disputes.value.length && !disputes.value.some(item => item.paymentRecordId === replacement.value)) return
-  const input = { amountWon: amount.value, paidOn: paidOn.value, methodMemo: memo.value.trim(), supersedesRecordId: replacement.value || null }
+  const input = { amountWon: amount.value, paidOn: paidOn.value, methodMemo: memo.value.trim(), supersedesRecordId: replacement.value || null, evidenceUrl: evidenceUrl.value.trim() || undefined }
   return run(async () => {
     row.value = await recordExternalPayment(current, input, commandKey('pay', [current.stateEpoch, input]))
-    amount.value = paidOn.value = memo.value = replacement.value = ''
+    amount.value = paidOn.value = memo.value = evidenceUrl.value = replacement.value = ''
   }, '외부 지급 기록을 저장했어요.')
 }
 
@@ -250,6 +251,8 @@ function closeProject() {
                :id="'settlement-payment-' + payment.paymentRecordId" class="fields" tabindex="-1">
         <strong>지급 기록 #{{ payment.paymentRecordId }} · {{ won(payment.amountWon) }} · {{ labels[payment.status] }}</strong>
         <p>{{ payment.paidOn }} · {{ payment.methodMemo }}</p>
+        <a v-if="payment.evidenceUrl && /^https?:\/\//i.test(payment.evidenceUrl)"
+           :href="payment.evidenceUrl" target="_blank" rel="noopener noreferrer">지급 증빙 열기</a>
         <p v-if="payment.receiptReason">재확인 사유 {{ payment.receiptReason }}</p>
         <p v-if="payment.supersedesRecordId">기존 지급 기록 #{{ payment.supersedesRecordId }} 보완</p>
       </article>
@@ -264,6 +267,7 @@ function closeProject() {
         <label>지급 금액 (원)<input v-model.number="amount" type="number" required min="1" :max="Math.min(row.remainingWon, 999999999999999)" step="1"></label>
         <label>실제 지급일<input v-model="paidOn" type="date" required min="1000-01-01" :max="today"></label>
         <label>지급 설명<textarea v-model="memo" required maxlength="500" rows="2" placeholder="전체 계좌번호나 인증 정보는 입력하지 마세요."></textarea></label>
+        <label>지급 증빙 링크 (선택)<input v-model="evidenceUrl" type="url" maxlength="1000" placeholder="https://"></label>
         <button class="primary" type="submit" :disabled="busy || !memo.trim()">외부 지급 기록 저장</button>
       </form>
       <div v-if="mutable && side === 'DEVELOPER' && pending && row.status === 'OPEN'" class="fields">

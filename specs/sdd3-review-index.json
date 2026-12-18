@@ -1563,6 +1563,11 @@
       "tests": [
         {
           "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "paymentEvidenceIsSharedWithParticipantsAndPreservedAcrossDisputeAndCompletion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
           "method": "installmentsCountOnlyDeveloperConfirmedAmounts",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
         },

@@ -77,9 +77,15 @@ public class SettlementService {
                 var old=payments.stream().filter(p->p.id()==supersedes).findFirst().orElseThrow(ApiException::hidden);
                 if(!old.status().equals("DISPUTED")||payments.stream().anyMatch(p->Objects.equals(p.supersedesRecordId(),supersedes)))throw conflict("재확인이 필요한 마지막 지급 기록에 새 기록을 연결해 주세요.");
             } else if(totals.disputes()>0)throw conflict("재확인 요청된 지급 기록을 선택해 보완해 주세요.");
+            String evidenceUrl=in.evidenceUrl()==null?"":in.evidenceUrl().strip();
+            if(!evidenceUrl.isEmpty())DeliveryService.url(evidenceUrl);
             rows.paymentCreate(s.workspaceId(),id,l.basis().actor().id(),in.amountWon(),in.paidOn(),in.methodMemo(),supersedes,b.agreement().snapshotHash());
             long payment=rows.lastId();if(rows.advance(id,s.rowVersion())!=1)throw stale();advance(l);
-            audit(l,id,"PAYMENT_RECORDED",Map.of("paymentRecordId",str(payment),"amountWon",in.amountWon()));
+            var detail=new LinkedHashMap<String,Object>();
+            detail.put("paymentRecordId",str(payment));
+            detail.put("amountWon",in.amountWon());
+            if(!evidenceUrl.isEmpty())detail.put("evidenceUrl",evidenceUrl);
+            audit(l,id,"PAYMENT_RECORDED",detail);
             notifications.paymentRecorded(l.basis().developerId(), payment, s.workspaceId());
             return get(id);
         });
@@ -189,7 +195,7 @@ public class SettlementService {
         return new View(str(s.id()),str(s.workspaceId()),str(s.revisionId()),str(s.deliveryId()),str(s.inspectionId()),s.agreedTotal(),b.agreement().snapshotHash(),b.delivery().basisHash(),s.basisHash(),s.status(),s.rowVersion(),l.space().stateEpoch(),true,t.received(),t.pending(),s.agreedTotal()-t.received(),t.disputes(),time(s.completedAt()),payments.stream().map(this::paymentView).toList());
     }
     private PaymentView paymentView(SettlementMapper.PaymentRow p) {
-        return new PaymentView(str(p.id()),str(p.recordedBy()),p.amount(),p.paidOn(),p.methodMemo(),p.status(),p.rowVersion(),p.supersedesRecordId()==null?null:str(p.supersedesRecordId()),p.agreementHash(),time(p.createdAt()),p.receiptActorId()==null?null:str(p.receiptActorId()),p.receiptDecision(),p.receiptReason(),time(p.receiptAt()));
+        return new PaymentView(str(p.id()),str(p.recordedBy()),p.amount(),p.paidOn(),p.methodMemo(),p.status(),p.rowVersion(),p.supersedesRecordId()==null?null:str(p.supersedesRecordId()),p.agreementHash(),time(p.createdAt()),p.receiptActorId()==null?null:str(p.receiptActorId()),p.receiptDecision(),p.receiptReason(),time(p.receiptAt()),p.evidenceUrl());
     }
     private JsonNode summary(ContractDraftService.Locked l,SettlementMapper.Row s,Basis b) {
         var contracts=new ArrayList<Object>();
