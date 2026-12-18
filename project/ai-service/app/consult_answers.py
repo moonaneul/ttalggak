@@ -62,6 +62,9 @@ CONSIDERING = re.compile(
     r"(?:(?:글쎄요|음+)[,，. …]*)?" + REFERENT + r"(?:아직[은도]?|일단|우선|지금은)?(?:좀더|조금더|더|조금|좀|한번)?"
     r"(?:(?:생각|고민|검토)(?:을|를)?(?:좀|더|좀더)?(?:해)?(?:볼게요|보겠습니다|봐야(?:겠어요|해요|합니다)|할게요|하겠습니다)|"
     r"(?:나중에|추후에?|다음에|이따가)(?:정|결정|선택|확정)(?:할게요|하겠습니다)|"
+    r"(?:(?![가-힣]*(?:제외|빼고|말고|포함|필수|정했|않))[가-힣]{1,12}(?:과|와|이랑|랑))?"
+    r"(?:상의|협의|논의)(?:하고|한후에?|한뒤에?)"
+    r"(?:정|결정|확정)(?:할게요|하겠습니다)|"
     r"(?:보류|유보)(?:할게요|하겠습니다|해주세요))[.!~。…]*"
 )
 QUALIFIED = re.compile(r"(?:네+|예+|넵|응|맞아요)\s*[,!.]?\s*(?:단,?\s*)?([가-힣0-9 ]{1,26}?(?:에만|에서만|까지만|일만|때만|후에만|만))요?[.!~]*")
@@ -297,7 +300,7 @@ def single_action(question):
     if passive := PASSIVE_OPERATION.fullmatch(label):
         return passive_operation(passive)
     include = INCLUDE.fullmatch(label)
-    capability = re.fullmatch(r"(.+?)\s*수\s*있(?:게|도록)\s*할까요", label)
+    capability = re.fullmatch(r"(.+?)\s*수(?:도)?\s*있(?:게|도록)\s*할까요", label)
     if include:
         stem = include[1].strip()
     elif capability:

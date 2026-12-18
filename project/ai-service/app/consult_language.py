@@ -42,6 +42,11 @@ NO_SUBJECT = re.compile(
     r"(?:만들|요청|의뢰|원|하|넣|적|해야|필요)[^.!?]{0,24}?(?:모르|몰라|정하지|막막)"
 )
 SEARCH_FIELD = re.compile(r"(?:기준|필터|조건|분류|검색어|(?:\w{1,24})(?:으)?로\s+(?:.{1,28}\s+)?검색|검색.*(?:으)?로\s*(?:한정|제한))")
+# "Search products" leaves the field open. "Search a product name and show
+# its location" already specifies both the lookup key and the visible result.
+FIELD_TO_RESULT = re.compile(
+    r"(?:이름|제목|명칭|이메일|번호|코드|키워드|검색어|[가-힣]{1,10}명)[을를]\s*검색하면"
+    r"[^.!?]{1,160}(?:표시|보여|제공|반환|확인할\s*수|조회할\s*수)")
 
 
 def background(text):
@@ -297,9 +302,44 @@ def unresolved_wording(item):
 MEASURE_VIEW = re.compile(
     r"(?:시간|시각|일시|날짜|금액|가격|잔액|수량|건수|인원|횟수|비율|평균|합계|"
     r"[가-힣]{1,12}(?:률|율|액|점수)|별\s*[가-힣]{1,12}량)\s*(?:[을를]|만)?\s*(?:조회|확인|표시|열람)")
-FIXED_VIEWER = re.compile(
-    r"(?:로그인한\s*(?:사람|회원|이용자|사용자|고객)|[가-힣]{1,12}(?:자|사|원|생|장|팀|인|님|주)|본인)"
-    r"만\s+[^.!?]{0,52}(?:조회|열람|볼|확인|접근)")
+PERMISSION_ACTION = re.compile(
+    r"조회|열람|접근|확인|수정|편집|삭제|등록|작성|승인|취소|다운로드|업로드|공유|제출|신청|"
+    r"볼(?=\s*수)|올릴(?=\s*수)")
+ACTOR = re.compile(
+    rf"(?:^|\s)(?:누구나|누구든지?|(?:{ROLES}|사람|본인|사서|[가-힣]{{1,8}}(?:팀|인|장))"
+    r"(?:만|이|가|은|는))\s+")
+ACTION_GROUP = {"편집": "수정", "열람": "조회", "볼": "조회", "올릴": "업로드"}
+
+
+def repeated_permission(question, known):
+    """Match actor, operation and (when named) object within a single statement."""
+    actions = PERMISSION_ACTION.findall(question)
+    if not re.search(r"누가|누구|어떤\s*(?:사람|역할|사용자)", question):
+        return None
+    if not actions and not re.search(r"권한|누가\s*.+할\s*수", question):
+        return None
+    if len(actions) != 1 or re.search(
+            r"추가로|이외|외에도|다른|대신|예외|위임|부여할|중\s*누|누구에게\s*(?:제출|공유)", question):
+        return False
+    action = ACTION_GROUP.get(actions[0], actions[0])
+    prefix = question.split(actions[0], 1)[0]
+    targets = re.findall(r"(?:^|\s)((?:[가-힣]{1,12}\s+){0,2}[가-힣]{1,16})[을를은는도](?=\s|$)",
+                         re.sub(r"누가\s*", "", prefix))
+    for clause in re.split(r"[.!?。\n]", known):
+        verbs = PERMISSION_ACTION.findall(clause)
+        if len(verbs) != 1 or ACTION_GROUP.get(verbs[0], verbs[0]) != action:
+            continue
+        before, after = clause.split(verbs[0], 1)
+        if re.search(r"않|없|불가|금지|거부|제외|미정|보류|제한|논의|고민", after):
+            continue
+        if any(t not in before for t in targets):
+            continue
+        actor = ACTOR.search(before)
+        if actor and not re.search(r"올린|[가-힣]{1,12}한\s|만든|쓴\s|준\s|받은|하면|하고|하지\s*못", before[actor.end():]):
+            return True
+        if action in {"조회", "확인", "접근"} and re.search(GUEST, before):
+            return True
+    return False
 COUNT_LIMIT = re.compile(
     r"(?P<bound>최대|최소|한도는?|당)?\s*(?:\d{1,6}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*"
     r"(?P<unit>개|장|명|건|회|자|대)(?=까지|씩|만|이내|이하|이상|입니다|[을를]|\s|[.!?]|$)")
@@ -313,8 +353,18 @@ def missing_detail(text):
         return "파일에 어떤 항목을 담아야 하나요?"
     if OPERATING_LIMIT.search(text):
         return ""
+    if FIELD_TO_RESULT.search(text):
+        return ""
     if re.search(r"(?:입력|선택)하면[^.!?]{1,60}검색", text):
         return "" if re.search(r"검색\s*결과|표시할\s*항목|정렬", text) else "검색 결과에 어떤 정보를 표시할까요?"
+    # Separate features can be in different sentences. A menu lookup is
+    # not evidence that the client is asking to look up existing bookings.
+    if (re.search(r"메뉴[^.!?]{0,16}(?:조회|표시|보여)", text)
+            and re.search(r"예약(?:[을만도]?\s*(?:받|접수)|할\s*수|합니다)", text)
+            and not re.search(r"시간대|요일|영업|마감|취소|오픈|\d+\s*시", text)):
+        if re.search(r"가격|이름|사진|메뉴명|메뉴\s*정보", text):
+            return "예약할 수 있는 시간대는 언제인가요?"
+        return "메뉴에 표시할 정보와 예약 가능한 시간대를 알려 주실 수 있나요?"
     if ("예약" in text and not re.search(r"취소|영업|시작|마감|시간대|조회|현황|변경|요일|오픈|\d+\s*시", text)
             and (not re.search(r"정원|인원|명", text) or re.search(r"예약[을만도]?\s*(?:받|접수)", text))):
         return "예약할 수 있는 시간대는 언제인가요?"
@@ -329,17 +379,25 @@ def missing_detail(text):
 
 def clarify_detail(question, known):
     """Reject a model asking the client to implement, re-confirm or use the product."""
+    question = re.sub(r"누구\s*가(?=\s|[?？]|$)", "누가", question)
     if re.search(r"사이트|홈페이지|웹사이트", question) and re.search(
             r"크기|이유|규모|원하|싶으|만들|목적", question):
         return "" if known else "이 서비스에서 사용자가 어떤 일을 할 수 있어야 하나요?"
     if not known:
         return question
+    if re.search(r"(?:사이트|홈페이지|앱)(?:는|가|이|은)?\s*어디", question):
+        if re.fullmatch(r"[가-힣 ]{1,30}목록[을를은는]?\s*(?:표시|조회)(?:합니다|할 수 있어야 합니다)[.]?", known):
+            return "목록에 어떤 정보를 표시하면 될까요?"
+        return missing_detail(known)
+    repeated = repeated_permission(question, known)
+    if repeated is not None:
+        return missing_detail(known) if repeated else question
+    if FIELD_TO_RESULT.search(known) and re.search(
+            r"검색어|키워드|무엇으로|어떤\s*(?:내용|정보|항목|값|필드|기준)|무엇을\s*(?:표시|검색|입력)", question):
+        return ""
     if MEASURE_VIEW.search(known) and re.search(
             r"(?:어떤|무슨)\s*(?:정보|데이터|항목|내용|값)|무엇을\s*(?:보여|표시|확인|조회)", question):
         return ""
-    if (FIXED_VIEWER.search(known) and re.search(r"권한|누구|누가|자격|로그인", question)
-            and not re.search(r"삭제|편집|수정|등록|작성|취소|승인", question)):
-        return missing_detail(known)
     # Do not conflate a per-file size, number of files and number of people.
     for limit in COUNT_LIMIT.finditer(known):
         unit = limit["unit"]

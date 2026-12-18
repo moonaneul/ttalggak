@@ -41,8 +41,13 @@ DETAIL_FIELD = re.compile(
 UNITS = r"(?:장|개|건|줄|편|권|대|종류)"
 NUMBER = r"(?:[1-9]\d{0,5}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)"
 COUNT_REPLY = re.compile(
-    rf"(?P<maximum>최대)?(?P<count>{NUMBER})(?P<unit>{UNITS})(?P<cap>까지)?(?:로|으로)?(?:이요|요|입니다|해주세요)?"
+    rf"(?P<maximum>최대)?(?P<count>{NUMBER})(?P<unit>{UNITS}|명)(?P<cap>까지(?:만)?)?(?:로|으로)?(?:이요|요|입니다|해주세요)?"
 )
+PER_ACTION = re.compile(
+    r"(한\s*번에|1\s*회에|한\s*건당)\s*(?:최대\s*)?몇\s*명까지\s*(신청|예약|등록|접수)"
+    r"(?:할까요|하도록\s*할까요|할\s*수\s*있(?:게|도록)\s*할까요|할\s*수\s*있어야\s*하나요)"
+)
+CORRECTION = re.compile(r"[.。,，!](?:아니요?|정정(?:할게요|합니다)?)[,，.]?")
 COUNT_QUESTION = re.compile(
     r"(?P<scope>[\w ]{1,18}?(?:한\s*(?:건|개|번|장|편|대)|1\s*(?:건|개|번|장|편|대|회))?(?:당|마다|에|에서))?\s*"
     r"(?P<field>[\w ]{1,18}?)[은는을를]\s*(?:최대\s*)?"
@@ -66,8 +71,19 @@ def _object(noun):
 
 def _quantity(label, response):
     """Only take the count from the reply. The subject, unit and limit come from the question."""
-    count = COUNT_REPLY.fullmatch(response)
-    if not count or not (question := COUNT_QUESTION.fullmatch(label)):
+    parts = CORRECTION.split(response)
+    count = COUNT_REPLY.fullmatch(parts[-1])
+    if not count or len(parts) > 2:
+        return None
+    if len(parts) == 2:
+        original = COUNT_REPLY.fullmatch(parts[0])
+        if not original or original["unit"] != count["unit"]:
+            return None
+    amount = count["count"] + ("" if count["count"].isdigit() else " ") + count["unit"]
+    if count["unit"] == "명" and (per := PER_ACTION.fullmatch(label)):
+        scope, action = per.groups()
+        return Reply(f"{action} 건별 인원 제한", f"{scope} 최대 {amount}까지 {action}할 수 있습니다.")
+    if not (question := COUNT_QUESTION.fullmatch(label)):
         return None
     if question["unit"] != count["unit"] or label.count("몇") != 1:
         return None
@@ -79,7 +95,6 @@ def _quantity(label, response):
     field, action = question["field"].strip(), question["action"]
     if not field or re.search(r"지금|이전|얼마|위의|최소|정확히|최대|몇", field):
         return None
-    amount = count["count"] + ("" if count["count"].isdigit() else " ") + count["unit"]
     sentence = f"{scope} {_object(field)} 최대 {amount}까지 {action}할 수 있습니다.".lstrip()
     return Reply(f"{field} {action} 수량 제한", sentence)
 
@@ -108,8 +123,11 @@ def unbound_detail(question, answer):
         return False
     if FILTER_CHOICE.fullmatch(label):
         return bool(re.fullmatch(r"[\w]{1,22}?(?:(?:으)?로(?:요|해주세요)?|이요|요|입니다)?", response))
-    return bool(COUNT_REPLY.fullmatch(response) or
-                re.search(rf"몇\s*{UNITS}", label) and re.fullmatch(
+    if PER_ACTION.fullmatch(label) or (CORRECTION.search(response) and re.search(rf"몇\s*(?:명|{UNITS})", label)):
+        return True
+    if (count := COUNT_REPLY.fullmatch(response)) and count["unit"] != "명":
+        return True
+    return bool(re.search(rf"몇\s*{UNITS}", label) and re.fullmatch(
                     rf"(?:최대|최소)?(?:{NUMBER}|\d+)(?:{UNITS}|명)?(?:이상|이하|까지)?(?:이요|요|입니다)?", response))
 
 
@@ -161,7 +179,8 @@ def scoped_condition(question, answer, *, pending=False):
         if re.search(r"[을를]\s|^(?:이|그|해당)\s*(?:항목|내용|정보|값)$", name):
             return None
         optional = re.fullmatch(
-            rf"(?:{NO})?(?:선택(?:사항)?(?:으로)?(?:해주세요|해줘요|이요|입니다|요)|필수는아니에요)", response
+            rf"(?:{NO})?(?:선택(?:사항)?(?:으로)?(?:해주세요|해줘요|이요|입니다|요)|"
+            r"선택(?:사항)?으로(?:할게요|하겠습니다)|필수는아니에요)", response
         )
         required = re.fullmatch(rf"(?:{YES})?(?:필수(?:로)?(?:해주세요|예요|입니다)|꼭필요해요)", response)
         if not (optional or required):

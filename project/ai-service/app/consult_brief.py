@@ -27,7 +27,7 @@ CAP = re.compile(r"(?:제작비|제작 비용|구축비|개발비|개발 비용)
 DEADLINE = re.compile(rf"(?:이\s*)?{PROJECT}(?:은|는)\s*"
                       r"(\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[./-]\d{1,2}[./-]\d{1,2}))까지\s*"
                       r"(?:부탁드립니다|부탁드려요|부탁합니다|부탁해요|완성해 주세요)[.!。]?")
-STATED_BUDGET = re.compile(rf"(?:{PROJECT}\s*예산|제작비|개발비|구축비|개발\s*예산)(?:은|이|는|가)?\s*"
+STATED_BUDGET = re.compile(rf"(?:{PROJECT}\s*예산|제작비|개발비|구축비|(?:제작|개발|구축)\s*예산)(?:은|이|는|가)?\s*"
                            r"([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)(?:이에요|입니다|이요)?[.!。]?")
 SHORT_DATE = re.compile(
     r"(?:마감일?|희망\s*완료일|납품일|완료일)(?:은|이|는|가)?\s*"
@@ -44,9 +44,14 @@ def term(text):
     return None
 
 
+FINISH_DATE = re.compile(
+    r"(\d{4}년\s*\d{1,2}월\s*\d{1,2}일)(?:에|까지)\s*(?:완성|완료|납품)(?:되면 좋겠어요|해 주세요|해 주시면 좋겠습니다)[.。]?"
+)
+
+
 def display_term(text):
     """Short dates are interpreted here only after the commercial key is known."""
-    if match := SHORT_DATE.fullmatch(text.strip()):
+    if match := SHORT_DATE.fullmatch(text.strip()) or FINISH_DATE.fullmatch(text.strip()):
         return "delivery_date", match[1]
     return term(text)
 

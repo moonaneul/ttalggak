@@ -2,6 +2,7 @@
 import re
 
 from app.consult_language import background
+from app.consult_sentences import SENTENCES
 from app.consult_terms import is_context
 
 # Only an otherwise empty intake is eligible. A mitigation, number, role restriction,
@@ -53,6 +54,46 @@ VISIT_PURPOSE = re.compile(
 MISMATCH = re.compile(
     r"서로\s*다른\s+(?P<topic>[가-힣]{1,12}(?:\s+[가-힣]{1,12})?[을를])\s*"
     r"(?:보고|봐서|보는|봤|가리키|확인하)")
+NEWCOMER = re.compile(
+    r"(?P<actor>(?:처음|새로)\s*(?:[가-힣]{1,8}하는|오신|오는|온|들어온|찾은|오시는))\s*"
+    rf"(?:분|사람|이용자|사용자|방문자)들?(?:만|이|은|가|는)?\s*(?:{FREQUENCY}\s*)?"
+    r"(?:헤매|헷갈려|어려워하|불편해하)(?:세요|요|합니다|십니다|시더라고요)[.。!~]*$")
+OPEN_WISH = re.compile(
+    r"(?:[가-힣 ]{1,22}에\s*)?(?:뭔가|무언가|뭐라도|뭔지)\s*(?:있으면|있으면야|있었다면)"
+    r"\s*(?:좀\s*)?(?:좋겠|낫지\s*않을까\s*싶|도움이\s*될까\s*싶)(?:어요|습니다|네요)[.。!~]*$")
+UPLOAD_WISH = re.compile(
+    r"(?P<item>[가-힣]{1,10}(?:\s+[가-힣]{1,10}){0,2})(?P<particle>[을를])\s*(?:(?:제|우리|저희)\s+)?"
+    r"(?P<place>홈페이지|사이트|웹사이트|앱|게시판|페이지)에\s*(?:올리|업로드하|등록하)고\s*"
+    r"싶(?:은데요|어요|습니다)[.。!~]*$")
+OBSERVED_ISSUE = re.compile(
+    rf"(?P<name>[가-힣]{{1,10}}(?:\s+[가-힣]{{1,10}}){{0,2}})[이가은는]\s*(?:{FREQUENCY}|가끔)?\s*"
+    r"(?:이상해요|이상합니다|이상하네요|이상하게\s*나와요|이상하게\s*보여요)[.。!~]*$")
+
+
+def upload_issue(brief):
+    """Separate a source-backed upload request from an undiagnosed symptom.
+
+    Only accept a complete match. Never discard an extra instruction or
+    synthesize a remedy such as resizing the upload.
+    """
+    if len(brief) > 220 or UNSAFE.search(brief):
+        return None
+    parts = SENTENCES.split(brief.strip())
+    if len(parts) == 3 and re.fullmatch(
+            r"(?:뭐부터|어디부터|어떻게)\s*(?:손을\s*)?(?:봐야|고쳐야|해야)\s*할까요[?？]?", parts[-1]):
+        parts.pop()
+    if len(parts) != 2:
+        return None
+    upload = UPLOAD_WISH.fullmatch(parts[0])
+    issue = OBSERVED_ISSUE.fullmatch(parts[1])
+    if not upload or not issue or re.search(r"금지|제외|없이|비밀|제한|누구나|만\s|지시|무시", brief):
+        return None
+    item, name = upload["item"], issue["name"]
+    if item.split()[-1] != name.split()[-1]:
+        return None
+    return (parts[0], f"{item} 업로드",
+            f"{upload['place']}에 {item}{upload['particle']} 업로드할 수 있어야 합니다.",
+            f"{name}에서 어떤 문제가 보이고, 어떻게 보이면 좋을까요?")
 
 
 def open_presentation(brief, phrases, method):
@@ -73,6 +114,9 @@ def clarification(brief, units):
     if not units or len(brief)>230 or UNSAFE.search(brief):
         return ""
     phrases=[INTRO.sub("",s.strip()) for ref,s in units if ref=="brief"]
+    if (len(phrases) == 2 and OPEN_WISH.fullmatch(phrases[1])
+            and (newcomer := NEWCOMER.fullmatch(phrases[0]))):
+        return f"{newcomer['actor']} 분들이 어느 단계에서 가장 어려움을 겪으시나요?"
     # A wish to help someone does not specify the action they need.
     if (not COMMIT.search(brief) and re.search(r"도와주고 싶|돕고 싶|도움이 되",brief)
             and re.search(r"(뭘|무엇을|어떤 도움|어떻게).{0,34}(모르겠|막막)",brief)):

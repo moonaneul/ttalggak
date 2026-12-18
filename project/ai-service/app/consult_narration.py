@@ -17,6 +17,48 @@ SCHEMA = {"type":"object","properties":{k:{"type":"string","maxLength":v} for k,
 def translate(model, brief):
     return model.generate({"의뢰":brief}, SCHEMA, DIRECTIONS, model.port, max_tokens=280)
 
+
+def direct_action(brief):
+    """Keep a complete, single request independent of any detail answered later."""
+    from app.consult_brief import object_form
+    if not brief or len(brief) > 120 or OPEN.search(brief) or BANNED.search(brief):
+        return None
+    s = brief.strip().rstrip(".!。 ")
+    if re.search(r"말고|취소|제외|않|없|(?:^|\s)(?:안|못)\s|아니|거나|대신|무시|먼저|정정", s):
+        return None
+    # Choosing an option alone implies no pricing, inventory or display rules.
+    selection = re.fullmatch(
+        r"([가-힣]{1,14}[이가])\s+([\w ]{1,26}?)[을를]\s+(직접\s+)?(?:고를|선택할)\s*수\s*"
+        r"(?:있(?:게|도록)\s*해\s*주세요|있어야\s*(?:해요|합니다)|있으면\s*좋겠(?:어요|습니다))", s)
+    if selection:
+        actor, subject, manner = selection.groups()
+        if actor in {"누가", "누군가"} or re.search(
+                r"[을를]\s|하고\s|하는\s|한\s*뒤|그것|그거|그걸|무엇|어떤|누구|뭔가", subject):
+            return None
+        if actor in {"제가", "내가"}:
+            actor = "사용자가"
+        return f"{subject} 선택", f"{actor} {object_form(subject)} {manner or ''}선택할 수 있습니다."
+    # Preserve the frequency of a charge, without asserting anything about its rate.
+    charge = re.fullmatch(
+        r"((?:같은|동일한|서로 다른)\s+[\w ]{1,16}?[을를]\s+여러\s*(?:개|장|건|종류)\s*"
+        r"(?:담아도|주문해도|구매해도|신청해도|예약해도))\s+([가-힣]{1,12}(?:비|료|요금))[은는]\s+"
+        r"([가-힣]{1,10}당)\s*(?:딱\s*)?(?:한\s*번|1\s*회)만\s*"
+        r"(?:붙었으면\s*(?:해요|좋겠어요)|(?:붙게\s*해|부과해|적용해)\s*주세요|부과합니다)", s)
+    if charge:
+        condition, fee, scope = charge.groups()
+        return f"{scope} {fee} 부과 횟수", f"{condition} {object_form(fee)} {scope} 한 번만 부과합니다."
+    pause = re.fullmatch(
+        r"((?:정기\s*)?(배달|배송|배식|배부)[을를]\s*받는\s+[가-힣]{1,12}[이가])\s+"
+        r"([\w ]{1,16}?)[을를]\s+쉬고\s*싶은\s*(날|날짜)[을를]\s*(미리\s*)?"
+        r"(표시|지정|선택)하(?:도록|게)\s*해\s*주세요", s)
+    if pause:
+        actor, service, item, day, advance, verb = pause.groups()
+        return (f"{item} {object_form(service)} 건너뛸 날 지정",
+                f"{actor} {object_form(service)} 쉬고 싶은 {object_form(day)} {advance or ''}{verb}할 수 있습니다. "
+                f"지정한 날에는 {object_form(item + ' ' + service)} 건너뜁니다.")
+    return None
+
+
 # Render a whole construction only when all its clauses are accounted for.
 # Operands come from the request. Neither the role label nor example fixtures
 # enter the pipeline. Anything outside the grammar needs model verification.
@@ -168,6 +210,20 @@ def _paired_controls(pieces):
     return None
 
 
+def _display_options(sentence):
+    """Examples of alternatives remain examples, never thresholds or a chosen mode."""
+    comparison = re.fullmatch(
+        r"((?:정확한\s*)?(?:장수|인원수|개수|수량|숫자|건수|잔여량))\s*대신\s+"
+        r"([가-힣 ]{1,10}?,\s*[가-힣 ]{1,10}?)\s+(?:이런|같은)\s*(?:식|표현|문구)[이가]\s*"
+        r"나을\s*수도\s*있어서\s*(표시\s*(?:방식|방법))[은는]\s*"
+        r"(?:더\s*(?:얘기|이야기)해\s*봐야\s*(?:해요|합니다)|아직\s*못\s*정했어요)[.]?", sentence)
+    if comparison and not re.search(r"않|없|취소|대신|아니", comparison[2]):
+        examples = ", ".join(f"‘{label.strip()}’" for label in comparison[2].split(","))
+        if all(label.strip() for label in comparison[2].split(",")):
+            return f"{comparison[1]} 또는 {examples} 같은 상태 문구 중 무엇을 표시할지는 아직 정해지지 않았습니다."
+    return None
+
+
 def _open_topic(sentence):
     """A deferred choice gets its own card. It must never overwrite the parent action."""
     if not OPEN.search(sentence):
@@ -197,6 +253,8 @@ def _open_topic(sentence):
 def workflow(brief):
     if not brief or len(brief)>310 or BANNED.search(brief):
         return None
+    if action := direct_action(brief):
+        return *action, ""
     pieces = re.split(r"(?<=[.!?。])\s+|\n+",brief.strip())
     if (len(pieces)>1 and (CONTEXT.search(pieces[0]) or re.search(r"못\s*\w+잖아요",pieces[0]))
             and not re.search(r"필수|해야|해 주세요|때만|하지 않",pieces[0])):
@@ -210,7 +268,7 @@ def workflow(brief):
     text=" ".join(pieces)
     if not text or OPEN.search(text) or re.search(r"말고|(?:^|\s)(?:안|못)\s|않|없|[0-9]+원",text):
         return None
-    if pending and "방식" in pending:
+    if pending and ("방식" in pending or "방법" in pending):
         m = re.fullmatch(r"(.{1,22}?)(?:마다|별로)\s*남은\s*(.{1,14}?)[이가]\s*몇\s*(?:건|장|개|명|석)인지\s*"
                          r"(.{1,16}?[이가])\s*볼\s*수\s*있어야\s*(?:합니다|해요)[.]?",text)
         if m:
@@ -267,7 +325,9 @@ def restore_workflow(model, source, draft_id, selected, unresolved, *, allow_mod
         return False
     rows=[(title,body,"KNOWN")]
     if topic:
-        rows.append((topic,f"‘{topic}’ 항목은 아직 정해지지 않았습니다.","UNDECIDED"))
+        last = re.split(r"(?<=[.!?。])\s+|\n+",brief.strip())[-1]
+        choice = _display_options(last) if "방식" in topic or "방법" in topic else None
+        rows.append((topic,choice or f"‘{topic}’ 항목은 아직 정해지지 않았습니다.","UNDECIDED"))
     additions={}
     for title,body,state in rows:
         if not 2<=len(title)<=46 or len(body)>280:

@@ -6,9 +6,11 @@ import unicodedata
 
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_display import display_items
-from app.consult_clarification import clarification
+from app.consult_clarification import clarification, upload_issue
 from app.consult_intent import read_narrative
-from app.consult_narration import restore_workflow
+from app.consult_narration import restore_workflow, direct_action
+from app.consult_scope_list import EXPORT, MASK, anchored, replace_primary
+from app.consult_sequence import sequence
 from app.consult_brief import display_term as term, commercial_parts, separate, object_form, STATED_BUDGET, BUILD_COST
 from app.consult_composition import action as affirmative_clause, qualify
 from app.consult_terms import split_decisions, classify, polish, decision_clauses
@@ -877,6 +879,7 @@ def analyze_consult(wire, model):
     display_items(selected, by_key, remaining, quotes)
     unresolved = set()
     missing_intent = ""
+    rendered_sequence = False
     if isinstance(draft, IndexedAnalysis):
         unresolved = {key for key, item in selected.items() if unresolved_wording(item)}
         # An incomplete sentence must not survive just because the classifier supplied a label.
@@ -890,11 +893,18 @@ def analyze_consult(wire, model):
                 unresolved.add(key)
         for key in unresolved:
             selected.pop(key)
-        missing_intent = (not conflicts and not by_key and not wire.payload.answers
-                          and not any(key in COMMERCIAL or i.state=="EXCLUDED" for key,i in selected.items())
-                          and clarification(wire.payload.brief,units))
+        initial = (not conflicts and not by_key and not wire.payload.answers
+                   and not any(key in COMMERCIAL or i.state=="EXCLUDED" for key,i in selected.items()))
+        partial = initial and quotes["brief"][1] and upload_issue(wire.payload.brief)
+        missing_intent = partial[-1] if partial else initial and clarification(wire.payload.brief,units)
         if missing_intent:
             selected.clear()
+            if partial:
+                quote, title, body, _ = partial
+                key = scope_key(quote)
+                selected[key] = Item(item_id="consult-"+sha256(f"{wire.context.draft_id}:{key}".encode()).hexdigest()[:24],
+                                     item_key=key, kind="FEATURE", title=title, text=body, state="KNOWN",
+                                     source_ids=[quotes["brief"][1]])
             unresolved.clear()
             draft=draft.model_copy(update={"questions": []})
         grounded = not missing_intent and not conflicts and not by_key and not META_DIRECTION.search(wire.payload.brief)
@@ -902,8 +912,14 @@ def analyze_consult(wire, model):
         missing_action = (review.items and not remaining and not any(
             i.kind == "FEATURE" and i.state == "KNOWN" and source[1] in i.source_ids for i in selected.values()
         ))
-        if (grounded and not review.questions and (not wire.payload.answers or missing_action)
-                and (restore_workflow(model,source,wire.context.draft_id,selected,unresolved)
+        rows = anchored(source[0]) if grounded else []
+        if grounded and not rows and (ordered := sequence(source[0])):
+            rows = [(ordered[0],ordered[1],"KNOWN")]
+            rendered_sequence = True
+        linked_action = review.items and not remaining and (rows or direct_action(source[0]))
+        if (grounded and not review.questions and (not wire.payload.answers or missing_action or linked_action)
+                and (replace_primary(rows,source,wire.context.draft_id,selected)
+                     or restore_workflow(model,source,wire.context.draft_id,selected,unresolved)
                      or read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved)
                      or restore_workflow(model,source,wire.context.draft_id,selected,unresolved,allow_model=True))):
             unresolved.clear()
@@ -920,6 +936,18 @@ def analyze_consult(wire, model):
                     and (message:=re.fullmatch(r"(.{1,29}?)(?:한테|에게)\s*(문자|이메일|알림|메일)[을를]\s*보낼지", item.title))):
                 title=f"{message[1]}에게 {message[2]} 발송"
                 selected[key]=item.model_copy(update={"title":title,"text":f"{message[1]}에게 {object_form(message[2])} 보낼지는 아직 정해지지 않았습니다."})
+    # Free-form model text must never replace a redaction with disclosure.
+    # A question is safer than publishing an unverified field selection.
+    private_export = MASK.search(wire.payload.brief) and EXPORT.search(wire.payload.brief)
+    if private_export:
+        literal = separate(quotes["brief"][0])
+        safe_rows = anchored(literal)
+        suggestions = {(i.title,i.text,i.state) for k,i in selected.items() if k not in COMMERCIAL}
+        if not safe_rows or suggestions != set(safe_rows):
+            selected = {k:i for k,i in selected.items() if k in COMMERCIAL}
+            unresolved.clear()
+            if isinstance(draft, IndexedAnalysis):
+                missing_intent = "파일에 표시할 항목과 가릴 항목을 나누어 알려 주실 수 있나요?"
     selected = {key: item for key, item in selected.items() if key not in by_key
                 or (item.text, item.state) != (by_key[key].text, by_key[key].state)}
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
@@ -954,7 +982,7 @@ def analyze_consult(wire, model):
             r"(?:기능|서비스)(?:은|는|이|가) (?:무엇|어떤)|몇 (?:개|명|건)인지 (?:알려|적어)|"
             r"(?:몇|얼마)인가요|어떤 작업을 하고|정확히 무슨|어떻게 구현|어떻게 만들|어떤 부분이 바뀌었|"
             r"어떤 기능을 어떻게|기능이 필요해요|기능이 필요하신|어떻게 남겨야",q.question))]
-        if ("기록" in wire.payload.brief or "이력" in wire.payload.brief) and re.search(
+        if not rendered_sequence and ("기록" in wire.payload.brief or "이력" in wire.payload.brief) and re.search(
                 r"어디까지|뭘|무엇을",wire.payload.brief) and not any(q.question_id=="q-detail" for q in questions):
             questions.insert(0,Question(question_id="q-detail",related_item_ids=[],
                 question="기록을 다시 열었을 때 어떤 정보가 보이면 될까요?",
