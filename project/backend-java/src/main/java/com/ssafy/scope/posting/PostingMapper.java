@@ -24,17 +24,29 @@ public interface PostingMapper {
           </when>
           <otherwise>AND p.status = 'OPEN' AND p.recruit_deadline &gt; UTC_TIMESTAMP(6)</otherwise>
         </choose>
-        AND (#{cursor} IS NULL OR p.id &lt; #{cursor})
+        <if test="cursor != null">
+          <choose>
+            <when test="sort == 'DEADLINE'">
+              AND (p.recruit_deadline &gt; #{cursorDeadline} OR (p.recruit_deadline = #{cursorDeadline} AND p.id &lt; #{cursor}))
+            </when>
+            <otherwise>AND p.id &lt; #{cursor}</otherwise>
+          </choose>
+        </if>
         <if test="q != null">
           AND (r.title LIKE #{q} ESCAPE '!' OR JSON_UNQUOTE(JSON_EXTRACT(r.public_scope_json,'$.brief')) LIKE #{q} ESCAPE '!'
             OR EXISTS(SELECT 1 FROM posting_items i WHERE i.posting_revision_id=r.id AND i.scope_state &lt;&gt; 'EXCLUDED'
               AND (i.title LIKE #{q} ESCAPE '!' OR i.requirement_text LIKE #{q} ESCAPE '!')))
         </if>
-        ORDER BY p.id DESC LIMIT #{limit}
+        <choose>
+          <when test="sort == 'DEADLINE'">ORDER BY p.recruit_deadline ASC, p.id DESC</when>
+          <otherwise>ORDER BY p.id DESC</otherwise>
+        </choose>
+        LIMIT #{limit}
         </script>
         """)
     List<Row> search(@Param("q") String q, @Param("cursor") Long cursor,
-        @Param("limit") int limit, @Param("status") String status);
+        @Param("limit") int limit, @Param("status") String status,@Param("sort") String sort,
+        @Param("cursorDeadline") LocalDateTime cursorDeadline);
     @Select(SELECT+"WHERE p.owner_id=#{owner} AND p.deleted_at IS NULL AND (#{cursor} IS NULL OR p.id<#{cursor}) ORDER BY p.id DESC LIMIT #{limit}")
     List<Row> mine(@Param("owner")long owner,@Param("cursor")Long cursor,@Param("limit")int limit);
     @Select("SELECT id,item_key,item_type,audience,title,requirement_text,knowledge_state,scope_state FROM posting_items WHERE posting_revision_id=#{revision} ORDER BY id") List<ItemRow> items(long revision);

@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
-    "project/docs/service-design-v3/API/openapi.json": "0977f74a75c7931b64aaeac9c1bc57407ac61d1887b26f338fcec75ac14b7cde",
-    "specs/sdd3-review-index.json": "9087d7799ad7d142d15edfd860aa04f0578e7fc813d58744f80daab7b141e340"
+    "project/docs/service-design-v3/API/openapi.json": "1d6a2cdcde4c09812aa14c987278b881f42c71b2434999f028fae34453d66d34",
+    "specs/sdd3-review-index.json": "4ba2d0ba0d6fb92a83393eec89978b1d11d852097ac1d10add948251f2559f82"
   },
   "requirements": [
     {
@@ -603,6 +603,11 @@
               {
                 "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
                 "method": "querySearchesTitleBriefAndIncludedItemsAndEscapesWildcards",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+                "method": "deadlineSortUsesStableKeysetAcrossEqualDeadlinesAndRejectsWrongCursors",
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
               }
             ],

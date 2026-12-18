@@ -5,6 +5,7 @@ import { ApiError, createChangeDraft, currentAgreement, editWorkRequest, post } 
 import type { Agreement, ChangeDraftInput, ChangeRequest } from './change-api'
 import { decideProposal, submitProposal } from './intake-api'
 import type { Proposal } from './intake-api'
+import { normalizeContractIds } from './contract-types'
 import { allPages } from './recruitment'
 import { labels } from './contract-format'
 import ContractPreview from './ContractPreview.vue'
@@ -96,7 +97,7 @@ async function load() {
     return
   }
   requests.value = rows
-  history.value = proposals.filter(p => p.contract.terms.change && (p.status !== 'DRAFT' || p.proposerId === actorId.value))
+  history.value = proposals.map(normalizeContractIds).filter(p => p.contract.terms.change && (p.status !== 'DRAFT' || p.proposerId === actorId.value))
   if (initialSelection && (props.initialRequest || props.initialProposal)) {
     const opened = history.value.find(p => p.proposalId === props.initialProposal)
     const targetId = opened?.contract.terms.change?.workRequestId ?? props.initialRequest

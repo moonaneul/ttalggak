@@ -92,8 +92,10 @@ onMounted(async () => {
         </details>
       </div>
       <nav v-else class="header-actions" aria-label="비회원 메뉴">
-        <RouterLink v-if="route.name !== 'reference-projects'" :to="{ name: 'reference-projects' }" class="header-link">과거 사업 참고 사례</RouterLink>
+        <RouterLink :to="{ name: 'recruitment' }" class="header-link">공고 탐색</RouterLink>
+        <RouterLink :to="{ name: 'reference-projects' }" class="header-link guest-reference">참고 사례</RouterLink>
         <RouterLink v-if="route.name !== 'login'" to="/login" class="header-link">로그인</RouterLink>
+        <RouterLink v-if="route.name !== 'local-signup'" to="/register" class="button-link primary guest-signup">회원가입</RouterLink>
       </nav>
     </header>
     <div class="app-layout" :class="{ anonymous: !auth.member }">
@@ -109,7 +111,7 @@ onMounted(async () => {
         </div>
       </nav>
       <main id="team-content" ref="content" class="app-content" tabindex="-1">
-        <RouterView :key="route.fullPath" />
+        <RouterView :key="route.fullPath + ':' + (auth.member?.memberId ?? 'guest')" />
       </main>
     </div>
   </div>

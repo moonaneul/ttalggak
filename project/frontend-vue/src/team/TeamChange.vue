@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowLeft, ArrowRight, FileCheck2, FileText, PackageCheck, Paperclip, Receipt, Workflow } from 'lucide-vue-next'
 import { phaseName } from './policy-api'
+import { won } from './contract-format'
 import {
   api, ApiError, currentAgreement, currentProject, getPolicy, projectList,
   readAnalysis, registerRequest, startAnalysis,
@@ -67,7 +68,7 @@ const settlementRefresh = ref(0)
 async function refreshPhase() {
   const id = selectedId.value
   const workspace = await currentProject(id).catch(() => null)
-  if (workspace && selected.value?.workspaceId === id) selected.value.phase = workspace.phase
+  if (workspace && selected.value?.workspaceId === id) Object.assign(selected.value, { phase: workspace.phase, currentDeliveryId: workspace.currentDeliveryId })
 }
 
 function reviewRefreshAfterDecision() {
@@ -175,7 +176,7 @@ function openProject() {
     const [basis, workspace, terms] = await Promise.all([
       currentAgreement(selectedId.value), currentProject(selectedId.value), getPolicy().catch(() => null),
     ])
-    if (selected.value) Object.assign(selected.value, { phase: workspace.phase, stateEpoch: workspace.stateEpoch })
+    if (selected.value) Object.assign(selected.value, { phase: workspace.phase, stateEpoch: workspace.stateEpoch, currentDeliveryId: workspace.currentDeliveryId })
     agreement.value = basis
     policy.value = terms
   })
@@ -267,6 +268,12 @@ function analyze() {
       }}
     </p>
     <template v-if="agreement && selected">
+      <dl class="workspace-summary" aria-label="현재 확정 계약 요약">
+        <div><dt>확정 계약</dt><dd>v{{ agreement.versionNo }}</dd></div>
+        <div><dt>총 계약금</dt><dd>{{ won(agreement.contract.amountWon) }}</dd></div>
+        <div><dt>작업 기간</dt><dd>{{ agreement.contract.durationDays }}일</dd></div>
+        <div><dt>결과물</dt><dd><button v-if="selected.currentDeliveryId" type="button" class="summary-link" @click="section = 'delivery'">납품본 확인 <ArrowRight :size="14" aria-hidden="true" /></button><span v-else>제출 대기</span></dd></div>
+      </dl>
       <nav class="section-switch workspace-switch" aria-label="프로젝트 단계">
         <button v-for="item in sections" :key="item.id" type="button" :aria-pressed="section === item.id"
           @click="section = item.id"><component :is="item.icon" :size="16" aria-hidden="true" /> {{ item.label }}</button>
@@ -335,7 +342,7 @@ function analyze() {
       <template v-else-if="section === 'delivery'">
         <DeliveryPanel :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
                        :side="selected.mySide" :archived="selected.archived"
-                       :show-delivery="linkedProject && route.query.section === 'delivery'" @review-changed="refreshReview" />
+                       :show-delivery="linkedProject && route.query.section === 'delivery'" @review-changed="refreshReview" @delivery-changed="refreshPhase" />
         <button v-if="selected.phase === 'REVIEWING'" type="button" @click="section = 'review'">
           검수로 이동 <ArrowRight :size="15" aria-hidden="true" />
         </button>
@@ -370,6 +377,13 @@ function analyze() {
 .team-change { overflow-wrap: anywhere; }
 .workspace-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 13px; color: var(--muted); font-weight: 650; }
 .workspace-back:hover { color: var(--blue-dark); }
-.workspace-picker { max-width: 580px; }
+ .workspace-picker { max-width: 580px; }
+.workspace-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:14px; overflow:hidden; margin:0 0 20px; }
+.workspace-summary > div { background:var(--paper); padding:16px 18px; min-width:0; }
+.workspace-summary dt { color:var(--muted); font-size:13px; }
+.workspace-summary dd { margin:6px 0 0; font-size:clamp(16px,2vw,21px); font-weight:760; }
+.workspace-summary .summary-link { min-height:0; padding:0; border:0; background:none; color:var(--accent); font-size:15px; }
+@media(max-width:640px) { .workspace-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .workspace-summary > div { padding:12px; } }
+
 .workspace-picker button, .change-request button { justify-self: start; }
 </style>

@@ -7,7 +7,7 @@ import DeliveryCheckDetails from './DeliveryCheckDetails.vue'
 import { developerCheckLabels as checkLabels } from './contract-format'
 
 const props = defineProps<{ workspaceId: string; agreement: Agreement; side: string; archived: boolean; showDelivery?: boolean }>()
-const emit = defineEmits<{ reviewChanged: [inspectionId: string | null] }>()
+const emit = defineEmits<{ reviewChanged: [inspectionId: string | null]; deliveryChanged: [] }>()
 const panel = ref<HTMLElement>()
 const state = ref<Awaited<ReturnType<typeof currentProject>> | null>(null)
 const rows = ref<Delivery[]>([])
@@ -183,6 +183,7 @@ function deliver(action: 'submit' | 'request-review' | 'access-confirmation', ro
     } else {
       await advanceDelivery(row, action, key)
       if (action === 'access-confirmation') emit('reviewChanged', inspection.value?.inspectionId ?? null)
+      else emit('deliveryChanged')
     }
     confirmed.value = false
     attempt = undefined

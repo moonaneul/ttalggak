@@ -80,7 +80,7 @@ onMounted(load)
         </div>
         <div v-if="detail.actualStartDate"><dt>시작일</dt><dd><time :datetime="detail.actualStartDate">{{ detail.actualStartDate }}</time></dd></div>
         <div v-if="detail.actualEndDate"><dt>종료일</dt><dd><time :datetime="detail.actualEndDate">{{ detail.actualEndDate }}</time></dd></div>
-        <div>
+        <div class="reference-source">
           <dt>출처</dt>
           <dd><a :href="detail.sourceUrl" class="text-link" target="_blank" rel="noopener noreferrer">{{ detail.sourceName }} <ExternalLink :size="14" aria-hidden="true" /></a></dd>
           <dd>{{ detail.locator }}</dd>
@@ -95,7 +95,7 @@ onMounted(load)
     <form class="reference-search fields" role="search" @submit.prevent="search">
       <label for="reference-search">사업명 검색</label>
       <div class="actions">
-        <input id="reference-search" v-model="keyword" type="search" maxlength="100">
+        <input id="reference-search" v-model="keyword" type="search" maxlength="100" placeholder="예: 홈페이지 구축">
         <button type="submit" :disabled="busy"><Search :size="16" aria-hidden="true" /> 검색</button>
       </div>
     </form>
@@ -128,9 +128,12 @@ onMounted(load)
 .reference-search .actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 0; }
 .reference-search button { display: inline-flex; align-items: center; gap: 5px; }
 .reference-detail { display: grid; justify-items: start; gap: 20px; overflow-wrap: anywhere; }
-.reference-detail article { width: min(100%, 780px); }
-.reference-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px; }
-.reference-facts dt { font-weight: 700; }
-.reference-facts dd { margin: 5px 0 0; }
+.reference-detail article { width: min(100%, 960px); }
+.reference-detail article h1 { margin: 6px 0 22px; font-size: clamp(24px,3vw,34px); }
+.reference-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; margin: 0; }
+.reference-facts > div { padding: 15px; background: var(--soft); border-radius: 10px; }
+.reference-facts > .reference-source { grid-column: 1 / -1; background: var(--paper); border: 1px solid var(--border); }
+.reference-facts dt { font-weight: 650; font-size: 13px; color: var(--muted); }
+.reference-facts dd { margin: 5px 0 0; line-height: 1.5; }
 .more { margin-top: 18px; }
 </style>

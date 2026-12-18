@@ -1,11 +1,12 @@
 import { request, mutate, publicGet, publicPost } from './session-api-client'
 import type { ConfirmedVersion, Inspector } from './contract-types'
+import { normalizeContractIds } from './contract-types'
 export { ApiError } from './session-api-client'
 export type ContractEntry = { route: 'DIRECT_INVITATION' | 'POSTING'; sourceId: string }
 export type Project = {
   entryRoute: 'DIRECT_INVITATION' | 'POSTING'
   phase: string
-  workspaceId: string; title: string; mySide: 'CLIENT' | 'DEVELOPER'; currentRevisionId: string | null; archived: boolean
+  workspaceId: string; title: string; mySide: 'CLIENT' | 'DEVELOPER'; currentRevisionId: string | null; archived: boolean; currentDeliveryId?: string | null
   nextAction: DashboardAction | null
   contractEntry?: ContractEntry | null
 }
@@ -176,7 +177,7 @@ export const taskList = (cursor?: string) => api<{ items: TaskGroup[]; nextCurso
   '/members/me/tasks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
 )
 export const currentProject = (id: string) => api<Workspace>('/workspaces/' + id)
-export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement')
+export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement').then(normalizeContractIds)
 export const getPolicy = () => api<Policy>('/ai-change-policy')
 export const registerRequest = (id: string, baseRevisionId: string, expectedEpoch: number,
   description: string, key: string, targetRequirementIds: string[] = []) =>
@@ -291,7 +292,10 @@ const settlementBasis = (row: Settlement) => ({
   expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, basisHash: row.basisHash,
 })
 export const getSettlement = (workspace: string) => api<Settlement>('/workspaces/' + workspace + '/settlement')
-export const getCompletion = (workspace: string) => api<Completion>('/workspaces/' + workspace + '/completion')
+const normalizeCompletion = (view: Completion): Completion => ({ ...view, summary: {
+  ...view.summary, finalAgreement: normalizeContractIds(view.summary.finalAgreement),
+} })
+export const getCompletion = (workspace: string) => api<Completion>('/workspaces/' + workspace + '/completion').then(normalizeCompletion)
 export const startSettlement = (workspace: string, agreement: Agreement, row: Inspection, key: string) =>
   post<Settlement>('/workspaces/' + workspace + '/settlement', {
     revisionId: agreement.revisionId, deliveryId: row.deliveryId, inspectionId: row.inspectionId,
@@ -311,4 +315,4 @@ export const recordReceipt = (row: Settlement, payment: PaymentRecord, decision:
 export const completeSettlement = (row: Settlement, key: string) =>
   post<Settlement>('/settlements/' + row.settlementId + '/complete', { ...settlementBasis(row), confirmComplete: true }, key)
 export const completeProject = (workspace: string, row: Settlement, key: string) =>
-  post<Completion>('/workspaces/' + workspace + '/completion', { ...settlementBasis(row), confirmComplete: true }, key)
+  post<Completion>('/workspaces/' + workspace + '/completion', { ...settlementBasis(row), confirmComplete: true }, key).then(normalizeCompletion)

@@ -1,5 +1,6 @@
 import { api, post, write } from './change-api'
 import type { ConfirmedVersion, Scope } from './contract-types'
+import { normalizeContractIds } from './contract-types'
 export type { ConfirmedVersion, ContractSnapshot, Scope } from './contract-types'
 
 type Page<T> = { items: T[]; nextCursor: string | null }
@@ -43,7 +44,7 @@ export const listVersions = (workspace: string, cursor?: string | null) =>
   api<VersionPage>('/workspaces/' + encodeURIComponent(workspace) + '/versions?' +
     new URLSearchParams(cursor ? { limit: '10', cursor } : { limit: '10' }))
 export const getVersion = (workspace: string, versionNo: number) =>
-  api<ConfirmedVersion>('/workspaces/' + encodeURIComponent(workspace) + '/agreement?versionNo=' + versionNo)
+  api<ConfirmedVersion>('/workspaces/' + encodeURIComponent(workspace) + '/agreement?versionNo=' + versionNo).then(normalizeContractIds)
 
 const query = (cursor?: string) => cursor ? '?' + new URLSearchParams({ cursor }) : ''
 export const listDrafts = (cursor?: string) => api<Page<DraftSummary>>('/drafts' + query(cursor))
@@ -63,8 +64,8 @@ export const decideInvitation = (invitation: Invitation, action: 'accept' | 'dec
 export const latestInitial = (workspace: string) =>
   api<InitialDraft | null>('/workspaces/' + workspace + '/revisions/latest-initial')
 export const proposals = (workspace: string, cursor?: string) =>
-  api<Page<Proposal>>('/workspaces/' + workspace + '/proposals' + query(cursor))
-export const getProposal = (id: string) => api<Proposal>('/proposals/' + id)
+  api<Page<Proposal>>('/workspaces/' + workspace + '/proposals' + query(cursor)).then(page => ({ ...page, items: page.items.map(normalizeContractIds) }))
+export const getProposal = (id: string) => api<Proposal>('/proposals/' + id).then(normalizeContractIds)
 export const saveDirectDraft = (workspace: string, input: {
   expectedEpoch: number; expectedDraftVersion: number; amountWon: number; durationDays: number
   items: { draftItemId: string; text: string; scopeType: Scope }[]
@@ -84,16 +85,16 @@ export const prepareProposal = (workspace: string, draft: InitialDraft, key: str
   post<Proposal>('/workspaces/' + workspace + '/proposals', {
     candidateRevisionId: draft.revisionId, expectedEpoch: draft.stateEpoch,
     expectedDraftVersion: draft.rowVersion, expectedPreviewHash: draft.snapshotHash,
-  }, key)
+  }, key).then(normalizeContractIds)
 export const submitProposal = (proposal: Proposal, expiresAt: string, key: string) =>
   post<Proposal>('/proposals/' + proposal.proposalId + '/submit', {
     expectedCandidateRevisionId: proposal.revisionId, expectedCandidateRowVersion: proposal.candidateRowVersion,
     expectedEpoch: proposal.stateEpoch, expectedPreviewHash: proposal.snapshotHash, expiresAt, confirmAgreement: true,
-  }, key)
+  }, key).then(normalizeContractIds)
 export const decideProposal = (proposal: Proposal, action: 'accept' | 'reject' | 'withdraw', key: string) =>
   post<Proposal>('/proposals/' + proposal.proposalId + '/' + action, {
     snapshotHash: proposal.snapshotHash, expectedEpoch: proposal.stateEpoch, confirmAgreement: action === 'accept',
-  }, key)
+  }, key).then(normalizeContractIds)
 export const copyInitialDraft = (workspace: string, draft: InitialDraft, key: string) =>
   post<InitialDraft>('/workspaces/' + workspace + '/revisions/' + draft.revisionId + '/copy', {
     ...applicationBasis(draft), expectedEpoch: draft.stateEpoch,

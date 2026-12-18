@@ -202,7 +202,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
         <Plus :size="17" aria-hidden="true" /> 새 의뢰 작성
       </button>
     </header>
-    <p v-if="error" class="account-error" role="alert">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="message" class="message" role="status">{{ message }}</p>
     <RouterLink v-if="inviteSent" :to="{ name: 'intake', query: { box: 'sent' } }" class="button-link sent-link">보낸 초대 확인</RouterLink>
     <section v-if="!inInbox">
@@ -226,8 +226,9 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
         </header>
         <form @submit.prevent="save">
           <fieldset :disabled="busy || consulting || stale || !canWrite || draft?.editable === false">
-            <label>의뢰 제목<input ref="draftTitle" v-model="form.title" required maxlength="160"></label>
-            <label>의뢰 내용<textarea v-model="form.brief" required maxlength="4000" rows="3"></textarea></label>
+            <p class="muted">제목과 의뢰 내용은 필수예요. 예산과 희망 납기는 협의할 수 있으며, 공개 모집에는 기능 항목이 하나 이상 필요해요.</p>
+            <label>의뢰 제목<input placeholder="예: 공방 수업 예약 페이지 제작" ref="draftTitle" v-model="form.title" required maxlength="160"></label>
+            <label>의뢰 내용<textarea placeholder="어떤 일을 맡기고 싶은지, 누가 사용할지 적어 주세요." v-model="form.brief" required maxlength="4000" rows="3"></textarea></label>
             <div class="form-grid">
               <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
               <label v-if="form.budgetMode === 'AMOUNT'">예산 (원)<input v-model.number="form.budgetAmountWon" type="number" min="1" max="999999999999999" required></label>
@@ -236,13 +237,13 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
             </div>
             <fieldset v-for="(item,index) in form.items" :key="index">
               <legend>의뢰 항목 {{ index + 1 }}</legend>
-              <label>항목 이름<input v-model="item.title" required maxlength="160"></label>
+              <label>항목 이름<input placeholder="예: 날짜 및 시간 선택" v-model="item.title" required maxlength="160"></label>
               <div class="form-grid">
                 <label>항목 종류<select v-model="item.kind"><option value="FEATURE">기능</option><option value="CONDITION">조건</option></select></label>
                 <label>이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
                 <label>범위 상태<select v-model="item.state"><option value="KNOWN">정해짐</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
               </div>
-              <label>항목 내용<textarea v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
+              <label>항목 내용<textarea placeholder="이 기능이 어떻게 동작하면 좋을지 작성해 주세요." v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
               <button v-if="form.items.length > 0" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
             </fieldset>
             <div v-if="draft?.editable !== false" class="actions">

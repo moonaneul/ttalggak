@@ -22,7 +22,7 @@ const auth = useAuthStore()
 const id = (value: unknown) => typeof value === 'string' && /^[1-9][0-9]*$/.test(value) ? value : undefined
 const headings: Record<RecruitmentMode, string> = { browse: '공고 탐색', applied: '내 지원', posted: '지원자 확인' }
 const {
-  application, offer, historicalOffer, current, owner, recruitmentStatus, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
+  application, offer, historicalOffer, current, owner, recruitmentStatus, sort, boardCursor, appliedSearch, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
   expires, question, itemId, reply, answers, form, labels, applicationLabels, time, money, title, sent, postingTitles, questions,
   run, reload, inspect, open, close, apply, revise, withdraw, select, decide, ask, answer, cancelQuestion,
 } = useRecruitment(props.mode, {
@@ -46,6 +46,7 @@ const withdrawReason = ref('')
 const mayApply = computed(() => props.mode === 'browse' && current.value
   && !owner.value && canWrite.value && !submitted.value && isOpenForRecruitment(current.value))
 
+const guestMayApply = computed(() => props.mode === 'browse' && !auth.member && current.value && isOpenForRecruitment(current.value))
 const canApply = computed(() => mayApply.value && hasProfile.value !== false)
 const responsePriority: Partial<Record<string, number>> = { OFFERED: 0, RECONFIRM: 1 }
 const orderedApplications = computed(() => [...sent.value].sort((a, b) =>
@@ -133,7 +134,7 @@ onMounted(async () => {
       </div>
       <button type="button" :disabled="busy" @click="run(reload)">새로고침</button>
     </header>
-    <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="mode !== 'posted'" to="/profile">개발자 프로필</RouterLink></p>
+    <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="mode !== 'posted' && auth.member" to="/profile">개발자 프로필</RouterLink></p>
     <p v-if="message" class="message" role="status">{{ message }}</p>
     <fieldset class="recruitment-content" :disabled="busy">
       <section v-if="!current && mode !== 'posted'" class="recruitment-gallery">
@@ -163,13 +164,20 @@ onMounted(async () => {
           </div>
         </template>
         <template v-else>
-          <div class="browse-controls">
+          <div class="browse-controls panel">
             <div class="section-switch" role="group" aria-label="모집 상태">
               <button type="button" :aria-pressed="recruitmentStatus === 'OPEN'" @click="run(() => loadBoard('OPEN'))">모집 중</button>
               <button type="button" :aria-pressed="recruitmentStatus === 'ENDED'" @click="run(() => loadBoard('ENDED'))">모집 마감·완료</button>
             </div>
-            <label class="recruitment-search">공고 제목 검색<input v-model="search" type="search" placeholder="예: 수강 문의"></label>
+            <form class="recruitment-search" @submit.prevent="run(() => loadBoard(recruitmentStatus))">
+              <label>공고 검색<input v-model="search" maxlength="100" type="search" placeholder="제목, 설명, 필요한 기능"></label>
+              <button type="submit" class="primary">검색</button>
+            </form>
+            <label class="sort-control">정렬<select :value="sort" @change="run(() => loadBoard(recruitmentStatus, ($event.target as HTMLSelectElement).value as 'LATEST' | 'DEADLINE'))">
+              <option value="LATEST">최신 등록순</option><option value="DEADLINE">모집 마감 가까운 순</option>
+            </select></label>
           </div>
+          <p v-if="appliedSearch" class="muted search-context">‘{{ appliedSearch }}’ 검색 결과 <button type="button" class="text-link" @click="search = ''; run(() => loadBoard(recruitmentStatus))">검색 초기화</button></p>
           <p v-if="!busy && !listings.length" class="panel">{{ recruitmentStatus === 'OPEN' ? '조건에 맞는 모집 공고가 없어요.' : '볼 수 있는 마감·완료 공고가 없어요.' }}</p>
           <div v-else class="gallery-grid">
             <GalleryCard v-for="p in listings" :key="p.postingId" kind="posting" heading="h2"
@@ -199,6 +207,7 @@ onMounted(async () => {
               </template>
             </GalleryCard>
           </div>
+          <div v-if="boardCursor" class="load-more"><button type="button" :disabled="busy" @click="run(() => loadBoard(recruitmentStatus, sort, true))">공고 더 보기</button></div>
         </template>
       </section>
       <template v-if="current">
@@ -209,9 +218,10 @@ onMounted(async () => {
           <RecruitmentPosting :posting="current" :labels="labels" :heading="mode === 'posted' ? 'h2' : 'h1'"
             :budget="current.budgetAmountWon == null ? '협의' : money(current.budgetAmountWon)"
             :deadline="time(current.recruitDeadline)">
-            <template v-if="mode !== 'posted' && (owner || mayApply || canRevise || submitted)" #action>
+            <template v-if="mode !== 'posted' && (owner || mayApply || canRevise || submitted || guestMayApply)" #action>
               <ApplicationMarker v-if="mode === 'browse' && submitted" :status="applicationState(submitted)" />
-              <RouterLink v-if="owner" :to="{ name: 'posting-applicants', params: { id: current.postingId } }" class="button-link">지원자 확인</RouterLink>
+              <RouterLink v-if="guestMayApply" :to="{ name: 'login', query: { next: '/recruitment?posting=' + current.postingId } }" class="button-link primary">로그인하고 지원하기</RouterLink>
+              <RouterLink v-else-if="owner" :to="{ name: 'posting-applicants', params: { id: current.postingId } }" class="button-link">지원자 확인</RouterLink>
               <RouterLink v-else-if="mayApply && hasProfile === false" :to="{ name: 'profile' }" class="button-link primary">개발자 프로필 작성</RouterLink>
               <button v-else-if="canApply || canRevise" ref="applyButton" class="primary" type="button"
                 :aria-expanded="formOpen" aria-controls="recruitment-application-form"
@@ -352,7 +362,11 @@ onMounted(async () => {
 <style scoped>
 .recruitment { overflow-wrap: anywhere; }
 .recruitment-gallery { display: grid; gap: 14px; margin-bottom: 18px; }
-.recruitment-search { max-width: 380px; }
+.recruitment-search { display:flex; align-items:end; gap:8px; flex:1 1 300px; }
+.recruitment-search label { flex:1; min-width:0; }
+.sort-control { min-width: 150px; }
+.search-context { display:flex; gap: 12px; align-items:center; margin-bottom: 14px; }
+.load-more { display:flex; justify-content:center; margin: 24px 0; }
 .recruitment-content, .account-panel form, .clarification { display: grid; gap: .65rem; min-width: 0; }
 .recruitment-content { border: 0; margin: 0; padding: 0; }
 .recruitment .posting-back { justify-self: start; gap: 6px; padding-inline: 0; border: 0; background: transparent; }

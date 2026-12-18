@@ -2847,7 +2847,7 @@
         "tags": [
           "기존 유지"
         ],
-        "description": "공개 제한/만료/모집 종료/이용 제한 의뢰인 제외. 제목·본문·제외하지 않은 항목을 일반 문자 검색. ID 내림차순 커서.",
+        "description": "공개 제한/만료/모집 종료/이용 제한 의뢰인 제외. 제목·본문·제외하지 않은 항목을 일반 문자 검색. 최신 등록순(ID 내림차순) 또는 모집 마감순(마감 시각 오름차순, 동일 시각 ID 내림차순). 다음 페이지는 해당 정렬의 nextCursor를 그대로 사용.",
         "x-requirements": [
           "FR-04"
         ],
@@ -2867,11 +2867,20 @@
             }
           },
           {
-            "name": "cursor",
+            "name": "sort",
             "in": "query",
             "schema": {
-              "type": "integer",
-              "minimum": 1
+              "type": "string",
+              "enum": ["LATEST", "DEADLINE"],
+              "default": "LATEST"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "이전 페이지 nextCursor. LATEST는 기존 양수 ID, DEADLINE은 마감 시각과 ID를 포함한 커서.",
+            "schema": {
+              "type": "string"
             }
           },
           {

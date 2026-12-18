@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { useAuthStore } from './auth-store'
+import { publicGet } from './session-api-client'
 import { canStartTrade, isOpenForRecruitment } from './access'
 import { api, ApiError, myProfile, post } from './change-api'
 import { allPages, answerLabels, applicationLabels, basis, getApplication, getSelectionOffer, latestOffer, threads } from './recruitment'
@@ -13,6 +14,9 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   type Listing = Pick<Posting, 'postingId' | 'title' | 'status' | 'recruitDeadline' | 'budgetAmountWon'>
   const board = ref<Listing[]>([])
   const recruitmentStatus = ref<'OPEN' | 'ENDED'>('OPEN')
+  const sort = ref<'LATEST' | 'DEADLINE'>('LATEST')
+  const boardCursor = ref<string | null>(null)
+  const appliedSearch = ref('')
   const mine = ref<Listing[]>([])
   const sent = ref<ApplicationSummary[]>([])
   const received = ref<ApplicationSummary[]>([])
@@ -45,7 +49,6 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   })
   const canResubmit = computed(() => canRevise.value && application.value?.status === 'RECONFIRM')
   const listings = computed(() => board.value
-    .filter(row => row.title.includes(search.value.trim()))
     .map(row => ({ ...row, myApplication: sentByPosting.value.get(row.postingId),
       isMine: ownPostings.value.has(row.postingId) })))
   const unresolved = computed(() => {
@@ -116,10 +119,19 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     }
     return requested
   }
-  async function loadBoard(status: 'OPEN' | 'ENDED') {
-    const rows = await allPages<Listing>('/postings?' + new URLSearchParams({ status }))
-    board.value = rows.filter(row => status === 'OPEN' ? isOpenForRecruitment(row) : ['EXPIRED', 'MATCHED'].includes(row.status))
+  async function loadBoard(status: 'OPEN' | 'ENDED', order = sort.value, more = false) {
+    const term = more ? appliedSearch.value : search.value.trim()
+    const query = new URLSearchParams({ status, sort: order, limit: '12' })
+    if (term) query.set('q', term)
+    if (more && boardCursor.value) query.set('cursor', boardCursor.value)
+    const page = await publicGet<{ items: Listing[]; nextCursor: string | null }>('/postings?' + query)
+    const rows = page.items.filter(row => status === 'OPEN' ? isOpenForRecruitment(row) : ['EXPIRED', 'MATCHED'].includes(row.status))
+    const existing = new Set(more ? board.value.map(row => row.postingId) : [])
+    board.value = more ? [...board.value, ...rows.filter(row => !existing.has(row.postingId))] : rows
+    boardCursor.value = page.nextCursor
+    appliedSearch.value = term
     recruitmentStatus.value = status
+    sort.value = order
   }
   async function reload() {
     close()
@@ -138,7 +150,8 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     }
     if (mode === 'browse') {
       const [, own, applications] = await Promise.all([loadBoard(recruitmentStatus.value),
-        allPages<Listing>('/members/me/postings'), allPages<ApplicationSummary>('/members/me/applications')])
+        auth.member ? allPages<Listing>('/members/me/postings') : Promise.resolve([]),
+        auth.member ? allPages<ApplicationSummary>('/members/me/applications') : Promise.resolve([])])
       mine.value = own
       sent.value = applications
       if (options.postingId) await open(options.postingId)
@@ -194,7 +207,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
       // Load the owner-only collection before displaying any management controls.
       received.value = await allPages<ApplicationSummary>('/postings/' + id + '/applications')
     }
-    const posting = await api<Posting>('/postings/' + id)
+    const posting = await (auth.member ? api<Posting>('/postings/' + id) : publicGet<Posting>('/postings/' + id))
     current.value = posting
     if (mode === 'browse' && !owner.value && canWrite.value && !submitted.value && isOpenForRecruitment(posting)) {
       hasProfile.value = await myProfile().then(Boolean).catch(() => null)
@@ -328,7 +341,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     })
   }
   return {
-    application, offer, historicalOffer, current, owner, recruitmentStatus, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
+    application, offer, historicalOffer, current, owner, recruitmentStatus, sort, boardCursor, appliedSearch, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
     expires, question, itemId, reply, answers, form, labels, applicationLabels, time, money, title, sent, postingTitles, questions,
     run, reload, inspect, open, close, apply, revise, withdraw, select, decide, ask, answer, cancelQuestion,
   }

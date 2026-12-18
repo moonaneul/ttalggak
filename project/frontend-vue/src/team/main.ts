@@ -22,7 +22,7 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
   { path: '/mypage', name: 'mypage', component: () => import('./MyPage.vue') },
   { path: '/intake', name: 'intake', component: () => import('./TeamIntake.vue') },
   {
-    path: '/recruitment', name: 'recruitment', component: () => import('./Recruitment.vue'), props: { mode: 'browse' },
+    path: '/recruitment', name: 'recruitment', component: () => import('./Recruitment.vue'), props: { mode: 'browse' }, meta: { access: 'public' },
     beforeEnter: to => {
       if (to.query.tab === 'applied') return { name: 'applications', query: { application: to.query.application } }
       if (to.query.tab === 'mine') {
@@ -42,7 +42,7 @@ const router = createRouter({ history: createWebHashHistory(), scrollBehavior: (
   { path: '/selected-contract/:id', name: 'selected-contract', component: () => import('./InitialContract.vue') },
   { path: '/initial-contract/:id', name: 'initial-contract', component: () => import('./InitialContract.vue') },
   { path: '/register', name: 'local-signup', alias: '/signup/local', component: () => import('./pages/RegisterPage.vue'), meta: { access: 'guest' } },
-  { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
+  { path: '/', name: 'home', component: () => import('./pages/HomePage.vue'), meta: { access: 'public' } },
   { path: '/my-projects', name: 'my-projects', alias: '/home', component: () => import('./pages/MyProjectsPage.vue') },
   { path: '/postings', name: 'postings', component: () => import('./pages/PostingsPage.vue') },
   { path: '/postings/new', redirect: { name: 'intake', query: { draft: 'new' } } },

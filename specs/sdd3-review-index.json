@@ -105,6 +105,11 @@
           "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
           "method": "querySearchesTitleBriefAndIncludedItemsAndEscapesWildcards",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "deadlineSortUsesStableKeysetAcrossEqualDeadlinesAndRejectsWrongCursors",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
