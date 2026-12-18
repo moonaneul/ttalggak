@@ -1,8 +1,9 @@
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from './auth-store'
+import { publicGet } from './session-api-client'
 import { canStartTrade, isOpenForRecruitment } from './access'
 import { api, ApiError, myProfile, post } from './change-api'
-import { allPages, answerLabels, applicationLabels, basis, getApplication, getSelectionOffer, latestOffer, publicListings, publicPosting, threads } from './recruitment'
+import { allPages, answerLabels, applicationLabels, basis, getApplication, getSelectionOffer, latestOffer, publicPosting, threads } from './recruitment'
 import type { Answer, Application, ApplicationDraft, ApplicationSummary, Listing, Offer, Posting, Thread } from './recruitment'
 
 export type RecruitmentMode = 'browse' | 'posted' | 'applied'
@@ -12,6 +13,9 @@ export function useRecruitment(mode: RecruitmentMode, options: {
 }) {
   const board = ref<Listing[]>([])
   const recruitmentStatus = ref<'OPEN' | 'ENDED'>('OPEN')
+  const sort = ref<'LATEST' | 'DEADLINE'>('LATEST')
+  const titleCursor = ref<string | null>(null)
+  const detailCursor = ref<string | null>(null)
   const mine = ref<Listing[]>([])
   const sent = ref<ApplicationSummary[]>([])
   const received = ref<ApplicationSummary[]>([])
@@ -28,17 +32,15 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   const search = ref('')
   const expandedResults = ref<Listing[] | null>(null)
   const searchError = ref('')
-  watch(search, () => { expandedResults.value = null; searchError.value = '' }, { flush: 'sync' })
+  const boardCursor = computed(() => expandedResults.value ? detailCursor.value : titleCursor.value)
+  watch(search, () => { expandedResults.value = null; detailCursor.value = null; searchError.value = '' }, { flush: 'sync' })
   async function searchDetails() {
     const query = search.value.trim()
     if (!query || mode !== 'browse' || busy.value) return
     searchError.value = ''
     busy.value = true
     try {
-      const rows = recruitmentStatus.value === 'OPEN'
-        ? await publicListings(query)
-        : await allPages<Listing>('/postings?' + new URLSearchParams({ status: 'ENDED', q: query }))
-      if (query === search.value.trim()) expandedResults.value = rows
+      await loadBoard(recruitmentStatus.value, sort.value, false, query)
     } catch {
       searchError.value = '본문과 요구사항을 검색하지 못했습니다. 제목 검색 결과를 표시합니다.'
       expandedResults.value = null
@@ -143,12 +145,42 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     }
     return requested
   }
-  async function loadBoard(status: 'OPEN' | 'ENDED') {
-    const rows = await allPages<Listing>('/postings?' + new URLSearchParams({ status }))
-    board.value = rows.filter(row => status === 'OPEN' ? isOpenForRecruitment(row) : ['EXPIRED', 'MATCHED'].includes(row.status))
-    expandedResults.value = null
+  async function loadBoard(status: 'OPEN' | 'ENDED', order = sort.value, more = false,
+    term = expandedResults.value ? search.value.trim() : '') {
+    const query = new URLSearchParams({ status, sort: order, limit: '12' })
+    if (term) query.set('q', term)
+    if (more) {
+      if (!boardCursor.value || status !== recruitmentStatus.value || order !== sort.value) return
+      query.set('cursor', boardCursor.value)
+    }
+    const read = (params: URLSearchParams) =>
+      publicGet<{ items: Listing[]; nextCursor: string | null }>('/postings?' + params)
+    const active = (row: Listing) => status === 'OPEN' ? isOpenForRecruitment(row) : ['EXPIRED', 'MATCHED'].includes(row.status)
+    // Clearing a text search must restore the same order and status, never a cursor from a different query.
+    const refreshTitles = term && (status !== recruitmentStatus.value || order !== sort.value)
+    const [page, titles] = await Promise.all([read(query), refreshTitles
+      ? read(new URLSearchParams({ status, sort: order, limit: '12' })) : undefined])
+    if (term && term !== search.value.trim()) return
+    const rows = page.items.filter(active)
+    const prior = more ? (term ? expandedResults.value ?? [] : board.value) : []
+    const existing = new Set(prior.map(row => row.postingId))
+    const next = [...prior, ...rows.filter(row => !existing.has(row.postingId))]
+    if (titles) {
+      board.value = titles.items.filter(active)
+      titleCursor.value = titles.nextCursor
+    }
+    if (term) {
+      expandedResults.value = next
+      detailCursor.value = page.nextCursor
+    } else {
+      board.value = next
+      titleCursor.value = page.nextCursor
+      expandedResults.value = null
+      detailCursor.value = null
+    }
     searchError.value = ''
     recruitmentStatus.value = status
+    sort.value = order
   }
   async function reload() {
     close()
@@ -158,7 +190,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
       if (mode !== 'browse') return
       board.value = []
       if (options.postingId) current.value = await publicPosting(options.postingId)
-      else board.value = await publicListings()
+      else await loadBoard('OPEN')
       return
     }
     if (mode === 'posted') {
@@ -176,7 +208,8 @@ export function useRecruitment(mode: RecruitmentMode, options: {
     }
     if (mode === 'browse') {
       const [, own, applications] = await Promise.all([loadBoard(recruitmentStatus.value),
-        allPages<Listing>('/members/me/postings'), allPages<ApplicationSummary>('/members/me/applications')])
+        auth.member ? allPages<Listing>('/members/me/postings') : Promise.resolve([]),
+        auth.member ? allPages<ApplicationSummary>('/members/me/applications') : Promise.resolve([])])
       mine.value = own
       sent.value = applications
       if (options.postingId) await open(options.postingId)
@@ -232,7 +265,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
       // Load the owner-only collection before displaying any management controls.
       received.value = await allPages<ApplicationSummary>('/postings/' + id + '/applications')
     }
-    const posting = await api<Posting>('/postings/' + id)
+    const posting = await (auth.member ? api<Posting>('/postings/' + id) : publicGet<Posting>('/postings/' + id))
     current.value = posting
     if (mode === 'browse' && !owner.value && canWrite.value && !submitted.value && isOpenForRecruitment(posting)) {
       hasProfile.value = await myProfile().then(Boolean).catch(() => null)
@@ -367,7 +400,7 @@ export function useRecruitment(mode: RecruitmentMode, options: {
   }
   return {
     guest, publicOnly, expandedResults, searchError, searchDetails,
-    application, offer, historicalOffer, current, owner, recruitmentStatus, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
+    application, offer, historicalOffer, current, owner, recruitmentStatus, sort, boardCursor, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
     expires, question, itemId, reply, answers, form, labels, applicationLabels, time, money, title, sent, postingTitles, questions,
     run, reload, inspect, open, close, apply, revise, withdraw, select, decide, ask, answer, cancelQuestion,
   }

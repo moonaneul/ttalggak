@@ -105,6 +105,11 @@
           "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
           "method": "querySearchesTitleBriefAndIncludedItemsAndEscapesWildcards",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "deadlineSortUsesStableKeysetAcrossEqualDeadlinesAndRejectsWrongCursors",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -358,6 +363,11 @@
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "historyPagesCoverConfirmedChangesThroughCompletion",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -390,6 +400,11 @@
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "historyShowsClosedNegotiationWithoutReasonOrUnsentCandidate",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
         }
       ],
       "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
@@ -1096,9 +1111,14 @@
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "personalArchiveDoesNotCompleteOrHideSharedTasks",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "batchReadChangesOnlyOwnedNoticesAndPreservesSharedTasks",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
-      "scope": "개인 보관 및 복구, 반복 요청, 상대 목록과 양측 할 일 유지, 알림 읽음을 확인한다."
+      "scope": "개인 보관 및 복구, 반복 요청, 상대 목록과 양측 할 일 유지, 알림 읽음을 확인한다. 지정된 알림 일괄 읽음과 다른 회원의 알림 포함 시 전체 거절도 확인한다."
     },
     "FR-31-AC02": {
       "target": "PARTIAL",
@@ -1113,9 +1133,14 @@
           "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
           "method": "archiveRejectsOutsidersAndForgedInputs",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "batchReadChangesOnlyOwnedNoticesAndPreservesSharedTasks",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
-      "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다."
+      "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다. 지정된 알림 일괄 읽음과 다른 회원의 알림 포함 시 전체 거절도 확인한다."
     },
     "FR-32-AC01": {
       "target": "PARTIAL",
@@ -1734,13 +1759,6 @@
       "category": "A",
       "runtime": "POST /api/v1/applications/{applicationId}/analyses",
       "finding": "지원서 단위 ReviewController와 COMPARE DTO. FastAPI 실모델 연결 전."
-    },
-    {
-      "requirement": "FR-31",
-      "planned": "POST /api/v1/notifications/read",
-      "category": "A",
-      "runtime": "POST /api/v1/notifications/{id}/read",
-      "finding": "로그인 회원이 소유한 알림 한 건에 한해 읽음 처리를 지원한다."
     }
   ],
   "runtime_not_in_openapi": []

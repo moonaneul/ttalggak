@@ -147,6 +147,7 @@ onMounted(refresh)
   <nav class="more-links" aria-label="프로젝트와 개발자 찾기">
     <RouterLink to="/my-projects" class="text-link"><FolderOpen :size="17" aria-hidden="true" />내 프로젝트 전체 보기</RouterLink>
     <RouterLink to="/developers" class="text-link"><UsersRound :size="17" aria-hidden="true" />개발자 탐색</RouterLink>
+    <RouterLink to="/applications" class="text-link"><ClipboardList :size="17" aria-hidden="true" />내 지원</RouterLink>
     <RouterLink to="/reference-projects" class="text-link"><BookOpen :size="17" aria-hidden="true" />과거 사업 참고 사례</RouterLink>
   </nav>
   <section class="panel home-tasks" aria-labelledby="home-tasks-title">

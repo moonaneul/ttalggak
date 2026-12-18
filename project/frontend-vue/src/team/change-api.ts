@@ -1,12 +1,13 @@
 import { request, mutate, publicGet, publicPost } from './session-api-client'
 import type { ConfirmedVersion, Inspector } from './contract-types'
+import { normalizeContractIds } from './contract-types'
 export { ApiError } from './session-api-client'
 export type ContractEntry = { route: 'DIRECT_INVITATION' | 'POSTING'; sourceId: string }
 export type Project = {
   counterpartNickname?: string | null
   entryRoute: 'DIRECT_INVITATION' | 'POSTING'
   phase: string
-  workspaceId: string; title: string; mySide: 'CLIENT' | 'DEVELOPER'; currentRevisionId: string | null; archived: boolean
+  workspaceId: string; title: string; mySide: 'CLIENT' | 'DEVELOPER'; currentRevisionId: string | null; archived: boolean; currentDeliveryId?: string | null
   nextAction: DashboardAction | null
   contractEntry?: ContractEntry | null
 }
@@ -71,7 +72,7 @@ export type DeliveryCorrection = {
   criterionId: string; workRequestId: string; correctionText: string; verificationText: string
 }
 export type Delivery = {
-  deliveryId: string; revisionId: string; deliveryNo: number; status: string; releaseRef: string; notes: string
+  deliveryId: string; workspaceId: string; revisionId: string; deliveryNo: number; status: string; releaseRef: string; notes: string
   previousDeliveryId: string | null; deliveryHash: string; evidenceEpoch: number; stateEpoch: number
   basisCurrent: boolean; submittedAt: string | null; accessConfirmedAt: string | null
   artifacts: { artifactId: string; label: string; url: string }[]
@@ -178,7 +179,7 @@ export const taskList = (cursor?: string) => api<{ items: TaskGroup[]; nextCurso
   '/members/me/tasks' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
 )
 export const currentProject = (id: string) => api<Workspace>('/workspaces/' + id)
-export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement')
+export const currentAgreement = (id: string) => api<Agreement>('/workspaces/' + id + '/agreement').then(normalizeContractIds)
 export const getPolicy = () => api<Policy>('/ai-change-policy')
 export const registerRequest = (id: string, baseRevisionId: string, expectedEpoch: number,
   description: string, key: string, targetRequirementIds: string[] = []) =>
@@ -210,9 +211,13 @@ export const startAnalysis = (request: ChangeRequest, consentVersion: string, ke
     baseRevisionId: request.baseRevisionId, allowAiUse: true, consentVersion,
   }, key)
 export const readAnalysis = (id: string, signal: AbortSignal) => api<Job>('/ai-runs/' + id, { signal })
-export const listDeliveries = (workspace: string, cursor?: string) =>
-  api<{ items: Delivery[]; nextCursor: string | null }>('/workspaces/' + workspace + '/deliveries'
-    + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
+export const listDeliveries = (workspace: string, cursor?: string, revisionId?: string) => {
+  const query = new URLSearchParams()
+  if (cursor) query.set('cursor', cursor)
+  if (revisionId) query.set('revisionId', revisionId)
+  return api<{ items: Delivery[]; nextCursor: string | null }>('/workspaces/' + workspace + '/deliveries'
+    + (query.size ? '?' + query : ''))
+}
 export const getDelivery = (id: string) => api<Delivery>('/deliveries/' + id)
 export const createDelivery = (workspace: string, input: DeliveryInput, key: string) =>
   post<Delivery>('/workspaces/' + workspace + '/deliveries', input, key)
@@ -223,9 +228,13 @@ export function advanceDelivery(row: Delivery, action: string, key: string) {
     revisionId: row.revisionId, expectedEpoch: row.stateEpoch, expectedDeliveryHash: row.deliveryHash,
   }, key)
 }
-export const listInspections = (workspace: string, cursor?: string) =>
-  api<{ items: Inspection[]; nextCursor: string | null }>('/workspaces/' + workspace + '/inspections'
-    + (cursor ? '?' + new URLSearchParams({ cursor }) : ''))
+export const listInspections = (workspace: string, cursor?: string, revisionId?: string) => {
+  const query = new URLSearchParams()
+  if (cursor) query.set('cursor', cursor)
+  if (revisionId) query.set('revisionId', revisionId)
+  return api<{ items: Inspection[]; nextCursor: string | null }>('/workspaces/' + workspace + '/inspections'
+    + (query.size ? '?' + query : ''))
+}
 export const submitInspection = (row: Inspection, action: 'observations' | 'changes-request' | 'accept',
   details: { observations: InspectionObservation[] } | { criterionIds: string[]; message: string }
     | { confirmAcceptance: true }, key: string) =>
@@ -285,7 +294,10 @@ const settlementBasis = (row: Settlement) => ({
   expectedVersion: row.rowVersion, expectedEpoch: row.stateEpoch, basisHash: row.basisHash,
 })
 export const getSettlement = (workspace: string) => api<Settlement>('/workspaces/' + workspace + '/settlement')
-export const getCompletion = (workspace: string) => api<Completion>('/workspaces/' + workspace + '/completion')
+const normalizeCompletion = (view: Completion): Completion => ({ ...view, summary: {
+  ...view.summary, finalAgreement: normalizeContractIds(view.summary.finalAgreement),
+} })
+export const getCompletion = (workspace: string) => api<Completion>('/workspaces/' + workspace + '/completion').then(normalizeCompletion)
 export const startSettlement = (workspace: string, agreement: Agreement, row: Inspection, key: string) =>
   post<Settlement>('/workspaces/' + workspace + '/settlement', {
     revisionId: agreement.revisionId, deliveryId: row.deliveryId, inspectionId: row.inspectionId,
@@ -305,4 +317,4 @@ export const recordReceipt = (row: Settlement, payment: PaymentRecord, decision:
 export const completeSettlement = (row: Settlement, key: string) =>
   post<Settlement>('/settlements/' + row.settlementId + '/complete', { ...settlementBasis(row), confirmComplete: true }, key)
 export const completeProject = (workspace: string, row: Settlement, key: string) =>
-  post<Completion>('/workspaces/' + workspace + '/completion', { ...settlementBasis(row), confirmComplete: true }, key)
+  post<Completion>('/workspaces/' + workspace + '/completion', { ...settlementBasis(row), confirmComplete: true }, key).then(normalizeCompletion)

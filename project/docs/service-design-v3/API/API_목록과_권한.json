@@ -323,7 +323,7 @@
       "path": "/api/v1/postings",
       "summary": "모집 중인 공고 검색",
       "actor": "모두",
-      "preconditions": "공개 제한/만료/모집 종료/이용 제한 의뢰인 제외. 제목·본문·제외하지 않은 항목을 일반 문자 검색. ID 내림차순 커서.",
+      "preconditions": "공개 제한/만료/모집 종료/이용 제한 의뢰인 제외. 제목·본문·제외하지 않은 항목을 일반 문자 검색. ID 내림차순 커서. 최신 등록순 또는 모집 마감순 선택, 같은 정렬 조건에서 nextCursor로 연속 조회.",
       "request": {
         "schema": null
       },
@@ -1814,29 +1814,29 @@
     {
       "method": "POST",
       "path": "/api/v1/notifications/read",
-      "summary": "내 알림 읽음(P1)",
+      "summary": "본인 알림 일괄 읽음 처리",
       "actor": "본인",
-      "preconditions": "업무 상태 변경 없음",
+      "preconditions": "본인 알림 번호 1~50건. 읽음 시각을 최초 한 번만 저장하며 다른 회원의 알림 또는 존재하지 않는 알림이 섞이면 요청 전체를 거절한다.",
       "request": {
-        "notificationIds": []
+        "notificationIds": [
+          "1",
+          "2"
+        ]
       },
       "response": {
-        "data": "대상 DTO",
-        "meta": {
-          "requestId": "서버 추적 ID"
-        }
+        "schema": "PolicyReadView"
       },
       "transaction": true,
       "idempotency_required": false,
       "requirements": [
         "FR-31"
       ],
-      "body_schema": null,
-      "response_schema": "ResourceView",
+      "body_schema": "NotificationReadBatch",
+      "response_schema": "PolicyReadView",
       "source": "v2 baseline",
-      "contract_level": "BASELINE_REFERENCE",
+      "contract_level": "V3_TYPED",
       "priority": "P1",
-      "implementation_status": "DESIGN_PENDING_IMPLEMENTATION"
+      "implementation_status": "IMPLEMENTED_NOTIFICATION_BATCH_READ"
     },
     {
       "method": "GET",
@@ -2092,7 +2092,7 @@
       "path": "/api/v1/workspaces/{workspaceId}/deliveries",
       "summary": "납품 이력",
       "actor": "공동 참여자",
-      "preconditions": "당사자만·cursor·limit1~50.",
+      "preconditions": "당사자만·cursor·limit1~50. revisionId 지정 시 동일 프로젝트의 확정 계약에 제출된 납품본만 반환. 미제출 초안 제외.",
       "request": {
         "schema": null
       },
@@ -2102,7 +2102,8 @@
       "transaction": false,
       "idempotency_required": false,
       "requirements": [
-        "FR-16"
+        "FR-16",
+        "FR-11"
       ],
       "body_schema": null,
       "response_schema": "ResourceView",
@@ -3366,7 +3367,7 @@
       "method": "GET",
       "path": "/api/v1/workspaces/{workspaceId}/inspections",
       "summary": "검수·재검수 이력",
-      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음.",
+      "preconditions": "당사자만·cursor·limit1~50. 재납품마다 별도 검수 기록. 과거 검수 기한은 당시 납품/접근 확인 시각과 해당 계약의 규칙으로 계산하며 새 검수 기한으로 덮어쓰지 않음. revisionId 지정 시 동일 프로젝트의 확정 계약에 연결된 검수 차수만 반환.",
       "request": {
         "schema": null
       },

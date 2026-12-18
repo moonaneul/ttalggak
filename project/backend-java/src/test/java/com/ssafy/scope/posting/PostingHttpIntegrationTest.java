@@ -71,6 +71,38 @@ class PostingHttpIntegrationTest {
         var mine=b.send("GET","/members/me/postings",null,null,null,false);ok(mine);assertEquals(3,data(mine).path("items").size());error(anon.send("GET","/members/me/postings",null,null,null,false),401,"AUTHENTICATION_REQUIRED");
         for(String suffix:List.of("?limit=0","?limit=51","?cursor=0","?q="+"x".repeat(101)))assertEquals(400,anon.send("GET","/postings"+suffix,null,null,null,false).statusCode());
     }
+    @Test void deadlineSortUsesStableKeysetAcrossEqualDeadlinesAndRejectsWrongCursors() throws Exception {
+        var owner=member();
+        String marker="deadline"+key();
+        var ids=new ArrayList<String>();
+        var now=java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusDays(2).withNano(0);
+        var deadlines=List.of(now.plusDays(3),now,now,now.plusDays(1));
+        for(int n=0;n<deadlines.size();n++) {
+            var input=input();
+            input.put("title",marker+n);
+            var draft=owner.send("POST","/drafts",input,key(),null,true);
+            ok(draft);
+            var body=new LinkedHashMap<>(publish(data(draft)));
+            body.put("recruitDeadline",deadlines.get(n).toString());
+            var response=owner.send("POST","/postings",body,key(),null,true);
+            assertEquals(201,response.statusCode(),response.body());
+            ids.add(data(response).path("postingId").asText());
+        }
+        var anon=new Browser();
+        String path="/postings?q="+marker+"&limit=2&sort=DEADLINE";
+        var first=anon.send("GET",path,null,null,null,false);
+        ok(first);
+        var firstPage=data(first);
+        assertEquals(List.of(ids.get(2),ids.get(1)),firstPage.path("items").valueStream().map(i->i.path("postingId").asText()).toList());
+        String cursor=URLEncoder.encode(firstPage.path("nextCursor").asText(),java.nio.charset.StandardCharsets.UTF_8);
+        var second=anon.send("GET",path+"&cursor="+cursor,null,null,null,false);
+        ok(second);
+        assertEquals(List.of(ids.get(3),ids.get(0)),data(second).path("items").valueStream().map(i->i.path("postingId").asText()).toList());
+        assertTrue(data(second).path("nextCursor").isNull());
+        error(anon.send("GET",path+"&cursor=1",null,null,null,false),400,"VALIDATION_FAILED");
+        error(anon.send("GET","/postings?sort=unknown",null,null,null,false),400,"VALIDATION_FAILED");
+        error(anon.send("GET","/postings?sort=LATEST&cursor="+cursor,null,null,null,false),400,"VALIDATION_FAILED");
+    }
     @Test void expiredHiddenAndWithdrawnOwnerAreRemovedFromSearch()throws Exception{
         var b=member();var p=post(b,create(b));String id=p.path("postingId").asText();jdbc.update("UPDATE postings SET recruit_deadline=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",id);var anon=new Browser();assertEquals("EXPIRED",data(anon.send("GET","/postings/"+id,null,null,null,false)).path("status").asText());assertFalse(data(anon.send("GET","/postings?limit=50",null,null,null,false)).path("items").valueStream().anyMatch(i->i.path("postingId").asText().equals(id)));
         jdbc.update("UPDATE postings SET is_restricted=1 WHERE id=?",id);error(anon.send("GET","/postings/"+id,null,null,null,false),404,"RESOURCE_NOT_FOUND");jdbc.update("UPDATE postings SET is_restricted=0 WHERE id=?",id);jdbc.update("UPDATE members SET status='WITHDRAWN' WHERE id=?",b.member);error(anon.send("GET","/postings/"+id,null,null,null,false),404,"RESOURCE_NOT_FOUND");

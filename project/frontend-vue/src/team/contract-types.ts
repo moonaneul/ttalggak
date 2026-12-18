@@ -16,7 +16,22 @@ export type ContractSnapshot = {
 }
 
 export type ConfirmedVersion = {
-  workspaceId: string; revisionId: string; snapshotHash: string; contract: ContractSnapshot
+  workspaceId: string; revisionId: string; snapshotHash: string; contract: ContractSnapshot; sourceContract?: unknown
   versionNo: number; confirmedAt: string
   decisions: { actorId: string; action: string; snapshotHash: string; createdAt: string }[]
+}
+
+// Stored contract snapshots may contain numeric IDs, while the delivery and request APIs use strings.
+// Normalize only the view data. The server's original snapshot hash remains the consent basis.
+export function normalizeContractIds<T extends { contract: ContractSnapshot; sourceContract?: unknown }>(view: T): T {
+  const id = (value: string | number) => {
+    if (typeof value === 'number' && !Number.isSafeInteger(value)) throw new Error('계약 항목 번호를 정확히 확인할 수 없어요.')
+    return String(value)
+  }
+  const { contract } = view
+  return { ...view, sourceContract: view.sourceContract ?? contract, contract: {
+    ...contract,
+    items: contract.items.map(item => ({ ...item, requirementId: id(item.requirementId) })),
+    criteria: contract.criteria.map(criterion => ({ ...criterion, id: id(criterion.id), requirementId: id(criterion.requirementId) })),
+  } }
 }

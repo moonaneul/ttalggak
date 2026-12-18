@@ -24,7 +24,7 @@ const postingId = id(props.detailId ?? (props.mode === 'posted' ? route.params.i
 const headings: Record<RecruitmentMode, string> = { browse: '공고 탐색', applied: '내 지원', posted: '지원자 확인' }
 const {
   guest, publicOnly, expandedResults, searchError, searchDetails,
-  application, offer, historicalOffer, current, owner, recruitmentStatus, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
+  application, offer, historicalOffer, current, owner, recruitmentStatus, sort, boardCursor, loadBoard, submitted, hasProfile, canWrite, canRevise, canResubmit, canWithdraw, received, busy, message, error, search, listings, unresolved,
   expires, question, itemId, reply, answers, form, labels, applicationLabels, time, money, title, sent, postingTitles, questions,
   run, reload, inspect, open, close, apply, revise, withdraw, select, decide, ask, answer, cancelQuestion,
 } = useRecruitment(props.mode, {
@@ -161,7 +161,11 @@ onMounted(async () => {
           <RouterLink v-if="current?.status === 'OPEN'" :to="{ name: 'posting-recommendations', params: { id: current.postingId } }" class="text-link">AI 개발자 추천</RouterLink>
         </div>
       </div>
-      <button type="button" :disabled="busy" @click="run(reload)">{{ error ? '다시 시도' : '새로고침' }}</button>
+      <div class="actions">
+        <RouterLink v-if="mode === 'browse' && !current && !detailView"
+          :to="{ name: 'reference-projects' }" class="button-link">과거 사업 참고 사례</RouterLink>
+        <button type="button" :disabled="busy" @click="run(reload)">{{ error ? '다시 시도' : '새로고침' }}</button>
+      </div>
     </header>
     <p v-if="error" ref="errorNotice" class="error" role="alert" tabindex="-1">{{ error }} <RouterLink v-if="!publicOnly && mode !== 'posted'" to="/profile">개발자 프로필</RouterLink></p>
     <p v-if="message" class="message" role="status">{{ message }}</p>
@@ -194,25 +198,31 @@ onMounted(async () => {
           </div>
         </template>
         <template v-else>
-          <div v-if="!publicOnly" class="browse-controls">
-            <div class="section-switch" role="group" aria-label="모집 상태">
+          <div class="browse-controls">
+            <div v-if="!publicOnly" class="section-switch" role="group" aria-label="모집 상태">
               <button type="button" :aria-pressed="recruitmentStatus === 'OPEN'" @click="run(() => loadBoard('OPEN'))">모집 중</button>
               <button type="button" :aria-pressed="recruitmentStatus === 'ENDED'" @click="run(() => loadBoard('ENDED'))">모집 마감·완료</button>
             </div>
+            <label class="sort-control">정렬
+              <select :value="sort" @change="run(() => loadBoard(recruitmentStatus, ($event.target as HTMLSelectElement).value as 'LATEST' | 'DEADLINE'))">
+                <option value="LATEST">최신 등록순</option>
+                <option value="DEADLINE">모집 마감 가까운 순</option>
+              </select>
+            </label>
           </div>
           <div class="recruitment-search panel" role="search">
             <label for="board-search"><Search aria-hidden="true" :size="18" />공고 제목 검색</label>
             <input id="board-search" ref="filterInput" v-model="search" type="search" maxlength="100"
-              placeholder="공고 제목의 일부를 입력하세요" @keydown.esc="clearSearch"
+              placeholder="불러온 공고 제목을 바로 검색하세요" @keydown.esc="clearSearch"
               @keydown.enter.prevent="!$event.isComposing && searchDetails()">
             <button v-if="search.trim()" type="button" @click="searchDetails">본문·요구사항까지 검색</button>
             <button v-if="search" type="button" @click="clearSearch">검색어 지우기</button>
-            <strong v-if="!busy && !error" role="status">{{ expandedResults ? '본문·요구사항 포함' : search.trim() ? '검색 결과' : '전체 공고' }} {{ listings.length }}건</strong>
+            <strong v-if="!busy && !error" role="status">{{ expandedResults ? '본문·요구사항 포함' : search.trim() ? '제목 검색 결과' : boardCursor ? '불러온 공고' : '전체 공고' }} {{ listings.length }}건</strong>
             <p v-if="searchError" class="error" role="alert">{{ searchError }}</p>
           </div>
           <div v-if="!busy && !error && !listings.length" class="panel empty">
             <p>{{ recruitmentStatus === 'ENDED' ? '볼 수 있는 마감·완료 공고가 없어요.' : publicOnly && !search.trim() ? '아직 모집 중인 공고가 없어요.' : '표시할 공고가 없어요.' }}</p>
-            <p v-if="search.trim()" class="muted">다른 단어로 검색하거나 검색어를 지워 보세요.</p>
+            <p v-if="search.trim()" class="muted">{{ !expandedResults && boardCursor ? '전체 공고는 본문·요구사항까지 검색해 보세요.' : '다른 단어로 검색하거나 검색어를 지워 보세요.' }}</p>
           </div>
           <div v-else class="gallery-grid">
             <GalleryCard v-for="p in listings" :key="p.postingId" kind="posting" heading="h2"
@@ -242,6 +252,7 @@ onMounted(async () => {
               </template>
             </GalleryCard>
           </div>
+          <div v-if="boardCursor" class="load-more"><button type="button" :disabled="busy" @click="run(() => loadBoard(recruitmentStatus, sort, true))">공고 더 보기</button></div>
         </template>
       </section>
       <template v-if="current">
@@ -398,6 +409,8 @@ onMounted(async () => {
 
 <style scoped>
 .recruitment { overflow-wrap: anywhere; }
+.sort-control { min-width: 0; max-width: 100%; margin-inline-start: auto; }
+.load-more { display: flex; justify-content: center; margin: 16px 0; }
 .recruitment-gallery { display: grid; gap: 14px; margin-bottom: 18px; }
 .recruitment .recruitment-search { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px 20px; margin: 0; }
 .recruitment .recruitment-search label { display: flex; flex-direction: row; align-items: center; }

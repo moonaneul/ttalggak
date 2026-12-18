@@ -257,6 +257,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <button v-if="canWrite && editing && draft?.editable && !dirty && !stale" type="button" class="consult-shortcut" @click="focusConsult"><Sparkles :size="16" aria-hidden="true"/>AI 상담으로 이동</button>
       <form v-if="editing" class="draft-body" @submit.prevent="save">
         <fieldset :disabled="!canWrite || busy || consulting || pendingAnswers || stale || draft?.editable === false">
+          <p class="muted">제목과 의뢰 내용을 적어 주세요. 예산과 희망일은 협의할 수 있어요. 공개 모집을 시작하려면 기능을 하나 이상 추가하세요.</p>
           <label>의뢰 제목<input ref="draftTitle" placeholder="예) 레스토랑 메뉴와 예약 웹사이트" v-model="form.title" required maxlength="160"></label>
           <label>의뢰 내용<textarea v-model="form.brief" placeholder="예를 들어 손님이 메뉴를 보고 테이블을 예약하면, 제가 예약을 승인하고 싶어요. 결제는 매장에서만 해요." required maxlength="4000" rows="3"></textarea></label>
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
@@ -266,11 +267,11 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <fieldset v-for="(item,index) in form.items" :key="index">
             <legend>의뢰 항목 {{ index + 1 }}</legend>
             <small v-if="commercialTerm(item.itemKey)">{{ requirementLabel(item.itemKey, item.kind) }} · {{ item.itemKey === 'budget' ? '금액' : '완료일' }}은 위에서 별도로 정할 수 있어요.</small>
-            <label>항목 이름<input v-model="item.title" required maxlength="160"></label>
+            <label>항목 이름<input placeholder="예) 날짜와 시간 선택" v-model="item.title" required maxlength="160"></label>
             <label>항목 종류<select v-model="item.kind"><option value="FEATURE">기능</option><option value="CONDITION">조건</option></select></label>
             <label v-if="!commercialTerm(item.itemKey)">이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
             <label>범위 상태<select v-model="item.state"><option value="KNOWN">{{ commercialTerm(item.itemKey) ? '희망 조건' : '정해짐' }}</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
-            <label>항목 내용<textarea v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
+            <label>항목 내용<textarea :placeholder="item.kind === 'FEATURE' ? '어떤 기능이 어떻게 동작하면 좋을지 적어 주세요.' : '예산이나 일정처럼 지켜야 할 조건을 적어 주세요.'" v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
             <button v-if="form.items.length > 0" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
           </fieldset>
           <button class="button" type="button" :disabled="form.items.length >= 50" @click="form.items.push(blankItem())">의뢰 항목 추가</button>

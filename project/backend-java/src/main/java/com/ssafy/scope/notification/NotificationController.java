@@ -2,6 +2,7 @@ package com.ssafy.scope.notification;
 
 import com.ssafy.scope.common.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,5 +25,11 @@ public class NotificationController {
     @PostMapping("/{id}/read")
     public ApiResponse<NotificationService.Read> read(@PathVariable long id, HttpServletRequest request) {
         return ApiResponse.of(service.read(id), request);
+    }
+
+    @PostMapping("/read")
+    public ApiResponse<NotificationService.Read> readMany(@Valid @RequestBody NotificationService.BatchRead batch,
+            HttpServletRequest request) {
+        return ApiResponse.of(service.readMany(batch), request);
     }
 }

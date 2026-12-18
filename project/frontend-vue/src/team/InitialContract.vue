@@ -379,7 +379,12 @@ function copy() {
       <label>재검수 기간 (일)<input v-model.number="terms.recheckDays" type="number" min="1" max="3650" required></label>
       <label>약정 지급일 (선택)<input v-model="terms.paymentDueDate" type="date"></label>
       <h3>비용과 인도 조건</h3>
-      <label v-for="{key,label} in termInputs" :key="key">{{ label }}<textarea v-model="terms[key]" maxlength="2000" rows="2" required></textarea></label>
+      <div v-for="{ key, label, hint } in termInputs" :key="key" class="contract-term">
+        <label>{{ label }}
+          <textarea v-model="terms[key]" :aria-describedby="'term-hint-' + key" maxlength="2000" rows="2" required></textarea>
+        </label>
+        <small :id="'term-hint-' + key" class="muted">{{ hint }}</small>
+      </div>
       <h3>포함 항목별 검수 기준</h3>
       <fieldset v-for="item in criteria" :key="item.requirementId" class="fields">
         <legend>검수 기준 · {{ draft.items.find(row => row.requirementId === item.requirementId)?.title }}</legend>
@@ -434,7 +439,8 @@ function copy() {
 .source-grid h3, .scope-row h3 { font-size: 16px; margin-bottom: 6px; }
 .scope-row { border-top: 1px solid var(--line); padding-top: 16px; }
 .scope-row label { margin-top: 10px; }
-.initial-page .contract-grid > :not(label) { grid-column: 1 / -1; }
+.initial-page .contract-grid > :not(label, .contract-term) { grid-column: 1 / -1; }
+.contract-term { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .contract-grid > h3 { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 8px; }
 .contract-grid fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 .contract-grid legend { max-width: 100%; font-weight: 700; color: var(--blue-dark); padding-inline: 6px; }

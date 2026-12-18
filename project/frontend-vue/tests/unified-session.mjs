@@ -79,9 +79,25 @@ for (const [targetType, query] of [
   ['DELIVERY', { section: 'delivery' }],
 ]) assert.deepEqual(links.workspaceActionRoute('40', { ...allowedTask, targetType }),
   { name: 'projects', query: { workspace: '40', ...query } })
+const snapshotSource = await readFile(new URL('../src/team/contract-types.ts', import.meta.url), 'utf8')
+const snapshotJs = ts.transpileModule(snapshotSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const snapshotUrl = 'data:text/javascript;base64,' + Buffer.from(snapshotJs).toString('base64')
+const snapshot = await import(snapshotUrl)
+const wireContract = { snapshotHash: 'server-hash', contract: {
+  items: [{ requirementId: 48, name: '예약' }], criteria: [{ id: 120, requirementId: 48, isRequired: true }],
+} }
+const contractView = snapshot.normalizeContractIds(wireContract)
+assert.equal(contractView.contract.criteria[0].id, '120')
+assert.equal(contractView.contract.items[0].requirementId, '48')
+assert.equal(contractView.contract.criteria[0].requirementId, '48')
+assert.equal(contractView.snapshotHash, 'server-hash')
+assert.equal(wireContract.contract.criteria[0].id, 120)
+assert.equal(contractView.sourceContract.criteria[0].id, 120)
+assert.deepEqual(snapshot.normalizeContractIds(contractView), contractView)
+assert.throws(() => snapshot.normalizeContractIds({ contract: { items: [{ requirementId: Number.MAX_SAFE_INTEGER + 1 }], criteria: [] } }))
 const changeSource = await readFile(new URL('../src/team/change-api.ts', import.meta.url), 'utf8')
 const changeJs = ts.transpileModule(changeSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
-const change = await import('data:text/javascript;base64,' + Buffer.from(changeJs.replaceAll('./session-api-client', clientUrl)).toString('base64'))
+const change = await import('data:text/javascript;base64,' + Buffer.from(changeJs.replaceAll('./session-api-client', clientUrl).replaceAll('./contract-types', snapshotUrl)).toString('base64'))
 const historyEvent = { eventId: 'opaque', occurredAt: '2026-12-17T04:00:00Z', sequenceNo: 2 }
 for (const [kind, version] of [['CONTRACT_CONFIRMED', 1], ['CHANGE_CONFIRMED', 2]]) {
   assert.deepEqual(links.historyRecordLink('40', { ...historyEvent, kind, sequenceNo: version }), {

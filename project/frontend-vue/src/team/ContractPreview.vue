@@ -65,7 +65,7 @@ function decisionActor(proposal: Proposal | ConfirmedVersion, actorId: string) {
       </template>
     </dl>
   </li></ul>
-  <details class="contract-source"><summary>{{ 'versionNo' in proposal ? '확정 계약 원문' : '계약안 저장 원문' }}</summary><pre tabindex="0">{{ JSON.stringify(proposal.contract, null, 2) }}</pre></details>
+  <details class="contract-source"><summary>{{ 'versionNo' in proposal ? '확정 계약 원문' : '계약안 저장 원문' }}</summary><pre tabindex="0">{{ JSON.stringify(proposal.sourceContract ?? proposal.contract, null, 2) }}</pre></details>
   <component :is="copy ? 'section' : 'details'">
     <h3 v-if="copy">계약 해시와 양측 동의 기록</h3>
     <summary v-else>{{ 'versionNo' in proposal ? '계약 해시와 양측 동의 기록' : '계약안 식별 정보와 응답 기록' }}</summary>

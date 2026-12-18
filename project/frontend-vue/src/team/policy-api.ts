@@ -86,8 +86,11 @@ export async function myProject(workspaceId: string): Promise<DashboardProject |
 }
 export const setProjectArchive = (id: string, archived: boolean) =>
   mutate<{ workspaceId: string; archived: boolean }>('/workspaces/' + encodeURIComponent(id) + '/my-archive', 'PUT', { archived })
-export const notifications = (cursor?: string) => request<Page<Notice>>('/notifications?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''))
+type NotificationsPage = Page<Notice> & { batchReadLimit?: number }
+export const notifications = (cursor?: string) => request<NotificationsPage>('/notifications?limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''))
 export const readNotification = (id: string) => mutate('/notifications/' + id + '/read', 'POST')
+export const readNotifications = (notificationIds: string[]) =>
+  mutate<{ read: boolean }>('/notifications/read', 'POST', { notificationIds })
 export const withdrawalPreview = () => request<Withdrawal>('/members/me/withdrawal')
 export const requestWithdrawal = () => mutate<Withdrawal>('/members/me/withdrawal-requests', 'POST', { confirmWithdrawal: true })
 export const withdraw = () => mutate('/members/me', 'DELETE', { confirmWithdrawal: true })

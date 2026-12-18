@@ -6,6 +6,7 @@ import DocumentPanel from './DocumentPanel.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from './auth-store'
+import { won } from './contract-format'
 import {
   api, ApiError, currentAgreement, currentProject, getPolicy, projectList,
   readAnalysis, registerRequest, startAnalysis,
@@ -67,7 +68,7 @@ const settlementRefresh = ref(0)
 async function refreshPhase() {
   const id = selectedId.value
   const workspace = await currentProject(id).catch(() => null)
-  if (workspace && selected.value?.workspaceId === id) selected.value.phase = workspace.phase
+  if (workspace && selected.value?.workspaceId === id) Object.assign(selected.value, { phase: workspace.phase, currentDeliveryId: workspace.currentDeliveryId })
 }
 
 function reviewRefreshAfterDecision() {
@@ -204,7 +205,8 @@ async function refreshStage() {
       if (wanted !== selectedId.value || sequence !== latestStage) return
       const current = page.items.find(item => item.workspaceId === wanted)
       if (current) {
-        projects.value = projects.value.map(item => item.workspaceId === wanted ? current : item)
+        projects.value = projects.value.map(item => item.workspaceId === wanted
+          ? { currentDeliveryId: item.currentDeliveryId, ...current } : item)
         return
       }
       cursor = page.nextCursor ?? undefined
@@ -234,7 +236,7 @@ function openProject() {
     ])
     if (basis.workspaceId !== selectedId.value || workspace.currentRevisionId !== basis.revisionId)
       throw new ApiError(409, 'STALE_REVISION')
-    if (selected.value) Object.assign(selected.value, { phase: workspace.phase, stateEpoch: workspace.stateEpoch })
+    if (selected.value) Object.assign(selected.value, { phase: workspace.phase, stateEpoch: workspace.stateEpoch, currentDeliveryId: workspace.currentDeliveryId })
     agreement.value = basis
     policy.value = terms
   })
@@ -343,8 +345,12 @@ function analyze() {
           <span v-if="selected.counterpartNickname" class="counterpart"><PersonMark :name="selected.counterpartNickname" :size="28"/>{{ selected.mySide === 'CLIENT' ? '개발자' : '의뢰인' }} · {{ selected.counterpartNickname }}</span></div>
         <div class="contract-meta">
           <span><FileText :size="16" aria-hidden="true"/>현행 계약 <b>v{{ agreement.versionNo }}</b></span>
-          <span v-if="agreement.contract.amountWon != null"><Wallet :size="16" aria-hidden="true"/>계약금 <b>{{ agreement.contract.amountWon.toLocaleString('ko-KR') }}원</b></span>
+          <span v-if="agreement.contract.amountWon != null"><Wallet :size="16" aria-hidden="true"/>계약금 <b>{{ won(agreement.contract.amountWon) }}</b></span>
           <span v-if="agreement.contract.durationDays != null"><CalendarDays :size="16" aria-hidden="true"/>개발 기간 <b>{{ agreement.contract.durationDays }}일</b></span>
+          <span><PackageCheck :size="16" aria-hidden="true"/>결과물
+            <button v-if="selected.currentDeliveryId" type="button" class="summary-link" @click="jumpTo('delivery')">납품본 확인 <ChevronRight :size="14" aria-hidden="true"/></button>
+            <b v-else>제출 대기</b>
+          </span>
         </div>
       </section>
       <p v-if="stageNotice" role="status">{{ stageNotice }} <button @click="refreshStage">진행 상태 새로고침</button></p>
@@ -450,7 +456,7 @@ function analyze() {
           @refresh="openProject(); refreshStage()" @analyze="showAnalysis" />
       <DeliveryPanel id="work-delivery" :key="selectedId + ':' + deliveryRefresh" :agreement="agreement" :workspace-id="selectedId"
                        :side="selected.mySide" :archived="selected.archived || closed"
-                       :show-delivery="linkedProject && route.query.section === 'delivery'" @review-changed="refreshReview" />
+                       :show-delivery="linkedProject && route.query.section === 'delivery'" @review-changed="refreshReview" @delivery-changed="refreshPhase" />
       <ReviewPanel id="work-inspection" :key="selectedId + ':' + reviewRefresh" :workspace-id="selectedId"
                      :client="selected.mySide === 'CLIENT'" :archived="selected.archived || closed" :initial-inspection="openedInspection"
                      :initial-help="linkedProject ? routeId(route.query.help) : undefined"
@@ -475,6 +481,7 @@ function analyze() {
 <style scoped>
 .contract-details summary { cursor: pointer; color: var(--blue-dark); font-weight: 650; }
 .contract-details[open] { display: grid; gap: 12px; }
+.contract-meta .summary-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--blue-dark); font-weight: 650; }
 .work-jumps button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .columns > * { min-width: 0; }
 #work-closure { margin-top: 18px; }

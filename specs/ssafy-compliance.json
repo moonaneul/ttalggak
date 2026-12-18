@@ -87,7 +87,8 @@
       "owner": "Java·Vue 공동",
       "next": "팀 공개 공고 등록의 실제 최신 브라우저 인수를 SUBIN 통합 기준으로 실행한다.",
       "runtime_code": [
-        "project/frontend-vue/src/team/TeamIntake.vue"
+        "project/frontend-vue/src/team/TeamIntake.vue",
+        "project/frontend-vue/src/team/pages/PostingsPage.vue"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -143,9 +144,12 @@
         }
       ],
       "owner": "Java·Vue 공동",
-      "next": "팀 화면에서 닉네임과 공개/비공개 데이터의 표시 범위를 인수한다.",
+      "next": "최신 브라우저에서 비회원 공고 탐색·검색·작성자 공개 범위와 로그인 복귀를 확인한다. 마감순 동점과 페이지 이동은 공고 HTTP 검사 기록과 대조한다.",
       "runtime_code": [
-        "project/frontend-vue/src/team/Recruitment.vue"
+        "project/frontend-vue/src/team/Recruitment.vue",
+        "project/frontend-vue/src/team/pages/HomePage.vue",
+        "project/frontend-vue/src/team/RecruitmentPosting.vue",
+        "project/frontend-vue/src/team/useRecruitment.ts"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -198,7 +202,9 @@
       "owner": "Java·Vue 공동",
       "next": "공고 리비전 API를 재사용해 기존값 채우기·즉시 반영을 실제 팀 화면에서 확인한다.",
       "runtime_code": [
-        "project/frontend-vue/src/team/Recruitment.vue"
+        "project/frontend-vue/src/team/Recruitment.vue",
+        "project/frontend-vue/src/team/pages/PostingsPage.vue",
+        "project/frontend-vue/src/team/pages/PostingDetailPage.vue"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -261,9 +267,10 @@
         }
       ],
       "owner": "팀·강사 확인",
-      "next": "공식 PDF 7쪽의 작성자 삭제·확인·목록 비노출을 실제 검증한다. 수업의 별도 승인 여부와 운영 데이터 보존 범위는 별개다.",
+      "next": "공식 PDF 7쪽의 작성자 삭제·명시 확인·목록 비노출, 지원 이력이 있는 공고의 모집 취소 및 확정 계약 보존을 검증한다. 수업의 논리 삭제 인정과 운영 데이터 보존 범위는 별도 확인한다.",
       "runtime_code": [
-        "project/frontend-vue/src/team/Recruitment.vue"
+        "project/frontend-vue/src/team/Recruitment.vue",
+        "project/frontend-vue/src/team/pages/PostingsPage.vue"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -315,7 +322,9 @@
       "owner": "Java·Vue 공동",
       "next": "일반 가입을 팀 Vue로 검수. R-10 소셜 가입은 별도.",
       "runtime_code": [
-        "project/frontend-vue/src/team/TeamSignup.vue"
+        "project/frontend-vue/src/team/TeamSignup.vue",
+        "project/frontend-vue/src/team/pages/RegisterPage.vue",
+        "project/frontend-vue/src/team/pages/LoginPage.vue"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -369,7 +378,9 @@
       "owner": "Java·Vue 공동",
       "next": "팀 마이페이지 세션 전환·조회 및 다른 사용자 비공개 데이터 대조.",
       "runtime_code": [
-        "project/frontend-vue/src/team/MyPage.vue"
+        "project/frontend-vue/src/team/MyPage.vue",
+        "project/frontend-vue/src/team/pages/AccountPage.vue",
+        "project/frontend-vue/src/team/TeamApp.vue"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -394,7 +405,8 @@
       ],
       "tests": [
         "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
-        "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java",
+        "project/backend-java/src/test/java/com/ssafy/scope/auth/PolicyAccountHttpIntegrationTest.java"
       ],
       "team_screens": [
         {
@@ -428,7 +440,8 @@
       "next": "팀 프로필/회원 기본 정보의 편집 범위를 구분하고 저장·새로고침을 브라우저에서 확인한다.",
       "runtime_code": [
         "project/frontend-vue/src/team/MyPage.vue",
-        "project/frontend-vue/src/team/TeamProfile.vue"
+        "project/frontend-vue/src/team/TeamProfile.vue",
+        "project/frontend-vue/src/team/pages/AccountPage.vue"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -452,7 +465,8 @@
       "code": [
         "project/backend-java/src/main/java/com/ssafy/scope/auth/AuthController.java",
         "project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java",
-        "project/backend-java/src/main/java/com/ssafy/scope/auth/MemberLifecycleController.java"
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/MemberLifecycleController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/auth/MemberLifecycleService.java"
       ],
       "tests": [
         "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java",
@@ -554,7 +568,10 @@
       "owner": "Java·Vue 공동",
       "next": "같은 Spring Session/Cookie/CSRF 경계로 실제 팀 로그인·로그아웃 화면까지 검증한다.",
       "runtime_code": [
-        "project/frontend-vue/src/team/TeamLogin.vue"
+        "project/frontend-vue/src/team/TeamLogin.vue",
+        "project/frontend-vue/src/team/pages/LoginPage.vue",
+        "project/frontend-vue/src/team/TeamApp.vue",
+        "project/frontend-vue/src/team/auth-store.ts"
       ],
       "runtime_fixtures": [
         "project/frontend-vue/tests/team-basic.mjs"
@@ -648,7 +665,7 @@
       "requirements": [
         "NFR-08"
       ],
-      "basis": "레스토랑 52회 반응형 검사 범위. 최신 팀 Vue 모든 화면의 한국어, 접근성·모바일 검증 대기."
+      "basis": "레스토랑 52회 반응형 검사 범위. 최신 팀 Vue 모든 화면의 한국어, 접근성·모바일 검증 대기. 페어의 390px 공고 목록·상세 점검은 페어 기록으로 구분한다."
     },
     {
       "id": "NF1303",
@@ -658,7 +675,7 @@
         "NFR-02",
         "NFR-09"
       ],
-      "basis": "조회 필터·페이지네이션·AI 타임아웃 검증. 조회/검색/모델 지연의 독립 실측과 승인 기준 대기."
+      "basis": "조회 필터·페이지네이션·AI 타임아웃 검증. 조회/검색/모델 지연의 독립 실측과 승인 기준 대기. 최신순·마감순 정렬, 동일 마감 동점과 커서 페이지 이동을 각각 확인한다."
     },
     {
       "id": "NF1304",
@@ -699,7 +716,7 @@
         "path": "project/frontend-vue/src/team/main.ts",
         "ref": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b"
       },
-      "note": "팀 Vue Router 실제 사용. 수빈 /team/ 단일 진입, 팀 통합 인수 대기.",
+      "note": "공개·회원·관리자 경로와 가입 후 로그인 복귀를 /team/에서 확인한다. 현재 커밋의 라우터 및 Chrome 증거가 필요하다.",
       "basis": "Work A에서 팀 Vue를 인수하고 현재 HEAD의 Chrome·Java·MySQL 시험으로 판정한다. 팀 원격 원본 ref는 별도로 추적한다."
     },
     {
@@ -710,7 +727,7 @@
         "path": "project/frontend-vue/package.json",
         "ref": "43c67d8971eb94b7b889ff607ef5a754d0f4e30b"
       },
-      "note": "팀/수빈에 의존성·등록·사용 없는 상태. 팀 공통 셸에서 세션 사용자와 도메인 공유 상태만 도입 검토.",
+      "note": "기존 팀 참조본의 판정과 최신 화면을 구분한다. 통합본의 Pinia 의존성·createPinia 등록·defineStore 사용과 현행 Chrome 세션 증거를 함께 확인한다.",
       "basis": "Work A에서 팀 Vue를 인수하고 현재 HEAD의 Chrome·Java·MySQL 시험으로 판정한다. 팀 원격 원본 ref는 별도로 추적한다."
     },
     {
