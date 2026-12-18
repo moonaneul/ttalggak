@@ -2,17 +2,19 @@
 import { ChevronDown, ChevronUp, FilePenLine, Mail, Plus, Sparkles } from 'lucide-vue-next'
 import DocumentPanel from './DocumentPanel.vue'
 import InvitationRequirements from './InvitationRequirements.vue'
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { ApiError } from './change-api'
 import { useAuthStore } from './auth-store'
-import { watch } from 'vue'
 import { publish } from './recruitment'
 import { decideInvitation, getDraft, invite, listDrafts, listInvitations, saveDraft } from './intake-api'
 import type { DraftInput, IntakeDraft, Invitation, RequestItem } from './intake-api'
 
 import ConsultPanel from './ConsultPanel.vue'
+import { commercialTerm, requirementLabel } from './consultation-items'
 const consulting = ref(false)
+const pendingAnswers = ref(false)
+const opened = ref(0)
 const blankItem = (): RequestItem => ({
   itemId: null, itemKey: null, title: '', text: '', kind: 'FEATURE', audience: 'COMMON', state: 'KNOWN',
 })
@@ -41,6 +43,17 @@ const stale = ref(false)
 let pending: { signature: string; key: string } | undefined
 
 const dirty = computed(() => draft.value && JSON.stringify(inputFor(draft.value)) !== JSON.stringify(form.value))
+const unsaved = computed(() => pendingAnswers.value || dirty.value ||
+  (editing.value && !draft.value && JSON.stringify(form.value) !== JSON.stringify(blankDraft())))
+function confirmLeaving() {
+  return !unsaved.value || window.confirm('저장하지 않은 의뢰 내용이나 상담 답변이 있어요. 저장하지 않고 이동할까요?')
+}
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (unsaved.value) { event.preventDefault(); event.returnValue = true }
+}
+onMounted(() => window.addEventListener('beforeunload', beforeUnload))
+onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
+onBeforeRouteLeave(to => !auth.member || to.name === 'login' || confirmLeaving())
 const states: Record<string, string> = {
   PENDING: '응답 대기', ACCEPTED: '수락', DECLINED: '거절', CANCELED: '취소', EXPIRED: '기한 지남',
 }
@@ -87,21 +100,36 @@ function focusConsult() {
   target?.scrollIntoView({ block: 'start' })
 }
 function newDraft() {
+  if (!confirmLeaving()) return
+  pendingAnswers.value = false
+  message.value = error.value = ''
+  deadline.value = invitee.value = ''
   editing.value = true
   draft.value = null
   form.value = blankDraft()
   stale.value = false
 }
-function editDraft(id: string) {
+function editDraft(id: string, action?: 'answer' | 'apply') {
+  if (!action && !confirmLeaving()) return
   return run(async () => {
-    draft.value = await getDraft(id)
+    const updated = await getDraft(id)
+    if (draft.value?.draftId !== id) deadline.value = invitee.value = ''
+    draft.value = updated
+    pendingAnswers.value = false
+    opened.value++
     form.value = inputFor(draft.value)
     editing.value = true
     stale.value = false
+    if (action) {
+      message.value = action === 'answer' ? '답변을 저장했어요. 다시 상담하면 새 답변도 참고해요.' : '선택한 항목을 의뢰 초안에 저장했어요.'
+      await nextTick()
+      if (action === 'answer') focusConsult()
+      else document.getElementById('draft-status')?.focus()
+    }
   })
 }
 function save() {
-  if (stale.value) return
+  if (stale.value || pendingAnswers.value || (draft.value && !dirty.value)) return
   const input = {
     ...form.value, title: form.value.title.trim(), brief: form.value.brief.trim(),
     items: form.value.items.map(item => ({ ...item, title: item.title.trim(), text: item.text.trim() })),
@@ -165,7 +193,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
     <div class="page-head"><div><h1>의뢰와 초대</h1>
       <p class="muted">필요한 기능을 정리한 뒤 공개 모집을 시작하거나 개발자를 직접 초대하세요.</p></div></div>
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
-    <p v-if="message" role="status">{{ message }}</p>
+    <p v-if="message" id="draft-status" tabindex="-1" role="status">{{ message }}</p>
     <div class="intake-work">
     <section class="account-panel draft-editor">
       <div class="intake-title"><h2><FilePenLine :size="20" aria-hidden="true"/>의뢰 초안</h2>
@@ -185,7 +213,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <p v-if="editing && !form.items.length">제목과 의뢰 내용을 저장하면 AI 상담을 시작할 수 있어요. 직접 의뢰 항목을 추가해도 돼요.</p>
       <button v-if="editing && draft?.editable && !dirty && !stale" type="button" class="consult-shortcut" @click="focusConsult"><Sparkles :size="16" aria-hidden="true"/>AI 상담으로 이동</button>
       <form v-if="editing" class="draft-body" @submit.prevent="save">
-        <fieldset :disabled="busy || consulting || stale || draft?.editable === false">
+        <fieldset :disabled="busy || consulting || pendingAnswers || stale || draft?.editable === false">
           <label>의뢰 제목<input placeholder="예) 레스토랑 메뉴와 예약 웹사이트" v-model="form.title" required maxlength="160"></label>
           <label>의뢰 내용<textarea v-model="form.brief" placeholder="예를 들어 손님이 메뉴를 보고 테이블을 예약하면, 제가 예약을 승인하고 싶어요. 결제는 매장에서만 해요." required maxlength="4000" rows="3"></textarea></label>
           <label>예산 방식<select v-model="form.budgetMode"><option value="NEGOTIABLE">협의</option><option value="AMOUNT">금액 입력</option></select></label>
@@ -194,22 +222,24 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
           <label v-if="form.deadlineMode === 'DATE'">희망 완료일<input v-model="form.desiredCompletionDate" type="date" required></label>
           <fieldset v-for="(item,index) in form.items" :key="index">
             <legend>의뢰 항목 {{ index + 1 }}</legend>
+            <small v-if="commercialTerm(item.itemKey)">{{ requirementLabel(item.itemKey, item.kind) }} · {{ item.itemKey === 'budget' ? '금액' : '완료일' }}은 위에서 별도로 정할 수 있어요.</small>
             <label>항목 이름<input v-model="item.title" required maxlength="160"></label>
             <label>항목 종류<select v-model="item.kind"><option value="FEATURE">기능</option><option value="CONDITION">조건</option></select></label>
-            <label>이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
-            <label>범위 상태<select v-model="item.state"><option value="KNOWN">정해짐</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
+            <label v-if="!commercialTerm(item.itemKey)">이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
+            <label>범위 상태<select v-model="item.state"><option value="KNOWN">{{ commercialTerm(item.itemKey) ? '희망 조건' : '정해짐' }}</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
             <label>항목 내용<textarea v-model="item.text" :required="item.state === 'KNOWN'" maxlength="2000" rows="2"></textarea></label>
             <button v-if="form.items.length > 0" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
           </fieldset>
           <button class="button" type="button" :disabled="form.items.length >= 50" @click="form.items.push(blankItem())">의뢰 항목 추가</button>
-          <button class="button primary" type="submit">의뢰 초안 저장</button>
+          <button class="button primary" type="submit" :disabled="!!draft && !dirty">의뢰 초안 저장</button>
         </fieldset>
       </form>
       <DocumentPanel v-if="editing && draft" :key="draft.draftId" scope="draft" :target-id="draft.draftId"
         :upload-disabled="!draft.editable" />
+      <p v-if="pendingAnswers">상담 답변을 저장하거나 입력을 지우면 초안을 다시 편집할 수 있어요.</p>
       <p v-if="dirty && draft?.consultationAnswers?.length">의뢰 내용을 직접 수정해 저장하면 기존 상담 답변이 초기화돼요.</p>
       <form v-if="editing && draft?.editable && draft.items.length" @submit.prevent="publishDraft">
-        <fieldset :disabled="busy || consulting || !!dirty || stale">
+        <fieldset :disabled="busy || consulting || pendingAnswers || !!dirty || stale">
           <legend>공개 모집</legend>
           <label>모집 마감 (현지 시각)<input v-model="deadline" type="datetime-local" required></label>
           <label><input v-model="confirmed" type="checkbox" required> 닉네임과 저장한 의뢰 내용, 예산, 희망 완료일을 공개합니다. 연락처 등 개인 정보가 없는지 확인했어요.</label>
@@ -219,7 +249,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <RouterLink class="text-link" :to="{ name: 'recruitment' }">공개 모집과 내 공고 보기</RouterLink>
       <p v-if="draft && !draft.editable">초대가 수락됐거나 공고에 연결된 의뢰 초안이에요.</p>
       <form v-if="editing && draft?.editable && draft.items.length" @submit.prevent="sendInvite">
-        <fieldset :disabled="busy || consulting || !!dirty || stale">
+        <fieldset :disabled="busy || consulting || pendingAnswers || !!dirty || stale">
           <legend>개발자 직접 초대</legend>
           <label>개발자 로그인 아이디<input v-model="invitee" required maxlength="100" autocomplete="off"></label>
           <button class="button primary" type="submit">저장한 초안으로 초대</button>
@@ -228,8 +258,8 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       </form>
     </section>
     <aside class="intake-side" aria-label="상담과 초대함">
-      <ConsultPanel id="draft-consultation" tabindex="-1" v-if="editing && draft?.editable && !dirty && !stale" :key="draft.draftId + ':' + draft.rowVersion"
-        :draft="draft" @working="consulting = $event" @updated="editDraft" />
+      <ConsultPanel id="draft-consultation" tabindex="-1" v-if="editing && draft?.editable && !dirty && !stale" :key="opened + ':' + draft.draftId + ':' + draft.rowVersion"
+        :draft="draft" @working="consulting = $event" @pending="pendingAnswers = $event" @updated="editDraft" />
       <div v-else-if="!draft || (draft.editable && !stale)" class="account-panel consult-prompt">
         <h2><Sparkles :size="20" aria-hidden="true"/>AI 의뢰 상담</h2>
         <p>{{ dirty ? '바뀐 내용을 저장하면 새 조건으로 상담할 수 있어요.' : '먼저 의뢰 초안을 저장하세요. AI가 제안한 항목 중 필요한 것만 골라 반영할 수 있어요.' }}</p>
@@ -243,8 +273,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
       <p v-if="!invitations.length">표시할 초대가 없어요.</p>
       <article v-for="row in invitations" :key="row.invitationId">
         <h3>{{ row.draftSnapshot.title }}</h3>
-        <p>초대한 회원 #{{ row.senderId }} · 초대받은 회원 #{{ row.recipientId }}</p>
-        <p>{{ states[row.status] ?? row.status }} · 응답 기한 {{ new Date(row.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
+        <p>{{ states[row.status] ?? '상태 확인 필요' }} · 응답 기한 {{ new Date(row.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
         <p>{{ row.draftSnapshot.brief }}</p>
         <InvitationRequirements :items="row.draftSnapshot.items" />
         <RouterLink v-if="row.workspaceId" :to="{ name: 'initial-contract', params: { id: row.invitationId } }">계약 협의 열기</RouterLink>

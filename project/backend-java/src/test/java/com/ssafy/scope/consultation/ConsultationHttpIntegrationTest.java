@@ -49,6 +49,31 @@ class ConsultationHttpIntegrationTest {
                         for(var existing:q.path("payload").path("known_items")){var changed=new HashMap<String,Object>(JSON.convertValue(existing,Map.class));changed.put("text","AI 제안 수정 내용");changed.put("source_ids",List.of(source));choices.add(changed);}
                         response.put("result",Map.of("suggested_items",choices,"excluded_item_keys",List.of(),"questions",List.of(Map.of("question_id","q-1","related_item_ids",List.of("ai-proposed-item"),"question","예약 간격?","reason","확인 필요"),Map.of("question_id","q-2","related_item_ids",List.of("ai-proposed-item"),"question","예약금?","reason","확인 필요")),"unresolved_topics",List.of()));
                     }
+                    if (mode.equals("LEGACY_REPLIES")) {
+                        var choices = new ArrayList<Object>();
+                        choices.add(suggested);
+                        for (String reply : List.of("네", "네 그랬으면 좋겠어요", "얼마정도 드나요 이정도 만들려면?",
+                                "3달 내에 되었으면 좋겠어요", "세 달", "최대 2개월", "다음 달까지", "일정 협의 가능")) {
+                            int index = choices.size();
+                            choices.add(Map.of("item_id", "old-" + index, "item_key", "old_" + index, "kind", "FEATURE",
+                                "title", index == 2 ? "추가 요청" : reply, "text", index == 3 ? "비용 문의" : reply,
+                                "state", "KNOWN", "source_ids", List.of(source)));
+                        }
+                        choices.add(Map.of("item_id", "refund", "item_key", "refund", "kind", "CONDITION",
+                            "title", "환불 가능 기간", "text", "3개월 이내에 환불할 수 있습니다.",
+                            "state", "KNOWN", "source_ids", List.of(source)));
+                        choices.add(Map.of("item_id", "like", "item_key", "like", "kind", "FEATURE",
+                            "title", "좋아요", "text", "후기에 좋아요를 표시합니다.",
+                            "state", "KNOWN", "source_ids", List.of(source)));
+                        choices.add(Map.of("item_id", "internal", "item_key", "internal", "kind", "FEATURE",
+                            "title", "q-delivery_date", "text", "희망 일정",
+                            "state", "KNOWN", "source_ids", List.of(source)));
+                        choices.add(Map.of("item_id", "no-source", "item_key", "missing", "kind", "FEATURE",
+                            "title", "검색", "text", "출처 없는 항목",
+                            "state", "KNOWN", "source_ids", List.of()));
+                        response.put("result", Map.of("suggested_items", choices, "excluded_item_keys", List.of(),
+                            "questions", List.of(), "unresolved_topics", List.of()));
+                    }
                     int status=200;
                     if(mode.equals("BAD_CONTEXT")){var c=new HashMap<>(JSON.convertValue(q.path("context"),Map.class));c.put("scope_hash","0".repeat(64));response.put("context_echo",c);}
                     if(mode.equals("BAD_SOURCE"))response.put("used_source_ids",List.of("not-in-request"));
@@ -178,6 +203,52 @@ class ConsultationHttpIntegrationTest {
         error(b.call("POST",answersPath(d),answers(id,1,List.of(answer("q-1","x"))),key(),false),403,"CSRF_INVALID");
         error(other.call("POST",answersPath(d),answers(id,1,List.of(answer("q-1","x"))),key(),true),404,"RESOURCE_NOT_FOUND");
         error(b.call("POST",answersPath(otherDraft),answers(id,1,List.of(answer("q-1","x"))),key(),true),404,"RESOURCE_NOT_FOUND");assertEquals(1,current(b,d).path("rowVersion").asLong());
+    }
+    @Test void repeatedRepliesStayBoundToTheirOriginAndQuestion() throws Exception {
+        var b = member();
+        long d = draft(b, "CHOICES"), first = succeeded(b, d, 1);
+        ok(b.call("POST", answersPath(d), answers(first, 1, List.of(answer("q-1", "네"), answer("q-2", "네"))), key(), true));
+        long next = succeeded(b, d, 2);
+        String request = jdbc.queryForObject("SELECT request_id FROM ai_runs WHERE id=?", String.class, next);
+        var sources = json.readTree(RECEIVED.get(request)).path("sources");
+        for (var question : Map.of("q-1", "예약 간격?", "q-2", "예약금?").entrySet()) {
+            String id = "answer-" + sha((first + ":" + question.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            var evidence = sources.valueStream().filter(s -> s.path("source_id").asText().equals(id)).toList();
+            assertEquals(1, evidence.size());
+            assertEquals("[사장님 상담 답변 / 원 상담 " + first + " / 질문 " + question.getKey() + "]\n"
+                + question.getValue() + "\n답변: 네", evidence.getFirst().path("text").asText());
+        }
+        ok(b.call("POST", answersPath(d), answers(next, 2, List.of(answer("q-1", "30분"))), key(), true));
+        var active = current(b, d).path("consultationAnswers");
+        assertEquals(2, active.size());
+        for (var answer : active) {
+            boolean changed = answer.path("questionId").asText().equals("q-1");
+            assertEquals(changed ? next : first, answer.path("aiRunId").asLong());
+            assertEquals(changed ? "30분" : "네", answer.path("answerText").asText());
+        }
+        assertEquals(2, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM consultation_turns WHERE draft_id=? AND turn_kind='OWNER_ANSWER'", Integer.class, d));
+    }
+    @Test void legacyRepliesCannotBeAppliedByIdAndValidSiblingsRemainUsable() throws Exception {
+        var b = member();
+        long d = draft(b, "LEGACY_REPLIES"), run = succeeded(b, d, 1);
+        var before = current(b, d);
+        for (String id : List.of("old-1", "old-2", "old-3", "old-4", "old-5", "old-6", "old-7", "old-8", "internal", "no-source")) {
+            var mixed = List.of(selection("ai-proposed-item"), selection(id));
+            var rejected = b.call("POST", applyPath(d), apply(run, 1, mixed), key(), true);
+            error(rejected, 400, "VALIDATION_FAILED");
+            assertTrue(json.readTree(rejected.body()).path("error").path("message").asText().contains("다시 상담"));
+        }
+        assertEquals(before, current(b, d));
+        assertEquals(0, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM consultation_turns WHERE ai_run_id=? AND turn_kind='OWNER_APPLY'", Integer.class, run));
+        var valid = List.of(selection("ai-proposed-item"), selection("refund"), selection("like"));
+        ok(b.call("POST", applyPath(d), apply(run, 1, valid), key(), true));
+        var saved = current(b, d);
+        assertEquals(2, saved.path("rowVersion").asLong());
+        assertEquals(3, saved.path("items").size());
+        assertEquals("3개월 이내에 환불할 수 있습니다.", saved.path("items").get(1).path("text").asText());
+        assertEquals("좋아요", saved.path("items").get(2).path("title").asText());
     }
     @Test void answerReplayIsSafeAndAnotherActionCannotReuseOldResult()throws Exception{
         var b=member();long d=draft(b,"CHOICES"),id=succeeded(b,d,1);String k=key();var body=answers(id,1,List.of(answer("q-1","30분")));

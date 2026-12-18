@@ -13,7 +13,7 @@ export type DraftInput = {
 type DraftSummary = { draftId: string; title: string; rowVersion: number; editable: boolean }
 export type IntakeDraft = DraftInput & DraftSummary & {
   scopeHash: string
-  consultationAnswers: { questionId: string; questionText: string; answerText: string }[]
+  consultationAnswers: { aiRunId: string; questionId: string; questionText: string; answerText: string }[]
 }
 export type Invitation = {
   invitationId: string; senderId: string; recipientId: string; status: string; expiresAt: string

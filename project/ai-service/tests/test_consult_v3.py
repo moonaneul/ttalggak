@@ -72,10 +72,93 @@ def ok(req):
     return checked
 
 
-def with_answer(req, qid, label, text):
+def answer_source(qid, run_id=5):
+    return "answer-" + sha256(f"{run_id}:{qid}".encode()).hexdigest()
+
+
+def with_answer(req, qid, label, text, run_id=5):
     req["payload"]["answers"].append({"question_id": qid, "answer_text": text})
-    req["sources"].append(source("answer-" + qid, f"[사장님 상담 답변 / 원 상담 5 / 질문 {qid}]\n{label}\n답변: {text}",
+    req["sources"].append(source(answer_source(qid, run_id), f"[사장님 상담 답변 / 원 상담 {run_id} / 질문 {qid}]\n{label}\n답변: {text}",
                                  req["context"]["draft_version"]))
+
+
+def follow_up_request(draft, *, indexed=False):
+    req = make_wire("예약 서비스를 원합니다.")
+    replies = [
+        ("q-detail", "고객이 예약을 직접 취소할 수 있어야 하나요?", "네 그랬으면 좋겠어요"),
+        ("q-budget", "개발 예산이 정해졌나요, 협의 예정인가요?", "얼마정도 드나요 이정도 만들려면?"),
+        ("q-delivery_date", "희망 완료일이 정해졌나요, 협의 예정인가요?", "3달 내에 되었으면 좋겠어요"),
+    ]
+    for i, (qid, label, text) in enumerate(replies):
+        with_answer(req, qid, label, text)
+        draft["items"].append(proposal(f"raw_{i}", text, text, evidence="answer:" + qid))
+    if indexed:
+        draft.clear()
+        draft.update(tags="FUUN", question="")  # Three replies followed by the brief.
+    return req
+
+
+@pytest.mark.parametrize("indexed", [False, True], ids=["proposals", "indexed"])
+def test_answer_context_survives_wrong_feature_labels(model, indexed):
+    req = follow_up_request(model[0], indexed=indexed)
+    response = ok(req)
+    items = response.result.suggested_items
+    assert len(items) == 3
+    by_source = {tuple(item.source_ids): item for item in items}
+    feature = by_source[(answer_source("q-detail"),)]
+    assert (feature.kind, feature.state) == ("FEATURE", "KNOWN")
+    assert "예약" in feature.text and "취소" in feature.text
+    assert "그랬으면" not in feature.title + feature.text
+    cost = by_source[(answer_source("q-budget"),)]
+    assert (cost.item_key, cost.kind, cost.state) == ("budget", "CONDITION", "UNDECIDED")
+    assert cost.title == "예상 비용 문의" and "견적" in cost.text
+    assert not any(c.isdigit() for c in cost.text)
+    period = by_source[(answer_source("q-delivery_date"),)]
+    assert (period.item_key, period.kind, period.state) == ("delivery_date", "CONDITION", "KNOWN")
+    assert period.title == "희망 개발 기간" and "3개월 이내" in period.text and "희망" in period.text
+    assert "".join(c for c in period.text if c.isdigit()) == "3"
+    assert set(response.used_source_ids) == {s["source_id"] for s in req["sources"][1:]}
+    assert not any(q.question_id in {"q-budget", "q-delivery_date"} for q in response.result.questions)
+
+
+@pytest.mark.parametrize("label", [None, "문자와 이메일 중 어떤 방식으로 알림을 보낼까요?"])
+def test_short_reply_needs_a_single_grounded_question(model, label):
+    req = make_wire("예약 신청을 받습니다.")
+    text = "네 그랬으면 좋겠어요"
+    with_answer(req, "q-detail", label or "문자 알림을 추가할까요?", text)
+    if label is None:
+        req["sources"].pop()
+    model[0]["items"] = [
+        proposal("booking", "예약 신청", req["payload"]["brief"]),
+        proposal("raw", text, text, evidence="answer:q-detail"),
+    ]
+    result = ok(req).result
+    assert [item.item_key for item in result.suggested_items] == ["booking"]
+    assert any(q.question.strip() and q.question_id not in {"q-budget", "q-delivery_date"}
+               for q in result.questions)
+
+
+def test_follow_up_does_not_replace_fixed_terms_or_revive_excluded_work(model):
+    req = follow_up_request(model[0])
+    req["sources"] += [source("draft-123-budget", "예산: 3000000원", 2),
+                       source("draft-123-deadline", "희망 완료일: 2027-01-20", 2)]
+    req["payload"]["known_items"] = [{
+        "item_id": "saved", "item_key": "cancel", "kind": "FEATURE", "title": "예약 취소",
+        "text": "고객이 예약을 직접 취소하는 기능은 제외합니다.", "state": "EXCLUDED", "source_ids": [],
+    }]
+    result = ok(req).result
+    assert result.excluded_item_keys == ["cancel"]
+    assert not result.suggested_items
+
+
+def test_booking_horizon_is_not_a_project_deadline(model):
+    req = make_wire("예약 신청을 받습니다.")
+    text = "3달 이내로 해주세요."
+    with_answer(req, "q-reservation", "최대 몇 달 뒤까지 예약을 허용할까요?", text)
+    model[0]["items"] = [proposal("reservation_horizon", text, text, evidence="answer:q-reservation")]
+    result = ok(req).result
+    assert all(i.item_key != "delivery_date" and "개발 기간" not in i.title for i in result.suggested_items)
+    assert any(q.question_id == "q-delivery_date" for q in result.questions)
 
 
 def test_first_turn_keeps_exact_quote_and_asks_relevant_unknowns(model):
@@ -105,7 +188,7 @@ def test_latest_answer_changes_brief_and_repeated_question_is_filtered(model):
     response = ok(req)
     item, = response.result.suggested_items
     assert item.state == "EXCLUDED" and response.result.excluded_item_keys == ["sms"]
-    assert item.source_ids == ["answer-q-sms"]
+    assert item.source_ids == [answer_source("q-sms")]
     assert all("문자" not in q.question for q in response.result.questions)
 
 
@@ -305,7 +388,7 @@ def test_capacity_answer_is_grounded_when_model_does_not_echo_it(model):
     draft["items"] = [proposal("registration", "강좌 신청", req["payload"]["brief"])]
     result = ok(req).result
     capacity = next(i for i in result.suggested_items if i.item_key == "capacity")
-    assert capacity.text == "최대 30명입니다." and capacity.source_ids == ["answer-q-capacity"]
+    assert capacity.text == "최대 30명입니다." and capacity.source_ids == [answer_source("q-capacity")]
 
 
 def test_meta_direction_does_not_enter_model_scope_or_output(model):
@@ -336,7 +419,19 @@ def test_explicit_cancellation_answer_supersedes_unconfirmed_brief(model, answer
     assert item.state == ("KNOWN" if confirmed else "UNDECIDED")
     if confirmed:
         assert item.text == answer
-        assert item.source_ids == ["answer-q-cancellation"]
+        assert item.source_ids == [answer_source("q-cancellation")]
+
+
+def test_rephrased_cancellation_cutoff_does_not_suppress_other_topics(model):
+    draft, _ = model
+    req = make_wire("방문 몇 시간 전까지 취소할지는 미정입니다.")
+    with_answer(req, "q-scope_00112233445566", "방문 몇 시간 전까지 취소할 수 있나요?",
+                "방문 2시간 전까지 고객이 직접 취소할 수 있어야 합니다.")
+    draft["questions"] = [question("detail", "예약 취소는 방문 몇 시간 전까지 가능한가요?"),
+                          question("fee", "예약 취소 수수료는 있나요?")]
+    result = ok(req).result
+    assert {q.question_id for q in result.questions if "취소" in q.question} == {"q-fee"}
+    assert any("2시간" in i.text and i.state == "KNOWN" for i in result.suggested_items)
 
 
 def test_invalid_saved_item_reference_cannot_discard_unrelated_grounded_candidate(model):
@@ -402,3 +497,141 @@ def test_same_grounded_clause_collapses_without_losing_distinct_conditions(model
     assert next(q for q in result.questions if q.question_id == "q-capacity").related_item_ids == [
         result.suggested_items[0].item_id
     ]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("세 달", "3개월"), ("삼 개월", "3개월"), ("3개월", "3개월"), ("3달", "3개월"),
+    ("두 달 안에", "2개월 이내"), ("한 달 정도", "1개월 정도"), ("최대 2개월", "2개월 이내"),
+    ("3달 내에 되었으면 좋겠어요", "3개월 이내"), ("다음 달까지", "다음 달까지"),
+    ("일정 협의 가능", "협의"), ("개발 기간은 3주 이내", "3주 이내"),
+])
+def test_deadline_reply_is_a_preference_not_a_completion_date(model, text, expected):
+    req = make_wire()
+    with_answer(req, "q-delivery_date", "희망 완료일이 정해졌나요, 협의 예정인가요?", text)
+    model[0]["items"] = [proposal("raw", text, text, evidence="answer:q-delivery_date")]
+    result = ok(req).result
+    item, = result.suggested_items
+    assert (item.kind, item.item_key, item.title) == ("CONDITION", "delivery_date", "희망 개발 기간")
+    assert item.state == ("UNDECIDED" if expected == "협의" else "KNOWN")
+    assert item.source_ids == [answer_source("q-delivery_date")]
+    assert expected in item.text and text != item.text and "년" not in item.text
+    assert all(q.question_id != "q-delivery_date" for q in result.questions)
+
+
+@pytest.mark.parametrize("label", [
+    "예약 취소 가능 기간", "대여 기간", "회원권 유효 기간", "게시물 노출 기간",
+    "배송 기간", "서비스 운영 기간", "환불 가능 기간", "예약 기간", "구독 기간",
+])
+def test_business_intervals_cannot_be_development_deadlines_even_if_mislabeled(model, label):
+    req = make_wire()
+    with_answer(req, "q-detail", f"{label}은 언제까지인가요?", "세 달")
+    model[0]["items"] = [proposal("delivery_date", "세 달", "세 달", kind="CONDITION", evidence="answer:q-detail")]
+    result = ok(req).result
+    assert not any(i.item_key == "delivery_date" for i in result.suggested_items)
+    assert any(q.question_id == "q-delivery_date" for q in result.questions)
+
+
+@pytest.mark.parametrize("label", [
+    "이 기능도 포함할까요?", "문자와 이메일을 모두 발송할까요?", "예약 변경 및 취소 기능을 넣을까요?",
+    "로그인을 지원하고 결제도 추가할까요?", "전화 또는 이메일 인증을 추가할까요?",
+    "예약 취소 기능은 빼도 될까요?", "결제를 지원하지 않아도 되나요?", "안 보내도 되나요?",
+    "문자, 이메일 알림을 추가할까요?", "모바일 결제를 제외하고 예약을 받을 수 있어야 하나요?",
+    "문자나 이메일 알림을 추가할까요?",
+    "어떤 기능을 어떻게 사용하고 싶은지 구체적으로 적어 주세요.",
+])
+def test_unspecific_or_compound_question_cannot_be_accepted_by_yes(model, label):
+    req = make_wire()
+    with_answer(req, "q-detail", label, "네 그랬으면 좋겠어요")
+    model[0]["items"] = [proposal("raw", "네", "네 그랬으면 좋겠어요", evidence="answer:q-detail")]
+    result = ok(req).result
+    assert not result.suggested_items
+    assert result.questions[0].question_id == "q-detail"
+
+
+def test_single_action_question_uses_original_trigger_and_recipient(model):
+    req = make_wire()
+    with_answer(req, "q-detail", "예약이 완료되면 고객에게 확인 문자를 발송할까요?", "네 그랬으면 좋겠어요.")
+    item, = ok(req).result.suggested_items
+    assert item.title == "예약이 완료되면 고객에게 확인 문자를 발송하는 기능"
+    assert item.text == "예약이 완료되면 고객에게 확인 문자를 발송합니다."
+    assert item.source_ids == [answer_source("q-detail")]
+
+
+def test_identical_short_answers_have_independent_runs_and_question_ids(model):
+    req = make_wire()
+    with_answer(req, "q-mail", "이메일 알림을 포함할까요?", "네", 43)
+    with_answer(req, "q-book", "예약 조회 기능을 추가할까요?", "네", 49)
+    req["sources"].reverse()
+    assert {i.title: i.source_ids for i in ok(req).result.suggested_items} == {
+        "이메일 알림": [answer_source("q-mail", 43)], "예약 조회": [answer_source("q-book", 49)]}
+
+
+@pytest.mark.parametrize("problem", ["run", "question", "replayed", "version", "foreign", "answer"])
+def test_missing_or_ambiguous_turn_is_never_guessed_from_answer_text(model, problem):
+    req = make_wire()
+    with_answer(req, "q-detail", "이메일 알림을 포함할까요?", "네", 43)
+    row = req["sources"][-1]
+    if problem == "run":
+        row["source_id"] = answer_source("q-detail", 42)
+    elif problem == "question":
+        row["source_id"] = answer_source("q-other", 43)
+    elif problem == "replayed":
+        req["sources"].append(source(answer_source("q-detail", 42),
+            "[사장님 상담 답변 / 원 상담 42 / 질문 q-detail]\n문자 알림을 추가할까요?\n답변: 네", 2))
+    elif problem == "version":
+        row["version"] -= 1
+    elif problem == "foreign":
+        req["sources"][0]["source_id"] = "draft-999-brief"
+    elif problem == "answer":
+        req["payload"]["answers"][0]["answer_text"] = "예"
+    result = ok(req).result
+    assert not result.suggested_items and result.questions[0].question_id == "q-detail"
+    assert "이메일 알림" not in str(model[1][0][0]) and "문자 알림" not in str(model[1][0][0])
+
+
+def test_no_turns_are_overwritten_if_broken_payload_duplicates_question(model):
+    req = make_wire()
+    with_answer(req, "q-detail", "이메일 알림을 포함할까요?", "네", 43)
+    with_answer(req, "q-detail", "예약 조회를 추가할까요?", "네", 44)
+    assert post(req).status_code == 422 and not model[1]
+
+
+@pytest.mark.parametrize("state", ["KNOWN", "EXCLUDED"])
+def test_replies_do_not_duplicate_existing_semantic_scope(model, state):
+    req = make_wire()
+    req["payload"]["known_items"] = [{
+        "item_id": "saved", "item_key": "sms", "kind": "FEATURE", "title": "예약 SMS 전송 기능",
+        "text": "기존 초안의 문자 발송 조건", "state": state, "source_ids": [],
+    }]
+    with_answer(req, "q-detail", "예약 문자 발송을 포함할까요?", "네")
+    result = ok(req).result
+    assert not result.suggested_items
+    assert result.excluded_item_keys == (["sms"] if state == "EXCLUDED" else [])
+
+
+def test_tentative_feature_can_be_accepted_once_without_reappearing(model):
+    req = make_wire("예약 문자 발송 기능을 넣을지는 아직 미정입니다.")
+    draft = model[0]
+    draft.clear()
+    draft.update(tags="N", question="")
+    first = ok(req).result
+    question = first.questions[0]
+    assert question.question == "이번 범위에 ‘예약 문자 발송’ 기능을 포함할까요?"
+    with_answer(req, question.question_id, question.question, "네 그랬으면 좋겠어요")
+    draft.update(tags="FC")
+    confirmed, = ok(req).result.suggested_items
+    assert confirmed.title == "예약 문자 발송" and confirmed.state == "KNOWN"
+    assert confirmed.source_ids == [answer_source(question.question_id)]
+    req["payload"]["known_items"] = [confirmed.model_dump()]
+    assert not ok(req).result.suggested_items
+
+
+def test_explicit_no_excludes_without_losing_other_terms(model):
+    req = make_wire()
+    with_answer(req, "q-detail", "이메일 알림을 추가할까요?", "아니요")
+    with_answer(req, "q-budget", "개발 예산은 얼마인가요?", "얼마정도 드나요 이정도 만들려면?")
+    result = ok(req).result
+    exclusion, budget = result.suggested_items
+    assert exclusion.state == "EXCLUDED" and result.excluded_item_keys == [exclusion.item_key]
+    assert budget.state == "UNDECIDED" and budget.item_key == "budget"
+    assert "개발자의 견적 제안" in budget.text and "예산은 미정" in budget.text

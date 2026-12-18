@@ -347,6 +347,13 @@ with tempfile.TemporaryDirectory(prefix='ddalkkak-change-isolated-') as temp:
                     stats['model_http_confirmed'] = (len(requests) == (2 if task in {'CONSULT', 'COMPARE'} else 1)
                         and all(f'task={task} request_id={item} outcome=OK model_called=True' in calls for item in requests)
                         and stats['model_failures'] == stats['model_timeouts'] == 1)
+                    if task == 'CONSULT':
+                        short = set(re.findall(r'PERSISTED_SHORT_CONSULT ([a-f0-9-]{36})', log_text))
+                        stats['short_answer_persisted_successes'] = len(short)
+                        stats['model_http_confirmed'] = (stats['model_http_confirmed']
+                            and len(short) == 2 and short.isdisjoint(requests)
+                            and all(f'task=CONSULT request_id={item} outcome=OK model_called=True' in calls
+                                    for item in short))
                 else:
                     kind = 'REVIEW' if args.suite == 'review' else 'CHANGE'
                     marker = re.search(rf'{kind}_REAL_MODEL request_id=([a-f0-9-]+) persisted=true', log_text)

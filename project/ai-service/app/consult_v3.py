@@ -7,6 +7,9 @@ import unicodedata
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 
 from app.consult_prompt import INSTRUCTIONS, IntakeAnalysis, Proposal
+from app.consult_answers import (
+    OTHER_TIME, answer_evidence, confirmed_feature, merge_replies, pending_name, review_answers,
+)
 
 COMMERCIAL = {
     "budget": ("budget", "예산: ", "개발 예산이 정해졌나요, 협의 예정인가요?"),
@@ -41,6 +44,7 @@ GUEST_ACCESS = re.compile(
 )
 
 CANCELLATION_QUESTION = re.compile(r"취소.{0,40}(?:시간|언제|전까지|기준)|(?:시간|언제|전까지).{0,40}취소")
+CANCELLATION_WINDOW = re.compile(r"몇\s*(?:시간|분|일)|언제까지|(?:시간|분|일)\s*전|가능\s*기한")
 CANCELLATION_ANSWER = re.compile(
     r"(?:예약(?:일|\s*시간)?|방문|이용|수업|모임)\s*\d{1,3}\s*(?:시간|분|일)\s*전까지\s*"
     r"(?:(?:고객|손님|사용자|신청자|예약자)(?:이|가)\s*)?(?:직접\s*)?(?:예약(?:을)?\s*)?"
@@ -82,10 +86,10 @@ def draft_context(wire):
     brief = wire.payload.brief
     if not brief.strip():
         raise InvalidConsultBasis("Consultation brief is blank")
-    brief_id = next((sid for sid, text in sources.items() if text == brief), None)
+    brief_id = draft + "brief" if sources.get(draft + "brief") == brief else None
     opaque = [row.source_id for row in wire.sources if row.kind == "DRAFT"
               and row.role == "CANDIDATE_UNCONFIRMED" and row.text is None
-              and not row.source_id.startswith("draft-")]
+              and not row.source_id.startswith(("draft-", "answer-"))]
     if not brief_id and len(opaque) == 1:
         brief_id = opaque[0]
 
@@ -93,19 +97,17 @@ def draft_context(wire):
     answer_context = []
     saved_questions = set()
     latest_answers = {answer.question_id: answer.answer_text for answer in wire.payload.answers}
+    if len(latest_answers) != len(wire.payload.answers):
+        raise InvalidConsultBasis("Duplicate saved consultation question")
     for question_id, answer in latest_answers.items():
         if not answer.strip():
             continue
         ref = f"answer:{question_id}"
-        answer_id, question = None, None
-        for sid, text in sources.items():
-            header, _, body = text.partition("\n")
-            if (sid.startswith("answer-") and header.startswith("[사장님 상담 답변 / 원 상담 ")
-                    and header.endswith(f" / 질문 {question_id}]") and body.endswith(f"\n답변: {answer}")):
-                answer_id = sid
-                question = body.removesuffix(f"\n답변: {answer}")
-                saved_questions.add(normalized(question))
-                break
+        answer_id, question = answer_evidence(sources, question_id, answer) if brief_id == draft + "brief" else (None, None)
+        if question and not META_DIRECTION.search(question):
+            saved_questions.add(normalized(question))
+        else:
+            answer_id, question = None, None
         quotes[ref] = (answer, answer_id)
         answer_context.append({"ref": ref, "question_id": question_id, "question": question, "text": answer})
 
@@ -146,7 +148,8 @@ def commercial_proposals(quotes):
             for key, tag in CONDITION_TAGS.items():
                 statement = statement.strip()
                 match = tag.search(statement)
-                if not match:
+                if not match or (key == "delivery_date" and OTHER_TIME.search(statement[:match.start()])
+                                 and not re.match(r"개발|희망|납품", match[0])):
                     continue
                 clause = statement[match.start(): match.start() + 320].strip()
                 values = condition_values(key, clause)
@@ -431,11 +434,22 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
 
     uncertain = {key for key, item in selected.items() if item.kind == "FEATURE"
                  and item.state == "UNDECIDED" and UNCERTAIN.search(item.text)}
+    # A follow-up about the same cutoff can come back under a new topic and wording.
+    # Keep unrelated questions (fees, who may cancel, notifications) available.
+    cutoff_known = any(i.state == "KNOWN" and CANCELLATION_ANSWER.fullmatch(i.text.strip())
+                       for i in current.values())
     for key in sorted(uncertain):
         item = selected[key]
         if f"q-{key}" not in answered and key not in answered:
+            if "취소" in item.text and CANCELLATION_WINDOW.search(item.text):
+                if not cutoff_known:
+                    questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
+                        question="방문 몇 시간 전까지 취소할 수 있나요?",
+                        reason="예약 취소를 허용할 시간을 알려 주세요.")
+                continue
+            name = pending_name(item.title) or item.title
             questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
-                                      question=f"이번 범위에 ‘{item.title}’ 기능을 포함할까요?",
+                                      question=f"이번 범위에 ‘{name}’ 기능을 포함할까요?",
                                       reason="이 기능을 포함할지 아직 정해지지 않았습니다.")
 
     for follow_up in draft.questions:
@@ -446,6 +460,8 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
             raise ValueError("Consultation question is empty")
         if len(questions) >= 3:
             break
+        if cutoff_known and "취소" in label and CANCELLATION_WINDOW.search(label):
+            continue
         if (key in questions or key in fixed or key in specified or key in excluded or linked & (excluded | answered)
                 or f"q-{key}" in answered or key in answered or normalized(label) in saved_questions
                 or any(title and title in normalized(label) for title in excluded_titles)
@@ -562,6 +578,9 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
         if standalone_terms(text) or any(text == old.text for old in by_key.values()):
             continue
         mandatory = bool(re.search(r"반드시|필수|꼭\s", text) and ACTION_CLAUSE.search(text))
+        pending = pending_name(text)
+        if pending and confirmed_feature(f"이번 범위에 ‘{pending}’ 기능을 포함할까요?"):
+            tag = "U"
         if tag == "N" and not (ACTION_CLAUSE.search(text) or NEGATED.search(text)):
             continue
         if ref == "brief" and CANCELLATION_QUESTION.search(text) and any(
@@ -591,18 +610,36 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
 
 def analyze_consult(wire, model):
     prompt, quotes, fixed, by_key, saved_questions = draft_context(wire)
-    units = intake_units(quotes)
+    units = intake_units({ref: pair for ref, pair in quotes.items() if ref == "brief" or pair[1]})
     draft = indexed_intake(model, prompt, quotes, by_key, units=units)
+    # The model sees each answer alongside the original question. Resolve short
+    # replies from the verified source, never by the tag or the array position.
+    review = review_answers(prompt["answers"], quotes, wire.context.draft_id, META_DIRECTION)
+    if review.handled:
+        draft = draft.model_copy(update={
+            "items": [p for p in draft.items if p.evidence not in review.handled],
+        })
+        quotes = {ref: data for ref, data in quotes.items() if ref not in review.handled}
+    remaining = [a for a in prompt["answers"] if a["ref"] not in review.handled]
     draft = remove_general_site_card(draft, wire.payload.brief, by_key)
-    selected, specified, conflicts, warnings = candidate_items(wire, draft, quotes, fixed, by_key, prompt["answers"])
+    selected, specified, conflicts, warnings = candidate_items(wire, draft, quotes, fixed, by_key, remaining)
+    # Re-analysis after applying a selected answer must not replace it with the original
+    # undecided sentence still present in the brief.
+    for key, current in by_key.items():
+        if current.state == "KNOWN" and key in selected and selected[key].state == "UNDECIDED":
+            selected.pop(key)
+    merge_replies(review, selected, by_key, fixed, conflicts, warnings)
+    specified.update(i.item_key for i in review.items if i.item_key in COMMERCIAL)
     if len(units) > 12:
         warnings.add("CONSULT_SCOPE_SAMPLED")
     draft, selected = deduplicate_cards(draft, selected, by_key)
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
                                 {a.question_id: a.answer_text for a in wire.payload.answers}, saved_questions, warnings)
+    if review.questions:
+        questions = [*review.questions.values(), *(q for q in questions if q.question_id not in review.questions)]
     sources = list(dict.fromkeys(sid for item in selected.values() for sid in item.source_ids))
     sources = list(dict.fromkeys(sources + [sid for ids in conflicts.values() for sid in ids]))
-    if not any(i.kind == "FEATURE" and i.state == "KNOWN" for i in (*selected.values(), *by_key.values())) and all(
+    if not review.questions and not any(i.kind == "FEATURE" and i.state == "KNOWN" for i in (*selected.values(), *by_key.values())) and all(
         q.question_id in {"q-budget", "q-delivery_date"} for q in questions
     ):
         questions.append(Question(question_id="q-primary_action", related_item_ids=[],

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Posting } from './recruitment'
+import { commercialTerm, requirementLabel } from './consultation-items'
 
 withDefaults(defineProps<{
   posting: Posting
@@ -15,8 +16,7 @@ withDefaults(defineProps<{
     <header class="posting-heading">
       <div>
         <p class="posting-byline">
-          <span class="badge" :class="{ 'status-open': posting.status === 'OPEN' }">{{ labels[posting.status] ?? posting.status }}</span>
-          <span class="muted">공고 #{{ posting.postingId }}</span>
+          <span class="badge" :class="{ 'status-open': posting.status === 'OPEN' }">{{ labels[posting.status] ?? '상태 확인 필요' }}</span>
           <span v-if="posting.ownerNickname" class="muted">{{ posting.ownerNickname }}</span>
         </p>
         <component :is="heading">{{ posting.title }}</component>
@@ -37,11 +37,13 @@ withDefaults(defineProps<{
       <h2 id="posting-requirements-title">요구사항</h2>
       <ul class="requirements-grid">
         <li v-for="item in posting.items" :key="item.itemId">
+          <small v-if="item.state === 'EXCLUDED'">제외 조건</small>
+          <small v-else-if="item.title !== requirementLabel(item.itemKey, item.kind)">{{ requirementLabel(item.itemKey, item.kind) }}</small>
           <div class="requirement-heading">
             <h3>{{ item.title }}</h3>
-            <span v-if="labels[item.state]" class="badge" :class="{ 'status-discuss': item.state === 'UNDECIDED' }">{{ labels[item.state] }}</span>
+            <span v-if="labels[item.state]" class="badge" :class="{ 'status-discuss': item.state === 'UNDECIDED' }">{{ item.state === 'KNOWN' && commercialTerm(item.itemKey) ? '희망 조건' : labels[item.state] }}</span>
           </div>
-          <p v-if="item.text" class="preserve">{{ item.text }}</p>
+          <p v-if="item.text && item.text !== item.title" class="preserve">{{ item.text }}</p>
         </li>
       </ul>
     </section>
@@ -74,6 +76,7 @@ withDefaults(defineProps<{
   list-style: none;
 }
 .requirements-grid li { display: grid; align-content: start; gap: 7px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.requirements-grid small { color: var(--blue-dark); font-weight: 650; }
 .requirement-heading { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
 .requirement-heading h3 { font-size: 15px; line-height: 1.45; }
 .requirement-heading .badge { flex: none; }

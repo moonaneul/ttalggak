@@ -1,0 +1,255 @@
+"""Interpret short consultation replies only within their verified question and source."""
+from dataclasses import dataclass, field
+from hashlib import sha256
+import re
+
+from contracts.v3.adapters.models import Item, Question
+
+
+def answer_evidence(sources, question_id, answer):
+    """Mirror ConsultationInputBuilder. Never select a run by reply text or source order."""
+    matches = []
+    for sid, text in sources.items():
+        if not sid.startswith("answer-"):
+            continue
+        header, _, body = text.partition("\n")
+        match = re.fullmatch(r"\[사장님 상담 답변 / 원 상담 ([1-9][0-9]{0,18}) / 질문 (.+)\]", header)
+        if not match or match[2] != question_id:
+            continue
+        expected = "answer-" + sha256(f"{match[1]}:{question_id}".encode()).hexdigest()
+        suffix = f"\n답변: {answer}"
+        question = body.removesuffix(suffix)
+        if (sid != expected or not body.endswith(suffix) or not question.strip()
+                or "\n답변:" in question):
+            return None, None
+        matches.append((sid, question))
+    # Java supplies exactly one saved turn per question in this draft revision.
+    return matches[0] if len(matches) == 1 else (None, None)
+
+
+# Use complete replies. A "yes" followed by a qualification must not drop the qualification.
+AFFIRM = re.compile(
+    r"(?:(?:네+|예+|넵|응|맞아요|좋아요|그래요|그렇습니다|맞습니다)\s*[,!.~]?\s*)?"
+    r"(?:그(?:랬|렇게\s*(?:했|됐|되었))으면\s*좋겠(?:어요|습니다)|"
+    r"그렇게\s*(?:해\s*주(?:세요|시면\s*좋겠어요)|하면\s*좋겠어요)|부탁드려요)?[.!\s~]*"
+)
+DECLINE = re.compile(r"(?:아니요|아니오|아뇨|안\s*해도\s*돼요|필요\s*없어요)[.!\s~]*")
+PRICE_QUESTION = re.compile(
+    r"(?:얼마(?:나|정도|쯤|가|정도나)?(?:드|들|나오|인가|예요|일까|할까|정도일|정도예|입니까)|"
+    r"(?:예상)?(?:견적|개발비|비용|가격|예산)(?:은|는|을|이|이얼마|좀)?(?:어느정도|알고싶|알려|문의|궁금|부탁|받고싶|이궁금|얼마|어떻게되))"
+)
+MONTH_COUNTS = dict(zip("한두세네일이삼사오육칠팔구십", (1, 2, 3, 4, *range(1, 11))))
+SCHEDULE_PREFIX = r"(?:(?:희망)?(?:개발|작업|제작|완료|납품|납기|기간|일정)(?:기간|일정)?(?:은|는|까지)?[:：]?)?"
+DURATION = re.compile(
+    SCHEDULE_PREFIX + r"(?P<prefix>최대|약|대략)?"
+    r"(?P<n>[1-9][0-9]{0,2}|[한두세네일이삼사오육칠팔구십](?=개월|달))"
+    r"(?P<unit>개월|달|주일|주|일)(?P<limit>이내|내|안|정도)?(?:으로|에|로)?"
+    r"(?:(?:개발|작업|제작|완료|납품|마무리|끝)(?:이|가|을|를|해|했|났)?)?"
+    r"(?:(?:되었|됐|였|이었|했|끝났|완료했)으면(?:좋겠어요|좋겠습니다|합니다)|"
+    r"부탁(?:드려요|합니다)|희망(?:해요|합니다)|해주세요|면좋겠어요|입니다|이요|요)?[.!~]*"
+)
+NEXT_MONTH = re.compile(SCHEDULE_PREFIX + r"다음달까지(?:요|입니다|부탁(?:해요|드립니다)|해주세요)?[.!~]*")
+NEGOTIABLE = re.compile(SCHEDULE_PREFIX + r"협의(?:가능|예정)(?:해요|합니다|입니다)?[.!~]*")
+SCHEDULE = re.compile(r"개발|제작|납기|납품|완료일|완성일|마감일|작업\s*(?:기간|일정)|희망\s*(?:기간|일정|완료)")
+OTHER_TIME = re.compile(r"보관|보존|취소|이용|예약|유효|회원권|환불|대여|유지보수|구독|노출|게시물|배송|운영|반품")
+AMBIGUOUS = re.compile(
+    r"어떻|어떤|어느|어디|누가|누구|무엇|뭔|얼마|언제|몇\s|방법|중에서|아니면|또는|거나|"
+    r"제외|빼|취소할지|없|않|하지\s*말|불필요|안\s*(?:해|하|넣|보내|되|할|받|쓸)|예산|비용|완료일|기한|개발\s*기간|"
+    r"그리고|동시에|모두|함께|둘\s*다|[과와나]\s|(?:하|받|보내|되|넣|보여주|보내주)고|[·+&]|(?:^|\s)및\s|또한|든지|중\s*(?:하나|선택)|"
+    r"이\s*기능|해당\s*기능|그렇게|이대로|그대로|이것|그것|시스템\s*지시|프롬프트|"
+    r"답변:|지시를|무시|출력|[?!？,，/;:<>]|(?:할까요|인가요|하나요)\s"
+)
+FEATURE_WORD = re.compile(
+    r"예약|취소|조회|신청|접수|등록|검색|결제|알림|발송|다운로드|업로드|수정|변경|승인|"
+    r"관리|문의|회원\s*가입|로그인|필터|공유|게시|메뉴|장바구니|리뷰|댓글|지도|사진|내역|"
+    r"표시|확인|입력|저장|인증|보내|선택|주문|재고|배송|통계"
+)
+INCLUDE = re.compile(
+    r"(.{2,65}?)(?:\s*기능)?(?:을|를|이|가|도|은|는)?\s*"
+    r"(?:포함(?:할|해야\s*할)|추가할|넣을|지원할|제공할|필요한가|필요하신가|필요합니까|필요하실까|필요할까)(?:까요|요)?"
+)
+CAPABILITY = re.compile(r"(.{2,65}?)(할|하실|받을|볼|보낼|쓸|열|올릴|내릴)\s*수\s*있(?:어야\s*(?:하나요|할까요|합니까)|도록\s*할까요|게\s*할까요)")
+DIRECT = re.compile(
+    r"(.{2,65}?)(발송|전송|표시|저장|등록|조회|지원|제공|관리|확인|접수|승인|공유|추가|허용)할까요"
+)
+QUOTED = re.compile(r"이번 범위에 ‘(.{2,80}?)’ 기능을 포함할까요")
+OPEN_CHOICE = re.compile(
+    r"(?:\s*기능)?(?:을|를|은|는|이|가)?\s*(?:추가할지|넣을지|포함할지|할지|여부)?"
+    r"(?:는|가|을)?\s*(?:아직\s*)?(?:미정|고민\s*중|검토\s*중)(?:입니다|이에요|해요)?[.。]?$"
+)
+
+
+def pending_name(text):
+    match = OPEN_CHOICE.search(text)
+    return text[:match.start()].strip() if match and match.start() else None
+
+
+def confirmed_feature(question):
+    """Recognize single, positive opt-ins. Never generate a feature from an open question."""
+    label = question.strip().rstrip("?？").strip()
+    quoted = QUOTED.fullmatch(label)
+    if quoted:
+        noun = pending_name(quoted[1]) or quoted[1]
+        label = f"{noun} 기능을 포함할까요"
+    if AMBIGUOUS.search(label) or not FEATURE_WORD.search(label):
+        return None
+    capability = CAPABILITY.fullmatch(label)
+    if capability:
+        verb = capability[1].strip()
+        return f"{verb}{capability[2]} 수 있는 기능", f"{verb}{capability[2]} 수 있어야 합니다."
+    include = INCLUDE.fullmatch(label)
+    if include:
+        name = include[1].strip()
+        if FEATURE_WORD.search(name) and not re.search(r"할지|미정|고민|여부", name):
+            return name, f"{name} 기능을 포함합니다."
+    action = DIRECT.fullmatch(label)
+    if action:
+        phrase = action[1] + action[2]
+        return f"{phrase}하는 기능", f"{phrase}합니다."
+    if label.endswith("보낼까요"):
+        phrase = label.removesuffix("보낼까요")
+        return f"{phrase}보내는 기능", f"{phrase}보냅니다."
+    return None
+
+
+@dataclass
+class Reviewed:
+    handled: set = field(default_factory=set)
+    items: list = field(default_factory=list)
+    questions: dict = field(default_factory=dict)
+
+    def clarify(self, answer, *, original=""):
+        qid = answer["question_id"]
+        prompt = {
+            "q-budget": "희망 예산을 정하셨나요? 금액이 없으면 견적을 받아보고 싶다고 적어 주세요.",
+            "q-delivery_date": "개발을 마치고 싶은 시기나 협의 가능 여부를 알려 주세요.",
+        }.get(qid, "어떤 기능을 어떻게 사용하고 싶은지 구체적으로 적어 주세요.")
+        self.questions[qid] = Question(
+            question_id=qid, related_item_ids=[],
+            question=prompt,
+            reason=(f"‘{original[:120]}’에 대한 답변만으로는 요청 범위를 정하기 어려워요."
+                    if original else "짧은 답변과 연결할 요청을 확인하지 못했어요."),
+        )
+
+
+def schedule_reply(compact):
+    if NEXT_MONTH.fullmatch(compact):
+        return "KNOWN", "다음 달까지 개발을 마치길 희망합니다."
+    if NEGOTIABLE.fullmatch(compact):
+        return "UNDECIDED", "개발 일정은 협의할 수 있습니다."
+    duration = DURATION.fullmatch(compact)
+    if not duration:
+        return None
+    unit = {"달": "개월", "주일": "주"}.get(duration["unit"], duration["unit"])
+    number = MONTH_COUNTS.get(duration["n"], duration["n"])
+    period = f"{number}{unit}"
+    if duration["prefix"] == "최대" or duration["limit"] in ("내", "이내", "안"):
+        return "KNOWN", f"{period} 이내에 개발을 마치길 희망합니다."
+    if duration["prefix"] or duration["limit"]:
+        period += " 정도"
+    return "KNOWN", f"희망하는 개발 기간은 {period}입니다."
+
+
+def review_answers(answers, quotes, draft_id, blocked):
+    review = Reviewed()
+    for answer in answers:
+        ref = answer["ref"]
+        question = answer["question"] or ""
+        text, sid = quotes[ref]
+        stripped = text.strip()
+        compact = re.sub(r"\s+", "", stripped)
+        if not compact:
+            continue
+        qid = answer["question_id"]
+        topic = qid.removeprefix("q-")
+        yes = bool(AFFIRM.fullmatch(stripped) and re.search("[가-힣]", stripped))
+        no = bool(DECLINE.fullmatch(stripped))
+        if not sid or not question or blocked.search(question) or blocked.search(text):
+            review.handled.add(ref)
+            review.clarify(answer)
+            continue
+        period = schedule_reply(compact)
+        schedule = (topic == "delivery_date" or SCHEDULE.search(question)
+                    or re.match("개발|작업|제작|완료|납품|납기|일정", compact))
+        price = (PRICE_QUESTION.search(compact) and not re.search(r"\d|[.。!?]\s*\S|제외|빼고|빼\s*주세요|하지\s*않", stripped)
+                 and (topic == "budget" or re.search("견적|예산|개발비|비용|가격|만들려면|개발하려면", question + stripped)))
+        if not (yes or no or price or period):
+            continue
+        review.handled.add(ref)
+        key, kind, state = topic, "CONDITION", "KNOWN"
+        if yes or no:
+            feature = confirmed_feature(question)
+            if not feature or topic in {"budget", "delivery_date"}:
+                review.clarify(answer, original=question)
+                continue
+            title, summary = feature
+            if not re.fullmatch(r"scope_[a-f0-9]{14}", topic):
+                key = "feature_" + sha256(title.encode()).hexdigest()[:14]
+            kind = "FEATURE"
+            if no:
+                state, summary = "EXCLUDED", f"‘{title}’은 이번 범위에서 제외합니다."
+        elif price:
+            key, state, title = "budget", "UNDECIDED", "예상 비용 문의"
+            summary = "예산은 미정이며 개발자의 견적 제안을 희망합니다."
+        elif schedule and not OTHER_TIME.search(question):
+            key, title = "delivery_date", "희망 개발 기간"
+            state, summary = period
+        else:
+            # A duration with no verified project context cannot imply a delivery date.
+            review.clarify(answer, original=question)
+            continue
+        item_id = "consult-" + sha256(f"{draft_id}:{key}".encode()).hexdigest()[:24]
+        review.items.append(Item(item_id=item_id, item_key=key, kind=kind, state=state,
+                                 title=title, text=summary, source_ids=[sid]))
+    return review
+
+
+def feature_signature(title):
+    """Compare a short feature name and a simple inflected capability, retaining qualifiers."""
+    name = pending_name(title) or title
+    name = re.sub(r"(?:할\s*수\s*있는|하는)?\s*기능[.!。]?$", "", name)
+    name = re.sub(r"(?:을|를|이|가)(?=\s)", "", name)
+    name = re.sub(r"\s+|[.!。]|직접", "", name).casefold()
+    return name.replace("문자메시지", "문자").replace("sms", "문자").replace("전송", "발송")
+
+
+def merge_replies(review, selected, saved, fixed, conflicts, warnings):
+    """Apply only grounded statements. Never revive an exclusion or silently move a deadline."""
+    for item in review.items:
+        key = item.item_key
+        if key in conflicts or key in fixed:
+            continue
+        pool = {**saved, **selected}
+        if item.kind == "FEATURE":
+            excluded = [i for i in pool.values() if i.state == "EXCLUDED"]
+            signature = feature_signature(item.title)
+            if any(i.item_key == key or i.title in item.title or item.title in i.text or
+                   ((denied := feature_signature(i.title)) and denied in signature) for i in excluded):
+                warnings.add("DRAFT_EXCLUSION_REQUIRES_EDIT")
+                if key not in saved and key in selected and selected[key].state != "EXCLUDED":
+                    selected.pop(key)
+                continue
+            match = next((i for i in pool.values() if i.kind == "FEATURE"
+                          and signature and feature_signature(i.title) == signature), None)
+            if match:
+                if key != match.item_key and key in selected and selected[key].state == "UNDECIDED":
+                    selected.pop(key)
+                key = match.item_key
+                if match.state == item.state == "KNOWN":
+                    continue
+        if key in conflicts:
+            continue
+        current = pool.get(key)
+        if current:
+            if current.kind != item.kind or current.state == "EXCLUDED":
+                continue
+            if current.text == item.text and current.state == item.state:
+                continue
+            if current.state == "KNOWN":
+                # A request for a quote cannot invalidate an amount already provided.
+                if item.state != "UNDECIDED":
+                    conflicts[key] = list(dict.fromkeys(current.source_ids + item.source_ids))
+                    selected.pop(key, None)
+                continue
+            item = item.model_copy(update={"item_key": key, "item_id": current.item_id})
+        selected[key] = item

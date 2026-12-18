@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { verifyConsultSuggestions } from './consult-suggestions.mjs'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require(process.env.DL_PLAYWRIGHT || 'playwright')
@@ -197,6 +198,7 @@ try {
   await logout(page)
   await verifyRoleRoutes(page, origin)
   assert.deepEqual(operatorRequests, [], '관리자에게 회원 전용 데이터나 운영 조치 요청을 보내면 안 됩니다.')
+  await verifyConsultSuggestions(page, origin)
   assert.deepEqual(errors, [])
   console.log('TEAM_ROLES_PASS mock sessions, public navigation, invalid next, role-specific routes and data access')
   console.log('TEAM_ACCOUNT_PASS: home links, separate signup, repeat login for both providers, logout, guest redirect')
