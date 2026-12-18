@@ -348,3 +348,48 @@ def test_no_antecedent_is_invented_for_a_different_or_distant_noun():
 def test_ownership_rewording_does_not_corrupt_a_word_ending_in_je():
     item = rewrite("영수증을 결제 직후 보관하고 싶어요.")
     assert item.text == "영수증을 결제 직후 보관할 수 있어야 합니다."
+
+
+# FR-27. The client's original action must survive any inferred label from
+# the next exchange. Decisions about removal, limits and formats come later.
+@pytest.mark.parametrize("tag", list("FCXUN"))
+@pytest.mark.parametrize(("brief", "facts"), [
+    ("찾아볼 자료를 팀원끼리 한 목록에 담고 싶어요.", ("자료", "팀원끼리", "한 목록에 담을 수")),
+    ("배포할 수량을 올려 두고 참여자가 몇 권 받을지 적어 신청하는 페이지예요.",
+     ("배포할 수량", "게시", "참여자", "몇 권 받을지", "입력해 신청")),
+    ("제 삽화를 한 장씩 넘겨 보는 웹페이지를 만들려고 해요.", ("삽화", "한 장씩", "넘겨 볼 수", "웹페이지")),
+    ("사이트에서 만든 출석부를 파일로 저장하려고 합니다.", ("사이트에서 만든", "출석부", "파일로 저장")),
+    ("회사가 공지를 게시하고 직원들이 소속을 입력해 등록하는 사이트입니다.", ("회사", "공지", "게시", "직원들", "소속", "등록")),
+])
+def test_initial_request_is_not_the_followup_decision(brief, facts, tag):
+    assert classify(brief, tag) == "F"
+    result = rewrite(brief)
+    assert all(fact in result.text for fact in facts)
+    assert all(token not in result.text for token in ("삭제", "자동", "PDF", "제외"))
+    assert "싶어" not in result.title and "려고" not in result.title
+
+
+@pytest.mark.parametrize("brief", [
+    "안내문을 목록에 담을지 아직 모르겠어요.",
+    "정원은 올리지 않고 참가 신청을 받는 페이지예요.",
+    "작품을 넘겨 보는 기능은 이번에 안 넣을게요.",
+    "서류를 파일로 저장하려고 했는데, 아니요.",
+])
+def test_mixed_negative_is_not_a_confirmed_positive(brief):
+    assert classify(brief, "U") != "F"
+
+
+def test_lookup_can_be_required_without_accepting_applications():
+    manage = "참여하는 업체를 제가 명단에 넣고 뺄 수 있게 해 주세요."
+    query = "사용자가 업체명을 치면 참여가 가능한지 알려 주세요."
+    omit = "지금은 정보만 안내할 거라 방문 예약은 안 받습니다."
+    assert [classify(s, "U") for s in [manage, query, omit]] == ["F", "F", "X"]
+    assert "업체를 추가하거나 삭제" in rewrite(manage).text
+    assert "참여 가능 여부" in rewrite(query).text
+    assert rewrite(omit, "EXCLUDED").title == "방문 예약"
+
+
+@pytest.mark.parametrize("text", ["주말에는 방문 예약을 안 받습니다.", "배송비는 받지 않습니다.", "비회원에게 주문을 안 받아요."])
+def test_conditional_refusal_does_not_exclude_the_entire_feature(text):
+    assert classify(text, "X") == "C"
+    assert "받지 않습니다." in rewrite(text, kind="CONDITION").text

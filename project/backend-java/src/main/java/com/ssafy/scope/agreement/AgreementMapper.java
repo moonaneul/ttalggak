@@ -3,6 +3,35 @@ import java.time.*;import java.util.List;
 import org.apache.ibatis.annotations.*;import org.springframework.context.annotation.Profile;
 @Mapper @Profile("db")
 public interface AgreementMapper {
+ record LinkedDocument(boolean shared, String originalHash, String linkedHash) {}
+
+ @Select("""
+     SELECT g.share_enabled AS shared,d.sha256 AS original_hash,r.document_hash AS linked_hash
+     FROM revision_documents r
+     JOIN document_grants g ON g.workspace_id=r.workspace_id AND g.document_id=r.document_id
+     JOIN documents d ON d.id=r.document_id
+     WHERE r.workspace_id=#{space} AND r.revision_id=#{revision}
+     ORDER BY r.document_id FOR UPDATE
+     """)
+ List<LinkedDocument> lockLinkedDocuments(@Param("space") long space, @Param("revision") long revision);
+
+ @Select("""
+     SELECT g.id FROM revision_documents r
+     JOIN document_grants g ON g.document_id=r.document_id
+     WHERE r.workspace_id=#{space} AND r.revision_id=#{revision}
+       AND g.workspace_id!=#{space} AND g.share_enabled=1
+     LIMIT 1 FOR UPDATE
+     """)
+ Long otherActiveGrant(@Param("space") long space, @Param("revision") long revision);
+
+ @Update("""
+     UPDATE document_grants g
+     JOIN revision_documents r ON r.workspace_id=g.workspace_id AND r.document_id=g.document_id
+     SET g.retained_basis=1
+     WHERE r.workspace_id=#{space} AND r.revision_id=#{revision} AND g.share_enabled=1
+     """)
+ void retainLinkedDocuments(@Param("space") long space, @Param("revision") long revision);
+
  record Terms(long id,String taxType,String startMode,LocalDate startDate,LocalDate deliveryDueDate,Integer reviewDays,Integer recheckDays,String reviewStartRule,LocalDate explicitReviewDate,Integer versionNo,LocalDateTime confirmedAt) {}
  @Select("SELECT id,tax_type,start_mode,start_date,delivery_due_date,review_days,recheck_days,review_start_rule,explicit_review_date,version_no,confirmed_at FROM agreement_revisions WHERE id=#{id}") Terms terms(long id);
  record Criterion(long id,long requirementId,String criterionKey,String inspectorType,String method,String expectedResult,String environmentJson,boolean isRequired) {}

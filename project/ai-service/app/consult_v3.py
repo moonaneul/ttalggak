@@ -7,7 +7,7 @@ import unicodedata
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_display import display_items
 from app.consult_intent import read_narrative
-from app.consult_brief import term, separate
+from app.consult_brief import term, separate, object_form
 from app.consult_terms import split_decisions, classify, polish, decision_clauses
 from app.consult_rewrite import recover_actions, explicit_action, concrete_request
 
@@ -31,7 +31,7 @@ COMMERCIAL = {
     "budget": ("budget", "예산: ", "개발 예산이 정해졌나요, 협의 예정인가요?"),
     "delivery_date": ("deadline", "희망 완료일: ", "희망 완료일이 정해졌나요, 협의 예정인가요?"),
 }
-NEGATED = re.compile(r"제외|빼[고주요기겠]|뺍|빼\s|없어도|없이|넣지|하지\s*않|필요\s*없|하지\s*말|미포함|불필요|금지|안\s*넣(?:을게요|겠습니다|어요|고|지만)")
+NEGATED = re.compile(r"제외|빼[고주요기겠]|뺍|빼\s|없어도|없이|넣지|하지\s*않|필요\s*없|하지\s*말|미포함|불필요|금지|안\s*넣(?:을게요|겠습니다|어요|고|지만)|안\s*받(?:습니다|아요|겠습니다|을게요)|받지\s*않(?:습니다|아요|겠습니다|을게요)")
 UNCERTAIN = re.compile(r"미정|협의\s*(?:예정|중|가능)|모르겠|고민\s*중|아직\s*(?:안|못|정)|정하지|검토\s*중|있을지|할지|추후\s*결정")
 AMOUNT = re.compile(r"([\d,]+(?:\.\d+)?)\s*(억\s*원|만\s*원|천\s*원|원)")
 DATE = re.compile(r"(\d{4})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})")
@@ -867,15 +867,19 @@ def analyze_consult(wire, model):
         for key, item in selected.items():
             if key in COMMERCIAL or key in by_key or item.source_ids!=[quotes["brief"][1]]:
                 continue
-            if re.search(r"부탁드(?:려요|립니다)|(?:에만|다가|거든|싶어|좋겠어|했으면 해|할게|해 주세)요[.!~。]*$",
+            if re.search(r"부탁드(?:려요|립니다)|(?:에만|다가|거든|싶어|좋겠어|했으면 해|할게|해 주세|려고|감이 안 와|예|같아|하려고 해)요[.!~。]*$",
                          item.text) or (len(item.title)>27 and item.title in item.text and re.search(
-                         r"기능을 제공합니다|사이트|웹페이지|해야 합니다",item.text)):
+                         r"기능을 제공합니다|사이트|웹페이지|해야 합니다",item.text)) or re.match(
+                         r"^(?:라고|다가|는데|그리고|근데|어떤 식으로|[가-힣]한 다음에|제가|저희가)\s",item.title):
                 unresolved.add(key)
         for key in unresolved:
             selected.pop(key)
         grounded = not conflicts and not by_key and not META_DIRECTION.search(wire.payload.brief)
         source = (separate(quotes["brief"][0]), quotes["brief"][1])
-        if (grounded and not wire.payload.answers and not review.questions
+        missing_action = (review.items and not remaining and unresolved and not any(
+            i.kind == "FEATURE" and i.state == "KNOWN" and source[1] in i.source_ids for i in selected.values()
+        ))
+        if (grounded and (not wire.payload.answers or missing_action) and not review.questions
                 and read_narrative(model, source, wire.context.draft_id, selected, by_key, unresolved)):
             unresolved.clear()
             draft = draft.model_copy(update={"questions": []})
@@ -886,6 +890,11 @@ def analyze_consult(wire, model):
             if recovered:
                 unresolved.clear()
                 draft = draft.model_copy(update={"questions": []})
+        for key, item in list(selected.items()):
+            if (item.state=="UNDECIDED" and item.source_ids==[source[1]] and key not in by_key
+                    and (message:=re.fullmatch(r"(.{1,29}?)(?:한테|에게)\s*(문자|이메일|알림|메일)[을를]\s*보낼지", item.title))):
+                title=f"{message[1]}에게 {message[2]} 발송"
+                selected[key]=item.model_copy(update={"title":title,"text":f"{message[1]}에게 {object_form(message[2])} 보낼지는 아직 정해지지 않았습니다."})
     selected = {key: item for key, item in selected.items() if key not in by_key
                 or (item.text, item.state) != (by_key[key].text, by_key[key].state)}
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,

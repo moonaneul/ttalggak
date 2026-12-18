@@ -53,6 +53,22 @@ public class AgreementService {
  }
  public View get(long id){var p=required(id);var l=drafts.lock(p.workspaceId(),false,false);return view(l,agreements.lockProposal(id),true);}
  public Page list(long workspace,Long cursor,int limit){var l=drafts.lock(workspace,false,false);MatchingAccess.page(cursor,limit);var found=agreements.proposals(workspace,cursor,limit+1);var result=found.stream().limit(limit).map(p->view(l,p,true)).toList();return new Page(result,found.size()>limit?result.getLast().proposalId():null);}
+ // Confirmation and grant changes take the same workspace lock first.
+ // A prior revocation must never be undone by accepting a pending contract.
+ void retainLinkedDocuments(long workspace, long revision) {
+     var linked = agreements.lockLinkedDocuments(workspace, revision);
+     if (linked.isEmpty()) return;
+     if (agreements.otherActiveGrant(workspace, revision) != null) {
+         throw conflict("다른 프로젝트에도 공유된 자료입니다. 다른 공유를 해제한 뒤 다시 동의해 주세요.");
+     }
+     for (var document : linked) {
+         if (!document.shared() || !document.originalHash().equals(document.linkedHash())) {
+             throw conflict("계약 근거 문서의 공유 상태나 원본이 달라졌습니다. 자료를 확인한 뒤 다시 동의해 주세요.");
+         }
+     }
+     agreements.retainLinkedDocuments(workspace, revision);
+ }
+
  public View decide(long id, Decision in, String action, String key) {
      var proposal = required(id);
      long workspace = proposal.workspaceId();
@@ -82,6 +98,7 @@ public class AgreementService {
              if (agreements.confirm(revision.id(), workspace, in.snapshotHash()) != 1
                      || agreements.developing(workspace, revision.id(), locked.space().stateEpoch()) != 1)
                  throw ReviewAccess.stale();
+             retainLinkedDocuments(workspace, revision.id());
              if (basis.direct() == null && agreements.closeUnselected(basis.posting().id(), basis.head().id()) > 0) {
                  notifications.applicationsNotSelected(basis.posting().id());
              }

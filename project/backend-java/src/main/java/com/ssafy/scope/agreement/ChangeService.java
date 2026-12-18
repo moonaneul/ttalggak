@@ -181,6 +181,7 @@ public class ChangeService {
                      || changes.apply(workspace, current.baseRevisionId(), revision.id(), locked.space().stateEpoch()) != 1
                      || changes.accepted(current.workRequestId(), meta.path("requestVersion").asLong(), meta.path("requestKind").asText()) != 1)
                  throw ChangeAccess.stale();
+             contracts.retainLinkedDocuments(workspace, revision.id());
              changes.staleSpace(workspace);
              changes.staleReview(workspace);
              changes.staleInspections(workspace);

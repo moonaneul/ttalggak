@@ -17,6 +17,7 @@ let nicknameAttempt: { body: string; key: string } | null = null, profileAttempt
 type Area = 'load' | 'nickname' | 'password' | 'profile' | 'withdrawal'
 const area = ref<Area>('load')
 const withdrawalTrigger = ref<HTMLButtonElement>()
+const retentionNotice = '탈퇴 후에도 계약과 지급 기록, 거래 근거 문서와 확정된 검수 증빙은 보존됩니다. 해당 거래 당사자만 기존 권한 범위에서 확인할 수 있어요. 탈퇴한 계정으로는 열람할 수 없어요.'
 const newPasswordField = ref<InstanceType<typeof PasswordField>>()
 const repeatPasswordField = ref<InstanceType<typeof PasswordField>>()
 async function act(section: Area, task: () => Promise<void>) {
@@ -170,7 +171,7 @@ onMounted(load)
       </section>
       <section class="panel fields">
         <h2>서비스 이용 종료</h2>
-        <p class="muted">진행 중인 계약을 확인한 뒤 탈퇴를 요청할 수 있어요. 계약과 필요한 거래 기록은 별도로 관리됩니다.</p>
+        <p class="muted">진행 중인 계약을 확인한 뒤 탈퇴를 요청할 수 있어요. {{ retentionNotice }}</p>
         <div v-if="preview?.activeWorkspaces.length">
           <p><strong>먼저 정리할 계약</strong></p>
           <ul>
@@ -195,13 +196,14 @@ onMounted(load)
     <p v-if="area === 'withdrawal' && error" role="alert" class="error">{{ error }}</p>
     <form class="fields" @submit.prevent="leave">
       <template v-if="preview?.canWithdraw">
-        <p>모집과 지원을 정리하고 공개 프로필에서 내 정보를 숨깁니다. 기존 로그인은 종료되며, 계약과 지급 기록은 권한이 있는 참여자가 계속 확인할 수 있어요.</p>
-        <label>계속하려면 ‘탈퇴’를 입력해 주세요.<input v-model="confirmation" autocomplete="off" required></label>
+        <p>모집과 지원을 정리하고 공개 프로필에서 내 정보를 숨깁니다. 기존 로그인은 종료됩니다.</p>
       </template>
       <template v-else>
         <p>계약의 종료 또는 정해진 중단 절차를 마친 뒤 탈퇴할 수 있어요. 지금 요청을 접수해도 계약이 자동으로 종료되지는 않습니다.</p>
         <ul><li v-for="item in preview?.activeWorkspaces" :key="item.workspaceId">프로젝트 #{{ item.workspaceId }} · {{ phaseName(item.phase) }}</li></ul>
       </template>
+      <p>{{ retentionNotice }}</p>
+      <label v-if="preview?.canWithdraw">계속하려면 ‘탈퇴’를 입력해 주세요.<input v-model="confirmation" autocomplete="off" required></label>
       <label class="check"><input v-model="agreed" type="checkbox" required>처리 내용을 확인했습니다.</label>
       <button class="danger" :disabled="busy || !agreed || preview?.canWithdraw && confirmation !== '탈퇴'">{{ busy ? '처리 중…' : preview?.canWithdraw ? '탈퇴 완료하기' : '탈퇴 요청 접수' }}</button>
     </form>

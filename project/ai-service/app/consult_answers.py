@@ -463,6 +463,7 @@ def schedule_reply(compact):
 
 
 def review_answers(answers, quotes, draft_id, blocked):
+    from app.consult_followup import constraint
     review = Reviewed()
     for answer in answers:
         ref = answer["ref"]
@@ -495,6 +496,15 @@ def review_answers(answers, quotes, draft_id, blocked):
             yes = True
         unknown_cost = unpriced(compact)
         unknown = has_no_decision(compact) or unknown_cost
+        if topic=="detail" and not (price or schedule or unknown_cost or qualifier):
+            association=constraint(question,stripped,positive=yes,negative=no,pending=unknown)
+            if association:
+                review.handled.add(ref)
+                key="scope_"+sha256(question.strip().encode()).hexdigest()[:14]
+                item_id="consult-"+sha256(f"{draft_id}:{key}".encode()).hexdigest()[:24]
+                review.items.append(Item(item_id=item_id,item_key=key,kind=association.kind,
+                    state=association.state,title=association.title,text=association.text,source_ids=[sid]))
+                continue
         order_question = ORDER_QUESTION.fullmatch(question.strip())
         order_reply = ORDER_REPLY.fullmatch(stripped)
         if REPLY_PREFIX.search(stripped) and not (yes or no or unknown or optional) and not FEATURE_WORD.search(stripped):

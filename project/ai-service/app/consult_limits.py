@@ -11,7 +11,7 @@ _DIGITS = {"한": 1, "하나": 1, "두": 2, "둘": 2, "세": 3, "셋": 3,
            "네": 4, "넷": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9}
 _TENS = {"열": 10, "스무": 20, "스물": 20, "서른": 30, "마흔": 40,
          "쉰": 50, "예순": 60, "일흔": 70, "여든": 80, "아흔": 90}
-_UNIT = r"개|장|명|팀|인(?!원)|벌|권|대|건|세트|박스|마리|봉지|자리|매|통|병|상자|팩|시간|시|분|일"
+_UNIT = r"종류|개|장|명|팀|인(?!원)|벌|권|대|건|세트|박스|마리|봉지|자리|매|통|병|상자|팩|시간|시|분|일"
 _KOREAN = re.compile(
     rf"(?<![가-힣\d])(?:(?P<t>{'|'.join(_TENS)})\s*)?"
     rf"(?P<o>{'|'.join(_DIGITS)})?(?=\s*(?:{_UNIT}))"
@@ -267,6 +267,8 @@ def compatible(brief: str, rendered: str) -> bool:
     left, right = list(_bounds(source)), list(_bounds(target))
     for got in right:
         same = [b for b in left if b.unit == got.unit]
+        if not same and re.search(rf"(?<!\d){got.n}\s*{got.unit}[을를]\s*(?:고르|골라|선택|지정|뽑|비교)", source):
+            return False
         if got.owner and any(b.owner == got.owner for b in same):
             same = [b for b in same if b.owner == got.owner]
         if not same or len({(b.n, b.op) for b in same}) != 1 or same[0].op == "?" or got.op == "?":

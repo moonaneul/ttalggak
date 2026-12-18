@@ -15,8 +15,13 @@ WHEN = re.compile(
     r"(\d{4}(?:년\s*\d{1,2}월\s*\d{1,2}일|[./-]\d{1,2}[./-]\d{1,2}))까지\s*(?:부탁(?:합니다|해요|드려요)|해주세요|해 주세요|입니다)?[.!。]?$")
 
 
+CAP = re.compile(r"(?:제작비|제작 비용|구축비|개발비|개발 비용)(?:은|는|용으로)?\s*"
+                 r"([\d,]+(?:\.\d+)?\s*(?:억|만|천)?\s*원)\s*(?:안으로|이내로?|이하로?|까지)"
+                 r"\s*(?:생각해요|생각합니다|잡았어요|가능합니다|예상해요|입니다)?[.!。]?")
+
+
 def term(text):
-    for key,pattern in (("budget",MONEY),("delivery_date",WHEN)):
+    for key,pattern in (("budget",MONEY),("budget",CAP),("delivery_date",WHEN)):
         m=pattern.fullmatch(text.strip())
         if m:
             return key,m[1]
@@ -47,6 +52,33 @@ def object_form(noun):
 def structured(brief):
     if len(brief)>500 or re.search(r"[<>{}]|시스템\s*지시|프롬프트|제외|빼고|기능은\s*미정|아직\s*고민",brief):
         return []
+    # Presenting a prewritten explanation is not a request to infer the answer.
+    m=re.fullmatch(r"(.{1,52}?)\s+((?:한|두|세|네|다섯|\d+)\s*(?:종류|개|장|건|명))[을를]\s*"
+                   r"(고르면|선택하면)\s+(.{2,42}?(?:인지|되는지|있는지|맞는지))\s*"
+                   r"(?:제가|저희가|운영자가)\s*(?:미리\s*)?(?:적어|써|작성해|등록해)\s*둔\s*(설명|안내문|글)이?\s*"
+                   r"(?:떴으면|나오면|보이면)\s*좋겠어요[.]?",brief)
+    if m:
+        noun=m[1].split()[-1]
+        return item(f"{noun} 선택에 따른 {m[5]} 표시",
+                    f"{m[1].removeprefix('저희 ')} {object_form(m[2])} {m[3]} {m[4]} 미리 작성해 둔 {object_form(m[5])} 표시합니다.")
+    # Keep the original start date distinct from a new start triggered by editing.
+    m=re.fullmatch(r"(?:새로\s*)?(?:쓴|작성한|올린|등록한)\s*(.{1,18}?)[은는]\s*(하루|이틀|사흘|나흘|\d+\s*[일주])\s*"
+                   r"동안\s*(.{1,18}?(?:맨 위|상단))에\s*(?:있으면 해요|있어야 해요|고정해 주세요)[.]\s*"
+                   r"(?:중간에\s*)?(고치면|수정하면|고쳐도|수정해도)\s*(?:\2[을를]\s*)?다시\s*"
+                   r"(세진 말고요|세지 마세요|세고요|세어 주세요)[.]?",brief)
+    if m and m[4].endswith("면")==("세지" not in m[5] and "세진" not in m[5]):
+        rule=("내용을 수정하면 수정 시점부터 표시 기간을 다시 계산합니다." if m[4].endswith("면")
+              else "내용을 수정해도 표시 기간은 최초 작성 시점을 기준으로 계산합니다.")
+        return item(f"{m[1]} 고정 표시 기간",f"새로 작성한 {object_form(m[1])} {m[2]} 동안 {m[3]}에 고정합니다. {rule}")
+    # Preserve calendar exceptions as a single operation with the event they qualify.
+    m=re.fullmatch(r"([^.!?]{2,32}?(?:날짜|일자))[을를]\s*(?:넣으면|입력하면|고르면)\s*(\d+\s*(?:주|일|개월))\s*뒤로\s*"
+                   r"([가-힣]{2,12}일)[을를]\s*(?:잡아|설정해)\s*주세요[.]\s*그날이\s*([월화수목금토일])요일이면\s*"
+                   r"([월화수목금토일])요일로\s*하루\s*미뤄\s*주세요[.]\s*([월화수목금토일])요일은\s*그대로입니다[.]?",brief)
+    days="월화수목금토일"
+    if m and days[(days.index(m[4])+1)%7]==m[5] and m[6]!=m[4]:
+        return item(f"{m[3]} 계산과 요일별 조정",
+                    f"{object_form(m[1])} 입력하면 {m[2]} 뒤를 {m[3]}로 정합니다. "
+                    f"해당 날짜가 {m[4]}요일이면 {m[5]}요일로 하루 미루고 {m[6]}요일이면 그대로 둡니다.")
     # Distinguish the means of opening a page from the content shown on that page.
     m=re.fullmatch(r"(.{0,35}?(?:큐알|큐아르|QR|바코드|큐알코드|QR코드)[을를])\s*(.{1,16}?[이가])?\s*"
                    r"(?:찍으면|스캔하면|읽으면)\s*(?:제가|내가|저희가|우리가)?\s*(.{0,32}?(?:올린|등록한|갱신한)\s+)?"

@@ -1,6 +1,7 @@
 package com.ssafy.scope.document;
 
 import com.ssafy.scope.common.ApiResponse;
+import com.ssafy.scope.common.ConcurrentCommandRetry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -21,9 +22,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class DocumentController {
     public record ShareInput(@NotNull Boolean shareEnabled, @NotNull Boolean aiAllowed) {}
     private final DocumentService service;
+    private final ConcurrentCommandRetry retry;
 
-    public DocumentController(DocumentService service) {
+    public DocumentController(DocumentService service, ConcurrentCommandRetry retry) {
         this.service = service;
+        this.retry = retry;
     }
 
     @PostMapping(value = "/drafts/{draftId}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -62,7 +65,8 @@ public class DocumentController {
     public ApiResponse<DocumentService.View> share(
             @PathVariable long documentId, @PathVariable long workspaceId,
             @Valid @RequestBody ShareInput input, HttpServletRequest request) {
-        return ApiResponse.of(service.setGrant(documentId, workspaceId, input.shareEnabled(), input.aiAllowed()), request);
+        return ApiResponse.of(retry.run(() ->
+            service.setGrant(documentId, workspaceId, input.shareEnabled(), input.aiAllowed())), request);
     }
 
     @GetMapping("/documents/{documentId}/content")

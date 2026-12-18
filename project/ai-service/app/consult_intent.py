@@ -72,7 +72,7 @@ ORAL = re.compile(r"(?:건에만요|다가요|거든요|부탁드|싶어요|했�
 ACTION = re.compile(r"적|닫|쓰|보[여이]|봐야|볼 수|열|이어|만들|작성|저장|지우|표시|등록|남기|남겨|남길|받|담|띄|작성|붙|"
                     r"확인|알리|비교|놓|복사|찾|검색|입력|정리|정렬|계산|늘|올리|보내|바꾸|변경|수정|나오|나왔|"
                     r"그대로|다시|차이|전송|기간|시간|매일|이용|나누|공유|감추|숨기|듣|추천|기록|수집|갱신|표현|제공|"
-                    r"\w[을를] 수 있|[가-힣]해\s*주|[가-힣]할\s*수|[가-힣]해야")
+                    r"\w[을를] 수 있|[가-힣]해\s*주|[가-힣]할\s*수|[가-힣]해야|[가-힣]고\s*싶|[가-힣]으면\s*좋겠|[가-힣]게\s*해\s*주")
 EXPLICIT_POLICY = re.compile(r"안\s*돼|보이면\s*안|승인|만\s*미리|그대로|하기\s*전|확인\s*(?:눌러|버튼)|반대로|"
                              r"(?:전|후)에만|하자마자|지나면|넘어가|다음\s*날|이튿날|자정|나서야|곤란해|취소하면")
 HARD = re.compile(r"로그인|회원|비회원|로그아웃|관리자|운영자|판매자|구매자|승인|자동|주문|결제|무료|유료|알림|공개|"
@@ -121,7 +121,8 @@ def permitted(row, brief):
         return False
     if not grams(text)&grams(brief) or not grams(title)&(grams(brief)|grams(text)):
         return False
-    if ORAL.search(title) or ORAL.search(text) or TOPIC.search(combined) or text==brief:
+    if (ORAL.search(title) or ORAL.search(text) or TOPIC.search(combined) or text==brief
+            or re.match(r"^(?:(?:라고|하고|에서|다가|는데|에게|그런데|그리고)\s|[,·])",title)):
         return False
     numbers=set(re.findall(r"\d+(?:[.:,]\d+)*",brief))
     for i,word in enumerate(("한","두","세","네","다섯","여섯","일곱","여덟","아홉","열"),1):
@@ -185,6 +186,15 @@ def read_narrative(model, source, draft_id, selected, saved, unresolved):
     keys=[k for k,v in selected.items() if v.source_ids==[sid] and k not in {"budget","delivery_date"}]
     if not brief or DANGER.search(brief) or any(selected[k].state=="EXCLUDED" for k in keys):
         return False
+    # A final undecided feature must stay separate. Only rewrite a fully understood
+    # preceding operation, and never send the omitted decision to a second model.
+    last=re.fullmatch(r"(.+[.!。])\s+([^.!?]+(?:아직\s*못\s*정했|고민\s*중|미정)[^.!?]*[.]?)",brief)
+    if last and len(pending:=[k for k in keys if selected[k].state=="UNDECIDED"])==1:
+        held=selected[pending[0]]
+        if (held.title in last[2] and held.title not in last[1] and structured(last[1])
+                and not any(k!=pending[0] and selected[k].title in last[2] for k in keys)):
+            keys.remove(pending[0])
+            brief=last[1]
     if any(selected[k].state=="UNDECIDED" for k in keys) and re.search(
             r"미정|여부|고민|정하지|[할될]지|아직|나중에 정|모르겠고",brief):
         return False
@@ -196,6 +206,8 @@ def read_narrative(model, source, draft_id, selected, saved, unresolved):
         try:
             rows=reconcile(extract(model,brief),brief)
         except ValueError:
+            rows=[]
+        if rows and not compatible(brief," ".join(r["text"] for r in rows)):
             rows=[]
         if not rows and (unresolved or not keys):
             rows=concise(model,brief)
