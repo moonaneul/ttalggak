@@ -155,13 +155,13 @@ SSAFY16 광주4 · **4팀 신수빈·문하늘** · 2026-12-07 기준
 | (6) 전체·주요 화면 설계 | [36개 화면 설계](06_%E1%84%92%E1%85%AA%E1%84%86%E1%85%A7%E1%86%AB_%E1%84%89%E1%85%A5%E1%86%AF%E1%84%80%E1%85%A8%E1%84%89%E1%85%A5.pdf) |
 | (7) DB Modeling ERD | [62개 테이블 ERD](07_DB_ERD.pdf) |
 
-최종 제출의 공식 기능 및 산출물 점검표, 최신 [68개 테이블 ERD PDF](project/docs/submission/ERD.pdf)와 신규 DB 설치용 [schema.sql](project/docs/submission/schema.sql)은 [최종 제출 준비](project/docs/submission/README.md)에 있습니다.
+최종 제출의 공식 기능 및 산출물 점검표, 최신 [52개 요구사항 정의서 PDF](project/docs/submission/Requirements.pdf), [35개 유스케이스 PDF](project/docs/submission/UseCase.pdf), [68개 테이블 ERD PDF](project/docs/submission/ERD.pdf)와 신규 DB 설치용 [schema.sql](project/docs/submission/schema.sql)은 [최종 제출 준비](project/docs/submission/README.md)에 있습니다.
 
 ## 9. 데이터와 현재 구현
 
 데이터는 소규모 웹사이트 공고·견적·개발자 경험과 같은 프로젝트의 계약·변경·납품·검수 자료를 중심으로 준비합니다. 원문 출처와 사용 허용 범위를 확인하고 **실제 수집 자료·합성 자료·평가용 정답을 구분**합니다. Java 자료는 문하늘, AI 자료·평가는 신수빈 담당입니다.
 
-회원 인증, 공고·지원·개발자 선정, 계약·변경 협의, 납품·검수, 정산·완료, 신고·관리자 처리를 구현했으며 Java·MySQL과 Vue 실제 화면으로 검증했습니다. AI 상담·추천·검수 안내의 실제 연동을 확인했고, 원격 수빈 브랜치의 제안서 비교 응답을 Java 검증과 대조했습니다. 문서 추출 및 모델 정확성, 공동 통합 브랜치의 최종 인수 검증이 남아 있습니다. 실제 로컬 서비스는 `/team/` 경로를 사용합니다.
+회원 인증, 공고·지원·개발자 선정, 계약·변경 협의, 납품·검수, 정산·완료, 신고·관리자 처리를 구현했으며 Java·MySQL과 Vue 실제 화면으로 검증했습니다. AI 상담·추천·검수 안내의 실제 연동을 확인했고, 원격 수빈 브랜치와 하늘 브랜치의 실제 제안서 비교를 별도 MySQL·Java·Vue 환경에서 검증했습니다. 문서 추출 및 모델 정확성, 공동 통합 브랜치의 최종 인수 검증이 남아 있습니다. 실제 로컬 서비스는 `/team/` 경로를 사용합니다.
 
 학교 공식 요구사항의 기본/추가/심화 분류·정확한 제출 마감, GitLab 주소와 화면별 세부 담당은 확인이 필요합니다.
 
