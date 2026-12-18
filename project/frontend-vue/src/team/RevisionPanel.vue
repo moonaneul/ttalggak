@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { useAuthStore } from './auth-store'
 import { ApiError, createChangeDraft, currentAgreement, editWorkRequest, post } from './change-api'
 import type { Agreement, ChangeDraftInput, ChangeRequest } from './change-api'
 import { decideProposal, submitProposal } from './intake-api'
@@ -16,6 +17,8 @@ const props = defineProps<{
   initialRequest?: string; initialProposal?: string
 }>()
 const emit = defineEmits<{ refresh: []; analyze: [request: ChangeRequest] }>()
+const auth = useAuthStore()
+const actorId = computed(() => auth.member?.memberId)
 const panel = ref<HTMLElement>()
 const requests = ref<ChangeRequest[]>([])
 const history = ref<Proposal[]>([])
@@ -41,8 +44,26 @@ const canEditRequest = computed(() => props.client && active.value && !pending.v
   && !request.value?.originInspectionId && ['WAITING', 'DISCUSSING'].includes(request.value?.status ?? ''))
 const workflowWritable = computed(() => !props.archived && ['DEVELOPING', 'REVIEWING', 'REVIEW_ACCEPTED'].includes(props.phase ?? '')
   && request.value?.baseRevisionId === props.agreement.revisionId)
-const canDraft = computed(() => active.value && !props.client && !pending.value && !request.value?.originInspectionId
-  && ['CHANGE', 'UNKNOWN'].includes(request.value?.kind ?? ''))
+const counterSource = computed(() => {
+  const latest = current.value
+  if (!latest || !actorId.value) return undefined
+  let source: Proposal | undefined
+  if (latest.status === 'REJECTED' && latest.responderId === actorId.value) source = latest
+  else if (latest.proposerId === actorId.value && ['DRAFT', 'STALE', 'REJECTED', 'WITHDRAWN'].includes(latest.status)) {
+    const sourceId = latest.contract.terms.change?.counterProposalId
+    source = versions.value.find(item => item.proposalId === sourceId && item.status === 'REJECTED'
+      && item.responderId === actorId.value)
+  }
+  return source?.contract.terms.change?.requestVersion === request.value?.rowVersion ? source : undefined
+})
+const counterSeed = computed(() => {
+  if (!counterSource.value) return undefined
+  const latest = current.value
+  if (latest?.proposerId === actorId.value && latest?.contract.terms.change?.counterProposalId === counterSource.value.proposalId) return latest
+  return counterSource.value
+})
+const canDraft = computed(() => active.value && !pending.value && !request.value?.originInspectionId
+  && (!props.client || !!counterSource.value) && ['CHANGE', 'UNKNOWN'].includes(request.value?.kind ?? ''))
 const status: Record<string,string> = {
   WAITING: '요청 등록', DISCUSSING: '협의 중', IN_PROGRESS: '계약 반영', CANCELED: '요청 취소',
   AWAITING_CHECK: '의뢰인 확인 대기', DONE: '완료',
@@ -75,7 +96,7 @@ async function load() {
     return
   }
   requests.value = rows
-  history.value = proposals.filter(p => p.contract.terms.change && (!props.client || p.status !== 'DRAFT'))
+  history.value = proposals.filter(p => p.contract.terms.change && (p.status !== 'DRAFT' || p.proposerId === actorId.value))
   if (initialSelection && (props.initialRequest || props.initialProposal)) {
     const opened = history.value.find(p => p.proposalId === props.initialProposal)
     const targetId = opened?.contract.terms.change?.workRequestId ?? props.initialRequest
@@ -207,24 +228,26 @@ onMounted(() => act(load))
           :key="request.workRequestId + ':' + request.rowVersion" :request="request" :client="client"
           :writable="workflowWritable" @updated="act(load)" @busy="workflowBusy = $event" />
         <template v-if="canDraft">
-          <button v-if="!editing" type="button" @click="editing = true; consent = false">개정안 작성</button>
-          <RevisionDraftForm v-else :agreement="agreement" @save="create(request, $event)" @cancel="reset" />
+          <button v-if="!editing" type="button" @click="editing = true; consent = false">{{ counterSource ? '수정안 작성' : '개정안 작성' }}</button>
+          <RevisionDraftForm v-else :agreement="agreement" :counter-seed="counterSeed" :counter-proposal-id="counterSource?.proposalId"
+            @save="create(request, $event)" @cancel="reset" />
         </template>
         <article v-if="current && current.contract.terms.change && !editing" class="fields">
+          <p v-if="current.contract.terms.change.counterProposalId" class="muted">개정안 #{{ current.contract.terms.change.counterProposalId }}에 대한 수정안</p>
           <RevisionComparison :key="current.proposalId + ':' + current.snapshotHash" :revision="current" :agreement="agreement" />
           <ContractPreview :proposal="current" />
           <template v-if="active && current.basisCurrent && current.contract.terms.change.baseSnapshotHash === agreement.snapshotHash">
-            <form v-if="!client && current.status === 'DRAFT' && !pending" class="fields" @submit.prevent="respond(current,'submit')">
+            <form v-if="current.proposerId === actorId && current.status === 'DRAFT' && !pending" class="fields" @submit.prevent="respond(current,'submit')">
               <label>응답 기한 (현지 시각)<input v-model="expiry" type="datetime-local" required></label>
               <label><input v-model="consent" type="checkbox"> 개정안 전체를 확인하고 이 버전으로 제출합니다.</label>
               <button :disabled="!consent">개정안 제출</button>
             </form>
-            <template v-if="client && current.canAccept">
+            <template v-if="current.responderId === actorId && current.canAccept">
               <label><input v-model="consent" type="checkbox"> 변경 조건과 개정안 전체를 확인하고 이 버전에 동의합니다.</label>
               <button :disabled="!consent" @click="respond(current,'accept')">동의하고 개정 계약 확정</button>
               <button @click="respond(current,'reject')">개정안 거절</button>
             </template>
-            <button v-if="!client && current.status === 'PENDING'" @click="respond(current,'withdraw')">개정안 철회</button>
+            <button v-if="current.proposerId === actorId && current.status === 'PENDING'" @click="respond(current,'withdraw')">개정안 철회</button>
           </template>
         </article>
         <details v-for="prior in versions.slice(1)" :key="prior.proposalId">

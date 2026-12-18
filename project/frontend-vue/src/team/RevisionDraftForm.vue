@@ -2,8 +2,10 @@
 import { computed, reactive, ref } from 'vue'
 import type { Agreement, ChangeConditionsInput, ChangeCriterionInput, ChangeDraftInput, ChangeScopeInput } from './change-api'
 import { environmentNote } from './contract-format'
+import type { Proposal } from './intake-api'
+import type { ContractSnapshot } from './contract-types'
 
-const props = defineProps<{ agreement: Agreement }>()
+const props = defineProps<{ agreement: Agreement; counterSeed?: Proposal; counterProposalId?: string }>()
 const emit = defineEmits<{ save: [draft: ChangeDraftInput]; cancel: [] }>()
 const maxScopes = 50
 const maxCriteria = 10
@@ -20,23 +22,56 @@ function newScope(): ScopeForm {
     kind: 'FUNCTION', scopeType: 'INCLUDED', criteria: [newCriterion()] }
 }
 
-const form = reactive<Omit<ChangeDraftInput, 'patches' | 'conditions'> & { scopes: ScopeForm[] }>({
-  requestKind: 'CHANGE', classificationReason: '', amountDeltaWon: 0, durationDeltaDays: 0, scopes: [newScope()],
-})
-const { scheduleAndReview: schedule, terms, payments } = props.agreement.contract
-const previousConditions: ChangeConditionsInput = {
-  taxType: String(schedule.taxType ?? ''), startMode: String(schedule.startMode ?? ''),
-  startDate: schedule.startDate ? String(schedule.startDate) : null,
-  reviewDays: Number(schedule.reviewDays), recheckDays: Number(schedule.recheckDays),
-  reviewStartRule: String(schedule.reviewStartRule ?? ''),
-  explicitReviewDate: schedule.explicitReviewDate ? String(schedule.explicitReviewDate) : null,
-  paymentClause: terms.supplement?.paymentClause ?? payments[0]?.conditionText ?? '',
-  paymentDueDate: payments[0]?.dueDate ?? null,
-  additionalCosts: terms.supplement?.additionalCosts ?? '', sourceCodeClause: terms.supplement?.sourceCodeClause ?? '',
-  defectSupportClause: terms.supplement?.defectSupportClause ?? '', cancellationClause: terms.supplement?.cancellationClause ?? '',
+function scopeFrom(contract: ContractSnapshot, item: ContractSnapshot['items'][number]): Omit<ScopeForm, 'key' | 'requirementId' | 'criteria'> & { criteria: ChangeCriterionInput[] } {
+  return {
+    title: item.name ?? item.title ?? '', text: item.description,
+    kind: item.kind === 'QUALITY' || item.kind === 'DELIVERABLE' ? item.kind : 'FUNCTION',
+    scopeType: item.scopeType === 'EXCLUDED' ? 'EXCLUDED' : 'INCLUDED',
+    criteria: contract.criteria.filter(criterion => String(criterion.requirementId) === String(item.requirementId)).map(criterion => ({
+      inspectorType: criterion.inspectorType, method: criterion.method, expectedResult: criterion.expectedResult,
+      environmentNote: environmentNote(criterion.environmentJson),
+    })),
+  }
 }
-const conditions = reactive({ ...previousConditions })
-const editConditions = ref(false)
+
+function counterScopes(proposal: Proposal): ScopeForm[] {
+  const baseline = props.agreement.contract
+  return proposal.contract.items.flatMap(item => {
+    const original = baseline.items.find(prior => String(prior.requirementId) === String(item.requirementId))
+    const proposed = scopeFrom(proposal.contract, item)
+    if (original && JSON.stringify(proposed) === JSON.stringify(scopeFrom(baseline, original))) return []
+    return [{ ...proposed, key: crypto.randomUUID(), requirementId: original ? String(item.requirementId) : null,
+      criteria: proposed.criteria.map(criterion => ({ ...criterion, key: crypto.randomUUID() })) }]
+  })
+}
+
+function conditionsFrom(contract: ContractSnapshot): ChangeConditionsInput {
+  const { scheduleAndReview: schedule, terms, payments } = contract
+  return {
+    taxType: String(schedule.taxType ?? ''), startMode: String(schedule.startMode ?? ''),
+    startDate: schedule.startDate ? String(schedule.startDate) : null,
+    reviewDays: Number(schedule.reviewDays), recheckDays: Number(schedule.recheckDays),
+    reviewStartRule: String(schedule.reviewStartRule ?? ''),
+    explicitReviewDate: schedule.explicitReviewDate ? String(schedule.explicitReviewDate) : null,
+    paymentClause: terms.supplement?.paymentClause ?? payments[0]?.conditionText ?? '',
+    paymentDueDate: payments[0]?.dueDate ?? null,
+    additionalCosts: terms.supplement?.additionalCosts ?? '', sourceCodeClause: terms.supplement?.sourceCodeClause ?? '',
+    defectSupportClause: terms.supplement?.defectSupportClause ?? '', cancellationClause: terms.supplement?.cancellationClause ?? '',
+  }
+}
+
+const seed = props.counterSeed?.contract.terms.change
+const form = reactive<Omit<ChangeDraftInput, 'patches' | 'conditions' | 'counterProposalId'> & { scopes: ScopeForm[] }>({
+  requestKind: seed?.requestKind === 'CORRECTION' ? 'CORRECTION' : 'CHANGE',
+  classificationReason: seed?.classificationReason ?? '',
+  amountDeltaWon: seed?.amountDeltaWon ?? 0,
+  durationDeltaDays: seed?.durationDeltaDays ?? 0,
+  scopes: props.counterSeed ? counterScopes(props.counterSeed) : [newScope()],
+})
+const previousConditions = conditionsFrom(props.agreement.contract)
+const seededConditions = props.counterSeed ? conditionsFrom(props.counterSeed.contract) : previousConditions
+const conditions = reactive({ ...seededConditions })
+const editConditions = ref(JSON.stringify(seededConditions) !== JSON.stringify(previousConditions))
 const showConditions = computed(() => form.requestKind === 'CHANGE' && editConditions.value)
 const newConditions = computed(() => {
   if (!showConditions.value) return undefined
@@ -72,7 +107,7 @@ function save() {
   const { requestKind, classificationReason, amountDeltaWon, durationDeltaDays } = form
   emit('save', {
     requestKind, classificationReason, amountDeltaWon: requestKind === 'CORRECTION' ? 0 : amountDeltaWon, durationDeltaDays,
-    conditions: newConditions.value,
+    conditions: newConditions.value, counterProposalId: props.counterProposalId,
     patches: form.scopes.map(scope => ({
       requirementId: scope.requirementId, title: scope.title, text: scope.text, kind: scope.kind, scopeType: scope.scopeType,
       criteria: scope.scopeType === 'EXCLUDED' ? [] : scope.criteria.map(({ key, ...criterion }) => criterion),
@@ -83,6 +118,7 @@ function save() {
 
 <template>
   <form class="fields" @submit.prevent="save">
+    <p v-if="counterProposalId" class="muted">거절한 개정안을 불러왔어요. 수정할 부분을 작성해 주세요.</p>
     <label>변경 유형<select v-model="form.requestKind">
       <option value="CHANGE">계약 범위 변경</option><option value="CORRECTION">기존 범위 오류 수정 (무상)</option>
     </select></label>
@@ -129,7 +165,7 @@ function save() {
         <p v-if="scope.criteria.length > maxCriteria" class="error">이 항목의 검수 기준을 {{ maxCriteria }}개 이내로 조정해 주세요.</p>
         <button type="button" :disabled="scope.criteria.length >= maxCriteria" @click="scope.criteria.push(newCriterion())">검수 기준 추가</button>
       </template>
-      <button v-if="form.scopes.length > 1 || showConditions" type="button" @click="form.scopes.splice(index, 1)">이 변경 항목 제거</button>
+      <button type="button" @click="form.scopes.splice(index, 1)">이 변경 항목 제거</button>
     </fieldset>
     <button type="button" :disabled="form.scopes.length >= maxScopes" @click="form.scopes.push(newScope())">변경 항목 추가</button>
     <div class="actions">

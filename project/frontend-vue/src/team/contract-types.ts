@@ -7,6 +7,7 @@ export type ContractSnapshot = {
   terms: { supplement?: Record<string, string>; invitationId?: string; applicationRevisionId?: string; change?: {
     workRequestId: string; baseRevisionId: string; baseSnapshotHash: string; classificationReason: string
     amountDeltaWon: number; durationDeltaDays: number; baseAmountWon: number; baseDurationDays: number; requestKind: string
+    requestVersion?: number; counterProposalId?: string
   } }
   scheduleAndReview: Record<string, string | number | null>
   items: { title?: string; name?: string; description: string; kind?: string; scopeType: Scope; requirementId: string }[]

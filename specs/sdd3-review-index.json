@@ -434,6 +434,11 @@
       "tests": [
         {
           "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "counterProposalCanBeRevisedByItsAuthorAndMustUseCurrentRejectedBasis",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
           "method": "anotherConfirmedChangeInvalidatesOtherRequestsAndAi",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
         },
@@ -449,6 +454,11 @@
       "target": "PARTIAL",
       "if_unexecuted": "NOT_RUN",
       "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "clientCanCounterARejectedDeveloperProposalAndDeveloperAloneCanAccept",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
         {
           "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
           "method": "rejectAndWithdrawKeepCurrentContractAndResponseHistory",

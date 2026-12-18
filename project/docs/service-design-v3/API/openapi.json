@@ -23049,13 +23049,14 @@
     "/api/v1/work-requests/{requestId}/change-drafts": {
       "post": {
         "operationId": "post__api_v1_work-requests_requestId_change-drafts",
-        "summary": "개발자가 전체 변경 계약안 제안",
+        "summary": "개발자 개정안 또는 거절한 개정안의 수정 제안",
         "tags": [
           "최신 핵심"
         ],
-        "description": "개발자·현재 확정 계약/요청/epoch. 최신 계약 총액+명시 금액 증감, 기간+명시 일수 증감. 양수 결과·한도 검사. 오류 수정(CORRECTION)은 추가 금액0·새 항목 금지. 기존 항목 패치/새 항목·검수 기준·선택 조건 보완. 지정 안 한 항목/조항은 현재 확정본 유지. 새 초안은 이전 미확정안에 누적하지 않음. 현재 후보 DRAFT 생성과 이전 대기안 STALE, 전체안은 공통 /proposals/{id}로 제출·동의.",
+        "description": "개발자 또는 거절한 상대방 개정안을 수정 제안하는 의뢰인·현재 확정 계약/요청/epoch. 의뢰인의 수정 제안에는 현재 요청 기준의 거절된 상대 제안 번호(counterProposalId)가 필요하다. 최신 계약 총액+명시 금액 증감, 기간+명시 일수 증감. 양수 결과·한도 검사. 오류 수정(CORRECTION)은 추가 금액0·새 항목 금지. 기존 항목 패치/새 항목·검수 기준·선택 조건 보완. 지정 안 한 항목/조항은 현재 확정본 유지. 새 초안은 이전 미확정안에 누적하지 않음. 현재 후보 DRAFT 생성과 이전 대기안 STALE, 전체안은 공통 /proposals/{id}로 제출·동의.",
         "x-requirements": [
-          "FR-12"
+          "FR-12",
+          "FR-13"
         ],
         "x-contract-level": "V3_TYPED",
         "x-priority": "P0",
@@ -36649,6 +36650,11 @@
                 "type": "null"
               }
             ]
+          },
+          "counterProposalId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "거절한 상대방 개정안 번호. 의뢰인이 수정안을 제안할 때 필수이며 현재 확정 계약·요청 버전과 일치해야 한다."
           }
         },
         "required": [
