@@ -292,7 +292,7 @@
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
         }
       ],
-      "scope": "실제 팀 Vue의 문의 이동·화면 초점 및 공개 공고 계약 흐름은 별도다."
+      "scope": "선택한 답변의 저장·출처를 Java 통합 테스트로 확인한다. 실제 5173에서는 금액·기간 미리보기, 반영 표시, 검수 기준 이동, 추가 답변 후 동일 초안과 제출 전 미리보기 재편집을 별도로 확인했다."
     },
     "FR-09-AC02": {
       "target": "PARTIAL",
@@ -309,7 +309,7 @@
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
         }
       ],
-      "scope": "실제 팀 Vue의 문의 이동·화면 초점 및 공개 공고 계약 흐름은 별도다."
+      "scope": "검수 기준과 금액·기간의 서버 검증을 다룬다. 실제 5173에서는 저장한 검수·지급 조건의 재접속 후 미리보기 및 편집 복원을 확인했다."
     },
     "FR-10-AC01": {
       "target": "PARTIAL",

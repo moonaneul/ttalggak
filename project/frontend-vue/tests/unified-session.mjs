@@ -79,6 +79,41 @@ for (const [targetType, query] of [
   ['DELIVERY', { section: 'delivery' }],
 ]) assert.deepEqual(links.workspaceActionRoute('40', { ...allowedTask, targetType }),
   { name: 'projects', query: { workspace: '40', ...query } })
+const selectionSource = await readFile(new URL('../src/team/initial-contract-selection.ts', import.meta.url), 'utf8')
+const selectionJs = ts.transpileModule(selectionSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const { planInitialSelection } = await import('data:text/javascript;base64,' + Buffer.from(selectionJs).toString('base64'))
+const selectedApplication = { postingRevisionId: '11', quoteAmountWon: 1000000, durationDays: 10,
+  answers: [{ itemId: '1', state: 'INCLUDED', text: '메뉴 포함' }, { itemId: '2', state: 'UNANSWERED', text: '' }] }
+const selectedDraft = { totalAmountWon: 1200000, durationDays: 12, items: [
+  { requirementId: '21', postingItemId: '1', replyId: null, title: '메뉴', text: '메뉴 화면', scopeType: 'INCLUDED' },
+  { requirementId: '22', postingItemId: '2', replyId: '30', title: '예약', text: '30분 간격', scopeType: 'INCLUDED' },
+] }
+const postingBasis = { postingRevisionId: '11', items: [{ itemId: '1', state: 'KNOWN', title: '메뉴', text: '메뉴 화면' },
+  { itemId: '2', state: 'UNDECIDED', title: '예약', text: '' }] }
+const thread = (itemId, replyId, additionalAmountWon, additionalDays, proposedTerm) => ({
+  itemId, threadId: '40' + replyId, rowVersion: 2, basisCurrent: true, status: 'ANSWERED',
+  latestReply: { replyId, additionalAmountWon, additionalDays, proposedTerm },
+})
+const latestReplies = [thread('2', '31', 300000, 3, '15분 간격'), thread('1', '32', 100000, 1, '메뉴 다국어 표시')]
+const staleChoice = planInitialSelection(selectedApplication, selectedDraft, latestReplies, { '21': '', '22': '30' }, postingBasis)
+assert.equal(staleChoice.valid, false)
+assert.equal(staleChoice.rows[1].invalid, true)
+const replacement = planInitialSelection(selectedApplication, selectedDraft, latestReplies, { '21': '32', '22': '31' }, postingBasis)
+assert.equal(replacement.valid, true)
+assert.equal(replacement.amountWon, 1400000)
+assert.equal(replacement.durationDays, 14)
+assert.equal(replacement.rows[1].afterText, '15분 간격')
+assert.deepEqual(replacement.selections.map(row => row.replyId), ['32', '31'])
+const cleared = planInitialSelection(selectedApplication, selectedDraft, latestReplies, { '21': '', '22': '' }, postingBasis)
+assert.equal(cleared.amountWon, 1000000)
+assert.equal(cleared.durationDays, 10)
+assert.equal(cleared.rows[1].afterScope, 'DEFERRED')
+assert.equal(cleared.rows[1].afterText, '예약 (조건 미정)')
+const wrongItem = planInitialSelection(selectedApplication, selectedDraft, latestReplies, { '21': '31', '22': '' }, postingBasis)
+assert.equal(wrongItem.valid, false)
+const excessive = planInitialSelection(selectedApplication, selectedDraft, [thread('2', '33', 999999999999999, 1, '범위 초과')], { '21': '', '22': '33' }, postingBasis)
+assert.equal(excessive.overLimit, true)
+assert.equal(excessive.amountWon, null)
 const snapshotSource = await readFile(new URL('../src/team/contract-types.ts', import.meta.url), 'utf8')
 const snapshotJs = ts.transpileModule(snapshotSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const snapshotUrl = 'data:text/javascript;base64,' + Buffer.from(snapshotJs).toString('base64')
@@ -389,4 +424,4 @@ for (const mode of ['cookie', 'jwt']) {
     client.clearSession()
   }
 }
-console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback, reference catalog, posting reports, trade restrictions and early closure')
+console.log('PASS cookie, OAuth after logout, JWT restore, CSRF, bearer, If-Match, idempotency, archive, restore, negotiation close, filters, role links, inspection help, project history, document upload/download, feedback, reference catalog, initial contract reply replacement, posting reports, trade restrictions and early closure')

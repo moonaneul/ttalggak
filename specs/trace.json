@@ -5,7 +5,7 @@
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
     "project/docs/service-design-v3/API/openapi.json": "677c7dd0fa0fa9c815df02a6fcaef74c91fbfddba62395566face44dbb68f84b",
-    "specs/sdd3-review-index.json": "e100899390e6a6dbca45190845692da2f489b68f8b1b8f543bd1717a52db0a65"
+    "specs/sdd3-review-index.json": "7f0e686a351aa8c474c20eb80828a13a4d7d77d4f000215a8a46d01b8f484783"
   },
   "requirements": [
     {
@@ -1388,7 +1388,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
               }
             ],
-            "scope": "실제 팀 Vue의 문의 이동·화면 초점 및 공개 공고 계약 흐름은 별도다."
+            "scope": "선택한 답변의 저장·출처를 Java 통합 테스트로 확인한다. 실제 5173에서는 금액·기간 미리보기, 반영 표시, 검수 기준 이동, 추가 답변 후 동일 초안과 제출 전 미리보기 재편집을 별도로 확인했다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",
@@ -1415,7 +1415,7 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
               }
             ],
-            "scope": "실제 팀 Vue의 문의 이동·화면 초점 및 공개 공고 계약 흐름은 별도다."
+            "scope": "검수 기준과 금액·기간의 서버 검증을 다룬다. 실제 5173에서는 저장한 검수·지급 조건의 재접속 후 미리보기 및 편집 복원을 확인했다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java",

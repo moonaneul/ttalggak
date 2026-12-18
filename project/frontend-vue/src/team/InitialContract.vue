@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import DocumentPanel from './DocumentPanel.vue'
 import InvitationRequirements from './InvitationRequirements.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import NegotiationClose from './NegotiationClose.vue'
 import ContractPreview from './ContractPreview.vue'
 import { labels, termInputs, won, environmentNote } from './contract-format'
 import { useRoute } from 'vue-router'
-import { ApiError, currentMember, currentProject } from './change-api'
+import { api, ApiError, currentMember, currentProject } from './change-api'
 import {
   copyInitialDraft, decideProposal, getInvitation, getProposal, latestInitial, prepareProposal, proposals,
   saveDirectDraft, submitProposal, supplementDraft,
@@ -14,7 +14,8 @@ import {
 import type { InitialDraft, Invitation, Proposal, Scope } from './intake-api'
 
 import { applyReplies, getApplication, latestOffer, startContract, threads } from './recruitment'
-import type { Application, Offer, Thread } from './recruitment'
+import type { Application, Offer, Posting, Thread } from './recruitment'
+import { planInitialSelection } from './initial-contract-selection'
 
 const route = useRoute()
 const selected = route.name === 'selected-contract'
@@ -23,6 +24,7 @@ const requestedProposalId = typeof proposalQuery === 'string' && /^[1-9][0-9]{0,
 const workspaceQuery = route.query.workspace
 const requestedWorkspaceId = typeof workspaceQuery === 'string' && /^[1-9][0-9]{0,18}$/.test(workspaceQuery) ? workspaceQuery : undefined
 const application = ref<Application>()
+const originalPosting = ref<Posting>()
 const offer = ref<Offer | null>()
 const replies = ref<Thread[]>([])
 const choices = ref<Record<string,string>>({})
@@ -43,21 +45,42 @@ const expiry = ref('')
 const preparedId = ref<string | null>(null)
 const scopeEdited = ref(false)
 const termsEdited = ref(false)
+const savedTermsNeedPreview = ref(false)
 const amount = ref<number | null>(null)
 const duration = ref<number | null>(null)
 const scope = ref<{ draftItemId: string; title: string; text: string; excluded: boolean; scopeType: Scope }[]>([])
 const criteria = ref<{ requirementId: string; inspectorType: string; method: string; expectedResult: string; environmentNote: string }[]>([])
-const terms = ref({
+const blankTerms = () => ({
   taxType: '', startMode: '', startDate: '', reviewDays: null as number | null, recheckDays: null as number | null,
   reviewStartRule: '', explicitReviewDate: '', paymentDueDate: '', paymentClause: '', additionalCosts: '',
   sourceCodeClause: '', defectSupportClause: '', cancellationClause: '',
 })
+const terms = ref(blankTerms())
 const sender = computed(() => selected
   ? !!application.value && application.value.applicantId !== memberId.value
   : invitation.value?.senderId === memberId.value)
 const workspace = computed(() => offer.value?.workspaceId ?? invitation.value?.workspaceId ?? '')
 const mayEdit = computed(() => sender.value && phase.value === 'NEGOTIATING' && !stale.value
   && (!draft.value || (draft.value.status === 'DRAFT' && draft.value.basisCurrent)) && !proposal.value)
+// Java can replace the selected replies on the same draft after a new answer changes
+// the application row version. Only permit that recovery on the original revision pair.
+const canReapplySelection = computed(() => selected && sender.value && phase.value === 'NEGOTIATING'
+  && !stale.value && offer.value?.basisCurrent && !!application.value
+  && (!draft.value || (draft.value.status === 'DRAFT'
+    && draft.value.applicationRevisionId === application.value.applicationRevisionId
+    && draft.value.postingRevisionId === application.value.postingRevisionId)))
+const canEditSelection = computed(() => canReapplySelection.value && !proposal.value)
+const selectionPlan = computed(() => application.value && draft.value
+  ? planInitialSelection(application.value, draft.value, replies.value, choices.value, originalPosting.value) : null)
+const requiresReapply = computed(() => !!draft.value && !draft.value.basisCurrent && canEditSelection.value)
+const appliedItems = computed(() => draft.value?.items.filter(item => item.replyId) ?? [])
+function markSelectionChanged() { scopeEdited.value = selectionPlan.value?.changed ?? false }
+async function focusSection(id: string) {
+  await nextTick()
+  const section = document.getElementById(id)
+  section?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'center' })
+}
 const mayCopy = computed(() => sender.value && !stale.value && phase.value === 'NEGOTIATING' &&
   draft.value?.status === 'FROZEN' && !!proposal.value && ['REJECTED', 'WITHDRAWN', 'STALE'].includes(proposal.value.status))
 const keyValue = ref<{ value: string; key: string } | null>(null)
@@ -70,6 +93,8 @@ function restoreScope() {
   const current = draft.value
   choices.value = Object.fromEntries((current?.items ?? []).map(item => [item.requirementId, item.replyId ?? '']))
   scopeEdited.value = termsEdited.value = false
+  savedTermsNeedPreview.value = !!current?.terms.supplement
+  terms.value = blankTerms()
   amount.value = current?.totalAmountWon ?? null
   duration.value = current?.durationDays ?? null
   scope.value = (invitation.value?.draftSnapshot.items ?? []).map(item => {
@@ -97,7 +122,8 @@ async function load() {
     const [app, latest] = await Promise.all([getApplication(id), latestOffer(id)])
     verifyWorkspace(latest?.workspaceId)
     if (!latest?.workspaceId || latest.status !== 'ACCEPTED') throw new ApiError(409, 'STATE_CONFLICT')
-    const list = await threads(id)
+    const [list, posting] = await Promise.all([threads(id), api<Posting>('/postings/' + app.postingId).catch(() => undefined)])
+    originalPosting.value = posting?.postingRevisionId === app.postingRevisionId ? posting : undefined
     application.value = app
     offer.value = latest
     replies.value = list.filter(t => t.basisCurrent && t.status === 'ANSWERED' && t.latestReply)
@@ -162,20 +188,15 @@ function saveScope() {
   }, '금액과 작업 범위를 저장했어요.')
 }
 function saveSelection(app: Application) {
-  if (!mayEdit.value) return
+  if (!canEditSelection.value) return
+  const plan = selectionPlan.value
+  if (draft.value && !plan?.valid) { error.value = '최신 답변을 선택하고 금액과 기간을 확인해 주세요.'; return }
   return run(async () => {
     const current = draft.value
     if (!current) {
       draft.value = await startContract(workspace.value, app, epoch.value, key('create', [app.applicationId, epoch.value]))
     } else {
-      const selections = current.items.flatMap(item => {
-        const id = choices.value[item.requirementId]
-        if (!id) return []
-        const thread = replies.value.find(t => t.itemId === item.postingItemId && t.latestReply?.replyId === id)
-        if (!thread?.latestReply) throw new ApiError(409, 'STALE_REVISION')
-        return [{ replyId: id, expectedThreadVersion: thread.rowVersion,
-          finalText: thread.latestReply.proposedTerm, scopeType: 'INCLUDED' as const }]
-      })
+      const selections = plan!.selections
       draft.value = await applyReplies(workspace.value, app, current, selections, key('replies', [current.stateEpoch, selections]))
     }
     epoch.value = draft.value.stateEpoch
@@ -194,6 +215,7 @@ function saveTerms() {
     draft.value = await supplementDraft(workspace.value, current, input, key('terms', [current.stateEpoch, input]))
     epoch.value = draft.value.stateEpoch
     termsEdited.value = false
+    savedTermsNeedPreview.value = false
   }, '검수와 지급 조건을 저장했어요.')
 }
 function editPrepared() {
@@ -213,6 +235,8 @@ function editPrepared() {
     requirementId: String(item.requirementId), inspectorType: item.inspectorType, method: item.method,
     expectedResult: item.expectedResult, environmentNote: environmentNote(item.environmentJson),
   }))
+  savedTermsNeedPreview.value = false
+  termsEdited.value = false
   preparedId.value = proposal.value.proposalId
   proposal.value = null
   submit.value = false
@@ -299,25 +323,62 @@ function copy() {
       <p>{{ application.workPlan }} / 추가 비용 조건 — {{ application.additionalCosts }}</p>
       <RouterLink v-if="proposal?.status === 'APPROVED'" :to="{ name:'projects', query:{ workspace } }">확정 계약과 납품 화면 열기</RouterLink>
       <p v-else-if="!sender && !proposal">의뢰인이 계약안을 제출하면 전체 조건을 확인할 수 있어요.</p>
-      <form v-if="mayEdit" @submit.prevent="saveSelection(application)">
-        <template v-if="draft">
-          <h3>저장된 계약 범위 {{ won(draft.totalAmountWon) }} / {{ draft.durationDays }}일</h3>
-          <div v-for="item in draft.items" :key="item.requirementId">
-            <p>{{ item.title }} ({{ labels[item.scopeType] }}) — {{ item.text }}</p>
-            <label v-if="replies.some(t => t.itemId === item.postingItemId)">
-              포함할 답변
-              <select v-model="choices[item.requirementId]" @change="scopeEdited = true">
-                <option value="">원래 지원 범위 사용</option>
-                <option v-for="t in replies.filter(t => t.itemId === item.postingItemId)" :key="t.threadId" :value="t.latestReply!.replyId">
-                  {{ t.latestReply!.proposedTerm }} (+{{ won(t.latestReply!.additionalAmountWon) }}, +{{ t.latestReply!.additionalDays }}일)
+      <form v-if="canEditSelection" class="fields" @submit.prevent="saveSelection(application)">
+        <template v-if="draft && selectionPlan">
+          <h3>계약 조건 반영</h3>
+          <p v-if="requiresReapply" class="message" role="status">지원자가 답변을 추가하거나 수정했어요. 최신 답변 기준으로 범위를 다시 저장해 주세요.</p>
+          <dl class="facts selection-totals">
+            <div><dt>저장된 계약 금액</dt><dd>{{ won(draft.totalAmountWon) }}</dd></div>
+            <div><dt>반영 후 예상 금액</dt><dd>{{ selectionPlan.valid && selectionPlan.amountWon !== null ? won(selectionPlan.amountWon) : '다시 확인 필요' }}</dd></div>
+            <div><dt>저장된 작업 기간</dt><dd>{{ draft.durationDays }}일</dd></div>
+            <div><dt>반영 후 예상 기간</dt><dd>{{ selectionPlan.valid && selectionPlan.durationDays !== null ? selectionPlan.durationDays + '일' : '다시 확인 필요' }}</dd></div>
+          </dl>
+          <p class="muted">최초 견적에 선택한 답변의 추가 비용·기간만 합산합니다. 저장 후 서버에서 다시 확인합니다.</p>
+          <div v-if="appliedItems.length" class="applied-links">
+            <strong>반영된 항목 {{ appliedItems.length }}개</strong>
+            <div class="actions">
+              <button v-for="item in appliedItems" :key="item.requirementId" type="button" class="button" @click="focusSection('contract-item-' + item.requirementId)">{{ item.title }} 확인</button>
+            </div>
+          </div>
+          <fieldset v-for="row in selectionPlan.rows" :id="'contract-item-' + row.item.requirementId" :key="row.item.requirementId"
+            class="fields selection-item" :class="{ 'selection-applied': row.item.replyId, 'selection-changed': row.changed || row.invalid }" tabindex="-1">
+            <legend>{{ row.item.title }}</legend>
+            <div class="section-heading">
+              <span class="badge" :data-state="row.item.scopeType === 'DEFERRED' ? 'PENDING' : undefined">{{ labels[row.item.scopeType] }}</span>
+              <span v-if="row.item.replyId" class="badge" data-state="APPLIED">답변 반영됨</span>
+            </div>
+            <p class="preserve"><strong>저장된 조건</strong> {{ row.item.text }}</p>
+            <p v-if="row.answer?.text" class="muted preserve">지원 당시 답변 · {{ row.answer.text }}</p>
+            <label v-if="row.options.length || row.chosenId">
+              반영할 답변
+              <select v-model="choices[row.item.requirementId]" :disabled="busy" @change="markSelectionChanged">
+                <option value="">원래 공고 조건 사용</option>
+                <option v-if="row.invalid && row.chosenId" :value="row.chosenId" disabled>이전 답변 · 최신 답변 재선택 필요</option>
+                <option v-for="thread in row.options" :key="thread.threadId" :value="thread.latestReply!.replyId"
+                  :disabled="row.original?.state === 'EXCLUDED'">
+                  {{ thread.latestReply!.proposedTerm }} (+{{ won(thread.latestReply!.additionalAmountWon) }}, +{{ thread.latestReply!.additionalDays }}일)
                 </option>
               </select>
             </label>
-          </div>
+            <p v-if="row.invalid" class="error" role="status">현재 반영할 수 없는 답변이에요. 최신 답변 또는 원래 공고 조건을 선택해 주세요.</p>
+            <div v-else-if="row.chosen?.latestReply" class="selection-preview">
+              <p class="muted preserve">질문 · {{ row.chosen.question }}</p>
+              <p class="preserve">답변 · {{ row.chosen.latestReply.answer }}</p>
+              <p class="preserve"><strong>반영할 조건</strong> {{ row.afterText }}</p>
+              <p class="muted">추가 비용 {{ won(row.chosen.latestReply.additionalAmountWon) }} / 추가 기간 {{ row.chosen.latestReply.additionalDays }}일</p>
+            </div>
+            <div v-else-if="row.changed" class="selection-preview">
+              <p class="preserve"><strong>반영 후</strong> {{ row.afterText ?? '원래 공고 조건으로 복원합니다. 저장 후 확인해 주세요.' }} <span v-if="row.afterScope" class="badge">{{ labels[row.afterScope] }}</span></p>
+            </div>
+            <button v-if="row.item.replyId && row.item.scopeType === 'INCLUDED' && mayEdit && !scopeEdited && !savedTermsNeedPreview && !draft.items.some(item => item.scopeType === 'DEFERRED')"
+              class="text-link" type="button" @click="focusSection('contract-criterion-' + row.item.requirementId)">이 항목의 검수 기준 작성</button>
+          </fieldset>
+          <p v-if="selectionPlan.overLimit" class="error" role="alert">선택한 조건의 합계 또는 항목 수가 저장 한도를 넘었어요.</p>
           <p v-if="draft.items.some(i => i.scopeType === 'DEFERRED')">미정 항목은 지원자의 답변을 선택해 범위를 확정해 주세요.</p>
-          <p v-if="scopeEdited">범위를 저장한 뒤 검수와 지급 조건을 다시 입력해 주세요.</p>
+          <p v-if="scopeEdited || requiresReapply" class="muted">범위를 저장하면 검수와 지급 조건을 다시 작성해야 해요.</p>
+          <RouterLink :to="{ name: 'posting-applicants', params: { id: application.postingId }, query: { application: application.applicationId } }" class="text-link">다시 질문하거나 답변 확인하기</RouterLink>
         </template>
-        <button v-if="!draft || scopeEdited" class="button primary" :disabled="busy">{{ draft ? '선택한 답변 반영' : '지원서로 계약 초안 만들기' }}</button>
+        <button v-if="!draft || scopeEdited || requiresReapply" class="button primary" :disabled="busy || (!!draft && !selectionPlan?.valid)">{{ draft ? (requiresReapply ? '최신 답변 기준으로 다시 저장' : '선택한 답변 반영') : '지원서로 계약 초안 만들기' }}</button>
       </form>
     </section>
     <form v-if="mayEdit && workspace && !selected" class="account-panel" @input="scopeEdited = true" @submit.prevent="saveScope">
@@ -336,7 +397,13 @@ function copy() {
       <button class="button primary" type="submit" :disabled="busy">금액과 범위 저장</button>
       <p v-if="draft?.terms.supplement">금액과 범위를 다시 저장하면 검수·지급 조건도 다시 확인해야 해요.</p>
     </form>
-    <form v-if="mayEdit && draft && criteria.length && !draft.items.some(item => item.scopeType === 'DEFERRED')" class="account-panel" @input="termsEdited = true" @submit.prevent="saveTerms">
+    <section v-if="mayEdit && draft?.terms.supplement && savedTermsNeedPreview" class="account-panel fields">
+      <h2>저장된 검수와 지급 조건</h2>
+      <p>저장한 전체 계약안에서 검수 일정, 기준 및 지급 조건을 확인하고 이어서 편집할 수 있어요.</p>
+      <dl class="facts"><div v-for="{ key, label } in termInputs" :key="key"><dt>{{ label }}</dt><dd>{{ draft.terms.supplement[key] }}</dd></div></dl>
+      <button type="button" class="button primary" :disabled="busy || scopeEdited" @click="prepare">저장된 전체 계약안 확인</button>
+    </section>
+    <form v-else-if="mayEdit && draft && criteria.length && !draft.items.some(item => item.scopeType === 'DEFERRED')" class="account-panel" @input="termsEdited = true" @submit.prevent="saveTerms">
       <h2>검수와 지급 조건</h2>
       <label>부가세 처리<select v-model="terms.taxType" required><option value="">선택</option><option value="INCLUDED">포함</option><option value="EXCLUDED">별도</option><option value="EXEMPT">면세</option></select></label>
       <label>착수 방식<select v-model="terms.startMode" required><option value="">선택</option><option value="AGREED_START">착수일 협의</option><option value="FIXED_DATE">착수일 지정</option></select></label>
@@ -350,7 +417,7 @@ function copy() {
         <textarea v-model="terms[key]" :aria-describedby="'term-hint-' + key" maxlength="2000" rows="2" required></textarea>
         <small :id="'term-hint-' + key" class="muted">{{ hint }}</small>
       </label>
-      <fieldset v-for="item in criteria" :key="item.requirementId" class="fields">
+      <fieldset v-for="item in criteria" :key="item.requirementId" :id="'contract-criterion-' + item.requirementId" tabindex="-1" class="fields">
         <legend>검수 기준 · {{ draft.items.find(row => row.requirementId === item.requirementId)?.title }}</legend>
         <label>검수 주체<select v-model="item.inspectorType"><option value="CLIENT">의뢰인</option><option value="DEVELOPER">개발자</option><option value="EXTERNAL_REPORT">외부 보고서</option></select></label>
         <label>확인 방법<textarea v-model="item.method" rows="2" maxlength="2000" required></textarea></label>
@@ -371,6 +438,10 @@ function copy() {
         <label class="account-check"><input v-model="submit" type="checkbox"> 위 계약안 전체를 확인하고 이 버전으로 제출해요.</label>
         <button class="button primary" type="submit" :disabled="busy || !submit">계약안 제출</button>
       </form>
+      <div v-if="sender && proposal.status === 'DRAFT' && !proposal.basisCurrent && canReapplySelection" class="fields">
+        <p role="status">답변이 바뀌어 현재 미리보기의 기준이 오래됐어요. 최신 조건을 다시 반영해 주세요.</p>
+        <button type="button" class="button primary" :disabled="busy" @click="editPrepared">최신 답변으로 다시 편집</button>
+      </div>
       <template v-if="proposal.status === 'PENDING' && proposal.basisCurrent && !stale">
         <div v-if="proposal.canAccept" class="fields">
           <label class="account-check"><input v-model="accept" type="checkbox"> 위 계약안 전체를 확인했으며 이 버전에 동의해요.</label>
@@ -396,4 +467,16 @@ h2, h3, p, ul, dl { margin: 0; }
 fieldset { min-width: 0; border: 1px solid var(--border); border-radius: .45rem; }
 select, textarea { width: 100%; padding: .55rem; font: inherit; border: 1px solid var(--border); border-radius: .4rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+</style>
+
+<style scoped>
+.selection-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.selection-item { border: 1px solid var(--border); border-radius: 10px; padding: 14px; min-width: 0; scroll-margin-top: 20px; }
+.selection-item legend { font-weight: 750; padding: 0 5px; overflow-wrap: anywhere; max-width: 100%; }
+.selection-applied { border-left: 3px solid var(--green); }
+.selection-changed { border-left: 3px solid var(--accent); }
+.selection-preview { padding: 12px; background: var(--soft); border-radius: 8px; display: grid; gap: 8px; overflow-wrap: anywhere; }
+.applied-links { display: grid; gap: 8px; }
+.selection-item .text-link { justify-self: start; }
+@media (max-width: 420px) { .selection-totals { gap: 8px; padding: 10px; } .selection-item { padding: 10px; } }
 </style>
