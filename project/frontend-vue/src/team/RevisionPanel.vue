@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from './auth-store'
 import { ApiError, createChangeDraft, currentAgreement, editWorkRequest, post } from './change-api'
 import type { Agreement, ChangeDraftInput, ChangeRequest } from './change-api'
@@ -7,7 +7,8 @@ import { decideProposal, submitProposal } from './intake-api'
 import type { Proposal } from './intake-api'
 import { normalizeContractIds } from './contract-types'
 import { allPages } from './recruitment'
-import { labels } from './contract-format'
+import { labels, signedWon } from './contract-format'
+import ChangeFeedback from './ChangeFeedback.vue'
 import ContractPreview from './ContractPreview.vue'
 import RevisionComparison from './RevisionComparison.vue'
 import RevisionDraftForm from './RevisionDraftForm.vue'
@@ -17,7 +18,7 @@ const props = defineProps<{
   workspace: string; client: boolean; agreement: Agreement; archived: boolean; phase?: string
   initialRequest?: string; initialProposal?: string
 }>()
-const emit = defineEmits<{ refresh: []; analyze: [request: ChangeRequest] }>()
+const emit = defineEmits<{ refresh: []; pendingProposal: [proposal: Proposal | null] }>()
 const auth = useAuthStore()
 const actorId = computed(() => auth.member?.memberId)
 const panel = ref<HTMLElement>()
@@ -41,6 +42,9 @@ const requestEdit = ref<{ description: string; desiredBy: string; targetRequirem
 const closed = computed(() => ['CLOSED_EARLY', 'CLOSED_NORMAL', 'NEGOTIATION_CLOSED'].includes(props.phase ?? ''))
 const active = computed(() => !props.archived && request.value?.basisCurrent &&
   request.value.baseRevisionId === props.agreement.revisionId)
+watch(() => !historical.value && active.value && current.value?.status === 'PENDING' && current.value.basisCurrent &&
+  current.value.contract.terms.change?.baseSnapshotHash === props.agreement.snapshotHash ? current.value : null,
+  proposal => emit('pendingProposal', proposal), { immediate: true })
 const canEditRequest = computed(() => props.client && active.value && !pending.value
   && !request.value?.originInspectionId && ['WAITING', 'DISCUSSING'].includes(request.value?.status ?? ''))
 const workflowWritable = computed(() => !props.archived && ['DEVELOPING', 'REVIEWING', 'REVIEW_ACCEPTED'].includes(props.phase ?? '')
@@ -69,6 +73,40 @@ const status: Record<string,string> = {
   WAITING: '요청 등록', DISCUSSING: '협의 중', IN_PROGRESS: '계약 반영', CANCELED: '요청 취소',
   AWAITING_CHECK: '의뢰인 확인 대기', DONE: '완료',
 }
+const canAnalyze = computed(() => Boolean(props.client && props.phase === 'DEVELOPING' && active.value && !closed.value
+  && !request.value?.originInspectionId && ['WAITING', 'DISCUSSING'].includes(request.value?.status ?? '')))
+const actionNote = computed(() => {
+  const row = request.value, proposal = current.value
+  if (!row) return ''
+  if (closed.value || props.archived) return '종료되거나 보관된 프로젝트의 변경 기록이에요.'
+  if (proposal?.status === 'APPROVED') return '양측 동의가 완료된 변경이에요. 확정 금액은 상단의 현행 계약에서 확인할 수 있어요.'
+  if (proposal?.status === 'PENDING') {
+    if (!active.value || !proposal.basisCurrent) return '기준 계약이 변경됐어요. 최신 조건에서 협의해 주세요.'
+    if (proposal.responderId === actorId.value && proposal.canAccept) return '내가 확인할 차례예요. 변경되는 금액·기간·작업을 확인하고 응답해 주세요.'
+    if (proposal.proposerId === actorId.value) return '상대방의 응답을 기다리고 있어요. 동의가 완료되면 변경 계약이 적용돼요.'
+    return '응답 가능 상태를 다시 확인해 주세요.'
+  }
+  if (proposal?.status === 'DRAFT' && active.value && proposal.basisCurrent) return '개정안의 변경 조건을 확인하고 상대방에게 제출할 차례예요.'
+  if (canDraft.value) return counterSource.value ? '내가 수정안을 작성할 차례예요. 변경 조건을 조정해 상대방에게 제안할 수 있어요.' : '개발자가 변경 금액과 작업 범위를 작성할 차례예요.'
+  if (row.status === 'AWAITING_CHECK') return props.client ? '개발자가 제출한 보완 결과를 확인해 주세요.' : '의뢰인의 보완 결과 확인을 기다리고 있어요.'
+  if (!active.value) return '이 요청의 이력을 확인할 수 있어요.'
+  if (props.client && ['CHANGE', 'UNKNOWN'].includes(row.kind)) return '요청 범위를 확인하고 개발자의 변경 제안을 기다려 주세요.'
+  return 'AI 의견과 계약 근거를 확인하고 해당 요청을 협의해 주세요.'
+})
+function latestProposal(row: ChangeRequest) {
+  return history.value.find(item => item.contract.terms.change?.workRequestId === row.workRequestId)
+}
+function selectRequest(row: ChangeRequest) {
+  selected.value = row.workRequestId
+  chooseRequest()
+}
+function proposalAmount(row: ChangeRequest) {
+  const proposal = latestProposal(row)
+  const change = proposal?.contract.terms.change
+  return proposal?.status === 'PENDING' && proposal.basisCurrent && change?.baseSnapshotHash === props.agreement.snapshotHash
+    ? signedWon(proposal.contract.amountWon - props.agreement.contract.amountWon) : undefined
+}
+
 let attempt: { signature: string; key: string } | undefined
 function key(...values: unknown[]) {
   const signature = JSON.stringify(values)
@@ -110,7 +148,11 @@ async function load() {
     await nextTick()
     panel.value?.focus()
   }
-  if (!request.value) selected.value = rows.find(r => r.basisCurrent)?.workRequestId ?? rows[0]?.workRequestId ?? ''
+  if (!request.value) {
+    const actionable = history.value.find(p => p.status === 'PENDING' && p.basisCurrent && p.responderId === actorId.value && p.canAccept)
+    const target = actionable?.contract.terms.change?.workRequestId
+    selected.value = rows.find(r => r.workRequestId === target)?.workRequestId ?? rows.find(r => r.basisCurrent)?.workRequestId ?? rows[0]?.workRequestId ?? ''
+  }
   reset()
 }
 async function act(task: () => Promise<void>) {
@@ -179,21 +221,21 @@ onMounted(() => act(load))
     <h2>변경 협의와 개정 계약</h2>
     <p v-if="error" role="alert">{{ error }}</p>
     <fieldset :disabled="busy || workflowBusy" class="fields">
-      <button type="button" @click="act(load)">최신 변경 상태 확인</button>
+      <div class="request-list-head"><p class="muted">요청별 상태와 변경 제안을 확인하세요.</p><button type="button" @click="act(load)">최신 변경 상태 확인</button></div>
       <p v-if="!requests.length && !busy">등록된 변경 요청이 없어요.</p>
-      <label v-if="requests.length">변경 요청 선택
-        <select v-model="selected" @change="chooseRequest">
-          <option v-for="r in requests" :key="r.workRequestId" :value="r.workRequestId">
-            {{ status[r.status] ?? r.status }} · {{ r.description.slice(0,50) }}
-          </option>
-        </select>
-      </label>
+      <div v-if="requests.length" class="request-list" role="group" aria-label="변경 요청 선택">
+        <button v-for="r in requests" :key="r.workRequestId" type="button" class="request-choice" :aria-pressed="selected === r.workRequestId" @click="selectRequest(r)">
+          <span class="request-choice-text"><span class="badge" :data-state="r.status === 'CANCELED' ? 'CANCELED' : ['IN_PROGRESS', 'DONE'].includes(r.status) ? 'COMPLETE' : 'PENDING'">{{ status[r.status] ?? r.status }}</span><strong>{{ r.description }}</strong></span>
+          <span v-if="proposalAmount(r) !== undefined" class="request-price">제안 {{ proposalAmount(r) }}<small>합의 전</small></span>
+        </button>
+      </div>
       <article v-if="historical" class="fields">
         <RevisionComparison :key="historical.proposalId + ':' + historical.snapshotHash" :revision="historical" :agreement="agreement" />
-        <ContractPreview :proposal="historical" />
+        <details class="full-proposal"><summary>이전 개정안 전체 내용 보기</summary><ContractPreview :proposal="historical" /></details>
         <button type="button" @click="openedProposal = ''">최근 개정안 보기</button>
       </article>
       <template v-else-if="request">
+        <div class="request-context"><div><span class="badge" :data-state="request.status === 'CANCELED' ? 'CANCELED' : ['IN_PROGRESS', 'DONE'].includes(request.status) ? 'COMPLETE' : 'PENDING'">{{ status[request.status] ?? request.status }}</span><h3>선택한 변경 요청</h3></div><p class="action-note">{{ actionNote }}</p></div>
         <form v-if="requestEdit" class="fields" @submit.prevent="saveRequest(request)">
           <label>요청 내용<textarea v-model="requestEdit.description" rows="4" maxlength="4000" required /></label>
           <label>희망 처리일<input v-model="requestEdit.desiredBy" type="date"></label>
@@ -213,44 +255,49 @@ onMounted(() => act(load))
           <p v-if="request.desiredBy" class="muted">희망 처리일 {{ request.desiredBy }}</p>
           <ul v-if="request.targetRequirementIds.length" aria-label="관련 계약 항목">
             <li v-for="id in request.targetRequirementIds" :key="id">
-              {{ agreement.contract.items.find(item => item.requirementId === id)?.name ?? '계약 항목 #' + id }}
+              {{ agreement.contract.items.find(item => item.requirementId === id)?.name ?? agreement.contract.items.find(item => item.requirementId === id)?.title ?? '계약 항목 #' + id }}
             </li>
           </ul>
           <p v-if="!closed && request.baseRevisionId !== agreement.revisionId" class="muted">이 요청은 이전 계약을 기준으로 작성됐어요.</p>
           <div v-if="canEditRequest" class="actions">
             <button type="button" @click="requestEdit = { description: request.description, desiredBy: request.desiredBy ?? '', targetRequirementIds: [...request.targetRequirementIds] }">요청 수정</button>
-            <button type="button" @click="emit('analyze',request)">AI 비교 보기</button>
           </div>
           <button v-if="client && !archived && !closed && !request.originInspectionId && (['WAITING', 'DISCUSSING'].includes(request.status)
             || (request.kind === 'CORRECTION' && request.status === 'AWAITING_CHECK' && request.baseRevisionId !== agreement.revisionId))"
             type="button" class="danger-outline" @click="cancel(request)">변경 요청 취소</button>
         </template>
-        <WorkRequestWorkflow v-if="!requestEdit && !request.originInspectionId"
-          :key="request.workRequestId + ':' + request.rowVersion" :request="request" :client="client"
-          :writable="workflowWritable" @updated="act(load)" @busy="workflowBusy = $event" />
-        <template v-if="canDraft">
-          <button v-if="!editing" type="button" @click="editing = true; consent = false">{{ counterSource ? '수정안 작성' : '개정안 작성' }}</button>
-          <RevisionDraftForm v-else :agreement="agreement" :counter-seed="counterSeed" :counter-proposal-id="counterSource?.proposalId"
-            @save="create(request, $event)" @cancel="reset" />
-        </template>
-        <article v-if="current && current.contract.terms.change && !editing" class="fields">
+        <article v-if="current && current.contract.terms.change && !editing" class="proposal-card fields">
+          <div class="proposal-heading"><h3>개정 계약안</h3><span class="badge" :data-state="current.status === 'APPROVED' ? 'COMPLETE' : current.status === 'PENDING' ? 'PENDING' : ['REJECTED','WITHDRAWN'].includes(current.status) ? 'CANCELED' : undefined">{{ labels[current.status] ?? current.status }}</span></div>
+          <p v-if="current.expiresAt && current.status === 'PENDING'" class="muted">응답 기한 {{ new Date(current.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) }} (한국 시간)</p>
           <p v-if="current.contract.terms.change.counterProposalId" class="muted">개정안 #{{ current.contract.terms.change.counterProposalId }}에 대한 수정안</p>
           <RevisionComparison :key="current.proposalId + ':' + current.snapshotHash" :revision="current" :agreement="agreement" />
-          <ContractPreview :proposal="current" />
+        </article>
+        <ChangeFeedback v-if="!requestEdit && !request.originInspectionId" :key="request.workRequestId + ':' + request.rowVersion + ':' + agreement.revisionId"
+          :request="request" :agreement="agreement" :can-start="canAnalyze" :client="client" />
+        <section v-if="current && current.contract.terms.change && !editing" class="proposal-actions fields">
+          <details class="full-proposal"><summary>개정안 전체 계약 내용 확인</summary><ContractPreview :proposal="current" /></details>
           <template v-if="active && current.basisCurrent && current.contract.terms.change.baseSnapshotHash === agreement.snapshotHash">
             <form v-if="current.proposerId === actorId && current.status === 'DRAFT' && !pending" class="fields" @submit.prevent="respond(current,'submit')">
               <label>응답 기한 (현지 시각)<input v-model="expiry" type="datetime-local" required></label>
               <label><input v-model="consent" type="checkbox"> 개정안 전체를 확인하고 이 버전으로 제출합니다.</label>
-              <button :disabled="!consent">개정안 제출</button>
+              <button class="primary" :disabled="!consent">개정안 제출</button>
             </form>
             <template v-if="current.responderId === actorId && current.canAccept">
               <label><input v-model="consent" type="checkbox"> 변경 조건과 개정안 전체를 확인하고 이 버전에 동의합니다.</label>
-              <button :disabled="!consent" @click="respond(current,'accept')">동의하고 개정 계약 확정</button>
+              <button class="primary" :disabled="!consent" @click="respond(current,'accept')">동의하고 개정 계약 확정</button>
               <button @click="respond(current,'reject')">개정안 거절</button>
             </template>
             <button v-if="current.proposerId === actorId && current.status === 'PENDING'" @click="respond(current,'withdraw')">개정안 철회</button>
           </template>
-        </article>
+        </section>
+        <WorkRequestWorkflow v-if="!requestEdit && !request.originInspectionId"
+          :key="request.workRequestId + ':' + request.rowVersion" :request="request" :client="client"
+          :writable="workflowWritable" @updated="act(load)" @busy="workflowBusy = $event" />
+        <template v-if="canDraft">
+          <button v-if="!editing" type="button" class="primary" @click="editing = true; consent = false">{{ counterSource ? '수정안 작성' : '개정안 작성' }}</button>
+          <RevisionDraftForm v-else :agreement="agreement" :counter-seed="counterSeed" :counter-proposal-id="counterSource?.proposalId"
+            @save="create(request, $event)" @cancel="reset" />
+        </template>
         <details v-for="prior in versions.slice(1)" :key="prior.proposalId">
           <summary>이전 개정안 #{{ prior.proposalId }} {{ labels[prior.status] ?? prior.status }}</summary>
           <ContractPreview :proposal="prior" />
@@ -265,4 +312,21 @@ fieldset { min-width: 0; padding: 0; border: 0; }
 select, input:not([type=checkbox]), textarea { width: 100%; min-width: 0; padding: .6rem; font: inherit; }
 label { display: grid; gap: .4rem; }
 label:has(input[type=checkbox]) { display: flex; align-items: center; }
+.request-list-head, .proposal-heading, .request-context > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.request-list-head p, .proposal-heading h3, .request-context h3 { margin: 0; }
+.request-list { display: grid; gap: 7px; max-height: 13rem; overflow: auto; padding: 2px; }
+.request-list .request-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; }
+.request-list .request-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.request-choice-text { display: grid; gap: 5px; min-width: 0; flex: 1; }
+.request-choice-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.request-price { display: grid; gap: 3px; color: var(--accent); font-weight: 700; font-size: 13px; text-align: right; overflow-wrap: anywhere; max-width: 45%; }
+.request-price small { color: var(--muted); font-weight: 500; }
+.request-context { border-top: 1px solid var(--border); padding-top: 14px; }
+.request-context > div { justify-content: flex-start; }
+.action-note { color: var(--ink); background: var(--soft); font-size: 14px; border-radius: 8px; padding: 11px 13px; margin: 9px 0 0; }
+.proposal-actions { min-width: 0; padding: 13px; background: var(--soft); border-radius: 10px; }
+.danger-outline { justify-self: start; }
+.proposal-card { min-width: 0; border: 1px solid var(--border); border-radius: 13px; padding: clamp(14px, 2vw, 20px); }
+.full-proposal { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.full-proposal[open] > summary { margin-bottom: 12px; }
 </style>

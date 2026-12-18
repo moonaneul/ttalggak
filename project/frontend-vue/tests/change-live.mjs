@@ -19,14 +19,13 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto(new URL('/team/', origin).href)
+  const target = new URL('/team/', origin)
+  target.hash = '/projects?' + new URLSearchParams({ workspace: fixture.workspaceId, section: fixture.inspectionId ? 'review' : 'change', ...(fixture.inspectionId ? { inspection: fixture.inspectionId } : {}) })
+  await page.goto(target.href)
   await page.getByLabel('아이디', { exact: true }).fill(fixture.loginId)
   await page.getByLabel('비밀번호', { exact: true }).fill(fixture.password)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
-  await page.getByRole('link', { name: '계약·검수', exact: true }).click()
-  await page.getByLabel('내 프로젝트').selectOption(fixture.workspaceId)
   if (fixture.inspectionId) {
-    await page.getByLabel('검수 납품본').selectOption(fixture.inspectionId)
     const request = page.getByRole('button', { name: 'AI 검수 안내 요청' })
     await request.waitFor()
     assert.equal(await request.isEnabled(), false)
@@ -35,7 +34,8 @@ try {
     await page.getByRole('heading', { name: 'AI 검수 절차 초안' }).waitFor({ timeout: 36_000 })
     await page.getByText('실행 전 · 합격 판정 전', { exact: true }).waitFor()
   } else {
-    await page.getByRole('heading', { name: '현행 계약 v1', exact: true }).waitFor()
+    await page.getByRole('region', { name: '현재 확정 계약 요약' }).waitFor()
+    await page.getByRole('button', { name: '새 변경 요청', exact: true }).click()
     await page.getByLabel('요청 내용').fill('손님용 화면에 합의한 메뉴와 가격이 표시되지 않아요. 이 문제를 수정해 주세요.')
     await page.getByRole('button', { name: '변경 요청 등록' }).click()
     const analyze = page.getByRole('button', { name: 'AI 분석 요청' })

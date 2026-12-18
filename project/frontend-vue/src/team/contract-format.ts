@@ -14,6 +14,8 @@ export const labels: Record<string, string> = {
   SUBMIT: '제출 확인', ACCEPT: '수락', REJECT: '거절', WITHDRAW: '철회',
 }
 export const won = (value: number) => new Intl.NumberFormat('ko-KR').format(value) + '원'
+export const signedWon = (value: number) => value === 0 ? '변동 없음' : `${value > 0 ? '+' : '−'}${won(Math.abs(value))}`
+export const signedDays = (value: number) => value === 0 ? '기간 변동 없음' : `${value > 0 ? '+' : '−'}${Math.abs(value)}일`
 export const inspectionStatusLabels: Record<string, string> = {
   OPEN: '검수 중', CHANGES_REQUESTED: '수정 요청됨', ACCEPTED: '검수 합격', STALE: '이전 검수',
 }

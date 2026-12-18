@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import type { Agreement, ChangeConditionsInput, ChangeCriterionInput, ChangeDraftInput, ChangeScopeInput } from './change-api'
 import { environmentNote } from './contract-format'
+import ContractImpact from './ContractImpact.vue'
 import type { Proposal } from './intake-api'
 import type { ContractSnapshot } from './contract-types'
 
@@ -68,6 +69,15 @@ const form = reactive<Omit<ChangeDraftInput, 'patches' | 'conditions' | 'counter
   durationDeltaDays: seed?.durationDeltaDays ?? 0,
   scopes: props.counterSeed ? counterScopes(props.counterSeed) : [newScope()],
 })
+const previewAmount = computed(() => {
+  const delta = form.requestKind === 'CORRECTION' ? 0 : form.amountDeltaWon
+  const amount = props.agreement.contract.amountWon + delta
+  return Number.isSafeInteger(delta) && Number.isSafeInteger(amount) && amount >= 0 ? amount : null
+})
+const previewDays = computed(() => {
+  const days = props.agreement.contract.durationDays + form.durationDeltaDays
+  return Number.isSafeInteger(form.durationDeltaDays) && Number.isSafeInteger(days) && days > 0 ? days : null
+})
 const previousConditions = conditionsFrom(props.agreement.contract)
 const seededConditions = props.counterSeed ? conditionsFrom(props.counterSeed.contract) : previousConditions
 const conditions = reactive({ ...seededConditions })
@@ -125,6 +135,8 @@ function save() {
     <label>판단 사유<textarea v-model.trim="form.classificationReason" required maxlength="2000"></textarea></label>
     <label v-if="form.requestKind === 'CHANGE'">금액 증감 (원, 감액은 음수)<input v-model.number="form.amountDeltaWon" type="number" required></label>
     <label>기간 증감 (일, 단축은 음수)<input v-model.number="form.durationDeltaDays" type="number" required></label>
+    <ContractImpact :before-amount="agreement.contract.amountWon" :before-days="agreement.contract.durationDays"
+      :after-amount="previewAmount" :after-days="previewDays" before-label="현재 확정 계약" after-label="작성 중인 개정안" />
     <label v-if="form.requestKind === 'CHANGE'" class="inline">
       <input v-model="editConditions" type="checkbox"> 검수 일정이나 지급 조건도 변경
     </label>

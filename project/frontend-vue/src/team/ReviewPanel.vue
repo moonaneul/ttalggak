@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { Sparkles } from 'lucide-vue-next'
 import { ApiError, getInspection, getReviewPolicy, latestReview, listInspections, readReview, startReview } from './change-api'
 import type { Guide, Inspection, Job, Policy } from './change-api'
 import { inspectionStatusLabels, labels } from './contract-format'
@@ -118,6 +119,17 @@ function openInspection() {
   })
 }
 
+function refreshGuide() {
+  return act(async () => {
+    const row = current.value
+    if (!row?.basisCurrent) return
+    const generation = ++guideGeneration
+    const latest = await latestReview(row.inspectionId)
+    if (pending.signal.aborted || generation !== guideGeneration || current.value?.inspectionId !== row.inspectionId) return
+    job.value = latest.job ?? null
+  }, 'AI 검수 안내를 다시 확인하지 못했어요.')
+}
+
 function guide() {
   return act(async () => {
     if (!current.value?.basisCurrent || !consent.value || !policy.value) return
@@ -187,28 +199,27 @@ function guide() {
         <p>거래에 적용되는 법정 기한은 위탁 유형, 목적물 수령일 및 예외를 확인해 별도로 판단해 주세요.</p>
         <a href="https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&amp;lsJoLnkSeq=1033916807" target="_blank" rel="noopener noreferrer">국가법령정보센터 하도급법 제9조</a>
       </details>
-      <div ref="manualSection" tabindex="-1" aria-label="계약 항목별 직접 검수">
-        <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
-                        :initial-help="current.inspectionId === linkedHelpInspection ? initialHelp : undefined"
-                        @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
-      </div>
+      <section class="guide-card fields" aria-label="AI 검수 도우미">
+        <div class="guide-header"><span class="guide-icon"><Sparkles :size="21" aria-hidden="true" /></span><div><h3>AI 검수 도우미</h3><p>계약 기준에 맞는 확인 방법과 예상 결과를 안내해 줘요.</p></div></div>
       <p v-if="!current.basisCurrent">이전 납품본의 검수 기록입니다.</p>
       <template v-else-if="client && !archived && policy && current.status === 'OPEN'">
         <details><summary>AI 검수 안내 이용 정책</summary><p>{{ policy.content }}</p></details>
         <label class="consent"><input v-model="consent" type="checkbox"> AI 검수 안내 이용에 동의합니다.</label>
-        <button :disabled="busy || manualBusy || !consent" type="button" @click="guide">AI 검수 안내 요청</button>
+        <button :disabled="busy || manualBusy || !consent || job?.status === 'PENDING' || job?.status === 'RUNNING'" type="button" class="primary" @click="guide">AI 검수 안내 요청</button>
       </template>
       <p v-else-if="client && !archived && !policy && current.status === 'OPEN'">AI 검수 안내를 불러오지 못했어요. 계약 기준으로 직접 검수할 수 있어요.</p>
-      <div v-if="job" aria-live="polite">
+      <div v-if="job" class="guide-results fields" aria-live="polite">
         <p v-if="job.status === 'FAILED'">AI 안내를 완료하지 못했습니다. 계약 기준으로 수동 검수를 진행할 수 있습니다.</p>
         <p v-else-if="job.status === 'STALE'">검수 기준이 바뀌었습니다. 최신 납품본을 선택해 주세요.</p>
         <p v-else-if="!job.result">검수 안내를 작성 중입니다.</p>
         <template v-else>
-          <h3>AI 검수 절차 초안</h3>
-          <p>실행 전 · 합격 판정 전</p>
-          <article v-for="item in job.result.guide_items" :key="item.criterion_id">
+          <div class="guide-heading"><h3>AI 검수 절차 초안</h3><span class="badge" data-state="COMPLETE">안내 생성 완료</span></div>
+          <p class="muted">실행 전 · 합격 판정 전</p>
+          <article v-for="(item, index) in job.result.guide_items" :key="item.criterion_id" class="guide-step">
+            <span class="guide-number">{{ index + 1 }}</span>
             <h4>{{ criterionTitle(item.criterion_id) ?? '검수 항목' }}</h4>
-            <p><strong>예상 결과</strong> {{ item.expected_result }}</p>
+            <p class="expected-result"><strong>예상 결과</strong> {{ item.expected_result }}</p>
+            <strong class="muted">확인 순서</strong>
             <ol><li v-for="step in item.steps" :key="step">{{ step }}</li></ol>
             <details><summary>근거 식별자</summary><small>{{ item.source_ids.join(', ') }}</small></details>
             <button v-if="criterionTitle(item.criterion_id)" type="button" @click="focusManual(item.criterion_id)">이 계약 항목 직접 확인</button>
@@ -223,6 +234,15 @@ function guide() {
           </template>
         </template>
       </div>
+      <p v-if="current.basisCurrent && !job && !client" class="muted">의뢰인이 AI 검수 안내를 요청하면 계약별 확인 방법을 함께 볼 수 있어요.</p>
+      <button v-if="current.basisCurrent && !busy && !manualBusy" type="button" class="guide-refresh" @click="refreshGuide">AI 안내 최신 결과 확인</button>
+      </section>
+      <div ref="manualSection" tabindex="-1" aria-label="계약 항목별 직접 검수">
+        <ManualInspection :key="manualRevision" :row="current" :client="client" :archived="archived"
+                        :initial-help="current.inspectionId === linkedHelpInspection ? initialHelp : undefined"
+                        @updated="inspectionUpdated" @refresh="openInspection" @busy="manualBusy = $event" />
+      </div>
+
     </template>
   </section>
 </template>
@@ -240,4 +260,16 @@ button { justify-self: start; background: var(--blue); color: white; border: 0; 
 button:disabled { opacity: .65; }
 article { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }
 small { color: var(--muted); }
+.guide-card { min-width: 0; border: 1px solid var(--border); border-radius: 13px; padding: clamp(14px,2.4vw,20px); background: var(--paper); }
+.guide-header { display: flex; align-items: flex-start; gap: 12px; }
+.guide-header h3, .guide-header p, .guide-heading h3 { margin: 0; }
+.guide-header p { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.guide-icon { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; color: var(--accent); background: var(--accent-soft); }
+.guide-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.guide-step { position: relative; margin: 0; display: grid; gap: 7px; border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
+.guide-step h4, .guide-step p, .guide-step ol { margin: 0; }
+.guide-step ol { padding-left: 1.25rem; }
+.guide-number { width: fit-content; background: var(--accent-soft); color: var(--accent); font-weight: 760; padding: 3px 8px; border-radius: 5px; }
+.expected-result { background: var(--soft); border-radius: 6px; padding: 8px; }
+.guide-refresh { background: var(--paper); color: var(--accent); border: 1px solid var(--border); }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { environmentNote, labels, won } from './contract-format'
+import { environmentNote, labels } from './contract-format'
+import ContractImpact from './ContractImpact.vue'
 import { getVersion, listVersions, type Proposal } from './intake-api'
 import type { ConfirmedVersion, ContractSnapshot } from './contract-types'
 
@@ -14,6 +15,11 @@ onBeforeUnmount(() => { active = false })
 const change = computed(() => props.revision.contract.terms.change)
 const confirmedVersion = computed(() => 'versionNo' in props.revision ? props.revision.versionNo : undefined)
 const revisionLabel = computed(() => confirmedVersion.value ? `확정 계약 v${confirmedVersion.value}` : '개정안')
+const resultLabel = computed(() => {
+  if (confirmedVersion.value || ('status' in props.revision && props.revision.status === 'APPROVED')) return '확정된 변경 조건'
+  if ('status' in props.revision && props.revision.basisCurrent && props.revision.status === 'PENDING') return '양측 동의 시 적용'
+  return '제안 당시 조건'
+})
 const kinds: Record<string, string> = { FUNCTION: '기능', QUALITY: '품질', DELIVERABLE: '납품물' }
 const scheduleFields = {
   reviewStartRule: '검수 시작 조건', explicitReviewDate: '검수 시작일', reviewDays: '검수 기간 (일)', recheckDays: '재검수 기간 (일)',
@@ -67,9 +73,12 @@ const changes = computed(() => {
     const previous = oldItems.get(id)
     const next = newItems.get(id)
     if (JSON.stringify(previous) === JSON.stringify(next)) return []
-    return [{ id, previous, next, label: !previous ? '새 항목' : !next ? '삭제' : '변경' }]
+    const label = !next ? '삭제' : next.scope === 'EXCLUDED' && previous?.scope !== 'EXCLUDED' ? '제외' : !previous ? '추가' : '변경'
+    return [{ id, previous, next, label, descriptionChanged: previous?.description !== next?.description, checksChanged: JSON.stringify(previous?.checks ?? []) !== JSON.stringify(next?.checks ?? []) }]
   })
 })
+
+const counts = computed(() => ['추가', '변경', '제외', '삭제'].map(label => ({ label, count: changes.value.filter(item => item.label === label).length })).filter(item => item.count > 0))
 
 async function load() {
   const basis = change.value
@@ -129,10 +138,9 @@ onMounted(load)
       <button type="button" @click="load">기준 계약 다시 불러오기</button>
     </div>
     <template v-else-if="before">
-      <dl class="facts">
-        <div><dt>계약 금액</dt><dd>{{ won(before.contract.amountWon) }} → {{ won(revision.contract.amountWon) }}</dd></div>
-        <div><dt>작업 기간</dt><dd>{{ before.contract.durationDays }}일 → {{ revision.contract.durationDays }}일</dd></div>
-      </dl>
+      <ContractImpact :before-amount="before.contract.amountWon" :before-days="before.contract.durationDays"
+        :after-amount="revision.contract.amountWon" :after-days="revision.contract.durationDays"
+        :before-label="`기준 확정 계약 v${before.versionNo}`" :after-label="resultLabel" />
       <RouterLink v-if="confirmedVersion" class="text-link"
         :to="{ name: 'contract-copy', params: { workspaceId: revision.workspaceId, version: before.versionNo } }">
         비교 기준인 확정 계약 v{{ before.versionNo }} 보기
@@ -147,10 +155,12 @@ onMounted(load)
           </div>
         </article>
       </template>
-      <h4>확정 계약 v{{ before.versionNo }} 기준 작업·검수 변경</h4>
+      <div class="change-summary"><h4>바뀐 작업·검수 항목</h4><span class="badge">{{ changes.length }}개</span>
+        <span v-for="item in counts" :key="item.label" class="change-badge" :data-kind="item.label">{{ item.label }} {{ item.count }}건</span>
+      </div>
       <p v-if="!changes.length" class="muted">작업 범위와 항목별 검수 기준은 기존 계약과 같아요.</p>
       <article v-for="item in changes" :key="item.id" class="change-item fields">
-        <strong>{{ item.next?.title ?? item.previous?.title }} <span class="badge">{{ item.label }}</span></strong>
+        <div class="item-heading"><span class="change-badge" :data-kind="item.label">{{ item.label }}</span><strong>{{ item.next?.title ?? item.previous?.title }}</strong><small v-if="item.checksChanged">검수 기준 변경</small></div>
         <div class="change-columns">
           <div v-for="[heading, side] in [['기존 계약', item.previous], [revisionLabel, item.next]] as const"
                v-show="side" :key="heading" class="change-side fields">
@@ -158,15 +168,15 @@ onMounted(load)
               <small>{{ heading }}</small>
               <p>{{ side.title }} · {{ labels[side.scope] }}<template v-if="side.kind"> · {{ kinds[side.kind] ?? side.kind }}</template></p>
               <p class="scope-description">{{ side.description }}</p>
-              <div v-if="side.checks.length">
-                <small>검수 기준</small>
+              <details v-if="side.checks.length" :open="item.checksChanged && !item.descriptionChanged">
+                <summary>검수 기준 {{ side.checks.length }}개</summary>
                 <ul><li v-for="(check, index) in side.checks" :key="index">
                   <p>{{ check.inspector }} · {{ check.required ? '필수' : '선택' }}</p>
                   <p>방법 {{ check.method }}</p>
                   <p>예상 결과 {{ check.expected }}</p>
                   <p v-if="check.environment">환경 {{ check.environment }}</p>
                 </li></ul>
-              </div>
+              </details>
             </template>
           </div>
         </div>
@@ -184,4 +194,11 @@ h3, h4, p, ul { margin: 0; }
 .scope-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .change-side ul { overflow-wrap: anywhere; padding-left: 1.1rem; }
 small { color: var(--muted); }
+.change-summary, .item-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.change-badge { display: inline-flex; border-radius: 5px; padding: 4px 8px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; }
+.change-badge[data-kind="추가"] { background: var(--green-soft); color: var(--green-text); }
+.change-badge[data-kind="변경"] { background: var(--yellow-soft); color: var(--yellow-text); }
+.change-badge:is([data-kind="제외"], [data-kind="삭제"]) { background: var(--red-soft); color: var(--red-text); }
+.change-side details { font-size: 13px; }
+.change-side details[open] > summary { margin-bottom: 8px; }
 </style>
