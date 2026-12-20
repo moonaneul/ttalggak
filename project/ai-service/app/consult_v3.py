@@ -905,7 +905,17 @@ def analyze_consult(wire, model):
     prompt["answers"] = [a for a in original_answers if a["question_id"] not in POLICIES]
     attempted = set()
     initial = None
-    if (not by_key and not fixed and getattr(model, "structured_consult", False)
+    # Only the indexed path enforces the exact set of fields allowed in
+    # exports. Never return an unconstrained draft before this check.
+    private_export = (MASK.search(wire.payload.brief) and EXPORT.search(wire.payload.brief)) or FIELD_HINT.search(wire.payload.brief)
+    # A medium is not an operation. The first question must be reachable
+    # through this same request before the client can answer it.
+    medium_only = (not original_answers and not by_key
+                   and quotes["brief"][1] == f"draft-{wire.context.draft_id}-brief"
+                   and GENERAL_SITE.fullmatch(wire.payload.brief.strip())
+                   and not WORKFLOW.search(wire.payload.brief)
+                   and not META_DIRECTION.search(wire.payload.brief))
+    if (not medium_only and not private_export and not by_key and not fixed and getattr(model, "structured_consult", False)
             and not (prompt["answers"] and GENERAL_SITE.fullmatch(wire.payload.brief.strip()))
             and not any(r["question_id"] in {QID, EXCLUSION_ID} or project_example_answer(r) for r in original_answers)
             and not META_DIRECTION.search(wire.payload.brief)):
@@ -1050,6 +1060,8 @@ def analyze_consult(wire, model):
                    and not any(key in COMMERCIAL or i.state=="EXCLUDED" for key,i in selected.items()))
         partial = initial and quotes["brief"][1] and upload_issue(wire.payload.brief)
         missing_intent = partial[-1] if partial else initial and clarification(wire.payload.brief,units)
+        if medium_only:
+            missing_intent = "어떤 기능을 가장 먼저 만들고 싶으세요?"
         if missing_intent:
             selected.clear()
             if partial:
@@ -1095,16 +1107,21 @@ def analyze_consult(wire, model):
                 selected[key]=item.model_copy(update={"title":title,"text":f"{message[1]}에게 {object_form(message[2])} 보낼지는 아직 정해지지 않았습니다."})
     # Free-form model text must never replace a redaction with disclosure.
     # A question is safer than publishing an unverified field selection.
-    private_export = (MASK.search(wire.payload.brief) and EXPORT.search(wire.payload.brief)) or FIELD_HINT.search(wire.payload.brief)
     if private_export:
+        from app.consult_answers import export_review_required
         literal = separate(quotes["brief"][0])
         safe_rows = field_action(literal) or anchored(literal)
-        suggestions = {(i.title,i.text,i.state) for k,i in selected.items() if k not in COMMERCIAL}
-        if not safe_rows or suggestions != set(safe_rows):
-            selected = {k:i for k,i in selected.items() if k in COMMERCIAL}
+        independent = {k: i for k, i in selected.items() if k in COMMERCIAL or i in review.independent_limits}
+        protected = [i for k, i in selected.items() if k not in independent]
+        if (not safe_rows or export_review_required(original_answers) or len(protected) != len(safe_rows)
+                or any(i.source_ids != [quotes["brief"][1]] for i in protected)
+                or {(i.title, i.text, i.state) for i in protected} != set(safe_rows)):
+            selected = independent
             unresolved.clear()
-            if isinstance(draft, IndexedAnalysis):
-                missing_intent = "파일에 표시할 항목과 가릴 항목을 나누어 알려 주실 수 있나요?"
+            review.questions["q-export_fields"] = Question(
+                question_id="q-export_fields", related_item_ids=[],
+                question="파일에 표시할 항목과 가릴 항목을 나누어 알려 주실 수 있나요?",
+                reason="내보내기 제안을 보류했어요. 의뢰 내용에서 파일 형식과 가릴 항목을 확인하고 수정해 주세요.")
     if isinstance(draft, IndexedAnalysis):
         for key,item in list(selected.items()):
             if key in by_key:
@@ -1235,8 +1252,9 @@ def analyze_consult(wire, model):
     if isinstance(draft, IndexedAnalysis) and missing_intent:
         questions=[Question(question_id="q-detail",related_item_ids=[],
                             question=missing_intent,
-                            reason="구체적인 동작을 정하기 전에 불편했던 상황을 먼저 확인할게요."),
-                   *(q for q in questions if q.question_id in ("q-budget","q-delivery_date"))]
+                            reason=("누가 무엇을 하고 어떤 결과를 받으면 좋을지 알려 주세요. 예를 들어 ‘손님이 날짜를 고르면 빈자리를 보여 줘요’처럼 적어 주세요."
+                                    if medium_only else "구체적인 동작을 정하기 전에 불편했던 상황을 먼저 확인할게요.")),
+                   *(q for q in questions if not medium_only and q.question_id in ("q-budget","q-delivery_date"))]
     if "DRAFT_EXCLUSION_REQUIRES_EDIT" in warnings:
         reason = "제외한 기능과 요청이 겹쳐 기존 제외 설정을 유지했습니다. 변경하려면 초안에서 해당 항목의 범위를 직접 수정해 주세요."
         primary = next((q for q in questions if q.question_id == "q-primary_action"), None)
