@@ -28,7 +28,7 @@ export type ChangeRequest = {
   originInspectionId?: string | null
 }
 export type ManualRequestKind = 'QUESTION' | 'CORRECTION' | 'CHANGE' | 'UNKNOWN'
-export type CorrectionAction = 'SUBMIT_RESULT' | 'CONFIRM' | 'REQUEST_REWORK'
+export type CorrectionAction = 'START_WORK' | 'SUBMIT_RESULT' | 'CONFIRM' | 'REQUEST_REWORK'
 export type WorkRequestEvent = {
   id: string; type: 'CLASSIFIED' | CorrectionAction; actorId: string; createdAt: string
   detail: { kind?: ManualRequestKind; note?: string; evidenceUrl?: string }
