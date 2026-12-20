@@ -75,6 +75,73 @@ class WorkRequestWorkflowTest {
     }
 
     @Test
+    void developerCanStartAndRestartWorkButOnlyClientCanCloseTheSameRequest() {
+        var before = row("CORRECTION", "WAITING", 1, null);
+        when(access.request(15)).thenReturn(before);
+        when(existingWork.lockExistingWork(8, "DEVELOPER")).thenReturn(locked(32));
+        when(existingWork.lockExistingWork(8, "CLIENT")).thenReturn(locked(31));
+        String[] states = {"WAITING", "IN_PROGRESS", "AWAITING_CHECK", "DISCUSSING", "IN_PROGRESS", "AWAITING_CHECK", "DONE"};
+        var actions = new CorrectionAction[] {CorrectionAction.START_WORK, CorrectionAction.SUBMIT_RESULT,
+                CorrectionAction.REQUEST_REWORK, CorrectionAction.START_WORK, CorrectionAction.SUBMIT_RESULT,
+                CorrectionAction.CONFIRM};
+        for (int index = 0; index < actions.length; index++) {
+            long version = index + 1L;
+            var action = actions[index];
+            var current = row("CORRECTION", states[index], version, null);
+            var next = row("CORRECTION", states[index+1], version+1, null);
+            when(changes.lockRequest(15)).thenReturn(current);
+            when(changes.request(15)).thenReturn(next);
+            when(changes.correction(15, version, current.status(), next.status())).thenReturn(1);
+            var input = action == CorrectionAction.START_WORK
+                    ? new CorrectionCommand(version, 2L, action, null, null)
+                    : command(action, version);
+            var result = service.correction(15, input, "work-" + version);
+            assertEquals("15", result.workRequestId());
+            assertEquals("9", result.baseRevisionId());
+            assertEquals(next.status(), result.status());
+            assertEquals(version+1, result.rowVersion());
+        }
+        verify(changes, times(2)).event(eq(32L), eq(8L), anyString(), eq("START_WORK"), eq(15L), anyString());
+        verify(changes, times(2)).event(eq(32L), eq(8L), anyString(), eq("SUBMIT_RESULT"), eq(15L), anyString());
+        verify(changes).event(eq(31L), eq(8L), anyString(), eq("CONFIRM"), eq(15L), anyString());
+        verify(existingWork, times(6)).currentForExistingWork(any(), eq(9L));
+        verifyNoInteractions(contractRows, agreements);
+    }
+
+    @Test
+    void startRequiresDeveloperCurrentBasisAndAnOpenOrdinaryCorrection() {
+        var start = new CorrectionCommand(2L, 2L, CorrectionAction.START_WORK, null, null);
+        when(existingWork.lockExistingWork(8, "DEVELOPER")).thenReturn(locked(32));
+        when(existingWork.lockExistingWork(8, "CLIENT")).thenReturn(locked(31));
+        for (var current : java.util.List.of(
+                row("CORRECTION", "WAITING", 2, 13L),
+                row("CHANGE", "DISCUSSING", 2, null), row("QUESTION", "WAITING", 2, null),
+                row("CORRECTION", "IN_PROGRESS", 2, null), row("CORRECTION", "AWAITING_CHECK", 2, null),
+                row("CORRECTION", "CANCELED", 2, null), row("CORRECTION", "DONE", 2, null))) {
+            when(access.request(15)).thenReturn(current);
+            when(changes.lockRequest(15)).thenReturn(current);
+            assertEquals("STATE_CONFLICT", assertThrows(ApiException.class,
+                    () -> service.correction(15, start, "start")).code);
+        }
+        var working = row("CORRECTION", "IN_PROGRESS", 2, null);
+        when(changes.lockRequest(15)).thenReturn(working);
+        assertEquals("STATE_CONFLICT", assertThrows(ApiException.class,
+                () -> service.correction(15, command(CorrectionAction.CONFIRM, 2), "early")).code);
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> service.correction(15,
+                new CorrectionCommand(2L, 2L, CorrectionAction.SUBMIT_RESULT, "  ", null), "empty")).code);
+        var waiting = row("CORRECTION", "WAITING", 2, null);
+        when(changes.lockRequest(15)).thenReturn(waiting);
+        assertEquals("STALE_REVISION", assertThrows(ApiException.class,
+                () -> service.correction(15, command(CorrectionAction.START_WORK, 1), "old-row")).code);
+        assertEquals("STALE_REVISION", assertThrows(ApiException.class, () -> service.correction(15,
+                new CorrectionCommand(2L, 1L, CorrectionAction.START_WORK, null, null), "old-epoch")).code);
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> service.correction(15,
+                new CorrectionCommand(2L, 2L, CorrectionAction.START_WORK, null, "https://example.com"), "link")).code);
+        verify(changes, never()).correction(anyLong(), anyLong(), anyString(), anyString());
+        verify(changes, never()).event(anyLong(), anyLong(), anyString(), anyString(), anyLong(), anyString());
+    }
+
+    @Test
     void oldVersionsAndInspectionCorrectionsCannotUseTheGeneralWorkflow() {
         var inspection = row("CORRECTION", "WAITING", 2, 31L);
         when(access.request(15)).thenReturn(inspection);
