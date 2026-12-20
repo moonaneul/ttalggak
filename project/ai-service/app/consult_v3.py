@@ -34,7 +34,7 @@ from app.consult_predicate import (
 from app.consult_prompt import QUESTION_LIMIT, IndexedAnalysis, IntakeAnalysis, Proposal, complete_question
 from app.consult_answers import (
     CAPACITY, DEFERRED_DECISION, OTHER_TIME, answer_evidence, confirmed_feature, feature_signature, merge_replies,
-    pending_name, review_answers,
+    pending_name, project_example_answer, review_answers,
 )
 
 COMMERCIAL = {
@@ -816,13 +816,16 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None, initial=None):
 
 def analyze_consult(wire, model):
     prompt, quotes, fixed, by_key, saved_questions = draft_context(wire)
+    from app.consult_result_detail import KEY, QID, fields, clarify_result, result_question, result_target, same_result_question
+    verified={sid:text for text,sid in quotes.values() if sid}
     original_answers=prompt["answers"]
     initial = None
     if (not by_key and not fixed and getattr(model, "structured_consult", False)
+            and not any(r["question_id"]==QID or project_example_answer(r) for r in original_answers)
             and not META_DIRECTION.search(wire.payload.brief)):
         result = interpret(wire, model, prompt, quotes)
         if isinstance(result, ConsultOK):
-            return result
+            return clarify_result(result,original_answers,verified,by_key)
         initial = result
     units = intake_units({ref: pair for ref, pair in quotes.items() if ref == "brief" or pair[1]})
     draft = indexed_intake(model, prompt, quotes, by_key, units=units, initial=initial)
@@ -853,6 +856,12 @@ def analyze_consult(wire, model):
                 and not re.search(r"환불|수수료|변경|아니면|또는", question)):
             choices[key] = ([], duration[1] + " 전", sid)
     handled_choices = {f"answer:q-{key}" for key in choices}
+    # A result-field answer is never a freestanding feature or global exclusion.
+    # Keep its evidence out of generic intake even when we need to ask again.
+    display_reply = next((a for a in original_answers if a["question_id"] == QID), None)
+    if display_reply:
+        display_text, display_sid = quotes[display_reply["ref"]]
+        handled_choices.add(display_reply["ref"])
     review = review_answers([a for a in prompt["answers"] if a["ref"] not in handled_choices],
                             quotes, wire.context.draft_id, META_DIRECTION)
     review.handled.update(handled_choices)
@@ -869,6 +878,18 @@ def analyze_consult(wire, model):
     for key, current in by_key.items():
         if current.state == "KNOWN" and key in selected and selected[key].state == "UNDECIDED":
             selected.pop(key)
+    if display_reply:
+        from app.consult_requirements import make
+        question = display_reply["question"]
+        body = fields(question, display_text) or fields(question, display_text, exclude=True)
+        if (display_sid and body and not META_DIRECTION.search(display_text)
+                and any("챗봇" in t and re.search(r"추천|골라\s*주",t) and not META_DIRECTION.search(t)
+                        for s,t in verified.items() if s!=display_sid)):
+            title = "추천 결과 비표시 항목" if "표시하지" in body else "추천 결과 표시 항목"
+            review.items.append(make(wire.context.draft_id, KEY,
+                dict(title=title, text=body, state="KNOWN"), display_sid, "CONDITION"))
+        else:
+            review.questions[QID] = result_question(None, retry=True)
     merge_replies(review, selected, by_key, fixed, conflicts, warnings)
     specified.update(i.item_key for i in review.items if i.item_key in COMMERCIAL)
     if len(units) > 12:
@@ -1016,8 +1037,16 @@ def analyze_consult(wire, model):
         if rejected:
             unresolved.update(rejected)
             selected={key:item for key,item in selected.items() if key not in rejected}
+    if display_reply:
+        target = result_target({**by_key, **selected}.values())
+        if not target:
+            selected.pop(KEY, None)
+        if not target or QID in review.questions or (KEY not in selected and KEY not in by_key and KEY not in conflicts):
+            review.questions[QID] = result_question(target, retry=True)
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
                                 {a.question_id: a.answer_text for a in wire.payload.answers}, saved_questions, warnings, differences)
+    if display_reply and target:
+        questions = [q for q in questions if not same_result_question(q)]
     if unresolved:
         questions = [Question(
             question_id="q-clarify_action", related_item_ids=[],
@@ -1125,6 +1154,7 @@ def analyze_consult(wire, model):
         excluded_item_keys=[key for key, item in {**by_key, **selected}.items() if item.state == "EXCLUDED"],
         questions=questions, unresolved_topics=[q.question for q in questions],
     )
-    return ConsultOK(schema_version=VERSION, request_id=wire.request_id, task=wire.task,
+    response=ConsultOK(schema_version=VERSION, request_id=wire.request_id, task=wire.task,
                      context_echo=wire.context, status="OK", result=result, used_source_ids=sources,
                      warnings=sorted(warnings), error=None)
+    return clarify_result(response,original_answers,verified,by_key)
