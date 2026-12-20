@@ -73,7 +73,7 @@ _DROPPED_FEATURE = re.compile(
 
 # A restriction on an operation is not a decision to drop that operation.
 _MIXED = re.compile(
-    r"아니|대신|말고|지만|(?:하고|되고|면서|거나|면|라도|든지|만|인데) |또는|및 |"
+    r"아니|대신|말고|지만|(?:하고|되고|받고|보내고|주고|남기고|올리고|넣고|면서|거나|면|라도|든지|만|인데) |또는|및 |"
     r"않|없|제외|거절|금지|반드시|필수|선택 사항|꼭|굳이|^(?:그건|그거|이건|이거|그것|기능|항목|내용|여부)$|"
     r"에서 |(?:할|될) 때 |경우|번호|주소|본명|성명|이름|개인정보|비밀번호|견적|예산|제작비|개발비|완료일|기한|"
     r"\d|내일|오늘|전까지|후까지|요일|까지[는도]|가능 여부|할지|그대로|확정|무조건|숨기|가리|마스킹|표시하지|"
@@ -82,6 +82,10 @@ _ACTION_NOUN = re.compile(
     r"기능|알림|메시지|발송|전송|허용|다운로드|업로드|내보내기|공유|댓글|평가|추천|계산|할인|변경|"
     r"취소|검색|분류|정렬|저장|처리|기록|연동|신청|등록|로그인|가입|결제|인증|예약|추적|조회|공개|동기화|"
     r"알림톡|구독|통계|삭제|신고|상담|환불|대여|승인|출력|인쇄|발급|번역|복사|수정|미리보기")
+# A compound without a space can name a feature in an explicit omission.
+# Do not accept bare entities or extend this to optional input/hold decisions.
+_OMITTED_ACTION = re.compile(
+    rf"(?:[가-힣A-Za-z]{{2,10}})?(?:{_ACTION_NOUN.pattern}|주문|이체|선택|첨부|접수)")
 
 
 def _commercial(s):
@@ -242,7 +246,8 @@ def decision_clause(sentence):
             topic += " 하는 기능"
         else:
             topic += "하는 기능"
-    elif not _ACTION_NOUN.fullmatch(topic.split()[-1]) and not topic.endswith(("기능", "하기")):
+    elif (not _ACTION_NOUN.fullmatch(topic.split()[-1]) and not topic.endswith(("기능", "하기"))
+          and not (match.re is _OMIT and re.search(r"빼|제외", s) and _OMITTED_ACTION.fullmatch(topic.split()[-1]))):
         return None
     elif re.search(r"(?:를|을|은|는) ", topic) and not topic.endswith("기능"):
         return None
@@ -255,7 +260,45 @@ def decision_clause(sentence):
     return dict(state="UNDECIDED" if hold else "EXCLUDED", title=title, text=body)
 
 
+# A bare "-고" is also used in workflows and lists. Require a separate object
+# and a complete, independently removable scope decision on the right.
+_COORDINATED = re.compile(
+    r"(?P<target>[\w ]{2,58}?[을를은는]) "
+    r"(?P<stem>받|보내|보여 *주|남기|올리|넣|[가-힣]{2,8}하)(?:고|되)"
+    r"(?:[,，] *| +)(?:그리고 )?(?P<right>[\w ]{3,86})[.!。]*")
+_REQUEST_END = {"받": "받아 주세요.", "보내": "보내 주세요.", "보여주": "보여 주세요.",
+                "남기": "남겨 주세요.", "올리": "올려 주세요.", "넣": "넣어 주세요."}
+_DEPENDENT = re.compile(
+    r"(?:(?<!화)면|경우|때|때는|동안|일부|대신|중에는|없이|하고|받고|거나|지만|않고|후에|전에|다면) "
+    r"|(?:^| )(?:안|못|시|아직|예를 들어|만약|그때는|그런데|다만|나서|있다가) "
+    r"|보류|미정|아니|말고|제외|빼고|필요 없|않|여부|정정|번복|질문")
+
+
+def _separate_exclusion(sentence):
+    """Complete the positive request for inference, never the cited evidence."""
+    match = _COORDINATED.fullmatch(" ".join(sentence.split()))
+    if not match:
+        return sentence
+    target, stem, right = match.groups()
+    if UNBOUND_ACTION.search(target) or (stem.endswith("하") and not _OMITTED_ACTION.fullmatch(stem[:-1])):
+        return sentence
+    omitted = decision_clause(right)
+    if (not omitted or omitted["state"] != "EXCLUDED"
+            or _DEPENDENT.search(f"{target} {omitted['title']} ")
+            or target[:-1].strip().endswith(omitted["title"].removesuffix(" 기능"))):
+        return sentence
+    ending = _REQUEST_END.get(stem.replace(" ", ""), stem[:-1] + "해 주세요.")
+    if re.search(r"[이가] ", target):
+        ending = stem + "도록 해 주세요."
+    return f"{target} {ending} {right}."
+
+
 def split_scope(brief):
     """Return unassigned source text and its explicit decisions, or None."""
-    from app.consult_split import split
+    from app.consult_split import split, _SENTENCE
+    if isinstance(brief, str) and 2 <= len(brief) <= 700 and not UNSAFE.search(brief):
+        sentences = _SENTENCE.split(brief.strip())
+        parts = [_separate_exclusion(s) for s in sentences]
+        if parts != sentences:
+            brief = "\n".join(parts)
     return split(brief, decision_clause)
