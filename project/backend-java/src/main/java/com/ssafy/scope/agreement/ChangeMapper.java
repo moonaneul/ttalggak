@@ -11,8 +11,10 @@ public interface ChangeMapper {
  @Update("UPDATE work_requests SET description=#{text},desired_by=#{date},row_version=row_version+1 WHERE id=#{id} AND row_version=#{version} AND status IN ('WAITING','DISCUSSING')") int edit(@Param("id")long id,@Param("version")long version,@Param("text")String text,@Param("date")LocalDate date);
  @Update("""
      UPDATE work_requests SET status='CANCELED',row_version=row_version+1 WHERE id=#{id} AND row_version=#{version}
-       AND (status IN ('WAITING','DISCUSSING') OR (kind='CORRECTION' AND status='AWAITING_CHECK'
-            AND origin_inspection_id IS NULL AND base_revision_id<>(SELECT current_revision_id FROM workspaces WHERE id=work_requests.workspace_id)))
+       AND (status IN ('WAITING','DISCUSSING') OR (kind='CORRECTION' AND origin_inspection_id IS NULL
+            AND base_revision_id<>(SELECT current_revision_id FROM workspaces WHERE id=work_requests.workspace_id)
+            AND (status='AWAITING_CHECK' OR (status='IN_PROGRESS'
+                 AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.work_request_id=work_requests.id AND p.status='APPROVED')))))
      """) int cancel(@Param("id")long id,@Param("version")long version);
  @Update("""
      UPDATE work_requests SET kind=#{kind},row_version=row_version+1
@@ -29,7 +31,7 @@ public interface ChangeMapper {
  @Select("""
      SELECT id,actor_id,event_type,created_at,details_json FROM audit_events
       WHERE workspace_id=#{space} AND target_kind='WORK_REQUEST' AND target_id=#{request}
-        AND event_type IN ('CLASSIFIED','SUBMIT_RESULT','CONFIRM','REQUEST_REWORK') AND (#{cursor} IS NULL OR id<#{cursor})
+        AND event_type IN ('CLASSIFIED','START_WORK','SUBMIT_RESULT','CONFIRM','REQUEST_REWORK') AND (#{cursor} IS NULL OR id<#{cursor})
       ORDER BY id DESC LIMIT #{limit}
      """)
  List<Event> events(@Param("space")long space,@Param("request")long request,@Param("cursor")Long cursor,@Param("limit")int limit);
