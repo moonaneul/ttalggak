@@ -3,7 +3,7 @@ import re
 
 from contracts.v3.adapters.models import Item
 from app.consult_answers import pending_name
-from app.consult_language import ACTION, scoped_clauses
+from app.consult_language import ACTION, scope_label, scoped_clauses
 from app.consult_predicate import MANDATORY, POLICY, WAIVED_PREREQUISITE, particle
 
 
@@ -357,10 +357,10 @@ def _wording(item, text, source):
         topic = decision[1].strip()
         if topic.endswith(" 여부"):
             return topic.removesuffix(" 여부"), f"{topic}는 아직 정해지지 않았습니다."
-        topic = pending_name(text) or pending_name(topic + "는 미정입니다") or topic
+        topic = scope_label(pending_name(text) or pending_name(topic + "는 미정입니다") or topic)
         return topic, f"‘{topic}’ 항목의 포함 여부는 아직 정해지지 않았습니다."
     if item.state == "EXCLUDED" and (denial := _OMIT.fullmatch(text) or _NO_INTAKE.fullmatch(text)):
-        noun = denial[1].strip().removesuffix(" 기능")
+        noun = scope_label(denial[1].strip().removesuffix(" 기능"))
         if action := _ACTION.fullmatch(noun):
             prefix, verb = action.groups()
             label = _VERBS[verb][1] if verb in _VERBS else verb.removesuffix("하는")
