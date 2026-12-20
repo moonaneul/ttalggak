@@ -3589,7 +3589,7 @@
       "path": "/api/v1/work-requests/{requestId}/events",
       "method": "POST",
       "summary": "보완 진행 또는 확인 기록",
-      "preconditions": "개발자는 보완 결과와 증빙을 등록하고, 의뢰인은 같은 요청의 보완을 완료하거나 다시 요청한다.",
+      "preconditions": "검수에서 파생되지 않은 일반 보완에 한한다. 개발자는 대기·협의 중에 작업을 시작(START_WORK)할 수 있으며 대기·협의·작업 중에 결과와 선택 증빙을 등록한다. 결과 등록 후에는 의뢰인이 같은 요청을 확인해 완료하거나 사유를 적어 다시 보완을 요청한다. 이 과정은 검수 합격이나 계약 변경에 해당하지 않는다.",
       "actor": "프로젝트 참여자",
       "body_schema": "WorkRequestCorrectionCommand",
       "response_schema": "WorkRequestView",
