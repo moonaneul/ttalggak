@@ -103,6 +103,10 @@ def _project_term(question, answer):
     if re.search(r"\d|[€$]|말고\s*$|취소|무효|바뀔|수도|어려|다시\s*생각", rest):
         return
     if budget:
+        # An upper bound is not an exact price. Leave it to the
+        # ceiling-aware resolver or abstain if the scope is uncertain.
+        if re.search(r"한도|한계|상한|최대|넘기|넘을|많아야|[원]\s*(?:선|까지만|까지요)", answer):
+            return
         amount = _compact(chosen[0])
         if amount[0].isdigit():
             if len(amount) > 18 or ("." in amount and not re.search(r"[천만억]원", amount)):
