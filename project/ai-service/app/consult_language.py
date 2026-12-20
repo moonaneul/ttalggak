@@ -126,6 +126,51 @@ def _recommendation(text):
                    f"{bot}{particle(bot, '이가')} 그에 맞는 {target} {verb}합니다.")
 
 
+def scope_label(label):
+    """Turn a topicalized action into a heading only when its verb is explicit."""
+    if not label:
+        return label
+    match = re.fullmatch(
+        r"(?P<prefix>(?:[\w]+ ){0,9})(?P<stem>[\w]*하|올리|적|받|고르|보|찾|찍|"
+        r"나누|남기|보내|읽|누르|내리|담|지우|쓰|바꾸|고치|모으|만드|여)"
+        r"는 (?:건|걸|게|것[은을이]|거[는를])(?: 이번에)?", label)
+    if not match:
+        return label
+    stem = match["stem"]
+    stem = {"만드": "만들", "여": "열"}.get(stem, stem)
+    # Keep modifiers and strip a particle only from the final object word.
+    prefix = match["prefix"]
+    if obj := re.search(r"(?<!\S)([가-힣]{2,})(을|를) $", prefix):
+        if particle(obj[1], "을를") == obj[2] and not obj[0].strip().endswith(("마을", "가을", "노을")):
+            prefix = prefix[:obj.start()] + obj[1] + " "
+    return prefix + stem + "기"
+
+
+def single_scope(text):
+    """Recognize one clearly named activity and a separate, explicit scope decision.
+
+    No compound clause, recipient, exception or file field is interpreted here.
+    Only the indexer can attach the original evidence and make a draft item.
+    """
+    found = re.fullmatch(
+        r"(?P<subject>(?:[가-힣A-Za-z]{2,14} ){0,2}[가-힣A-Za-z]{2,18}[을를] "
+        r"[가-힣]{1,12}는 (?:건|걸|게|것은|것을|거는|거를)) "
+        r"(?:(?P<omit>(?:(?:이번에|이번엔|이번에는|일단) )?(?:빼|제외해) ?주세요)|"
+        r"(?:좀 )?(?:더 |나중에 )?(?:생각|고민)해 ?볼게요|아직 (?:미정이에요|고민 중이에요))[.!。]?",
+        text.strip())
+    if not found:
+        return
+    subject = found["subject"]
+    if re.search(r"아니|누구|언제|미정|그것|이것|예산|기한|지금|또는|거나|하고 |"
+                 r"안 |못 |말고|제외|미포함|파일에|명단에|가리|숨기|지우|빼는|제한|금지|차단|거부|"
+                 r"않는|없는|단지|공개|권한|이전|포함하|만 |에게|한테|부터|까지|에서 ",subject):
+        return
+    label = scope_label(subject)
+    if not label or label == subject:
+        return
+    return label, "EXCLUDED" if found["omit"] else "UNDECIDED"
+
+
 def _action_name(text):
     if site := re.fullmatch(r"(.{1,34}?)\s*(?:을|를)?\s*만들고\s*싶(?:어요|은데요|습니다)", text):
         return site[1] + " 제작"
@@ -224,12 +269,13 @@ def render(item, saved):
         if decision := DEFERRED_DECISION.search(text):
             subject = text[:decision.start()].strip()
             title = re.sub(r"(?:을|를|은|는|이|가)$", "", subject) or title
+        title = scope_label(title)
         if "취소" in text and re.search(r"언제|몇|시간|전까지", text):
             title = "취소 가능 기한"
         elif title and not re.search(r"언제|어떻게|얼마|몇|누가|누구|어느", title):
             body = f"‘{title}’ 항목의 포함 여부는 아직 정해지지 않았습니다."
     elif item.state == "EXCLUDED":
-        title = _action_name(text)
+        title = scope_label(_action_name(text))
         if title and len(title) < 42:
             body = f"이번 작업 범위에서 ‘{title}’ 항목을 제외합니다."
     elif (item.kind == "CONDITION" and item.item_key not in saved
