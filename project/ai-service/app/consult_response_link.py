@@ -355,20 +355,30 @@ def clarify_answer(question, answer):
     return "이 동작을 추가할지, 제외할지, 보류할지 정해 주시겠어요?" if question.strip() else fallback
 
 
-def linked_decision(model, question, answer) -> tuple[str, str, str, str] | None:
-    """Return a stand-alone detail only when the model and exact operands agree."""
+def linked_decision(model, question, answer, *, defer_open=False):
+    """Return a grounded card, or None on rejection.
+
+    A dispatcher can request NotImplemented for unsupported syntax *before*
+    inference. Neither a failed vote nor malformed evidence permits a retry.
+    """
+    unsupported_turn = NotImplemented if defer_open else None
     if not isinstance(question, str) or not isinstance(answer, str):
         return None
     q, a = question.strip().removesuffix("?").removesuffix("？").strip(), _compact(answer)
     if (not q or not a or len(question) > 180 or len(answer) > 175 or UNSAFE.search(question + answer)
-            or re.search(r"[?？\n\r<>\"{}]|비밀번호|시스템\s*(?:정보|설정)|보안\s*(?:설정|규칙)", q + answer)):
+            or re.search(r"[\n\r<>\"{}]|비밀번호|시스템\s*(?:정보|설정)|보안\s*(?:설정|규칙)", q + answer)
+            or re.search(r"[?？]", q)):
         return None
+    if re.search(r"[?？]", answer):
+        # A rhetorical question followed by an explicit deferral needs the
+        # whole answer, not just its final clause.
+        return unsupported_turn
     if len(question) > 100 or len(answer) > 76:
         if not getattr(model, "open_dialogue", False):
             return None
         from app.consult_question_frame import anchored_decision
         result = anchored_decision(model, question, answer)
-        return None if result is NotImplemented else result
+        return unsupported_turn if result is NotImplemented else result
     rule = _interpret(q, a)
     if not rule:
         # A model disagreement for an understood condition must never reach
@@ -381,7 +391,7 @@ def linked_decision(model, question, answer) -> tuple[str, str, str, str] | None
             # A single rejection cannot describe a separate, accepted alternative.
             # Send the whole pair to one joint vote before any single-card inference.
             if has_explicit_decision(q, answer.strip(), paired=True):
-                return None
+                return unsupported_turn
             resolved = anchored_decision(model, question, answer)
             if resolved is not NotImplemented:
                 return resolved
@@ -389,6 +399,8 @@ def linked_decision(model, question, answer) -> tuple[str, str, str, str] | None
                     or _BOUND.fullmatch(q) or _MEDIUM.fullmatch(q) or _BETWEEN.fullmatch(q)):
                 return None
             def unsupported():
+                if defer_open:
+                    return NotImplemented
                 # The caller sends a source-complete question to the reply
                 # binder for one independent vote. Do not first paraphrase it.
                 from app.consult_bound_turn import candidate
