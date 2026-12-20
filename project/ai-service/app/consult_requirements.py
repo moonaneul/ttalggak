@@ -53,6 +53,26 @@ TARGET = re.compile(r"희망 완료|제작 기한|납품|개발 기간|마감일
 CLEAN_END = re.compile(r"(?:니다|한다|된다|있다|없다|이다|준다|않는다|제외한다)[.]$")
 AMBIGUOUS = re.compile(r"잘 모르|어떤 기준|어떤 기능|뭐부터|뭘 (?:만들|해야)|뭐가 필요|방법이 있을|어떻게 하면|감이 안|어떤 식으로|무슨 기능|할지 모르|좋을지 모르")
 NUMBER = re.compile(r"\d+(?:[.:]\d+)*")
+_POLITE = re.compile(
+    r"(?:입|됩|합|같습|있습|받습|보입|줍|겠습|했습|않습|드립|하겠습)?니다|"
+    r"(?:해주세|주세|드려|겠어|할게|해|돼|어|아)요$")
+_EDITORIAL = re.compile(
+    r"원문|한글로 (?:쓰인|적힌)|한글 표기|서술|명사구|미정 사항|"
+    r"행위자|동작과 한도|주어와|문장별|바로잡은 기준|"
+    r"초안의|교정 기준|UNDECIDED|KNOWN|EXCLUDED")
+
+
+def source_overlap(body, source):
+    """Sentence endings alone are not evidence of a requested action."""
+    def stems(text):
+        return grams(" ".join(_POLITE.sub("", word) for word in re.findall(r"\w+", text)))
+    return bool(stems(body) & stems(source))
+
+
+def editor_echo(row, source):
+    # Apply this check before rewriting and also to the final result. Retain
+    # genuine editing/translation requests which name the same concepts.
+    return any(m[0] not in source for m in _EDITORIAL.finditer(row["title"]+" "+row["text"]))
 
 
 def numeric(text):
@@ -73,7 +93,8 @@ def anchored(row, brief):
             and not extra_actions(brief).search(title+" "+body)
             and not re.search(r"[,.?!:;/·]$|(?:니다|어요|해야|있도록|하고|거나|면서|해서)$", title)
             and not DANGER.search(title + body) and not BLOCK.search(title + body)
-            and grams(body) & grams(brief)
+            and source_overlap(body, brief)
+            and not editor_echo(row, brief)
             and grams(title) & (grams(brief) | grams(body))
             and row["state"] in {"KNOWN", "UNDECIDED", "EXCLUDED"}
             and (row["state"] != "EXCLUDED" or DROP.search(brief) or outcomes.OMIT.search(brief))
@@ -372,6 +393,7 @@ def interpret(wire, model, prompt, quotes):
         core = main_clause(core,context)
         proposal=None if dialogue else draft_sentence(core)
         payload={"의뢰":core}
+        guide = outcomes.GUIDE if dialogue else INSTRUCTIONS
         if dialogue:
             statements=[s for s in re.split(r"(?<=[.?!。])\s+", core) if s]
             if len(core)>=90:
@@ -381,22 +403,21 @@ def interpret(wire, model, prompt, quotes):
                     r"(?<!\w)[가-힣]{0,12}?(?:담당자|사용자|고객|신청자|관리자|운영자|직원|선생님|기사|회원|본인|사람|학생|교사|손님|대표|팀장|책임자|판매자|구매자|작업자)(?:에게만|한테만|에게|한테|은|는|가|이|만)(?!\w)"
                     r"|(?<!\w)[가-힣]{2,12}?(?:께만|에게만|한테만|에게|한테)(?!\w)",core)))
                 if actors:
-                    payload["행위자와 수신자 확인"]=actors[:8]
-                payload["서술 원칙"]=(
-                    "예전 일과 현재 원하는 행동을 구분하세요. 같은 사람이 하는 후속 단계와 다른 사람이 받는 결과를 "
+                    payload["원문 속 역할"]=actors[:8]
+                guide+=(
+                    "\n예전 일과 현재 원하는 행동을 구분하세요. 같은 사람이 하는 후속 단계와 다른 사람이 받는 결과를 "
                     "한꺼번에 요약하지 마세요. 실제로 요청된 순서대로 주어와 동작이 분명한 짧은 문장을 만드세요.")
             if len(statements)>1:
                 if re.search(r"정정|잘못 (?:썼|적|말)|말고|바로잡|착각|반대로",core):
-                    payload["확인"]="앞의 잘못된 조건을 제거하고 마지막에 바로잡은 기준만 적용합니다."
+                    guide+="\n앞의 잘못된 조건을 제거하고 마지막에 바로잡은 기준만 적용합니다."
                 elif re.search(r"동시에|같은 시간|따로|하고요|지정|허용|못하|(?:하|되)면|어야|아야|제한|한도|미정|[가-힣]지만|아직|판단|더 (?:봐|생각)",core):
-                    payload["확인"]="문장별 동작과 한도, 행위자, 미정 사항을 빠짐없이 대조하세요. 한 기능의 예외는 해당 기능에 명시합니다."
+                    guide+="\n문장별 동작과 한도, 행위자, 미정 사항을 빠짐없이 대조하세요. 한 기능의 예외는 해당 기능에 명시합니다."
             if re.search(r"(?<![가-힣\d])(?:백|천|만|십|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열) *(?:명|개|분|시간|번|장|팀|건|자리|사람)",core):
-                payload["수량 표기"]="한글로 적힌 수량을 숫자로 바꾸지 말고 그대로 쓰세요. 기준에 도달한 때와 그 기준을 넘어선 때를 구별하세요."
+                guide+="\n한글로 적힌 수량은 원문 표기를 유지합니다. 이상과 초과를 바꾸지 않습니다."
         if (proposal and normalize(proposal)!=normalize(core) and not REQUEST.search(proposal)
                 and not re.search(r"주세요[.!]?$",core)):
             payload["서술 단서"]=proposal
         schema = outcomes.layout(SCHEMA) if dialogue else SCHEMA
-        guide = outcomes.GUIDE if dialogue else INSTRUCTIONS
         try:
             output = model.generate(payload, schema, guide, model.port, max_tokens=460)
         except ValueError:
@@ -413,6 +434,11 @@ def interpret(wire, model, prompt, quotes):
                 not isinstance(r,dict) or set(r)!={"state","text","title"} or
                 not all(isinstance(v,str) for v in r.values()) for r in rows):
             return None
+        # A free-standing editorial note may be removed only when the
+        # remaining cards independently satisfy the full source checks.
+        cleaned=[r for r in rows if not editor_echo(r,core)]
+        if cleaned and len(cleaned)!=len(rows) and grounded(cleaned,core) and not outcomes.invalid_result(core,cleaned):
+            rows=cleaned
         original_rows=rows
         if rows and len(rows)==1 and rows[0]["state"]=="KNOWN" and (direct:=direct_action(core)):
             rows=[direct]
@@ -463,7 +489,7 @@ def interpret(wire, model, prompt, quotes):
     items = []
     for r in rows:
         key = scope_key(brief+"\n"+r["title"])
-        if r in extra and r["title"] in ("개발 예산","희망 완료일"):
+        if r in extra and r["title"] in ("개발 예산","희망 완료일","희망 개발 기간"):
             key = "budget" if r["title"]=="개발 예산" else "delivery_date"
         elif BUDGET.search(r["title"]) and (BUDGET.search(brief) or re.search(r"만드.{0,15}원",brief)):
             key="budget"
