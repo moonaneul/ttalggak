@@ -8,6 +8,7 @@ from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Questio
 from app.consult_display import display_items
 from app.consult_answer_details import primary_rows
 from app.consult_requirements import interpret
+from app.consult_standalone import EXCLUSION_ID, EXCLUSION_QUESTION, named_exclusion
 from app.consult_clarification import clarification, upload_issue
 from app.consult_intent import read_narrative
 from app.consult_narration import restore_workflow, direct_action
@@ -814,18 +815,96 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None, initial=None):
     return IndexedAnalysis(items=proposals,questions=questions)
 
 
+def _present_consult(response, answers, sources, saved, *, unnamed_exclusion=False):
+    """Keep usable siblings and their original IDs. Never save an unresolved label."""
+    from app.consult_result_detail import clarify_result
+    from app.consult_surface_check import readable_question, usable_title
+    response = clarify_result(response, answers, sources, saved)
+    result = response.result
+    dropped = {i.item_id: i for i in result.suggested_items
+               if i.item_key not in saved and not usable_title(i.title)}
+    unnamed_exclusion |= any(i.state == "EXCLUDED" for i in dropped.values())
+    questions = []
+    for q in result.questions:
+        if not readable_question(q.question) or any(key in dropped for key in q.related_item_ids):
+            continue
+        if unnamed_exclusion and q.question_id in {"q-primary_action", "q-clarify_action"}:
+            continue
+        questions.append(q)
+    if not dropped and not unnamed_exclusion and len(questions) == len(result.questions):
+        return response
+    if unnamed_exclusion:
+        retry = Question(question_id=EXCLUSION_ID, related_item_ids=[],
+                         question=EXCLUSION_QUESTION,
+                         reason="어떤 기능을 가리키는지 분명하지 않아 제외하지 않았어요. 기능 이름과 함께 ‘제외해 주세요’라고 적어 주세요.")
+    else:
+        retry = Question(question_id="q-clarify_action", related_item_ids=[],
+                         question="누가 어떤 작업을 하고, 그 결과로 무엇을 확인해야 하나요?",
+                         reason="요청 내용을 정확히 이해하기 위해 어떤 동작이 필요한지 확인하고 있어요.")
+    if not any(q.question_id in {retry.question_id, "q-primary_action", "q-clarify_action"} for q in questions):
+        questions.insert(0, retry)
+    lost_keys = {i.item_key for i in dropped.values()}
+    updated = result.model_copy(update={
+        "suggested_items": [i for i in result.suggested_items if i.item_id not in dropped],
+        "excluded_item_keys": [k for k in result.excluded_item_keys if k not in lost_keys],
+        "questions": questions, "unresolved_topics": [q.question for q in questions],
+    })
+    return response.model_copy(update={"result": updated})
+
+
+def _preserve_detail(model, review, replies, quotes, draft_id, attempted):
+    """Recover a verified answer independently if the *brief* needed indexing.
+
+    Only a single authenticated question with a typed, closed interpretation
+    can use this path. A model disagreement cannot trigger another vote.
+    """
+    if (len(replies) != 1 or review.items or not getattr(model, "open_dialogue", False)
+            or not getattr(model, "structured_consult", False)):
+        return
+    reply, = replies
+    ref, question = reply["ref"], reply["question"]
+    text, sid = quotes[ref]
+    if (reply["question_id"] != "q-detail" or not sid or not question or ref in attempted
+            or text != reply["text"] or META_DIRECTION.search(question + text)):
+        return
+    from app.consult_reply_binding import bind
+    from app.consult_explicit_decision import has_explicit_decision
+    from app.consult_bound_turn import candidate
+    from app.consult_requirements import make, BUDGET, TARGET
+    q = question.strip().rstrip("?？")
+    if BUDGET.search(q+" "+text) or TARGET.search(q+" "+text) or re.search(r"\d[\d,]*\s*(?:천|만|억)?\s*원|[0-9]년", text):
+        return
+    if not (has_explicit_decision(q,text.strip()) or candidate(q,text.strip())):
+        return
+    decisions = bind(model, question, text)
+    if not decisions or any(BUDGET.search(t) or TARGET.search(t) for t, *_ in decisions):
+        # Never let a generic tag turn an ambiguous or rejected reply into
+        # an accepted requirement. Preserve the independent base request.
+        review.handled.add(ref)
+        review.clarify(reply,original=question)
+        return
+    pending = [make(draft_id,scope_key(reply["question_id"]+"\n"+t),
+                    dict(title=t,text=body,state=state),sid,kind) for t,body,state,kind in decisions]
+    if len({i.item_key for i in pending}) != len(pending):
+        return
+    review.handled.add(ref)
+    review.questions.pop(reply["question_id"], None)
+    review.items.extend(pending)
+
+
 def analyze_consult(wire, model):
     prompt, quotes, fixed, by_key, saved_questions = draft_context(wire)
-    from app.consult_result_detail import KEY, QID, fields, clarify_result, result_question, result_target, same_result_question
+    from app.consult_result_detail import KEY, QID, fields, result_question, result_target, same_result_question
     verified={sid:text for text,sid in quotes.values() if sid}
     original_answers=prompt["answers"]
+    attempted = set()
     initial = None
     if (not by_key and not fixed and getattr(model, "structured_consult", False)
-            and not any(r["question_id"]==QID or project_example_answer(r) for r in original_answers)
+            and not any(r["question_id"] in {QID, EXCLUSION_ID} or project_example_answer(r) for r in original_answers)
             and not META_DIRECTION.search(wire.payload.brief)):
-        result = interpret(wire, model, prompt, quotes)
+        result = interpret(wire, model, prompt, quotes, attempted)
         if isinstance(result, ConsultOK):
-            return clarify_result(result,original_answers,verified,by_key)
+            return _present_consult(result, original_answers, verified, by_key)
         initial = result
     units = intake_units({ref: pair for ref, pair in quotes.items() if ref == "brief" or pair[1]})
     draft = indexed_intake(model, prompt, quotes, by_key, units=units, initial=initial)
@@ -862,8 +941,18 @@ def analyze_consult(wire, model):
     if display_reply:
         display_text, display_sid = quotes[display_reply["ref"]]
         handled_choices.add(display_reply["ref"])
+    exclusion = next((a for a in original_answers if a["question_id"] == EXCLUSION_ID), None)
+    resolved = None
+    if exclusion:
+        value, proof = quotes[exclusion["ref"]]
+        handled_choices.add(exclusion["ref"])
+        if proof and not META_DIRECTION.search(value):
+            resolved = named_exclusion(exclusion["question"], value)
     review = review_answers([a for a in prompt["answers"] if a["ref"] not in handled_choices],
                             quotes, wire.context.draft_id, META_DIRECTION)
+    if (not by_key and not fixed and quotes["brief"][1] == f"draft-{wire.context.draft_id}-brief"
+            and not META_DIRECTION.search(wire.payload.brief)):
+        _preserve_detail(model, review, original_answers, quotes, wire.context.draft_id, attempted)
     review.handled.update(handled_choices)
     if review.handled:
         draft = draft.model_copy(update={
@@ -878,6 +967,9 @@ def analyze_consult(wire, model):
     for key, current in by_key.items():
         if current.state == "KNOWN" and key in selected and selected[key].state == "UNDECIDED":
             selected.pop(key)
+    if resolved:
+        from app.consult_requirements import make
+        review.items.append(make(wire.context.draft_id, scope_key(resolved["title"]), resolved, proof))
     if display_reply:
         from app.consult_requirements import make
         question = display_reply["question"]
@@ -1017,8 +1109,9 @@ def analyze_consult(wire, model):
                 selected[key]=clean_label(item)
     selected = {key: item for key, item in selected.items() if key not in by_key
                 or (item.text, item.state) != (by_key[key].text, by_key[key].state)}
+    unnamed_exclusion = bool(exclusion and not resolved)
     if getattr(model,"structured_consult",False):
-        from app.consult_surface_check import readable
+        from app.consult_surface_check import readable, usable_title
         from app.consult_register import repair_fallback, extra_actions
         rejected=set()
         for key,item in selected.items():
@@ -1032,10 +1125,12 @@ def analyze_consult(wire, model):
             if (not readable(item.title,item.text,source)
                     or (source and extra_actions(source).search(item.title+" "+item.text))):
                 rejected.add(key)
+                unnamed_exclusion |= item.state == "EXCLUDED" and not usable_title(item.title) and not resolved
             else:
                 selected[key]=item
         if rejected:
-            unresolved.update(rejected)
+            unresolved.update(key for key in rejected if not (
+                resolved and selected[key].state == "EXCLUDED" and not usable_title(selected[key].title)))
             selected={key:item for key,item in selected.items() if key not in rejected}
     if display_reply:
         target = result_target({**by_key, **selected}.values())
@@ -1157,4 +1252,4 @@ def analyze_consult(wire, model):
     response=ConsultOK(schema_version=VERSION, request_id=wire.request_id, task=wire.task,
                      context_echo=wire.context, status="OK", result=result, used_source_ids=sources,
                      warnings=sorted(warnings), error=None)
-    return clarify_result(response,original_answers,verified,by_key)
+    return _present_consult(response, original_answers, verified, by_key, unnamed_exclusion=unnamed_exclusion)
