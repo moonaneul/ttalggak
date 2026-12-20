@@ -102,6 +102,45 @@ DISPLAY_TOPIC = re.compile(
     r"(?P<topic>[가-힣]{2,12}?)(?:[을를])?\s*(?:좀\s*)?(?:예쁘게\s*)?"
     r"(?:소개하|전시하|보여\s*주|알리)려고(?:요|합니다)[.。!~]*$")
 
+# A speaker may already have described the obstacle and be asking how to
+# start. Ask what would help with that exact task rather than asking for the
+# story again, or deciding to keep records about people.
+MEMORY_GAP = re.compile(
+    r"(?:[가-힣]{1,10}[은는]\s+)?(?P<target>(?:[가-힣]{1,12}\s+){0,3}[가-힣]{1,12}[을를])\s*"
+    r"(?:(?:다|잘|모두)\s*)?기억(?:하시|하)(?:는데|지만)\s*"
+    rf"(?:저|나|우리|저희|[가-힣]{{1,10}})[은는]\s*(?:{FREQUENCY}\s*)?"
+    r"(?:헷갈려|잊어버려|까먹어)(?:서요|요|서|요즘)?[.!。~]*")
+OPEN_START = re.compile(
+    r"(?:(?:[가-힣]{1,10}\s+){0,2}[가-힣]{1,10}에서\s*(?:쓰|사용하)는\s*건데\s*)?"
+    r"(?:뭐|무엇|어디)부터\s*(?:갖추|시작하|준비하|하)면\s*(?:될|좋을)지\s*" + UNDECIDED_END)
+EXCHANGE = re.compile(
+    r"(?:[가-힣 ]{1,18}?(?:이랑|랑|하고|와|과)\s+)?"
+    r"(?P<target>[가-힣]{1,12}?(?:\s+[가-힣]{1,12}?)?)(?:을|를)?\s*"
+    r"(?:바꿔\s*(?:읽|보|쓰|듣|들으|입)|교환하|나누|주고받)(?:으)?려고\s+"
+    r"[가-힣 ]{1,19}에서\s*(?:얘기|대화|이야기)(?:를)?\s*하(?:는데요|고\s*있어요|고\s*있습니다)[.!。~]*")
+LOST_AGREEMENT = re.compile(
+    r"(?:(?:대화|메시지|글|내용)(?:가|이)\s*(?:많아지|쌓이|길어지)(?:니까|면|니|면서)\s*)?"
+    r"누구(?:랑|와|하고)\s*(?:뭘|무엇을)\s*(?P<action>바꾸|교환하|나누|주고받)기로\s*했는지\s*"
+    rf"(?:{FREQUENCY}\s*)?(?:놓쳐요|헷갈려요|잊어버려요|놓치게\s*됩니다)[.!。~]*")
+OPEN_IMPROVEMENT = re.compile(
+    r"(?:웹|사이트|앱|홈페이지)(?:에서|으로|로)\s*(?:좀\s*)?(?:편해질|나아질|해결할)\s*"
+    r"방법(?:이)?\s*(?:있을까요|있나요|없을까요)[?？]?")
+
+
+def contextual_question(phrases):
+    if len(phrases) not in {2, 3} or any(COMMIT.search(s) or CONCRETE.search(s) for s in phrases):
+        return ""
+    if len(phrases) == 2 and OPEN_START.fullmatch(phrases[1]) and (memory := MEMORY_GAP.fullmatch(phrases[0])):
+        target = memory["target"]
+        detail = f"{target} 기억할 때 어떤 부분이 헷갈리고 어떤 도움이 필요할까요?"
+    elif (len(phrases) == 3 and (exchange := EXCHANGE.fullmatch(phrases[0]))
+          and (lost := LOST_AGREEMENT.fullmatch(phrases[1])) and OPEN_IMPROVEMENT.fullmatch(phrases[2])):
+        target = exchange["target"]
+        detail = f"{target}{particle(target, '을를')} 누구와 {lost['action']}기로 했는지 확인할 때 어떤 정보가 필요할까요?"
+    else:
+        return ""
+    return detail if len(detail) <= QUESTION_LIMIT else ""
+
 
 def open_problem(phrases):
     """Ask about the reported difficulty or scope, never prescribe a remedy."""
@@ -185,8 +224,9 @@ def clarification(brief, units):
     if not units or len(brief)>230 or UNSAFE.search(brief):
         return ""
     phrases=[INTRO.sub("",s.strip()) for ref,s in units if ref=="brief"]
-    if len(phrases) == len(SENTENCES.split(brief.strip())) and (question := open_problem(phrases)):
-        return question
+    if len(phrases) == len(SENTENCES.split(brief.strip())):
+        if question := contextual_question(phrases) or open_problem(phrases):
+            return question
     if (len(phrases) == 2 and OPEN_WISH.fullmatch(phrases[1])
             and (newcomer := NEWCOMER.fullmatch(phrases[0]))):
         return f"{newcomer['actor']} 분들이 어느 단계에서 가장 어려움을 겪으시나요?"
