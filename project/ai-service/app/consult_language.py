@@ -10,7 +10,7 @@ from app.consult_answers import (
 )
 from app.consult_predicate import (
     DEFERRED, GUEST, MANDATORY, MINIMUM, OPERATING_LIMIT, POLICY, REQUEST, ROLE_ONLY, SCREEN, VAGUE,
-    object_action, particle, structured_request,
+    object_action, particle, short_cutoff, structured_request,
 )
 
 
@@ -232,6 +232,11 @@ def render(item, saved):
         title = _action_name(text)
         if title and len(title) < 42:
             body = f"이번 작업 범위에서 ‘{title}’ 항목을 제외합니다."
+    elif (item.kind == "CONDITION" and item.item_key not in saved
+          and (cutoff := short_cutoff(original))):
+        # Inspect the original punctuation before trimming ellipses or fillers.
+        verb, body = cutoff
+        title = f"{verb} 가능 기한"
     elif result := _recommendation(text):
         title, body = result
     elif result := structured_request(text):
