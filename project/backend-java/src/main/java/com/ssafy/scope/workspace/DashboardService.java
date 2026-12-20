@@ -122,8 +122,13 @@ public class DashboardService {
             String detail="/api/v1/work-requests/"+r.id();
             if("CORRECTION".equals(r.kind())){
                 boolean waitingForClient="AWAITING_CHECK".equals(r.status());
+                String label = switch (r.status()) {
+                    case "AWAITING_CHECK" -> "보완 결과 확인하기";
+                    case "IN_PROGRESS" -> "보완 작업 중 · 결과 등록하기";
+                    default -> "보완 작업 시작 또는 결과 등록하기";
+                };
                 add(h,now,workBlocked,mine,waiting,"DISCUSS_REQUEST",
-                        waitingForClient?"보완 결과 확인하기":"보완 결과 등록하기",waitingForClient?"CLIENT":"DEVELOPER",
+                        label,waitingForClient?"CLIENT":"DEVELOPER",
                         "WORK_REQUEST",r.id(),detail,null);
             }else if(h.phase().equals("DEVELOPING")&&!proposalOwnsNext&&Set.of("WAITING","DISCUSSING").contains(r.status())){
                 add(h,now,blocked,mine,waiting,"DISCUSS_REQUEST",
