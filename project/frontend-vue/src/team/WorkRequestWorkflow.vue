@@ -7,7 +7,10 @@ import { errorMessage } from './policy-api'
 const props = defineProps<{ request: ChangeRequest; writable: boolean; client: boolean }>()
 const emit = defineEmits<{ updated: []; busy: [value: boolean] }>()
 const kinds: Record<ManualRequestKind, string> = { UNKNOWN: '확인 필요', QUESTION: '질문', CORRECTION: '보완', CHANGE: '변경' }
-const eventNames = { CLASSIFIED: '요청 유형 변경', SUBMIT_RESULT: '보완 결과 등록', CONFIRM: '의뢰인 확인', REQUEST_REWORK: '추가 보완 요청' }
+const eventNames: Record<WorkRequestEvent['type'], string> = {
+  CLASSIFIED: '요청 유형 변경', START_WORK: '개발자 보완 작업 시작', SUBMIT_RESULT: '개발자 보완 결과 등록',
+  CONFIRM: '의뢰인 확인', REQUEST_REWORK: '의뢰인 추가 보완 요청',
+}
 const kind = ref(props.request.kind as ManualRequestKind)
 const events = ref<WorkRequestEvent[]>([])
 const cursor = ref<string | null>(null)
@@ -15,9 +18,12 @@ const note = ref('')
 const evidenceUrl = ref('')
 const busy = ref(false)
 const error = ref('')
-const discussion = computed(() => ['WAITING', 'DISCUSSING'].includes(props.request.status))
-const submitting = computed(() => props.writable && !props.client && props.request.kind === 'CORRECTION' && discussion.value)
-const responding = computed(() => props.writable && props.client && props.request.kind === 'CORRECTION' && props.request.status === 'AWAITING_CHECK')
+const discussion = computed(() => !props.request.originInspectionId && ['WAITING', 'DISCUSSING'].includes(props.request.status))
+const correction = computed(() => props.writable && !props.request.originInspectionId && props.request.kind === 'CORRECTION')
+const starting = computed(() => correction.value && !props.client && discussion.value)
+const submitting = computed(() => correction.value && !props.client && (discussion.value || props.request.status === 'IN_PROGRESS'))
+const responding = computed(() => correction.value && props.client && props.request.status === 'AWAITING_CHECK')
+const hasDraft = computed(() => !!(note.value.trim() || evidenceUrl.value.trim()))
 let attempt: { signature: string; key: string } | undefined
 
 async function load(more = false) {
@@ -54,13 +60,15 @@ function save() {
 }
 
 function record(action: CorrectionAction) {
-  if (action === 'SUBMIT_RESULT' ? !submitting.value : !responding.value) return
-  if (action !== 'CONFIRM' && !note.value.trim()) return
+  if (action === 'START_WORK') {
+    if (!starting.value || hasDraft.value) return
+  } else if (action === 'SUBMIT_RESULT' ? !submitting.value : !responding.value) return
+  if ((action === 'SUBMIT_RESULT' || action === 'REQUEST_REWORK') && !note.value.trim()) return
   const row = props.request
   const detail = note.value.trim()
   const link = action === 'SUBMIT_RESULT' ? evidenceUrl.value.trim() : ''
   return run(async () => {
-    const signature = JSON.stringify([row.workRequestId, row.rowVersion, action, detail, link])
+    const signature = JSON.stringify([row.workRequestId, row.rowVersion, row.stateEpoch, action, detail, link])
     if (attempt?.signature !== signature) attempt = { signature, key: crypto.randomUUID() }
     await recordCorrection(row, action, detail, link, attempt.key)
     attempt = undefined
@@ -83,6 +91,16 @@ onMounted(() => run(load))
       </select></label>
       <button :disabled="busy || kind === request.kind">유형 저장</button>
     </form>
+    <div v-if="starting" class="fields">
+      <p class="muted">작업을 시작하면 의뢰인에게 ‘보완 작업 중’으로 표시됩니다. 이미 작업을 마쳤다면 바로 결과를 등록하세요.</p>
+      <button type="button" :disabled="busy || hasDraft" @click="record('START_WORK')">보완 작업 시작</button>
+    </div>
+    <p v-if="correction && request.status === 'IN_PROGRESS'" role="status">
+      {{ client ? '개발자가 보완 작업 중입니다. 결과가 등록되면 직접 확인해 주세요.' : '보완 작업 중입니다. 작업을 마치면 결과를 등록해 주세요.' }}
+    </p>
+    <p v-if="correction && !client && request.status === 'AWAITING_CHECK'" role="status">
+      의뢰인 확인 대기 중입니다. 의뢰인이 보완 결과를 확인해야 이 요청이 완료됩니다.
+    </p>
     <form v-if="submitting" class="fields" @submit.prevent="record('SUBMIT_RESULT')">
       <label>보완 결과<textarea v-model="note" rows="3" maxlength="2000" required :disabled="busy" /></label>
       <label>증빙 링크<input v-model="evidenceUrl" type="url" maxlength="1000" :disabled="busy" /></label>
@@ -100,6 +118,7 @@ onMounted(() => run(load))
       <li v-for="event in events" :key="event.id">
         <strong>{{ eventNames[event.type] }}</strong>
         <span v-if="event.detail.kind"> {{ kinds[event.detail.kind] }}</span>
+        <time class="muted" :datetime="event.createdAt"> {{ new Date(event.createdAt).toLocaleString('ko-KR') }}</time>
         <p v-if="event.detail.note" class="preserve">{{ event.detail.note }}</p>
         <a v-if="event.detail.evidenceUrl && /^https?:\/\//i.test(event.detail.evidenceUrl)"
           :href="event.detail.evidenceUrl" target="_blank" rel="noopener noreferrer">증빙 열기</a>
