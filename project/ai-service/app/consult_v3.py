@@ -567,7 +567,7 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
             if len(name) > 80 or UNCERTAIN.search(name):
                 questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
                                           question="이 항목에서 이번 작업에 포함할 기능은 무엇인가요?",
-                                          reason=f"다음 요청의 범위가 아직 정해지지 않았어요. ‘{item.text}’")
+                                          reason="이 항목의 범위가 아직 정해지지 않았어요. 포함할 동작만 적어 주세요.")
                 continue
             questions[key] = Question(question_id=f"q-{key}", related_item_ids=[item.item_id],
                                       question=f"이번 범위에 ‘{name}’ 기능을 포함할까요?",
