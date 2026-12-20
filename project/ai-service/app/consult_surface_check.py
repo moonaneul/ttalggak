@@ -31,6 +31,24 @@ _PERSONAL = re.compile(r"(?:^|\s|,)(?:나도|저는|제가|저희가|그니까|�
 _PAIRS = {"(": ")", "[": "]", "‘": "’", "“": "”", "「": "」", "『": "』", '"': '"', "'": "'"}
 _CLOSERS = frozenset(_PAIRS.values())
 
+# Match whole references rather than substrings. "그림 공유" and "그날 예약 내역"
+# name an object. "그런 기능" and "그걸 보여 주는 기능" do not.
+_REFERENCE = re.compile(
+    r"(?:(?:이|그|저)(?:거|것|건|걸|쪽|곳|런|렇게|런식으로|같은)|"
+    r"(?:이|그|저|해당|위|앞)(?:부분|기능|항목|대상|내용|방식|작업|요청|건|사항)|"
+    r"(?:아까|방금|앞서|앞에서|위에서|이전에|지난번에|전에)?(?:말한|얘기한|말씀드린|설명한|언급한))"
+    r"(?:부분|기능|항목|대상|내용|방식|작업|요청|사항|것|거|걸|건)?"
+    r"(?:만|도|은|는|까지|을|를|로|으로|이|가)?"
+    r"(?:처리|발송|전송|표시|추가|제외|포함|등록|삭제|저장|선택|여부|보내는|보여주는|하는|넣는)?"
+    r"(?:기능|항목|조건|여부)?")
+_MODIFIER = re.compile(
+    r"(?:있|없|받|보내|오|가|주|올리|고르|나오|쓰|보|읽|듣|찾|내리|남기|보이|담|원하|되|하)는$|"
+    r"(?:가능|필요|원|완료|선택|작성|요청|지정|등록|변경|저장|입력|신청|발급|수정|취소|확인|출력|"
+    r"이용|예약|추천|사용|표시|조회|제외|제출|추가|설정|정렬|포함|전송|삭제|접수|공개|처리|제공)(?:한|할|된|될)$|"
+    r"(?:^|\s)(?:어떤|무슨|어느|해당|고른|남긴|마친|올린|받은|보낸|정한|적은|보낼|받을|가져올|보여\s*줄|"
+    r"맞는|가장|같은|따른|원할|위한|작성할|같이|함께|이후에|사용자가|담당자가|고객이|회원이)$|"
+    r"(?:할|볼|될|줄|낼|을)\s*수$|(?:하기|받기|보기)\s*위해$")
+
 
 def _outside_literals(value: str) -> str:
     """Leave literal UI text out of grammar checks. Reject an unclosed delimiter."""
@@ -58,6 +76,43 @@ def _compact(value: str) -> str:
     return re.sub(r"[\W_]", "", value).casefold()
 
 
+def usable_title(title: str) -> bool:
+    """For generated labels only. A complete noun phrase needs no final verb."""
+    if not isinstance(title, str) or not 1 <= len(title) <= 160:
+        return False
+    title = normalize("NFKC", title).strip()
+    if "\n" in title or "\r" in title or _UNSAFE.search(title):
+        return False
+    label = _outside_literals(title)
+    if not label or not _compact(title) or _REFERENCE.fullmatch(_compact(title)):
+        return False
+    if _LEADING.search(label) or _TITLE_END.search(label) or _BROKEN.search(label) or _MODIFIER.search(label):
+        return False
+    if label.endswith(("을", "를")) and not label.endswith(("마을", "가을", "노을")):
+        return False
+    return not (_REQUEST.search(label) or re.search(r"\.{2,}|[?!]", label))
+
+
+def readable_question(text: str) -> bool:
+    """Reject a fragment or an unbound option wrapped in a fluent yes/no prompt."""
+    if not isinstance(text, str) or not text.strip() or _UNSAFE.search(text):
+        return False
+    question = normalize("NFKC", text).strip()
+    stem = _outside_literals(question).rstrip("?.").strip()
+    if (not stem or "\n" in question or "\r" in question or re.search(r"!|\.\.\.", stem)
+            or any(not re.search(r"(?:나요|까요|가요|세요|죠|지요|어요|아요|해요|예요|니까|주십시오|부탁드립니다|바랍니다)$",
+                                part.strip()) for part in stem.split("?"))):
+        return False
+    option = re.fullmatch(
+        r"(?:(?:이번 )?(?:작업|범위|의뢰)에(?:서)?\s*)?(.+?)"
+        r"(?:을|를|은|는|도)?\s*(?:이번 (?:작업|범위)에(?:서)?\s*)?(?:(?:포함|제외|추가|처리|구현)할|넣을|뺄)까요[?]?",
+        question)
+    if not option:
+        return True
+    quoted = re.fullmatch(r"[‘“'\x22](.+?)[’”'\x22](?:\s*(?:기능|항목))?", option[1].strip())
+    return usable_title(quoted[1] if quoted else option[1].strip())
+
+
 def _complete(sentence: str) -> bool:
     if len(_compact(sentence)) < 3 or _LEADING.search(sentence) or _BROKEN.search(sentence):
         return False
@@ -76,14 +131,12 @@ def readable(title: str, text: str, source_text: str) -> bool:
     if not 1 <= len(title) <= 160 or not 1 <= len(text) <= 2000:
         return False
     title, text = (normalize("NFKC", s).strip() for s in (title, text))
-    if "\n" in title or "\r" in title or _UNSAFE.search(title) or _UNSAFE.search(text):
+    if not usable_title(title) or _UNSAFE.search(text):
         return False
     label, body = (_outside_literals(s) for s in (title, text))
     if not label or not body or not _compact(title) or _compact(title) == _compact(text):
         return False
-    if _LEADING.search(label) or _TITLE_END.search(label) or _BROKEN.search(label):
-        return False
-    if any(_REQUEST.search(s) or re.search(r"\.{2,}|[?!]", s) for s in (label, body)):
+    if _REQUEST.search(body) or re.search(r"\.{2,}|[?!]", body):
         return False
     # A fallback can copy an entire story, then mechanically replace its last
     # ending with "-합니다". A complete formal requirement is fine as evidence.
