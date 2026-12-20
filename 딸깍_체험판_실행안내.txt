@@ -1,23 +1,43 @@
-﻿딸깍 체험판 열기
+﻿딸깍 | 수빈 브랜치로 식당 체험판 열기
+2026-12-20 · feature/subin-ai-vue · 검증한 소스 b86a8128
 
-HTML을 받았다면
-ZIP은 먼저 압축을 풀어 주세요. DDALKKAK_Demo.html을 내려받아 Chrome에서 열면 바로 시작합니다. 설치나 로그인은 필요 없습니다.
+화면 시연은 예시 데이터로 진행합니다. 로그인이나 DB가 필요 없습니다.
+내가 쓴 문장으로 AI와 상담하거나 DB에 저장하려면 별도 팀 서버가 필요합니다.
+브랜치 ZIP에는 더블클릭용 DDALKKAK_Demo.html이 들어 있지 않습니다.
 
-GitLab에서 받는다면
-1. feature/subin-ai-vue 브랜치에서 Code → Download source code → zip을 선택하고 압축을 풉니다.
-2. Node.js 22.12 이상과 pnpm이 설치된 PC에서 압축을 푼 프로젝트 폴더를 터미널로 엽니다. 아래 명령을 한 줄씩 실행합니다.
+1. 소스 받기
+https://lab.ssafy.com/melody0404/ttalggak_Final_PJT_Planning/-/tree/feature/subin-ai-vue
+GitLab에 로그인하고 Code → Download source code → zip을 누릅니다.
+압축을 풀고 PEER_QUICKSTART.md와 project 폴더가 보이는 위치에서 터미널을 엽니다.
 
-   cd project/frontend-vue
-   pnpm install --frozen-lockfile
-   pnpm dev --port 5173 --strictPort
+2. 준비 확인
+node -v
+pnpm -v
 
-3. 터미널을 열어 둔 채 Chrome에서 http://127.0.0.1:5173/demo/ 를 엽니다.
-   5173이 사용 중이면 마지막 명령과 주소에서 5173을 모두 5174로 바꿔 주세요.
-   종료하려면 터미널에서 Ctrl+C를 누릅니다.
+Node.js 22.12 이상과 pnpm이 필요합니다. 명령을 찾을 수 없으면 해당 도구를 설치하고 터미널을 다시 엽니다.
+Windows에서 Node.js 24.24.0과 pnpm 10.28.2로 아래 순서를 검증했습니다.
+처음 설치할 때 인터넷이 필요합니다. 한 줄씩 실행하고 설치가 끝날 때까지 기다리세요.
 
-화면에서 눌러 볼 순서
-① AI와 의뢰 시작 → 메뉴·예약 웹사이트 → 방문 2시간 전까지
-② 공고 작성으로 이동 → 공고 미리보기 → 공고 게시
-③ 개발자 추천이 보이면 성공입니다. 처음부터 보려면 ‘시연 다시 시작’을 누르세요.
+3. 설치하고 실행하기
+cd project/frontend-vue
+pnpm install --frozen-lockfile --store-dir=.pnpm-store --node-linker=hoisted
+pnpm dev --port 5173 --strictPort
 
-두 방법 모두 예시 데이터로 화면을 체험합니다. 직접 쓴 문장으로 AI를 시험하거나 DB에 저장하려면 팀 서버를 실행하고 /team/을 열어야 합니다. 연결 방법은 저장소의 project/INTEGRATION.md에 있습니다.
+터미널을 열어 둔 채 Chrome에서 아래 주소를 엽니다. 끝의 /demo/까지 입력하세요.
+http://127.0.0.1:5173/demo/
+
+4. 화면에서 확인하기
+AI와 의뢰 시작 → 메뉴·예약 웹사이트 → 방문 2시간 전까지
+공고 작성으로 이동 → 공고 미리보기 → 공고 게시
+개발자 추천 화면에 후보 2명이 보이면 성공입니다.
+처음으로 돌아가려면 화면 하단의 ‘시연 다시 시작’을 누르고 확인합니다.
+
+5. 막힐 때
+· EPERM 또는 symlink가 나오면 새 폴더에 ZIP을 다시 풀고 3단계 설치 명령의 옵션을 모두 포함하세요.
+· pnpm 11에서 실행할 때 설치가 다시 시작되며 같은 오류가 나면 3단계의 설치를 마친 뒤 마지막 줄 대신 다음 명령을 사용하세요.
+node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort
+· 5173이 사용 중이면 실행 명령과 접속 주소의 5173을 모두 5174로 바꾸세요.
+· 서버에 Local 주소가 떠도 첫 화면에 시간이 걸릴 수 있습니다. 빈 화면이 계속되면 터미널에서 오류를 확인하고 위 /demo/ 주소를 다시 여세요.
+
+종료는 터미널에서 Ctrl+C입니다. 다음에는 같은 project/frontend-vue 폴더에서 실행 명령만 다시 입력하면 됩니다.
+실제 팀 앱과 AI 환경은 ZIP의 PEER_QUICKSTART.md를 참고하세요. 이 안내의 검증 범위는 Windows Chrome의 식당 시연입니다.
