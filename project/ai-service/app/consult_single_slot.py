@@ -97,18 +97,50 @@ def _proposal(q, a):
                 f"{object_form(count[1])} {scope} 최대 {n}{unit}까지 {count[3]}할 수 있습니다.")
 
 
+def _asset_readers(q, a, brief):
+    """An explicit audience of a related asset leaves the shared list intact."""
+    if not brief or not re.search(r"(?:목록|명단|리스트)[을를] ", brief):
+        return
+    ask = re.fullmatch(r"(?:각 [가-힣]{1,10}의 )?([가-힣]{2,12}(?: [가-힣]{2,12})?)"
+                       r"[은는] 누가 (볼|들을|읽을|열람할) 수 있어야 하나요", q)
+    if (not ask or ask[1]+"도 있어요" not in brief or not _phrase(ask[1])
+            or _PRIOR_RULE.search(brief) or re.search(r"제한|비공개|열람|권한|에게|노출|공개", brief)):
+        return
+    role = r"([가-힣]{1,10}(?:자|팀|직원|회원|교사|단원|선생님|강사|학생|기사|감독|작가|코치))"
+    reply = re.fullmatch(
+        r"(?:그건 )?((?:녹음한|작성한|등록한|촬영한|녹화한|제출한|올린) [가-힣]{1,10} 본인)"
+        r"(?:(?:이랑|와|과) "+role+r")?만(?:요|입니다)"
+        r"(?:\. "+role+r"도 못 (들어요|봐요|읽어요))?"
+        r"(?:\. (?:목록|명단|리스트)은 다른 [가-힣]{1,10}들도 그대로 봐요)?", a)
+    if not reply:
+        return
+    owner, peer, refused, denial = reply.groups()
+    if (peer and refused or refused == owner.split()[1] or re.search(r"전부|모든|전체|아무|외부|추가|또는|대신", a)
+            or (denial and {"들어요":"들을", "봐요":"볼", "읽어요":"읽을"}[denial]!=ask[2])):
+        return
+    audience = owner + (" 및 "+peer if peer else "")
+    text = f"{object_form(ask[1])} {audience}만 {ask[2]} 수 있습니다."
+    if refused:
+        from app.consult_predicate import particle
+        text += f" {refused}{particle(refused,'은는')} {ask[2]} 수 없습니다."
+    return ask[1]+" 이용 대상", text
+
+
 def resolve_slot(model, question, answer, brief=""):
     """None is unsupported. An empty list is a final abstention after matching."""
     q, a = question.strip().removesuffix("?").removesuffix("？"), answer.strip()
     if not (5 <= len(q) <= 100 and 2 <= len(a) <= 80):
         return
     source = q + " " + a
-    if any(pattern.search(source) for pattern in (DANGER, UNSAFE, UNSAFE_REPLY, AMBIGUOUS, _REJECT)):
+    if any(pattern.search(source) for pattern in (DANGER, UNSAFE, UNSAFE_REPLY, AMBIGUOUS)):
+        return
+    asset = _asset_readers(q, a.removesuffix("."), brief)
+    if not asset and _REJECT.search(source):
         return
     if re.search(r"누구(?:에게|한테)", q) and re.search(
             r"에게|한테|수신자|수신 대상|발송 대상|께만", brief):
         return
-    proposal = _proposal(q, a.removesuffix(".")) or _addressed(q, a.removesuffix("."), brief)
+    proposal = asset or _proposal(q, a.removesuffix(".")) or _addressed(q, a.removesuffix("."), brief)
     if not proposal:
         return
     title, text = proposal
