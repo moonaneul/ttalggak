@@ -1,0 +1,96 @@
+"""Resolve one missing value on the indexed path using a single local vote.
+
+The author of the question supplies the operation and object. Only an
+authenticated answer can supply its recipient, exclusive actor, file type or
+time-scoped upper bound. Unsupported forms stay on the existing path.
+"""
+import re
+from time import monotonic
+
+from app.consult_brief import object_form
+from app.consult_explicit_decision import UNSAFE_REPLY
+from app.consult_followup import AMBIGUOUS
+from app.consult_intent import DANGER
+from app.consult_operands import UNSAFE
+from app.consult_question_frame import _PROMPT, _evidence_schema
+from app.consult_surface_check import readable
+
+_OBJECT = r"([가-힣]{1,12}(?: [가-힣]{1,12}){0,2})"
+_ROLE = (r"((?:[가-힣]{1,8} )?[가-힣]{0,8}?"
+         r"(?:선생님|교사|직원|회원|학생|관리자|담당자|작성자|등록자|신청자|예약자|검수자|책임자|"
+         r"구매자|판매자|참가자|운영자|보호자|대표|팀장|점장|반장|고객|본인|기사|강사))")
+_ACTION = r"(수정|변경|삭제|승인|등록|조회|열람|취소|확인|다운로드)"
+_REJECT = re.compile(
+    r"아니|아뇨|대신|다른|않|(?<!\w)안\s|못\s|없이|없어|확정 전|조건|제외|금지|불가|나중|말고|"
+    r"보류|아직|다만|정정|아닌|아무|모든|전체|정하|미정|모르|이후|부터|혹시|그거|거기|"
+    r"언제|어느|얼마|예외|각각|한데|(?<!결)[과와]\s|(?:이며|이면|거나|하고|이랑|랑|이나)\s")
+_PRIOR_RULE = re.compile(
+    r"권한|제외|금지|마세요|말아|않|안\s*돼|최대|최소|까지만|보류|빼\s*주|없어야|필요\s*없|"
+    r"누구나|누구든|모두|[가-힣]만\s|[0-9]+\s*(?:건|명|회|장|개|팀|대|권)")
+_RECIPIENT = r"누구(?:에게|한테)만"
+_DURATION = re.compile(
+    r"(하루에|일주일에|한 달에|한 번에|한 사람당|한 명당|회원당|주문당|건당) "
+    r"(?:최대 )?([1-9]\d{0,4})\s*(건|명|회|장|개|팀|대|권)까지(?:만)?(?:요|입니다|예요|이요)?")
+_FORMAT = re.compile(r"(PDF|CSV|XLSX?|TXT|엑셀|HWPX?)(?: 파일)?(?:으로|로) "
+                     r"((?:저장하|내보내)면 (?:돼요|됩니다)|(?:저장해|내보내)(?: 주세요|요))", re.I)
+
+
+def _phrase(value):
+    return not re.search(r"누구|누가|어디|어떤|몇|무엇|^그 |^이 |^저 |^그런 |^이런 |"
+                         r"(?:[은는을를이가]|에게|으로|한테|까지|만|도|및|당|에|마다) ", value)
+
+
+def _proposal(q, a):
+    request = (re.fullmatch(_RECIPIENT + " " + _OBJECT + r"[을를] 보낼까요", q)
+               or re.fullmatch(_OBJECT + r"[을를] " + _RECIPIENT + " 보낼까요", q))
+    if request:
+        role = re.fullmatch(_ROLE + r"(?:에게|한테)만(?:요|이요|입니다| 보내 주세요| 보내면 돼요)?", a)
+        if role and _phrase(request[1]) and _phrase(role[1]):
+            return (request[1] + " 발송 대상", f"{object_form(request[1])} {role[1]}에게만 보냅니다.")
+    suffix = r" 권한[은을] 누구(?:에게|한테) (?:줄까요|있나요|부여할까요)"
+    permission = (re.fullmatch(_OBJECT + " " + _ACTION + suffix, q)
+                  or re.fullmatch(_OBJECT + "[을를] " + _ACTION + "할" + suffix, q))
+    if permission and _phrase(permission[1]):
+        name, action = permission.groups()
+        actor = re.fullmatch(_ROLE + "만 " + action + r"할 수 (?:있어요|있습니다|있게 해 주세요)", a)
+        if actor and _phrase(actor[1]):
+            return (f"{name} {action} 권한", f"{actor[1]}만 {object_form(name)} {action}할 수 있습니다.")
+    export = re.fullmatch(_OBJECT + r"[을를] (?:어디로|어떤 형식으로|무슨 파일로) 내보낼까요", q)
+    fmt = _FORMAT.fullmatch(a)
+    if export and fmt and _phrase(export[1]):
+        verb = "저장" if fmt[2].startswith("저장") else "내보내기"
+        return (f"{export[1]} {verb}", f"{object_form(export[1])} {fmt[1]} 파일로 "
+                + ("저장합니다." if verb == "저장" else "내보냅니다."))
+    count = re.fullmatch(_OBJECT + r"[을를] (?:최대 )?몇\s*(건|명|회|장|개|팀|대|권)까지 "
+                         r"(조회|등록|신청|예약|선택|첨부|저장|제출|주문|대여)할 수 (?:있나요|있을까요)", q)
+    limit = _DURATION.fullmatch(a)
+    if count and limit and _phrase(count[1]) and count[2] == limit[3]:
+        scope, n, unit = limit.groups()
+        return (f"{count[1]} {count[3]} 한도",
+                f"{object_form(count[1])} {scope} 최대 {n}{unit}까지 {count[3]}할 수 있습니다.")
+
+
+def resolve_slot(model, question, answer, brief=""):
+    """None is unsupported. An empty list is a final abstention after matching."""
+    q, a = question.strip().removesuffix("?").removesuffix("？"), answer.strip()
+    if not (5 <= len(q) <= 100 and 2 <= len(a) <= 80):
+        return
+    source = q + " " + a
+    if any(pattern.search(source) for pattern in (DANGER, UNSAFE, UNSAFE_REPLY, AMBIGUOUS, _REJECT)):
+        return
+    proposal = _proposal(q, a.removesuffix("."))
+    if not proposal:
+        return
+    title, text = proposal
+    # A prior access restriction or limit must be reconciled separately.
+    if (_PRIOR_RULE.search(brief) or not readable(title, text, source)
+            or monotonic() + 3 >= getattr(model, "deadline", 0)):
+        return []
+    try:
+        vote = model.generate({"question": question, "answer": a}, _evidence_schema(a), _PROMPT,
+                              model.port, max_tokens=142)
+    except ValueError:
+        return []
+    if vote != {"state": "KNOWN", "quote": a}:
+        return []
+    return [(title, text, "KNOWN", "CONDITION")]
