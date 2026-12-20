@@ -25,6 +25,14 @@ _BROKEN = re.compile(
     r"[,，:;/·!?~\-]$|(?:하고|하거나|거나|한데|하는데|하게|하도록|한다면|하면|있는지|하는지|있도록|"
     r"면서|해서|해야|예를\s*들어|또는|그리고|아니면|라든가|일\s*때|[A-Za-z]나)$|(?:^|\s)(?:및|혹은|또|등의)$")
 _TITLE_END = re.compile(r"[.]$|(?:니다|해요|어요|아요|돼요|할게|원해|있다|없다|한다|된다|한다는|싶어|하는|되는)$")
+# A quoted UI string can be arbitrary. A generated scope label embedded in
+# our own prose is a heading and must still make sense when read by itself.
+_SCOPE_QUOTE = re.compile(
+    r"""[‘“「『"']([^’”」』"'\n]{1,160})[’”」』"']\s*(?:항목|기능)(?:의 포함 여부|은 |는 |을 |를 )""")
+_DANGLING_SCOPE = re.compile(
+    r"(?:[가-힣]는\s+(?:건|걸|게|것[은을이]|거[는를])(?: 이번에)?|"
+    r"[가-힣](?:려면|했는데|였는데|었는데|았는데|았던|었던|였던|했던|고 나서))$")
+
 _TERMINAL = re.compile(r"(?:니다|이다|있다|없다|않다|같다|어렵다|하다|크다|작다)$")
 _BARE = re.compile(r"(?:(?:할|될|볼)\s*수\s*)?(?:합니다|됩니다|있습니다|없습니다|있다|없다|합니다만|해야\s*합니다|입니다)")
 _PERSONAL = re.compile(r"(?:^|\s|,)(?:나도|저는|제가|저희가|그니까|있잖아|글쎄|이번에\s*의뢰할)(?:\s|,)")
@@ -86,6 +94,8 @@ def usable_title(title: str) -> bool:
     label = _outside_literals(title)
     if not label or not _compact(title) or _REFERENCE.fullmatch(_compact(title)):
         return False
+    if _DANGLING_SCOPE.search(label):
+        return False
     if _LEADING.search(label) or _TITLE_END.search(label) or _BROKEN.search(label) or _MODIFIER.search(label):
         return False
     if label.endswith(("을", "를")) and not label.endswith(("마을", "가을", "노을")):
@@ -132,6 +142,8 @@ def readable(title: str, text: str, source_text: str) -> bool:
         return False
     title, text = (normalize("NFKC", s).strip() for s in (title, text))
     if not usable_title(title) or _UNSAFE.search(text):
+        return False
+    if any(not usable_title(name) for name in _SCOPE_QUOTE.findall(text)):
         return False
     label, body = (_outside_literals(s) for s in (title, text))
     if not label or not body or not _compact(title) or _compact(title) == _compact(text):
