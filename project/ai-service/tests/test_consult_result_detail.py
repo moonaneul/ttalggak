@@ -42,10 +42,21 @@ def test_user_selection_not_example_is_recorded(followup,selection):
     res=ask(followup,selection)
     feature,detail=res.result.suggested_items
     assert detail.item_key==KEY and detail.state=="KNOWN" and detail.kind=="CONDITION"
-    assert feature.state=="KNOWN" and detail.source_ids==[answer_source(QID,7)]
-    expected={"이름만":"이름만","이름과 추천 이유":"이름과 추천 이유를",
-              "게임 이름과 가격, 장르":"게임 이름, 가격, 장르를"}[selection]
-    assert detail.text==f"챗봇이 추천 결과에 {expected} 표시합니다."
+    base = answer_source("q-detail") if followup else "draft-123-brief"
+    assert feature.state=="KNOWN" and feature.source_ids==[base]
+    if selection == "이름과 추천 이유":
+        assert feature.title == "기분에 맞는 게임 추천"
+        assert feature.text == ("사용자가 채팅창에 기분을 입력해 보내면 챗봇은 그 표현을 추천 조건으로 사용합니다. "
+                                "조건에 맞는 게임을 골라 같은 채팅창에 답변합니다.")
+        assert detail.title == "게임 이름과 추천 이유 표시"
+        assert detail.text == ("챗봇은 추천 결과마다 게임 이름과 추천 이유를 표시합니다. "
+                               "추천 이유에는 게임의 어떤 특징이 사용자가 입력한 기분과 맞는지 구체적으로 설명합니다.")
+        assert detail.source_ids == [answer_source(QID,7), base]
+        assert res.used_source_ids.count(base) == res.used_source_ids.count(answer_source(QID,7)) == 1
+    else:
+        assert detail.source_ids == [answer_source(QID,7)]
+        expected={"이름만":"이름만","게임 이름과 가격, 장르":"게임 이름, 가격, 장르를"}[selection]
+        assert detail.text==f"챗봇이 추천 결과에 {expected} 표시합니다."
     assert ("추천 이유" in detail.text)==("추천 이유" in selection)
     assert not any(q.question_id==QID for q in res.result.questions)
 
@@ -107,11 +118,17 @@ def test_answer_every_example_from_the_actual_prompts(followup, tags):
     assert conditions.keys() == {"budget", "delivery_date", KEY}
     for key in conditions:
         condition = conditions[key]
-        assert condition.source_ids == [answer_source("q-" + key, 7)]
+        support = [answer_source("q-" + key, 7)]
+        if key == KEY:
+            support += feature.source_ids
+            assert "입력한 기분과 맞는지" in condition.text
+        assert condition.source_ids == support
         assert condition.state == ("KNOWN" if key == KEY else "UNDECIDED")
     assert "견적 제안" in conditions["budget"].text
     assert "협의" in conditions["delivery_date"].text
-    assert not res.result.questions
+    from app.consult_recommendation_policy import POLICIES
+    assert [q.question_id for q in res.result.questions] == list(POLICIES)
+    assert all(q.related_item_ids == [feature.item_id] for q in res.result.questions)
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -178,6 +195,40 @@ def test_missing_or_mismatched_answer_evidence_cannot_supply_fields(question):
     assert res.result.questions[0].question == QUESTION
 
 
+@pytest.mark.parametrize("text,target,criterion", [
+    ("계절을 입력하면 여행지를 추천하는 챗봇을 만들고 싶어요.", "여행지", "계절과"),
+    ("음악의 분위기를 적으면 곡을 골라 주는 챗봇이 필요해요.", "곡", "음악의 분위기와"),
+    ("좋아하는 재료를 쓰면 요리를 추천하는 챗봇을 원해요.", "요리", "좋아하는 재료와"),
+])
+def test_explanation_is_bound_to_the_requested_input_not_a_fixed_domain(text,target,criterion):
+    req = make_wire(text)
+    with_answer(req,QID,QUESTION,"이름과 추천 이유",19)
+    res = indexed(req,"FF")
+    card, detail = res.result.suggested_items
+    assert card.source_ids == ["draft-123-brief"] and target in card.title
+    assert detail.source_ids == [answer_source(QID,19),"draft-123-brief"]
+    assert target + " 이름과 추천 이유" in detail.title
+    assert criterion + " 맞는지" in detail.text
+    assert not any(x in detail.text for x in ("게임","기분","평점","가격","링크"))
+    assert all(q.question_id != QID for q in res.result.questions)
+
+
+@pytest.mark.parametrize("answer", ["추천 이유만", "이름과 추천 이유만"])
+def test_recommendation_preserves_only_and_does_not_guess_unselected_fields(answer):
+    bot, detail = ask(True, answer).result.suggested_items
+    assert "추천 이유만 표시" in detail.title and "추천 이유만 표시" in detail.text
+    assert ("이름" in detail.text) == ("이름" in answer)
+    assert "입력한 기분과 맞는지" in detail.text
+    assert detail.source_ids == [answer_source(QID,7), *bot.source_ids]
+
+
+def test_explicit_omission_of_reason_does_not_turn_into_explanation():
+    card,detail=ask(True,"추천 이유는 빼 주세요").result.suggested_items
+    assert detail.text == "챗봇이 추천 결과에 추천 이유를 표시하지 않습니다."
+    assert detail.source_ids == [answer_source(QID,7)]
+    assert "설명합니다" not in detail.text
+
+
 def test_noun_endings_are_not_particles():
     assert fields(QUESTION, "제목과 책 작가").endswith("제목과 책 작가를 표시합니다.")
     assert fields(QUESTION, "영화 평가").endswith("영화 평가를 표시합니다.")
@@ -190,7 +241,8 @@ def test_old_model_question_does_not_duplicate_the_answer(label):
     model = Local(dict(tags="FF", question=label))
     model.open_dialogue = True
     res = invoke(model, req).result
-    assert [q.question_id for q in res.questions] == ["q-budget", "q-delivery_date"]
+    from app.consult_recommendation_policy import POLICIES
+    assert [q.question_id for q in res.questions] == list(POLICIES)
     assert res.suggested_items[-1].text.endswith("평점을 표시합니다.")
     other = res.questions[0].model_copy(update={"question_id": "q-detail", "question": "추천 결과에 몇 개를 표시할까요?"})
     assert not same_result_question(other)
