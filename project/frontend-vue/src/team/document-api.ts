@@ -15,13 +15,34 @@ export type AttachedDocument = {
 }
 
 type Page = { items: AttachedDocument[]; nextCursor: string | null }
+type Condition = 'AMOUNT' | 'PERIOD'
+export type DocumentCandidate = {
+  kind: Condition | 'INCLUDED' | 'EXCLUDED' | 'DISCUSS'
+  value: string
+  cell: number
+  quote: string
+}
+export type DocumentRow = { page: number; line: number; text: string; cells: string[]; candidates: DocumentCandidate[] }
+export type Extraction = Pick<AttachedDocument, 'documentId' | 'originalName' | 'mimeType' | 'sha256'> & {
+  rows: DocumentRow[]
+  conflicts: Condition[]
+  undecided: Condition[]
+}
 
 function collection(scope: DocumentScope, id: string) {
   return `/${scope === 'draft' ? 'drafts' : 'workspaces'}/${encodeURIComponent(id)}/documents`
 }
 
-export function listDocuments(scope: DocumentScope, id: string, cursor: string | null = null) {
-  return request<Page>(collection(scope, id) + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''))
+export function listDocuments(scope: DocumentScope, id: string, cursor: string | null = null, signal?: AbortSignal) {
+  return request<Page>(collection(scope, id) + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { signal })
+}
+
+export function canExtract(item: AttachedDocument) {
+  return item.shareEnabled && item.aiAllowed && (!item.owned || item.ownerAiAllowed)
+}
+
+export function extractDocument(workspaceId: string, documentId: string, signal: AbortSignal) {
+  return request<Extraction>(collection('workspace', workspaceId) + '/' + encodeURIComponent(documentId) + '/extraction', { signal })
 }
 
 export function uploadDocument(scope: DocumentScope, id: string, file: File, ownerAiAllowed: boolean, key: string) {
