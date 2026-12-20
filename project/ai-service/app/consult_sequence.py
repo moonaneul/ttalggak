@@ -7,6 +7,7 @@ import re
 
 from app.consult_brief import object_form
 from app.consult_role_actions import role_action
+from app.consult_semantic_frames import grounded_action
 
 
 def _particle(noun, consonant, vowel):
@@ -170,7 +171,7 @@ def sequence(text):
         return None
     # A negative predicate can be a filter on the result, not an exclusion.
     # Only the complete role-bound constructions may consume that predicate.
-    if row := role_action(text):
+    if row := role_action(text) or grounded_action(text):
         return row
     if _UNSUPPORTED.search(text):
         return None
