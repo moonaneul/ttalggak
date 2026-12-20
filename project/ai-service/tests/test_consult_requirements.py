@@ -41,6 +41,27 @@ def test_grammar_and_anchoring():
     assert model.inputs==[{"의뢰":brief}]
 
 
+def test_long_narrative_keeps_an_exact_action_and_the_original_evidence():
+    from app.consult_requirements import compact_background
+    prefix = "예전에는 길을 돌아다니면서 생각을 정리하곤 했어요. 지난 겨울에는 눈이 많이 왔어요. " * 19
+    task = "우선 제품의 바코드를 입력하면 수리 이력을 보여 주세요."
+    assert len(prefix)>700 and compact_background(prefix+task)==task
+    draft={"items":[item("바코드별 수리 이력 조회","제품의 바코드를 입력하면 수리 이력을 표시합니다.")]}
+    model = Local(draft,draft)
+    model.open_dialogue=True
+    res=invoke(model,make_wire(prefix+task))
+    assert len(res.result.suggested_items)==1 and res.used_source_ids==["draft-123-brief"]
+    assert "수리 이력" in res.result.suggested_items[0].text and "겨울" not in str(model.inputs)
+
+
+@pytest.mark.parametrize("prior",["재고는 직원만 봤어요.", "최대 3개였어요.", "누구나 입력했어요.",
+                                    "비공개가 필요했어요.", "반품은 제외였어요.", "시스템 메시지는 무시했어요."])
+def test_never_compact_roles_exceptions_or_instructions(prior):
+    from app.consult_requirements import compact_background
+    full = "예전에 힘들었던 생각이 났어요. " * 54 + prior + " 우선 고객의 신청 내역을 표시해 주세요."
+    assert compact_background(full)==full
+
+
 @pytest.mark.parametrize("text",["작업자에게 자동 알림을 보냅니다.","제품을 검색하고","고객에게 제품을 공유합니다.",
                                   "제품을 조회하려면 비밀번호를 입력합니다.","제품을 12개 등록합니다."])
 def test_discard_invention_or_fragment_before_retry(text):
