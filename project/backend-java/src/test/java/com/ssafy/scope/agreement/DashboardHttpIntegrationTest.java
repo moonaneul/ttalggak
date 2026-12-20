@@ -157,6 +157,67 @@ class DashboardHttpIntegrationTest extends AgreementFlowFixture {
  @Test void changedContractUpdatesAmountAndResponsibility()throws Exception{var a=active();var r=request(a);has(a.flow().c().developer(),a.flow(),"myTasks","DISCUSS_REQUEST");var p=sendChange(a,changeDraft(a,r,200000,3));has(a.flow().c().owner(),a.flow(),"myTasks","REVIEW_CHANGE");has(a.flow().c().developer(),a.flow(),"waitingForOther","REVIEW_CHANGE");approve(a,p);var head=projects(a.flow().c().owner(),"").path("items").get(0);assertEquals(3210000,head.path("agreedAmountWon").asLong());assertEquals(2,head.path("contractVersion").asInt());}
  @Test void submittedDeliveryAsksDeveloperToRequestReview()throws Exception{var a=active();submitDelivery(a,delivery(a,null,List.of()));has(a.flow().c().developer(),a.flow(),"myTasks","REQUEST_REVIEW");}
 
+ @Test void ordinaryCorrectionStartIsIdempotentAndVisibleToBothSides() throws Exception {
+    var a = active();
+    var client = a.flow().c().owner();
+    var developer = a.flow().c().developer();
+    var request = request(a);
+    String path = rp(request);
+    String events = path + "/events";
+    long epoch = request.path("stateEpoch").asLong();
+    var classified = developer.call("PATCH", path + "/classification", Map.of(
+            "expectedEpoch", epoch, "expectedVersion", request.path("rowVersion").asLong(),
+            "kind", "CORRECTION"), key(), true);
+    ok(classified);
+    long version = data(classified).path("rowVersion").asLong();
+    var start = Map.of("expectedEpoch", epoch, "expectedVersion", version, "action", "START_WORK");
+    error(client.call("POST", events, start, key(), true), 403, "ACTION_NOT_ALLOWED");
+    String startKey = key();
+    var started = developer.call("POST", events, start, startKey, true);
+    ok(started);
+    assertEquals("IN_PROGRESS", data(started).path("status").asText());
+    assertEquals(version + 1, data(started).path("rowVersion").asLong());
+    var replay = developer.call("POST", events, start, startKey, true);
+    ok(replay);
+    assertEquals(data(started), data(replay));
+    error(developer.call("POST", events, start, key(), true), 409, "STALE_REVISION");
+    error(developer.call("POST", events, Map.of("expectedEpoch", epoch, "expectedVersion", version + 1,
+            "action", "START_WORK"), key(), true), 409, "STATE_CONFLICT");
+    error(client.call("POST", path + "/cancel", Map.of("expectedVersion", version + 1), key(), true),
+            409, "STALE_REVISION");
+    has(developer, a.flow(), "myTasks", "DISCUSS_REQUEST");
+    has(client, a.flow(), "waitingForOther", "DISCUSS_REQUEST");
+    String note = "모바일 360px에서 취소 버튼을 확인했습니다.";
+    var submit = Map.of("expectedEpoch", epoch, "expectedVersion", version + 1, "action", "SUBMIT_RESULT", "note", note);
+    error(developer.call("POST", events, submit, startKey, true), 409, "IDEMPOTENCY_CONFLICT");
+    var submitted = developer.call("POST", events, submit, key(), true);
+    ok(submitted);
+    has(client, a.flow(), "myTasks", "DISCUSS_REQUEST");
+    has(developer, a.flow(), "waitingForOther", "DISCUSS_REQUEST");
+    for (var viewer : List.of(client, developer)) {
+        var reopened = viewer.call("GET", path, null, null, false);
+        ok(reopened);
+        assertEquals("AWAITING_CHECK", data(reopened).path("status").asText());
+    }
+    var completed = client.call("POST", events, Map.of("expectedEpoch", epoch,
+            "expectedVersion", version + 2, "action", "CONFIRM"), key(), true);
+    ok(completed);
+    assertEquals("DONE", data(completed).path("status").asText());
+    var history = client.call("GET", events, null, null, false);
+    var other = developer.call("GET", events, null, null, false);
+    ok(history);
+    ok(other);
+    assertEquals(data(history), data(other));
+    var items = data(history).path("items");
+    assertEquals(List.of("CONFIRM", "SUBMIT_RESULT", "START_WORK", "CLASSIFIED"),
+            items.valueStream().map(event -> event.path("type").asText()).toList());
+    assertEquals(note, items.get(1).path("detail").path("note").asText());
+    assertEquals(items.get(2).path("actorId"), items.get(1).path("actorId"));
+    assertNotEquals(items.get(1).path("actorId"), items.get(0).path("actorId"));
+    assertEquals(a.agreement(), current(a).agreement());
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM inspections WHERE workspace_id=?", Integer.class,
+            a.flow().offer().path("workspaceId").asLong()));
+ }
  @Test void manualCorrectionKeepsTheSameContractAndNeedsClientConfirmation() throws Exception {
     var a = active();
     var client = a.flow().c().owner();
