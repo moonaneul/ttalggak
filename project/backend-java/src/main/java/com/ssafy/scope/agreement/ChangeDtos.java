@@ -10,7 +10,7 @@ public final class ChangeDtos {
  public record WorkRequest(String workRequestId,String workspaceId,String baseRevisionId,String requesterId,String kind,String status,String description,LocalDate desiredBy,long rowVersion,long stateEpoch,boolean basisCurrent,List<String> targetRequirementIds,String originInspectionId) {}
  public record RequestPage(List<WorkRequest> items,String nextCursor) {}
  public enum ManualKind { QUESTION, CORRECTION, CHANGE, UNKNOWN }
- public enum CorrectionAction { SUBMIT_RESULT, CONFIRM, REQUEST_REWORK }
+ public enum CorrectionAction { START_WORK, SUBMIT_RESULT, CONFIRM, REQUEST_REWORK }
  public record Classification(@NotNull @Min(0) Long expectedVersion, @NotNull @Min(0) Long expectedEpoch,
                               @NotNull ManualKind kind) {}
  public record CorrectionCommand(@NotNull @Min(0) Long expectedVersion, @NotNull @Min(0) Long expectedEpoch,
