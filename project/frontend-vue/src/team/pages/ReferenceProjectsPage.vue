@@ -135,7 +135,7 @@ onMounted(load)
         <p>{{ row.agencyName || row.sourceName }}</p>
         <p class="gallery-meta reference-terms">
           <template v-if="hasPricing(row)">
-            <span>공고 예산 {{ row.budgetAmountWon == null ? '예산 미확인' : money(row.budgetAmountWon) }}<template v-if="budgetTax(row)"> · {{ budgetTax(row) }}</template></span>
+            <span>공고 예산 {{ money(row.budgetAmountWon) }}<template v-if="budgetTax(row)"> · {{ budgetTax(row) }}</template></span>
             <span>계약 총액 {{ money(row.contractTotalWon) }}<template v-if="row.contractTotalWon != null"> · {{ taxLabels.UNKNOWN }}</template></span>
           </template>
           <span>{{ period(row.periodDays) }} · {{ periodBasis(row) }}</span>
