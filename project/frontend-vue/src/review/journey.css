@@ -1,4 +1,5 @@
 /* Shared workflow surfaces for the approved blue workspace. */
+[data-journey] main { word-break: keep-all; overflow-wrap: anywhere; }
 .journey-page { padding-bottom: 40px; }
 .flow-heading { align-items: center; }
 .flow-split { display: grid; grid-template-columns: minmax(0,1.68fr) minmax(280px,1fr); align-items: start; gap: 17px; }
@@ -201,8 +202,12 @@
   .flow-heading { align-items: flex-start; }
   .flow-body, .flow-actions { padding: 12px; }
   .field-pair, .proposal-notes { grid-template-columns: 1fr; }
+  .facts-grid { grid-template-columns: minmax(0,1fr); }
+  .facts-grid:not(.settlement-totals) > div { display: grid; grid-template-columns: 5em minmax(0,1fr); align-items: baseline; gap: 8px; }
+  .facts-grid:not(.settlement-totals) dd { margin-top: 0; }
   .facts-grid > div, .note-box { padding: 8px; }
   .facts-grid dd { font-size: 16px; }
+  .info-line span { text-wrap: balance; }
   .matrix { grid-template-columns: 1fr; }
   .matrix-label { display: none; }
   .matrix-offer { border-left: 0; }
