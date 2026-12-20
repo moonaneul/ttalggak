@@ -432,13 +432,17 @@ class Reviewed:
     questions: dict = field(default_factory=dict)
 
     def clarify(self, answer, *, original=""):
+        from app.consult_answer_details import access_question
+
         qid = answer["question_id"]
         prompt = {
             "q-budget": "희망 예산은 얼마인가요? 아직 정하지 않았다면 견적을 요청하시겠어요?",
             "q-delivery_date": "언제까지 개발을 마치면 될까요? 일정은 협의할 수 있나요?",
         }.get(qid, "어떤 기능을 어떻게 사용하고 싶으세요?")
         alternatives = re.match(r"^([\w ]{2,26}?)\s+(?:또는|아니면|혹은)\s+([\w ]{2,26}?)\s+중", original)
-        if alternatives:
+        if qid == "q-detail" and (retry := access_question(original)):
+            prompt = retry
+        elif alternatives:
             prompt = f"‘{alternatives[1]}’와 ‘{alternatives[2]}’ 중 어느 기능을 포함할까요?"
         elif re.search(r"정렬|순서|어떤\s*순", original):
             prompt = "어떤 항목을 기준으로 어떤 순서로 표시할까요?"
