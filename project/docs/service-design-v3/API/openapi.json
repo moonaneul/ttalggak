@@ -10242,6 +10242,175 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/documents/{documentId}/extraction": {
+      "get": {
+        "operationId": "get_api_v1_workspaces_workspaceId_documents_documentId_extraction",
+        "summary": "공유 문서의 조건 후보 미리보기",
+        "tags": [
+          "기존 유지"
+        ],
+        "description": "프로젝트 양측이 모두 활성 일반 회원이어야 합니다. 참여 당사자 소유의 문서에 대해 소유자가 이 프로젝트에 부여한 공유 권한과 문서별·프로젝트별 AI 활용 동의가 모두 유효해야 합니다. 다른 프로젝트에서 이미 확정·보존한 근거는 현재 프로젝트의 확정·보존 근거이기도 한 경우에만 허용합니다. 분석 전후로 권한과 원본 정보를 확인합니다. UTF-8 TXT 또는 텍스트 PDF를 서버에서 읽어 원문과 후보를 반환합니다. 외부 AI 전송, 결과 저장, 계약 조건 자동 확정은 수행하지 않습니다.",
+        "x-requirements": [
+          "FR-26"
+        ],
+        "x-contract-level": "V3_TYPED",
+        "x-priority": "P1",
+        "x-implementation-status": "IMPLEMENTED_DOCUMENT_EXTRACTION_PREVIEW",
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "JwtBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "원문 행·셀과 조건 후보, 충돌 유형 및 미정 유형",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DocumentExtraction"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "requestId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "description": "개인 문서의 응답을 저장하지 않습니다.",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store, private"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED · 경로 식별자를 정수로 읽을 수 없습니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTHENTICATION_REQUIRED · 인증이 없거나 유효하지 않습니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACTION_NOT_ALLOWED · 보안 정책이 요청을 거부했습니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND · 프로젝트·문서가 없거나 참여·공유·분석 권한을 확인하지 못했습니다. 처리 중 권한을 잃거나 원본 정보가 변경된 경우도 포함합니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "EXTRACTION_TOO_LARGE · 2 MiB, 8만 자, 1,200행, 한 행 2,000자, 행당 40셀 또는 문서당 후보 500개를 초과했습니다. PDF는 30쪽, 글리프 8만 개, 연산자 16만 개 제한도 적용합니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DOCUMENT_UNREADABLE · 지원하지 않는 형식, 안전하게 읽을 수 없는 내용, 암호화 또는 추출 금지 PDF, 텍스트가 없는 문서입니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR · 요청 처리 중 예기치 않은 오류가 발생했습니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "EXTRACTION_BUSY / DOCUMENT_STORAGE_UNAVAILABLE / DATABASE_UNAVAILABLE · 동시 처리 한도에 도달했거나 원본 저장소 또는 데이터베이스를 사용할 수 없습니다.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{documentId}/grants/{workspaceId}": {
       "put": {
         "operationId": "put_api_v1_documents_documentId_grants_workspaceId",
@@ -28205,7 +28374,7 @@
         "tags": [
           "최신 핵심"
         ],
-        "description": "개발자는 보완 결과와 증빙을 등록하고, 의뢰인은 같은 요청의 보완을 완료하거나 다시 요청한다.",
+        "description": "검수에서 파생되지 않은 일반 보완에 한한다. 개발자는 대기·협의 중에 작업을 시작(START_WORK)할 수 있으며 대기·협의·작업 중에 결과와 선택 증빙을 등록한다. 결과 등록 후에는 의뢰인이 같은 요청을 확인해 완료하거나 사유를 적어 다시 보완을 요청한다. 이 과정은 검수 합격이나 계약 변경에 해당하지 않는다.",
         "x-requirements": [
           "FR-14"
         ],
@@ -31229,6 +31398,14 @@
             ],
             "pattern": "^[0-9]+$"
           },
+          "contractTotalWon": {
+            "description": "표시가 승인된 원문 근거의 계약 총액(원). 공고 예산과 별개이며, 근거 또는 표시 권한이 없으면 null입니다.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
           "taxTreatment": {
             "type": [
               "string",
@@ -31258,6 +31435,17 @@
               "START_NOTICE",
               "FIXED_DATE",
               "UNKNOWN",
+              null
+            ]
+          },
+          "periodStartDetail": {
+            "description": "기간과 시작 기준의 공개가 승인되고 원문에서 같은 일수의 착수일 기준을 확인한 경우 START_DATE입니다. 기존 periodStartBasis는 UNKNOWN으로 유지하며 착수 통보와 구분합니다.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "START_DATE",
               null
             ]
           },
@@ -40330,6 +40518,162 @@
         ],
         "additionalProperties": false
       },
+      "DocumentExtractionCandidate": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "AMOUNT",
+              "PERIOD",
+              "INCLUDED",
+              "EXCLUDED",
+              "DISCUSS"
+            ],
+            "description": "각각 금액, 기간, 포함 항목, 제외 항목, 협의·보류·미정 항목을 나타냅니다."
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "description": "금액·기간은 단위를 포함한 원문 표기이고, 범위는 포함·제외·협의 대상입니다."
+          },
+          "cell": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40,
+            "description": "해당 행에서 1부터 세는 셀 번호입니다."
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1,
+            "description": "셀에서 찾은 금액·기간의 원문 또는 범위 판정의 근거가 된 구절입니다."
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "cell",
+          "quote"
+        ],
+        "additionalProperties": false
+      },
+      "DocumentExtractionRow": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "1부터 세는 페이지 번호입니다. TXT는 1입니다."
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200,
+            "description": "페이지 안에서 1부터 세는 행 번호입니다. 빈 행을 건너뛰면 번호가 연속하지 않을 수 있습니다."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "셀로 나누기 전의 행입니다. PDF는 텍스트 간격에 따라 탭이 삽입될 수 있습니다."
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 40,
+            "description": "탭 또는 세로줄로 분리해 앞뒤 공백을 제거한 셀입니다. 빈 셀도 순서에 포함합니다."
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentExtractionCandidate"
+            },
+            "maxItems": 500,
+            "description": "해당 행에서 찾은 후보입니다. 전체 문서에서 최대 500개까지 허용합니다."
+          }
+        },
+        "required": [
+          "page",
+          "line",
+          "text",
+          "cells",
+          "candidates"
+        ],
+        "additionalProperties": false
+      },
+      "DocumentExtraction": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "originalName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "text/plain"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentExtractionRow"
+            },
+            "minItems": 1,
+            "maxItems": 1200,
+            "description": "빈 행을 제외한 원문 행입니다. 후보가 없는 행도 반환합니다."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AMOUNT",
+                "PERIOD"
+              ]
+            },
+            "maxItems": 2,
+            "uniqueItems": true,
+            "description": "정규화 후 서로 다른 값이 둘 이상인 유형입니다. 금액은 원 단위로 환산하고 기간은 주일을 주로 통일합니다."
+          },
+          "undecided": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AMOUNT",
+                "PERIOD"
+              ]
+            },
+            "maxItems": 2,
+            "uniqueItems": true,
+            "description": "후보가 하나도 없는 유형입니다. 범위 항목의 협의 여부는 각 후보의 DISCUSS로 구분합니다."
+          }
+        },
+        "required": [
+          "documentId",
+          "originalName",
+          "mimeType",
+          "sha256",
+          "rows",
+          "conflicts",
+          "undecided"
+        ],
+        "additionalProperties": false
+      },
       "DocumentUpload": {
         "type": "object",
         "required": [
@@ -40805,6 +41149,7 @@
           "action": {
             "type": "string",
             "enum": [
+              "START_WORK",
               "SUBMIT_RESULT",
               "CONFIRM",
               "REQUEST_REWORK"
@@ -40848,6 +41193,7 @@
                   "type": "string",
                   "enum": [
                     "CLASSIFIED",
+                    "START_WORK",
                     "SUBMIT_RESULT",
                     "CONFIRM",
                     "REQUEST_REWORK"
