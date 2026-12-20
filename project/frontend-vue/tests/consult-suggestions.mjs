@@ -44,6 +44,26 @@ async function measure(page, panel, name, width) {
   }
 }
 
+// A correct DOM value can still leave the last line below the visible input.
+async function assertItemFits(field, text) {
+  const metrics = await field.evaluate(async el => {
+    await document.fonts.ready
+    // Let the viewport change, ResizeObserver and the following layout settle.
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const css = getComputedStyle(el)
+    return {
+      width: innerWidth, text: el.value, rows: el.rows, height: el.clientHeight, content: el.scrollHeight,
+      minimum: Math.floor(2 * parseFloat(css.lineHeight) + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)),
+      visible: el.scrollTop === 0 && el.clientWidth > 0 && el.scrollWidth <= el.clientWidth,
+    }
+  })
+  assert.equal(metrics.text, text)
+  assert.equal(metrics.rows, 2)
+  assert.ok(metrics.height >= metrics.minimum && metrics.visible, `항목의 기본 크기와 시작 위치 (${metrics.width}px)`)
+  assert.ok(metrics.content <= metrics.height, `항목 끝이 가려집니다 (${metrics.width}px, ${metrics.content} > ${metrics.height})`)
+  return metrics.height
+}
+
 // Exercise labels that do not occur in the current forms without changing the product or its data.
 async function verifyRequestText(browser) {
   const cases = [
@@ -127,9 +147,21 @@ export async function verifyConsultSuggestions(page, origin) {
     }
     writes.push([path, request.postDataJSON()])
     if (request.method() === 'PATCH' && path === '/drafts/31') {
-      return ok({ ...draft, ...request.postDataJSON(), rowVersion: draft.rowVersion + 1, consultationAnswers: [] })
+      const { expectedVersion, ...input } = request.postDataJSON()
+      assert.equal(expectedVersion, draft.rowVersion)
+      Object.assign(draft, input, { rowVersion: draft.rowVersion + 1, consultationAnswers: [] })
+      return ok(draft)
     }
     if (path === '/drafts/31/consultations') return ok({ ...job('903'), status: 'PENDING' })
+    if (path === '/drafts/31/consultation-answers') {
+      const { aiRunId, answers } = request.postDataJSON()
+      draft.consultationAnswers = answers.map(a => ({
+        ...a, aiRunId, questionText: extraResult.questions.find(q => q.question_id === a.questionId).question,
+      }))
+      draft.rowVersion++
+      extraResult = undefined
+      return ok(draft)
+    }
     if (path !== '/drafts/31/consultation-results/apply') return route.fulfill({ status: 400 })
     const { selectedItems } = request.postDataJSON()
     draft.items = selectedItems.map(({ itemId, audience }, index) => {
@@ -233,6 +265,8 @@ export async function verifyConsultSuggestions(page, origin) {
     ],
     questions: [
       { question_id: 'q-scope', question: '어떤 기능이 필요하세요?', reason: '짧은 답변만으로는 범위를 정하기 어려워요.' },
+      { question_id: 'q-recommendation_match', question: '어떤 특징의 게임을 추천하면 좋을까요?', reason: '입력 문구 → 원하는 특징처럼 적어 주세요.' },
+      { question_id: 'q-recommendation_catalog', question: '추천할 게임을 어디에서 찾을까요?', reason: '‘직접 등록한 목록’, ‘제공한 파일’, ‘외부 서비스’ 중에서 골라 주세요.' },
       { question_id: 'q-game', question: "어떤 게임의 느낌을 원하시는지, 예를 들어 '아이템을 수집하고 스킬을 키우는 심플한 RPG'나",
         reason: '현재 의뢰에서 함께 정할 내용입니다.' },
       { question_id: 'q-access', question: '수정할 수 있는 사람을 알려 주세요.', reason: '권한을 확인해야 합니다.' },
@@ -275,7 +309,27 @@ export async function verifyConsultSuggestions(page, origin) {
   assert.ok(await panel.getByRole('textbox', {name: /수정할 수 있는 사람을 알려 주세요\./}).isEditable())
   assert.equal(await panel.getByText(/이전 질문이 중간에 끊겼어요/).count(), 3)
   assert.doesNotMatch(await panel.innerText(), /사진이나\?|알림은 ‘문자로/)
-  assert.equal(await panel.getByRole('textbox').count(), 3)
+  assert.equal(await panel.getByRole('textbox').count(), 5)
+  const criterion = panel.getByRole('textbox', { name: /^어떤 특징의 게임을/ })
+  const separator = panel.getByRole('button', { name: /입력 뒤에 화살표/ })
+  assert.ok(await separator.isDisabled())
+  await criterion.fill('주말에 쉬고 싶어')
+  await separator.click()
+  await page.keyboard.insertText('짧은 퍼즐')
+  assert.equal(await criterion.inputValue(), '주말에 쉬고 싶어 → 짧은 퍼즐')
+  assert.ok(await separator.isDisabled())
+  await criterion.fill('')
+  const catalog = panel.getByRole('textbox', { name: /^추천할 게임을 어디에서/ })
+  const file = panel.getByRole('button', { name: '제공한 파일', exact: true })
+  assert.equal(await catalog.inputValue(), '')
+  await file.click()
+  assert.equal(await catalog.inputValue(), '제공한 파일')
+  assert.ok(await apply.isDisabled())
+  await file.click()
+  assert.equal(await catalog.inputValue(), '')
+  await catalog.fill('관리자가 등록한 목록만')
+  assert.ok(await file.isDisabled())
+  await catalog.fill('')
   assert.doesNotMatch(await panel.innerText(), /직접 결제하거나\?|현재 의뢰에서 함께 정할 내용입니다/)
   await measure(page, panel.locator('form').first(), 'consult-questions', 320)
   await game.fill('차분한 분위기의 게임을 원해요.')
@@ -396,5 +450,128 @@ export async function verifyConsultSuggestions(page, origin) {
   assert.equal(await panel.getByRole('button', { name: /제외 조건으로 기록/ }).count(), 0)
   assert.equal(await panel.locator('.consult-item input:enabled').count(), 0)
   assert.equal(writes.length, writeCount + 1)
+
+  // FR-27-AC02. Reproduce the cropped second description seen after applying the two suggestions.
+  draft.title = '게임 추천 챗봇'
+  draft.brief = '기분을 입력하면 게임을 추천하고 게임 이름과 추천 이유를 알려 주세요.'
+  draft.items = []
+  const result = '챗봇은 게임 이름과 추천 이유를 표시합니다. 추천한 게임의 어떤 특징이 사용자가 입력한 기분과 맞는지 설명합니다.'
+  extraResult = { questions: [], suggested_items: [
+    { ...booking, item_id: 'game', item_key: 'game', title: '기분에 맞는 게임 추천',
+      text: '사용자가 채팅창에 기분을 입력해 보내면 챗봇은 그에 맞는 게임을 골라 답변합니다.' },
+    { ...booking, item_id: 'results', item_key: 'results', kind: 'CONDITION', title: '게임 이름과 추천 이유 표시', text: result },
+  ] }
+  await page.setViewportSize({ width: 375, height: 844 })
+  await page.reload()
+  await openDraft()
+  for (const index of [0, 1]) await cards.nth(index).getByRole('checkbox').check()
+  await apply.click()
+  const bodies = page.getByRole('textbox', { name: '항목 내용', exact: true })
+  await assertItemFits(bodies.nth(1), result)
+  await page.reload()
+  await openDraft()
+  const second = bodies.nth(1)
+  await assertItemFits(second, result)
+  const short = '이름을 표시합니다.'
+  const long = result + '\n\n' + '추가 설명입니다. '.repeat(20) + '마지막 줄입니다.'
+  await second.fill(short)
+  const minimum = await assertItemFits(second, short)
+  await second.fill(long)
+  assert.ok(await assertItemFits(second, long) > minimum)
+  assert.ok(await second.evaluate(el => el === document.activeElement))
+  await second.fill(short)
+  assert.equal(await assertItemFits(second, short), minimum)
+  await second.fill(long)
+  await page.getByRole('button', { name: '이 항목 제거' }).first().click()
+  await assertItemFits(bodies.first(), long)
+  await page.getByRole('button', { name: '의뢰 초안 저장' }).click()
+  await page.getByText('의뢰 초안을 저장했어요.').waitFor()
+  assert.deepEqual(writes.at(-1)[1].items.map(item => [item.itemKey, item.text]), [['results', long]])
+  await page.reload()
+  await openDraft()
+  const heights = []
+  for (const width of [320, 375, 1440, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    heights.push(await assertItemFits(bodies.first(), long))
+    assert.equal(await bodies.count(), 1)
+  }
+  assert.ok(heights[0] > heights[2])
+  assert.equal(heights[0], heights[3])
+  console.log('TEAM_ITEM_HEIGHT_PASS applied, edited, removed and reopened at 320, 375 and 1440px', heights)
+
+  // FR-27. A pasted exclusion after the limit must survive editing and must never be silently omitted.
+  extraResult = { suggested_items: [], questions: [
+    { question_id: 'q-scope', question: '어떤 기능이 필요하세요?', reason: '제외할 기능도 적어 주세요.' },
+    { question_id: 'q-budget', question: '예산은 정하셨나요?', reason: '모르면 비워 두셔도 됩니다.' },
+  ] }
+  await page.reload()
+  await openDraft()
+  const saveAnswers = panel.getByRole('button', { name: '답변 저장', exact: true })
+  const budget = panel.getByRole('textbox', { name: /^예산은 정하셨나요/ })
+  const previous = writes.length
+  const answerVersion = draft.rowVersion
+  await scope.waitFor()
+  assert.ok(await saveAnswers.isDisabled())
+  assert.equal(await scope.getAttribute('maxlength'), null)
+  assert.equal(await budget.evaluate(el => el.required), false)
+  const tail = '😀 예약 취소는 제외합니다.'
+  const corrected = '한'.repeat(2000 - tail.length) + tail
+  const oversized = '가' + corrected
+  assert.equal([...oversized].length, 2000)
+  assert.equal(oversized.length, 2001)
+  // Dispatch the paste and insert all text in one browser edit without touching the system clipboard.
+  await scope.focus()
+  const insert = await scope.evaluate((el, text) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', text)
+    return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  }, oversized)
+  if (insert) await page.keyboard.insertText(oversized)
+  await assertItemFits(scope, oversized)
+  assert.equal(await scope.getAttribute('aria-invalid'), 'true')
+  const hint = await scope.getAttribute('aria-describedby')
+  assert.ok(hint)
+  const warning = page.locator('#' + hint)
+  assert.equal(await warning.getAttribute('role'), 'alert')
+  assert.match(await warning.innerText(), /2000자 이내로 줄여 주세요\. 현재 2001자/)
+  assert.equal(await scope.evaluate(el => el.validity.valid), false)
+  await budget.fill('협의')
+  assert.ok(await saveAnswers.isDisabled())
+  const attemptSave = () => scope.evaluate(el => el.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await attemptSave()
+  assert.equal(await scope.inputValue(), oversized)
+  await scope.fill(corrected.slice(1))
+  assert.equal(await scope.getAttribute('aria-invalid'), 'false')
+  assert.equal(await scope.getAttribute('aria-describedby'), null)
+  assert.ok(await saveAnswers.isEnabled())
+  // Vue's v-model intentionally lags a Korean IME composition. Do not submit the previous valid text.
+  await scope.focus()
+  await scope.evaluate(el => {
+    el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    el.setRangeText('가나', 0, 0, 'end')
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true, data: '가나' }))
+  })
+  assert.ok(await saveAnswers.isDisabled())
+  await attemptSave()
+  await scope.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '가나' })))
+  assert.equal(await scope.getAttribute('aria-invalid'), 'true')
+  assert.ok(await saveAnswers.isDisabled())
+  assert.equal(writes.length, previous)
+  await budget.fill('')
+  await scope.fill(corrected)
+  await assertItemFits(scope, corrected)
+  assert.ok(await scope.evaluate(el => el.validity.valid))
+  assert.equal(await warning.count(), 0)
+  assert.ok(await saveAnswers.isEnabled())
+  await saveAnswers.click()
+  await page.getByText(/답변을 저장했어요\. 다시 상담하면/).waitFor()
+  assert.deepEqual(writes.slice(previous), [['/drafts/31/consultation-answers', {
+    expectedDraftVersion: answerVersion, aiRunId: '904', answers: [{ questionId: 'q-scope', answerText: corrected }],
+  }]])
+  await page.reload()
+  await openDraft()
+  await panel.getByText('저장한 답변 보기', { exact: true }).click()
+  assert.equal(await panel.locator('.consult-history dd').innerText(), corrected)
+  console.log('TEAM_CONSULT_ANSWER_PASS paste, UTF-16, IME, blocked submission, restored exclusion and optional answer')
   console.log('TEAM_CONSULT_PASS mock saved answers, legacy review, evidence, audience, explicit draft selection')
 }
