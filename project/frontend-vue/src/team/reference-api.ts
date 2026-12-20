@@ -7,9 +7,11 @@ export type ReferenceProject = {
   agencyName: string | null
   noticeNumber: string | null
   budgetAmountWon: string | null
+  contractTotalWon?: string | null
   taxTreatment: 'INCLUDED' | 'EXCLUDED' | 'UNKNOWN' | null
   periodDays: number | null
   periodStartBasis: 'CONTRACT_DATE' | 'START_NOTICE' | 'FIXED_DATE' | 'UNKNOWN' | null
+  periodStartDetail?: 'START_DATE' | null
   actualStartDate: string | null
   actualEndDate: string | null
   sourceName: string
