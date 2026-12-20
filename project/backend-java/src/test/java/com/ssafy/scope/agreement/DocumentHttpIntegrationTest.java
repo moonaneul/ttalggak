@@ -26,6 +26,51 @@ class DocumentHttpIntegrationTest extends AgreementFlowFixture {
     private static final byte[] TEXT = "도서관 예약 서비스 요구사항\n운영시간을 안내해 주세요.\n".getBytes(StandardCharsets.UTF_8);
 
     @Test
+    void extractionRequiresCurrentSharingAndSeparatePermissionAndNeverEditsTheContract() throws Exception {
+        var active = active();
+        var f = active.flow();
+        var owner = f.c().owner();
+        var other = f.c().developer();
+        var outsider = member();
+        String workspace = f.offer().path("workspaceId").asText();
+        String path = space(f.offer()) + "/documents";
+        var bytes = "회원 검색 포함, 위치 공개 제외, 검수는 별도 협의".getBytes(StandardCharsets.UTF_8);
+        var doc = created(upload(owner, path, "terms.txt", bytes, key(), true, true));
+        var hidden = created(upload(owner, path, "private.txt", "제작비 900만 원".getBytes(StandardCharsets.UTF_8),
+            key(), false, true));
+        String endpoint = path + "/" + doc.path("documentId").asText() + "/extraction";
+        String denied = path + "/" + hidden.path("documentId").asText() + "/extraction";
+        error(owner.call("GET", endpoint, null, null, false), 404, "RESOURCE_NOT_FOUND");
+        ok(grant(owner, hidden, workspace, true, false));
+        ok(grant(owner, doc, workspace, true, false));
+        assertDownload(other, doc, bytes, "text/plain");
+        error(other.call("GET", endpoint, null, null, false), 404, "RESOURCE_NOT_FOUND");
+        ok(grant(owner, doc, workspace, true, true));
+        error(outsider.call("GET", endpoint, null, null, false), 404, "RESOURCE_NOT_FOUND");
+        var before = current(active);
+        for (Browser actor : List.of(owner, other)) {
+            error(actor.call("GET", denied, null, null, false), 404, "RESOURCE_NOT_FOUND");
+            var response = actor.call("GET", endpoint, null, null, false);
+            ok(response);
+            assertTrue(response.headers().firstValue("Cache-Control").orElseThrow().contains("no-store"));
+            assertFalse(response.body().contains("900만"));
+            var review = data(response);
+            assertEquals(doc.path("sha256"), review.path("sha256"));
+            assertEquals(2, review.path("undecided").size());
+            assertEquals(3, review.path("rows").get(0).path("candidates").size());
+            assertDownload(actor, doc, bytes, "text/plain");
+        }
+        assertEquals(before.agreement(), current(active).agreement());
+        assertGrant(workspace, doc, "1/0/1");
+        ok(grant(owner, doc, workspace, true, false));
+        error(other.call("GET", endpoint, null, null, false), 404, "RESOURCE_NOT_FOUND");
+        assertDownload(other, doc, bytes, "text/plain");
+        ok(grant(owner, doc, workspace, false, false));
+        error(owner.call("GET", endpoint, null, null, false), 404, "RESOURCE_NOT_FOUND");
+        assertHidden(other, doc);
+    }
+
+    @Test
     void workspaceShareControlsVisibilityAndDownloads() throws Exception {
         var flow = flow();
         var owner = flow.c().owner();
