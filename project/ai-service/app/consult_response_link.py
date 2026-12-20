@@ -377,6 +377,11 @@ def linked_decision(model, question, answer) -> tuple[str, str, str, str] | None
             from app.consult_dialogue import linked_decision as resolve_slot
             from app.consult_linked_proposal import read_decision
             from app.consult_question_frame import anchored_decision
+            from app.consult_explicit_decision import has_explicit_decision
+            # A single rejection cannot describe a separate, accepted alternative.
+            # Send the whole pair to one joint vote before any single-card inference.
+            if has_explicit_decision(q, answer.strip(), paired=True):
+                return None
             resolved = anchored_decision(model, question, answer)
             if resolved is not NotImplemented:
                 return resolved
@@ -387,7 +392,7 @@ def linked_decision(model, question, answer) -> tuple[str, str, str, str] | None
                 # The caller sends a source-complete question to the reply
                 # binder for one independent vote. Do not first paraphrase it.
                 from app.consult_bound_turn import candidate
-                if candidate(q, answer.strip()):
+                if candidate(q, answer.strip()) or has_explicit_decision(q, answer.strip()):
                     return None
                 return read_decision(model,question,answer)
             return resolve_slot(model, question, answer, unsupported=unsupported)
