@@ -277,7 +277,7 @@ function decide(row: Invitation, action: 'accept' | 'decline' | 'cancel') {
             <label>항목 종류<select v-model="item.kind"><option value="FEATURE">기능</option><option value="CONDITION">조건</option></select></label>
             <label v-if="!commercialTerm(item.itemKey)">이용 대상<select v-model="item.audience"><option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option></select></label>
             <label>범위 상태<select v-model="item.state"><option value="KNOWN">{{ commercialTerm(item.itemKey) ? '희망 조건' : '정해짐' }}</option><option value="UNDECIDED">미정</option><option value="EXCLUDED">제외</option></select></label>
-            <RequestText label="항목 내용" :placeholder="item.kind === 'FEATURE' ? '어떤 기능이 어떻게 동작하면 좋을지 적어 주세요.' : '예산이나 일정처럼 지켜야 할 조건을 적어 주세요.'" v-model="item.text" :required="item.state === 'KNOWN'" :limit="2000" :rows="2" />
+            <RequestText label="항목 내용" :placeholder="item.kind === 'FEATURE' ? '어떤 기능이 어떻게 동작하면 좋을지 적어 주세요.' : '예산이나 일정처럼 지켜야 할 조건을 적어 주세요.'" v-model="item.text" :required="item.state === 'KNOWN'" :limit="2000" :rows="2" auto-grow />
             <button v-if="form.items.length > 0" class="button" type="button" @click="form.items.splice(index, 1)">이 항목 제거</button>
           </fieldset>
           <small v-if="form.items.length >= 50">의뢰 항목은 50개까지 저장할 수 있어요. 기존 항목을 합치거나 지운 뒤 추가해 주세요.</small>
