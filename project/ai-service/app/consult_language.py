@@ -130,10 +130,16 @@ def scope_label(label):
     """Turn a topicalized action into a heading only when its verb is explicit."""
     if not label:
         return label
+    # The undecided state is already stored separately. Preserve the action
+    # but not the dangling deliberative phrase inside a generated heading.
+    subject = re.sub(r"(?<=는) (건|것은|거는) (?:할지|할 지) 말지(?:는|도)?$", r" \1", label)
+    subject = re.sub(r" (보여|알려|보내|적어|올려) 주는 (건|것은|거는)$",
+                     lambda m: " " + {"보여":"보여 주는", "알려":"알리는", "보내":"보내는",
+                                      "적어":"적는", "올려":"올리는"}[m[1]] + " " + m[2], subject)
     match = re.fullmatch(
         r"(?P<prefix>(?:[\w]+ ){0,9})(?P<stem>[\w]*하|올리|적|받|고르|보|찾|찍|"
-        r"나누|남기|보내|읽|누르|내리|담|지우|쓰|바꾸|고치|모으|만드|여)"
-        r"는 (?:건|걸|게|것[은을이]|거[는를])(?: 이번에)?", label)
+        r"나누|남기|알리|보여 주|보내|읽|누르|내리|담|지우|쓰|바꾸|고치|모으|만드|여)"
+        r"는 (?:건|걸|게|것[은을이]|거[는를])(?: 이번에)?", subject)
     if not match:
         return label
     stem = match["stem"]
