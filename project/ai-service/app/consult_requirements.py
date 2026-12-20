@@ -362,6 +362,35 @@ def clarify(wire, model, brief):
                      status="OK",result=result,warnings=[],error=None,used_source_ids=[])
 
 
+def list_context(brief):
+    """Existence of a per-entry attachment never grants the list audience access."""
+    match = re.fullmatch(
+        r"([가-힣 ]{2,70}(?:목록|명단|리스트)[을를]? (?:[가-힣 ]{1,28} )?"
+        r"(?:볼 수 있게 해 주세요|봤으면 해요|보여 주세요|조회하게 해 주세요)\.)\s+"
+        r"[가-힣]{1,14}마다 (?:[가-힣 ]{1,38} )?([가-힣]{2,12})도 있어요\.?", brief)
+    if not match or match[2] in match[1] or re.search(
+            r"권한|다만|제외|포함|대신|보여|공개|없|않|못|금지|해야|가능|하되|경우|사람|문제|제한",
+            brief[len(match[1]):]):
+        return None
+    return match.groups()
+
+
+def list_action(sentence):
+    """Keep the audience and object verbatim. Only change the request ending."""
+    match = re.fullmatch(
+        r"((?:[가-힣 ]{1,55}? )?([가-힣]+ (?:목록|명단|리스트))[을를](?: [가-힣 ]{1,28})??) "
+        r"(볼 수 있게 해 주세요|다 같이 봤으면 해요|봤으면 해요|보여 주세요|조회하게 해 주세요)\.", sentence)
+    if not match or re.search(r"못|않|제외|싫|대신|말고|거나|여부|미정|잠시만|정정|말아|마세요", sentence):
+        return
+    title = match[2] + " 조회"
+    ending = "표시합니다." if match[3] == "보여 주세요" else "조회할 수 있습니다."
+    if match[3].startswith("다 같이"):
+        ending = "함께 " + ending
+    text = match[1] + " " + ending
+    if readable(title, text, sentence):
+        return dict(title=title, text=text, state="KNOWN")
+
+
 def interpret(wire, model, prompt, quotes, attempted=None):
     brief, sid = quotes["brief"]
     answers = prompt["answers"]
@@ -379,6 +408,11 @@ def interpret(wire, model, prompt, quotes, attempted=None):
         if not question or not ref or len(answer)>175 or len(question)>180 or DANGER.search(
                 question + answer) or BLOCK.search(question + answer):
             return None
+    # Keep explicit exclusions and deferrals on the indexed scope path.
+    # A fluent sentence and a contradictory state must not coexist.
+    from app.consult_language import single_scope
+    if single_scope(brief):
+        return None
     # An explicit conflict needs a choice between the actual values, not a rewrite.
     # A tentative feature on its own needs the existing indexed opt-in question
     # whose key can be matched when the client answers several fields together.
@@ -393,7 +427,8 @@ def interpret(wire, model, prompt, quotes, attempted=None):
     primary, choice = split_choice(brief) if dialogue else (brief,None)
     if choice and answers and (reply["question_id"] != "q-"+choice.key or question!=choice.question):
         return None
-    core, extra = separate_decisions(primary)
+    attachment = list_context(brief) if dialogue and not choice else None
+    core, extra = separate_decisions(attachment[0] if attachment else primary)
     if dialogue:
         core=request_span(core)
         core,extra = outcomes.classify_tail(core,extra)
@@ -511,7 +546,13 @@ def interpret(wire, model, prompt, quotes, attempted=None):
                     rows=outcomes.choose(core,[rows,revised],grounded) or rows
             elif original_rows:
                 rows=original_rows
+        restricted = list_action(attachment[0]) if attachment and core == attachment[0] else None
+        if restricted and len(original_rows)==1 and original_rows[0]["state"]=="KNOWN":
+            rows = [restricted]
         def usable(candidates):
+            if restricted and candidates == [restricted]:
+                # The verbatim object + reader need no approximate semantic matching.
+                return True
             return grounded(candidates,core) and not (dialogue and outcomes.invalid_result(core,candidates))
         if not rows or not usable(rows):
             if not rows or monotonic()+7 >= model.deadline:
@@ -565,6 +606,10 @@ def interpret(wire, model, prompt, quotes, attempted=None):
             key="delivery_date"
         items.append(make(draft,key,r,sid,"CONDITION" if key in ("budget","delivery_date") else "FEATURE"))
     questions = []
+    if attachment and not answers:
+        questions.append(Question(question_id="q-detail", related_item_ids=[],
+            question=f"‘{attachment[1]}’ 항목은 누가 확인할 수 있어야 하나요?",
+            reason="목록을 볼 수 있는 사람과 각 항목의 세부 내용을 볼 수 있는 사람이 다를 수 있어요."))
     if choice:
         selected=choice.decide(reply if answers else None,model)
         detail=make(draft,choice.key,choice.row(selected),sid,"CONDITION")
