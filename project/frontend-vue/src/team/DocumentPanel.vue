@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { FileText } from 'lucide-vue-next'
-import { downloadDocument, listDocuments, shareDocument, uploadDocument } from './document-api'
+import { canExtract, downloadDocument, listDocuments, shareDocument, uploadDocument } from './document-api'
 import type { AttachedDocument, DocumentScope } from './document-api'
-import { ApiError } from './session-api-client'
+import { ApiError, onSessionCleared } from './session-api-client'
+import DocumentExtraction from './DocumentExtraction.vue'
 
 const props = defineProps<{ scope: DocumentScope; targetId: string; uploadDisabled?: boolean; standalone?: boolean }>()
 const workspace = computed(() => props.scope === 'workspace')
 const documents = ref<AttachedDocument[]>([])
+const extractionId = ref<string>()
+const pageCursors = new Map<string, string | null>()
 const revokeNoticeId = useId()
 const cursor = ref<string | null>(null)
 const file = ref<File>()
@@ -22,7 +25,25 @@ let active = true
 let expanded = Boolean(props.standalone)
 let refreshPending = false
 onMounted(() => { if (props.standalone) void run(load) })
-onBeforeUnmount(() => { active = false })
+const unsubscribe = onSessionCleared(() => {
+  refreshPending = false
+  clearList()
+})
+onBeforeUnmount(() => { active = false; unsubscribe() })
+watch(() => [props.scope, props.targetId, props.standalone], () => {
+  clearList()
+  expanded = Boolean(props.standalone)
+  refreshPending = expanded && busy.value
+  if (expanded && !busy.value) void run(load)
+})
+
+function closeExtraction(message = '') {
+  extractionId.value = undefined
+  if (message) {
+    clearList()
+    error.value = message
+  }
+}
 
 function visibility(item: AttachedDocument) {
   if (!item.shareEnabled) return '나만 보기'
@@ -38,6 +59,8 @@ function selectFile(event: Event) {
 function resetUploadKey() { idempotencyKey = file.value ? crypto.randomUUID() : '' }
 
 function clearList() {
+  extractionId.value = undefined
+  pageCursors.clear()
   documents.value = []
   cursor.value = null
   loaded.value = false
@@ -85,8 +108,10 @@ async function run(action: () => Promise<void>, item?: AttachedDocument, revokin
 
 async function load(more = false) {
   if (!more) clearList()
-  const page = await listDocuments(props.scope, props.targetId, more ? cursor.value : null)
+  const after = more ? cursor.value : null
+  const page = await listDocuments(props.scope, props.targetId, after)
   if (!active || !expanded || refreshPending) return
+  for (const item of page.items) pageCursors.set(item.documentId, after)
   documents.value = more ? [...documents.value, ...page.items] : page.items
   cursor.value = page.nextCursor
   loaded.value = true
@@ -115,6 +140,7 @@ async function add() {
 }
 
 async function share(item: AttachedDocument, shared: boolean, aiAllowed = false) {
+  if (extractionId.value === item.documentId) closeExtraction()
   await run(async () => {
     const updated = await shareDocument(item.documentId, props.targetId, shared, aiAllowed)
     documents.value = documents.value.map(row => row.documentId === item.documentId ? updated : row)
@@ -179,10 +205,16 @@ async function download(item: AttachedDocument) {
             <small v-if="item.uploadedAt">{{ new Date(item.uploadedAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) }}</small>
             <span class="badge" :class="{ shared: item.shareEnabled }">{{ visibility(item) }}</span>
             <small v-if="workspace && item.shareEnabled">{{ item.aiAllowed ? '프로젝트 AI 허용' : '프로젝트 AI 미허용' }}</small>
+            <small v-if="workspace && item.owned && !item.ownerAiAllowed">파일의 AI 사용을 허용하지 않아 조건을 추출할 수 없어요.</small>
           </div>
         </div>
         <div class="file-actions" role="group" :aria-labelledby="'attachment-' + scope + '-' + targetId + '-' + item.documentId">
         <button class="button" type="button" :disabled="busy" @click="download(item)">다운로드</button>
+        <button v-if="workspace && canExtract(item)" class="button" type="button" :disabled="busy"
+          :aria-expanded="extractionId === item.documentId"
+          @click="extractionId = extractionId === item.documentId ? undefined : item.documentId">
+          {{ extractionId === item.documentId ? '후보 닫기' : '조건 후보 보기' }}
+        </button>
         <button v-if="workspace && item.owned && (item.shareEnabled || !uploadDisabled)"
           :aria-describedby="item.shareEnabled ? revokeNoticeId : undefined"
           class="button" type="button" :disabled="busy" @click="share(item, !item.shareEnabled)">
@@ -193,6 +225,9 @@ async function download(item: AttachedDocument) {
           {{ item.aiAllowed ? '프로젝트 AI 허용 해제' : '프로젝트 AI 사용 허용' }}
         </button>
         </div>
+        <DocumentExtraction v-if="workspace && extractionId === item.documentId && canExtract(item)"
+          :key="targetId + ':' + item.documentId" :workspace-id="targetId" :item="item"
+          :cursor="pageCursors.get(item.documentId) ?? null" @close="closeExtraction" />
       </li>
     </ul>
     <div class="document-actions">
