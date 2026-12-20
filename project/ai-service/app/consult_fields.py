@@ -50,7 +50,9 @@ def to_rows(text):
         return []
     m=re.fullmatch(r"(?:제가\s*)?([\w ]{1,25}?)[을를]\s*([\w ]{1,14}?별로)\s*"
                    r"(정리|분류|기록|등록|저장|관리|확인|조회)(?:하려고\s*(?:해요|합니다)|하고\s*싶(?:어요|습니다)|할 수 있으면 좋겠어요)",t)
-    if m and not re.search(r"하고|해서|한 뒤|[을를이가]\s",m[2]):
+    # Grouped record fields must reach sequence() together with their labels.
+    if m and not re.search(r"하고|해서|한 뒤|[을를이가]\s",m[2]) and not (
+            m[3] in ("기록", "저장") and re.search(r"(?:이?랑|하고|와|과| 및) ",m[1])):
         return [(m[2][:-1]+" "+m[1].split()[-1]+" "+m[3],
                  f"사용자가 {object_form(m[1])} {m[2]} {m[3]}할 수 있습니다.","KNOWN")]
     m=re.fullmatch(r"([\w ]{1,16}?별로)\s*([\w ]{1,24}?)[을를]\s*(조회|확인|저장|기록)(?:하고 싶어요|할 수 있어야 합니다|하려고 해요)",t)
