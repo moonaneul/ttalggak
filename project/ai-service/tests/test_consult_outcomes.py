@@ -117,6 +117,49 @@ def consult(brief, data):
     return answer.result
 
 
+@pytest.mark.parametrize('source,items,expected',[
+    ('메뉴만 보여 주세요',[row('메뉴 조회','메뉴만 표시합니다.')],['사용자는 메뉴만 조회할 수 있습니다.']),
+    ('식단표만 표시해 주세요.',[row('식단표 표시','식단표만 표시합니다.')],['사용자는 식단표만 조회할 수 있습니다.']),
+    ('메뉴와 손님 예약이 필요해요',[row('메뉴와 손님 예약','메뉴와 손님 예약을 제공합니다.')],
+     ['사용자는 메뉴를 볼 수 있습니다.','손님이 예약할 수 있습니다.']),
+    ('시간표와 학생 신청이 필요해요',[row('시간표와 학생 신청','시간표와 학생 신청을 제공합니다.')],
+     ['사용자는 시간표를 볼 수 있습니다.','학생이 신청할 수 있습니다.']),
+    ('상품 목록과 고객 주문이 필요합니다',[row('상품 목록 및 고객 주문','상품 목록 및 고객 주문을 제공합니다.')],
+     ['사용자는 상품 목록을 볼 수 있습니다.','고객이 주문할 수 있습니다.']),
+])
+def test_visibility_and_action_have_separate_selections(source,items,expected):
+    wire=ConsultRequest.model_validate(make_wire(source))
+    answer=analyze_consult(wire,Model(items))
+    validate_pair(wire,answer)
+    cards=answer.result.suggested_items
+    assert [r.text for r in cards]==expected
+    assert all(r.source_ids==[wire.sources[0].source_id] and r.state=="KNOWN" for r in cards)
+    assert len(set(r.item_id for r in cards))==len(expected)
+
+
+@pytest.mark.parametrize("source",["메뉴와 손님 예약을 함께 보여 주세요", "상품 목록과 가격이 필요합니다",
+                                    "회원에게만 메뉴를 보여 주세요", "시간표와 학생 신청 중 하나가 필요합니다"])
+def test_shared_action_and_access_rules_do_not_split(source):
+    from app.consult_requirements import distinct_requests
+    assert not distinct_requests(source,[row("메뉴 조회",source)])
+
+
+def test_title_uses_only_a_single_confirmed_recipient():
+    source="주문이 들어오면 조리 담당자에게 알려줘야 돼요."
+    r=row("주문 발생 시 조리 담이 알림","주문이 들어오면 조리 담당자에게 알립니다.")
+    assert polish_sentence(r,source)["title"]=="주문 발생 시 조리 담당자 알림"
+    assert polish_sentence(r,source.replace("담당자","직원"))["title"]==r["title"]
+    recipients="주문이 들어오면 조리 담당자에게 알리고 관리 책임자에게 알립니다."
+    assert polish_sentence(dict(r,text=recipients),recipients)["title"]==r["title"]
+
+
+def test_receive_orders_without_changing_notification_delivery():
+    incoming=row("공방 예약 수신","공방을 예약받습니다.")
+    assert polish_sentence(incoming,"공방 예약을 받아 주세요.")==row("공방 예약 접수","공방 예약을 접수합니다.")
+    message=row("신규 주문 알림 수신","신규 주문 알림을 받습니다.")
+    assert polish_sentence(message,"신규 주문을 받고 알림을 받아요.")==message
+
+
 def test_generate_result_before_title():
     schema=layout(SCHEMA)
     item=schema["properties"]["items"]["items"]
