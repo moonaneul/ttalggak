@@ -434,6 +434,9 @@ class Reviewed:
     handled: set = field(default_factory=set)
     items: list = field(default_factory=list)
     questions: dict = field(default_factory=dict)
+    # Only complete, authenticated limits formed by the rules below. Keep
+    # the entire card so a changed title, body or citation cannot inherit it.
+    independent_limits: list = field(default_factory=list)
 
     def clarify(self, answer, *, original=""):
         from app.consult_answer_details import access_question
@@ -581,6 +584,7 @@ def review_answers(answers, quotes, draft_id, blocked):
             continue
         review.handled.add(ref)
         key, kind, state = topic, "CONDITION", "KNOWN"
+        standalone_limit = False
         if no and "안보내" in compact and not re.search(r"보내|보낼|전송|발송|알림", question):
             review.clarify(answer, original=question)
             continue
@@ -659,6 +663,7 @@ def review_answers(answers, quotes, draft_id, blocked):
             if not prefix and ("최대" in question or "까지" in stripped + question):
                 prefix = "최대"
             summary = f"{title}은 {prefix + ' ' if prefix else ''}{capacity['n']}명입니다."
+            standalone_limit = True
         elif interval:
             anchor = re.search(r"(주문|결제|접수|방문|예약|신청|이용|수업|행사)(?:\s*(?:시작|완료|일자|시각))?\s*(후|이후|부터|전)?", question)
             if not anchor or re.search(r"또는|아니면|혹은|수수료|환불|변경", question):
@@ -673,6 +678,7 @@ def review_answers(answers, quotes, draft_id, blocked):
                 continue
             origin = anchor[0].strip()
             summary = f"{origin} {period}{'' if period.endswith('까지') else '에'} 취소할 수 있습니다."
+            standalone_limit = True
         elif price:
             key, state, title = "budget", "UNDECIDED", "예상 비용 문의"
             summary = "예산은 미정이며 개발자의 견적 제안을 희망합니다."
@@ -684,8 +690,10 @@ def review_answers(answers, quotes, draft_id, blocked):
             review.clarify(answer, original=question)
             continue
         item_id = "consult-" + sha256(f"{draft_id}:{key}".encode()).hexdigest()[:24]
-        review.items.append(Item(item_id=item_id, item_key=key, kind=kind, state=state,
-                                 title=title, text=summary, source_ids=[sid]))
+        item = Item(item_id=item_id, item_key=key, kind=kind, state=state, title=title, text=summary, source_ids=[sid])
+        review.items.append(item)
+        if standalone_limit and not _FILE_ACCESS.search(question + " " + text):
+            review.independent_limits.append(item.model_copy(deep=True))
     return review
 
 
@@ -702,8 +710,12 @@ def feature_signature(title):
 
 def merge_replies(review, selected, saved, fixed, conflicts, warnings):
     """Apply only grounded statements. Never revive an exclusion or silently move a deadline."""
+    disputed = {}
     for item in review.items:
         key = item.item_key
+        if item.kind == "FEATURE" and (topic := disputed.get(feature_signature(item.title))):
+            conflicts[topic] = list(dict.fromkeys(conflicts[topic] + item.source_ids))
+            continue
         if key in conflicts or key in fixed:
             continue
         pool = {**saved, **selected}
@@ -723,8 +735,10 @@ def merge_replies(review, selected, saved, fixed, conflicts, warnings):
                 if key != match.item_key and key in selected and selected[key].state == "UNDECIDED":
                     selected.pop(key)
                 key = match.item_key
-                if match.state == item.state == "KNOWN":
-                    continue
+                # A shared title identifies the topic, not its actor or limits.
+                # Route unequal bodies through the existing conflict question.
+                if match.state == item.state == "KNOWN" and match.text != item.text:
+                    disputed[signature] = key
         if key in conflicts:
             continue
         current = pool.get(key)
@@ -732,6 +746,9 @@ def merge_replies(review, selected, saved, fixed, conflicts, warnings):
             if current.kind != item.kind or current.state == "EXCLUDED":
                 continue
             if current.text == item.text and current.state == item.state:
+                if item.kind == "FEATURE" and key not in saved and current.state == "KNOWN":
+                    selected[key] = current.model_copy(update={
+                        "source_ids": list(dict.fromkeys(current.source_ids + item.source_ids))})
                 continue
             if current.state == "KNOWN":
                 # A request for a quote cannot invalidate an amount already provided.
@@ -741,3 +758,13 @@ def merge_replies(review, selected, saved, fixed, conflicts, warnings):
                 continue
             item = item.model_copy(update={"item_key": key, "item_id": current.item_id})
         selected[key] = item
+
+
+_FILE_ACCESS = re.compile(
+    r"파일|내려받|내보|가리|가려|숨기|숨겨|마스킹|출력|인쇄|열람|표시|보여|공개|노출|권한|공유|저장|전송|발송|"
+    r"첨부|다운로드|엑셀|시트|CSV|PDF|목록|명단|개인정보|기록|(?:이|그|해당)\s*(?:항목|내용|자료)", re.I)
+
+
+def export_review_required(turns):
+    """A raw answer cannot unmask a private field, even if its card was dropped."""
+    return any(a["question"] and _FILE_ACCESS.search(a["question"] + " " + a["text"]) for a in turns)
