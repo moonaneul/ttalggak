@@ -686,12 +686,8 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None, initial=None):
     if units is None:
         units = intake_units(quotes)
     if len(units) > 12:
-        # Keep answer precedence, then explicit commitments anywhere in the brief.
-        # Fill remaining capacity from the original head/tail in source order.
-        important = [i for i,(ref,text) in enumerate(units) if ref != "brief"
-                     or re.search(r"필수|반드시|꼭\s|제외|불가|금지|해야\s*합|예산|기한|마감|기간은", text)]
-        order = important + list(range(7)) + list(range(len(units)-5,len(units)))
-        units = [units[i] for i in sorted(list(dict.fromkeys(order))[:12])]
+        from app.consult_request_evidence import sample_units
+        units = sample_units(units, quotes)
     # New providers see complete sentences. Previous providers may still
     # return the original evidence-span sequence, whose offsets we verify.
     lines, widths = model_sentences(units, quotes)
@@ -815,11 +811,11 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None, initial=None):
     return IndexedAnalysis(items=proposals,questions=questions)
 
 
-def _present_consult(response, answers, sources, saved, *, unnamed_exclusion=False):
+def _present_consult(response, answers, sources, saved, *, unnamed_exclusion=False, snapshot=None):
     """Keep usable siblings and their original IDs. Never save an unresolved label."""
     from app.consult_result_detail import clarify_result
     from app.consult_surface_check import readable_question, usable_title
-    response = clarify_result(response, answers, sources, saved)
+    response = clarify_result(response, answers, sources, saved, snapshot)
     result = response.result
     dropped = {i.item_id: i for i in result.suggested_items
                if i.item_key not in saved and not usable_title(i.title)}
@@ -855,8 +851,8 @@ def _present_consult(response, answers, sources, saved, *, unnamed_exclusion=Fal
 def _preserve_detail(model, review, replies, quotes, draft_id, attempted):
     """Recover a verified answer independently if the *brief* needed indexing.
 
-    Only a single authenticated question with a typed, closed interpretation
-    can use this path. A model disagreement cannot trigger another vote.
+    Never treat the generated draft as the source of a follow-up decision.
+    A model disagreement cannot trigger another vote.
     """
     if (len(replies) != 1 or review.items or not getattr(model, "open_dialogue", False)
             or not getattr(model, "structured_consult", False)):
@@ -867,16 +863,15 @@ def _preserve_detail(model, review, replies, quotes, draft_id, attempted):
     if (reply["question_id"] != "q-detail" or not sid or not question or ref in attempted
             or text != reply["text"] or META_DIRECTION.search(question + text)):
         return
-    from app.consult_reply_binding import bind
-    from app.consult_explicit_decision import has_explicit_decision
-    from app.consult_bound_turn import candidate
+    from app.consult_turn_decision import decide_turn
     from app.consult_requirements import make, BUDGET, TARGET
     q = question.strip().rstrip("?？")
     if BUDGET.search(q+" "+text) or TARGET.search(q+" "+text) or re.search(r"\d[\d,]*\s*(?:천|만|억)?\s*원|[0-9]년", text):
         return
-    if not (has_explicit_decision(q,text.strip()) or candidate(q,text.strip())):
+    decisions = decide_turn(model, question, text, quotes["brief"][0] if "brief" in quotes else "", indexed=True)
+    if decisions is None:
         return
-    decisions = bind(model, question, text)
+    attempted.add(ref)
     if not decisions or any(BUDGET.search(t) or TARGET.search(t) for t, *_ in decisions):
         # Never let a generic tag turn an ambiguous or rejected reply into
         # an accepted requirement. Preserve the independent base request.
@@ -895,11 +890,23 @@ def _preserve_detail(model, review, replies, quotes, draft_id, attempted):
 def analyze_consult(wire, model):
     prompt, quotes, fixed, by_key, saved_questions = draft_context(wire)
     from app.consult_result_detail import KEY, QID, fields, result_question, result_target, same_result_question
+    from app.consult_result_detail import saved_recommendation
+    snapshot = saved_recommendation(wire, quotes, by_key)
+    from app.consult_recommendation_policy import POLICIES
     verified={sid:text for text,sid in quotes.values() if sid}
-    original_answers=prompt["answers"]
+    # A catalog, example or exception is never an independent feature.
+    # Retain its exact authenticated turn for presentation, not model inference.
+    original_answers=[]
+    for answer in prompt["answers"]:
+        if answer["question_id"] in POLICIES:
+            _, proof = quotes.pop(answer["ref"])
+            answer = {**answer, "source_id":proof}
+        original_answers.append(answer)
+    prompt["answers"] = [a for a in original_answers if a["question_id"] not in POLICIES]
     attempted = set()
     initial = None
     if (not by_key and not fixed and getattr(model, "structured_consult", False)
+            and not (prompt["answers"] and GENERAL_SITE.fullmatch(wire.payload.brief.strip()))
             and not any(r["question_id"] in {QID, EXCLUSION_ID} or project_example_answer(r) for r in original_answers)
             and not META_DIRECTION.search(wire.payload.brief)):
         result = interpret(wire, model, prompt, quotes, attempted)
@@ -952,7 +959,7 @@ def analyze_consult(wire, model):
                             quotes, wire.context.draft_id, META_DIRECTION)
     if (not by_key and not fixed and quotes["brief"][1] == f"draft-{wire.context.draft_id}-brief"
             and not META_DIRECTION.search(wire.payload.brief)):
-        _preserve_detail(model, review, original_answers, quotes, wire.context.draft_id, attempted)
+        _preserve_detail(model, review, prompt["answers"], quotes, wire.context.draft_id, attempted)
     review.handled.update(handled_choices)
     if review.handled:
         draft = draft.model_copy(update={
@@ -970,7 +977,7 @@ def analyze_consult(wire, model):
     if resolved:
         from app.consult_requirements import make
         review.items.append(make(wire.context.draft_id, scope_key(resolved["title"]), resolved, proof))
-    if display_reply:
+    if display_reply and not (snapshot and KEY in by_key):
         from app.consult_requirements import make
         question = display_reply["question"]
         body = fields(question, display_text) or fields(question, display_text, exclude=True)
@@ -1132,11 +1139,22 @@ def analyze_consult(wire, model):
             unresolved.update(key for key in rejected if not (
                 resolved and selected[key].state == "EXCLUDED" and not usable_title(selected[key].title)))
             selected={key:item for key,item in selected.items() if key not in rejected}
+    if snapshot:
+        # Never shorten or overwrite an already applied recommendation.
+        # A manual decision is authoritative even if it no longer matches.
+        for key, item in list(selected.items()):
+            if key in snapshot.parent_keys or (key == KEY and KEY in by_key) or (
+                    snapshot.parent_keys and item.kind == "FEATURE" and item.source_ids == [snapshot.base]):
+                selected.pop(key)
     if display_reply:
         target = result_target({**by_key, **selected}.values())
         if not target:
             selected.pop(KEY, None)
-        if not target or QID in review.questions or (KEY not in selected and KEY not in by_key and KEY not in conflicts):
+        if snapshot and (KEY in by_key or not target):
+            # An applied or excluded decision cannot be resolved by asking
+            # for the same display fields again. Keep any conflict questions.
+            review.questions.pop(QID, None)
+        elif not target or QID in review.questions or (KEY not in selected and KEY not in by_key and KEY not in conflicts):
             review.questions[QID] = result_question(target, retry=True)
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
                                 {a.question_id: a.answer_text for a in wire.payload.answers}, saved_questions, warnings, differences)
@@ -1252,4 +1270,5 @@ def analyze_consult(wire, model):
     response=ConsultOK(schema_version=VERSION, request_id=wire.request_id, task=wire.task,
                      context_echo=wire.context, status="OK", result=result, used_source_ids=sources,
                      warnings=sorted(warnings), error=None)
-    return _present_consult(response, original_answers, verified, by_key, unnamed_exclusion=unnamed_exclusion)
+    return _present_consult(response, original_answers, verified, by_key,
+                            unnamed_exclusion=unnamed_exclusion, snapshot=snapshot)
