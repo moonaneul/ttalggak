@@ -49,19 +49,30 @@ public class ChangeService {
  public WorkRequest correction(long id, CorrectionCommand input, String key) {
      var source = access.request(id);
      boolean submitting = input.action() == CorrectionAction.SUBMIT_RESULT;
-     var locked = existingWork.lockExistingWork(source.workspaceId(), submitting ? "DEVELOPER" : "CLIENT");
+     String actorRole = switch (input.action()) {
+         case START_WORK, SUBMIT_RESULT -> "DEVELOPER";
+         case CONFIRM, REQUEST_REWORK -> "CLIENT";
+     };
+     var locked = existingWork.lockExistingWork(source.workspaceId(), actorRole);
      return commands.run(locked.basis().actor().id(), "WORK_REQUEST_CORRECTION", key, List.of(id, input), WorkRequest.class, () -> {
          var request = editableWorkflow(locked, id, input.expectedVersion(), input.expectedEpoch());
-         if (!"CORRECTION".equals(request.kind()) || !(submitting ? DISCUSSION.contains(request.status()) : "AWAITING_CHECK".equals(request.status())))
+         boolean allowed = switch (input.action()) {
+             case START_WORK -> DISCUSSION.contains(request.status());
+             case SUBMIT_RESULT -> DISCUSSION.contains(request.status()) || "IN_PROGRESS".equals(request.status());
+             case CONFIRM, REQUEST_REWORK -> "AWAITING_CHECK".equals(request.status());
+         };
+         if (!"CORRECTION".equals(request.kind()) || !allowed)
              throw conflict("현재 보완 요청에서 처리할 수 있는 작업을 확인해 주세요.");
          String note = input.note() == null ? "" : input.note().strip();
-         if (input.action() != CorrectionAction.CONFIRM && note.isEmpty()) throw invalid("보완 결과 또는 추가 보완 내용을 입력해 주세요.");
+         if ((submitting || input.action() == CorrectionAction.REQUEST_REWORK) && note.isEmpty())
+             throw invalid("보완 결과 또는 추가 보완 내용을 입력해 주세요.");
          String url = input.evidenceUrl() == null ? "" : input.evidenceUrl().strip();
          if (!url.isEmpty()) {
              if (!submitting) throw invalid("증빙 링크는 보완 결과에만 연결할 수 있습니다.");
              DeliveryService.url(url);
          }
          String next = switch (input.action()) {
+             case START_WORK -> "IN_PROGRESS";
              case SUBMIT_RESULT -> "AWAITING_CHECK";
              case CONFIRM -> "DONE";
              case REQUEST_REWORK -> "DISCUSSING";
