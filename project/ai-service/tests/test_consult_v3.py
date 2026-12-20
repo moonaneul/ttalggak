@@ -538,7 +538,9 @@ def test_same_grounded_clause_collapses_without_losing_distinct_conditions(model
     ]
     model[0]["questions"] = [question("capacity", "어떤 달부터 공개할까요?", "monthly_photos", "photos")]
     result = ok(make_wire(" ".join((photo, guest, count)))).result
-    assert [i.text for i in result.suggested_items] == [photo, count, guest]
+    assert [i.text for i in result.suggested_items] == [
+        "밤하늘 사진을 모아 월별 목록을 표시합니다.", count, guest]
+    assert result.suggested_items[0].source_ids == ["draft-123-brief"]
     assert next(i for i in result.suggested_items if i.text == guest).kind == "CONDITION"
     assert next(q for q in result.questions if q.question_id == "q-capacity").related_item_ids == [
         result.suggested_items[0].item_id
@@ -689,9 +691,11 @@ def test_one_unbroken_string_is_not_used_as_a_cut_off_heading(model):
     draft.clear()
     draft.update(tags="F", question="")
     value = "단일문자열" * 23
-    item, = ok(make_wire(value)).result.suggested_items
-    assert item.title == "요청 내용" and item.text == value
-    assert item.source_ids == ["draft-123-brief"]
+    response = ok(make_wire(value))
+    assert not response.result.suggested_items and not response.used_source_ids
+    assert any(q.question_id=="q-clarify_action" and q.question.endswith("?")
+               for q in response.result.questions)
+    assert all(value not in q.question for q in response.result.questions)
 
 
 def test_long_consultation_line_preserves_whole_sentence_and_conditions(model):
