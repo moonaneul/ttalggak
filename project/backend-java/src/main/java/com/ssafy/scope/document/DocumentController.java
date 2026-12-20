@@ -23,10 +23,13 @@ public class DocumentController {
     public record ShareInput(@NotNull Boolean shareEnabled, @NotNull Boolean aiAllowed) {}
     private final DocumentService service;
     private final ConcurrentCommandRetry retry;
+    private final DocumentExtractionService extraction;
 
-    public DocumentController(DocumentService service, ConcurrentCommandRetry retry) {
+    public DocumentController(DocumentService service, ConcurrentCommandRetry retry,
+                              DocumentExtractionService extraction) {
         this.service = service;
         this.retry = retry;
+        this.extraction = extraction;
     }
 
     @PostMapping(value = "/drafts/{draftId}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -59,6 +62,14 @@ public class DocumentController {
             @PathVariable long workspaceId, @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "20") int limit, HttpServletRequest request) {
         return ApiResponse.of(service.workspacePage(workspaceId, cursor, limit), request);
+    }
+
+    @GetMapping("/workspaces/{workspaceId}/documents/{documentId}/extraction")
+    public ResponseEntity<ApiResponse<DocumentExtraction>> extraction(
+            @PathVariable long workspaceId, @PathVariable long documentId, HttpServletRequest request) {
+        var result = extraction.preview(workspaceId, documentId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+            .body(ApiResponse.of(result, request));
     }
 
     @PutMapping("/documents/{documentId}/grants/{workspaceId}")
