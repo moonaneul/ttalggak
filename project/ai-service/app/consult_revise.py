@@ -95,6 +95,9 @@ def edit(model, original, rows, schema, valid, context=""):
     if not (before or complex_case) and valid(rows,original):
         return rows
     data={"의뢰 원문":original,"교정 대상":rows}
+    from app.consult_request_evidence import check_draft
+    if proofs := check_draft(original,rows):
+        data["다시 확인할 근거"] = proofs
     if context:
         data["주체나 서비스 확인용 배경"]=context
     if missing or conditions:
