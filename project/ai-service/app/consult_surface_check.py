@@ -30,6 +30,7 @@ _TITLE_END = re.compile(r"[.]$|(?:니다|해요|어요|아요|돼요|할게|원�
 _SCOPE_QUOTE = re.compile(
     r"""[‘“「『"']([^’”」』"'\n]{1,160})[’”」』"']\s*(?:항목|기능)(?:의 포함 여부|은 |는 |을 |를 )""")
 _DANGLING_SCOPE = re.compile(
+    r"(?:할지|될지|말지|하는지|될지는|할지는|할지도|말지는|말지도)$|"
     r"(?:[가-힣]는\s+(?:건|걸|게|것[은을이]|거[는를])(?: 이번에)?|"
     r"[가-힣](?:려면|했는데|였는데|었는데|았는데|았던|었던|였던|했던|고 나서))$")
 
@@ -108,6 +109,8 @@ def readable_question(text: str) -> bool:
     if not isinstance(text, str) or not text.strip() or _UNSAFE.search(text):
         return False
     question = normalize("NFKC", text).strip()
+    if any(not usable_title(name) for name in _SCOPE_QUOTE.findall(question)):
+        return False
     stem = _outside_literals(question).rstrip("?.").strip()
     if (not stem or "\n" in question or "\r" in question or re.search(r"!|\.\.\.", stem)
             or any(not re.search(r"(?:나요|까요|가요|세요|죠|지요|어요|아요|해요|예요|니까|주십시오|부탁드립니다|바랍니다)$",
