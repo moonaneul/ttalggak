@@ -2,6 +2,7 @@
 import re
 
 from app.consult_followup import AMBIGUOUS, Reply
+from app.consult_answer_details import explicit_detail
 
 
 MULTIPLE = re.compile(
@@ -55,6 +56,11 @@ COUNT_QUESTION = re.compile(
     rf"몇\s*(?P<unit>{UNITS})까지\s*(?P<action>첨부|등록|선택|추가|제출|업로드|신청|예약|표시|입력)"
     r"(?:할까요|하도록\s*할까요|할\s*수\s*있(?:게|도록)\s*할까요|할\s*수\s*있어야\s*하나요|할\s*수\s*있나요)"
 )
+PREPOSED_ACTION = re.compile(
+    r"(?P<scope>한\s*번에|한\s*건당|1\s*회에|1\s*건당|[가-힣 ]{1,15}?(?:당|마다|에))\s*"
+    r"(?P<action>올릴|첨부할|등록할|선택할|추가할|제출할|업로드할|신청할|예약할|표시할|입력할)"
+    r"\s*수\s*있는\s+(?P<field>[\w ]{1,18}?)[은는을를]\s*(?:최대\s*)?"
+    rf"몇\s*(?P<unit>{UNITS})까지\s*(?:로\s*할까요|인가요|할까요|가능한가요|가능할까요)")
 FILTER_CHOICE = re.compile(
     r"(?P<first>[\w ]{1,18}?)(?:과|와|또는|하고|이랑|랑)\s*(?P<second>[\w ]{1,18}?)\s*중(?:에서)?\s+"
     r"(?:어떤|어느|무슨)\s*기준으로\s+(?P<object>[\w ]{1,23}?)[을를]\s*"
@@ -87,7 +93,7 @@ def _quantity(label, response):
             return None
         kind = "인원" if unit == "명" else "팀 수"
         return Reply(f"{action} 건별 {kind} 제한", f"{scope} 최대 {amount}까지 {action}할 수 있습니다.")
-    if not (question := COUNT_QUESTION.fullmatch(label)):
+    if not (question := COUNT_QUESTION.fullmatch(label) or PREPOSED_ACTION.fullmatch(label)):
         return None
     if question["unit"] != count["unit"] or label.count("몇") != 1:
         return None
@@ -97,6 +103,8 @@ def _quantity(label, response):
     if scope and (UNBOUND.search(scope) or re.search(r"(?:최소|정확히|최대|아니면)", scope)):
         return None
     field, action = question["field"].strip(), question["action"]
+    if question.re is PREPOSED_ACTION:
+        action = "등록" if action == "올릴" else action.removesuffix("할")
     if not field or re.search(r"지금|이전|얼마|위의|최소|정확히|최대|몇", field):
         return None
     sentence = f"{scope} {_object(field)} 최대 {amount}까지 {action}할 수 있습니다.".lstrip()
@@ -142,6 +150,8 @@ def scoped_condition(question, answer, *, pending=False):
     if (len(label) > 85 or len(response) > 36 or not response
             or any(c in answer + label for c in "\n\r?？")):
         return None
+    if detail := explicit_detail(label, response, pending):
+        return detail
     if chosen := _search_filter(label, response):
         return chosen
     if AMBIGUOUS.search(label):
