@@ -53,6 +53,10 @@ class LocalModelError(RuntimeError):
 
 
 class LocalModel:
+    # This adapter supports grammar-constrained nested objects, unlike tag-only providers.
+    structured_consult = True
+    open_dialogue = True
+
     def __init__(self, port, token, timeout):
         self.port = port
         self.token = token
