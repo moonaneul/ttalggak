@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Sparkles } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import RequestText from './RequestText.vue'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
 import type { IntakeDraft, RequestItem } from './intake-api'
@@ -18,6 +19,10 @@ const policy = ref<Policy>()
 const consent = ref(false)
 const job = ref<Job<Result>>()
 const answers = ref<Record<string,string>>({})
+const answerLimit = 2000
+const composing = ref(false)
+// Count the original UTF-16 text before trim, matching RequestText and Java's @Size.
+const oversized = computed(() => Object.values(answers.value).some(a => a.length > answerLimit))
 const picks = ref<string[]>([])
 const exclusionPicks = ref(new Set<string>())
 const audience = ref<Record<string,RequestItem['audience']>>({})
@@ -51,7 +56,25 @@ function clearPicks() {
 const questions = computed(() => job.value?.result?.questions.map(q => ({
   ...q, ...presentQuestion(q.question), reason: questionReason(q.reason),
 })) ?? [])
-const pendingAnswers = computed(() => Object.values(answers.value).some(a => a.trim()))
+const replyOptions: Record<string,string[]> = {
+  'q-recommendation_catalog': ['직접 등록한 목록', '제공한 파일', '외부 서비스'],
+  'q-recommendation_ambiguity': ['원하는 특징 다시 묻기', '해석별로 추천하기'],
+  'q-recommendation_empty': ['결과 없음 안내', '조건 변경 요청'],
+}
+function shortcuts(id: string, reason: string) {
+  const choices = replyOptions[id]
+  if (!Array.isArray(choices) || !choices.every(text => reason.includes('‘' + text + '’'))) return []
+  return [...choices, '미정']
+}
+function addSeparator(event: MouseEvent, id: string) {
+  const area = (event.currentTarget as HTMLElement).previousElementSibling?.querySelector('textarea')
+  const message = answers.value[id]?.trim()
+  if (!area || !message || message.length > 48 || /→|->|⇒/u.test(message)) return
+  area.setRangeText(message + ' → ', 0, area.value.length, 'end')
+  answers.value[id] = area.value
+  area.focus()
+}
+const pendingAnswers = computed(() => composing.value || oversized.value || Object.values(answers.value).some(a => a.trim()))
 watch(pendingAnswers, value => emit('pending', value))
 function audienceFor(item: Suggestion) {
   return audience.value[item.item_id] ?? props.draft.items.find(i => i.itemId === item.item_id)?.audience ?? 'COMMON'
@@ -119,7 +142,7 @@ function start() {
 }
 function save(action: 'answer' | 'apply') {
   const current = job.value
-  if (!current?.result || current.status !== 'SUCCEEDED') return
+  if (!current?.result || current.status !== 'SUCCEEDED' || composing.value || oversized.value) return
   const items = questions.value.filter(q => q.canAnswer).map(q => ({
     questionId: q.question_id, answerText: answers.value[q.question_id]?.trim(),
   })).filter(a => a.answerText)
@@ -168,18 +191,30 @@ function revoke(id: string) {
     <p v-if="job?.status === 'STALE'">저장한 초안이 바뀌어 이전 결과는 사용할 수 없어요. 필요한 경우 다시 상담해 주세요.</p>
     <template v-if="job?.status === 'SUCCEEDED' && job.result">
       <p class="muted">긴 의뢰는 일부만 분석될 수 있어요. 금액과 기한, 제외할 기능을 원문과 비교해 주세요.</p>
-      <form v-if="job.result.questions.length" class="fields" @submit.prevent="save('answer')">
+      <form v-if="job.result.questions.length" class="fields" @submit.prevent="save('answer')"
+        @compositionstart="composing = true" @compositionend="composing = false" @change="composing = false">
         <h3>추가 질문</h3>
         <template v-for="q in questions" :key="q.question_id">
-          <label v-if="q.canAnswer">{{ q.label }}
+          <RequestText v-if="q.canAnswer" :label="q.label" :rows="2" :limit="answerLimit" auto-grow
+            :model-value="answers[q.question_id] ?? ''" @update:model-value="answers[q.question_id] = $event">
             <small v-if="q.reason">{{ q.reason }}</small>
-            <textarea v-model="answers[q.question_id]" maxlength="2000"></textarea>
-          </label>
+          </RequestText>
           <p v-else class="reply-warning">{{ q.label }}</p>
+          <button v-if="q.canAnswer && q.question_id === 'q-recommendation_match' && q.reason.includes('→')"
+            type="button" class="reply-choice" :disabled="!answers[q.question_id]?.trim() ||
+              answers[q.question_id].trim().length > 48 || /→|->|⇒/u.test(answers[q.question_id])"
+            @click="addSeparator($event, q.question_id)">입력 뒤에 화살표 넣기 →</button>
+          <div v-if="q.canAnswer && shortcuts(q.question_id, q.reason).length" class="reply-choices"
+            role="group" :aria-label="q.label">
+            <button v-for="choice in shortcuts(q.question_id, q.reason)" :key="choice" type="button"
+              class="reply-choice" :aria-pressed="answers[q.question_id] === choice"
+              :disabled="!!answers[q.question_id]?.trim() && !shortcuts(q.question_id, q.reason).includes(answers[q.question_id])"
+              @click="answers[q.question_id] = answers[q.question_id] === choice ? '' : choice">{{ choice }}</button>
+          </div>
         </template>
         <template v-if="questions.some(q => q.canAnswer)">
           <p>답변을 저장하면 지금 보이는 제안은 만료돼요. 저장 후 ‘다시 상담하기’를 눌러 새 제안을 받아 주세요.</p>
-          <button class="button" :disabled="!pendingAnswers">답변 저장</button>
+          <button class="button" :disabled="!pendingAnswers || composing || oversized">답변 저장</button>
         </template>
       </form>
       <form v-if="cards.length" class="fields" @submit.prevent="save('apply')">
@@ -280,6 +315,10 @@ function revoke(id: string) {
 .consult-panel .record-exclusion { margin-top:8px; min-height:44px; word-break:keep-all; }
 .consult-panel .record-exclusion[aria-pressed=true] { background:#eef4ff; border-color:#244f9d; color:#244f9d; }
 .consult-panel .button { white-space:normal; }
+.consult-panel .reply-choices { display:flex; gap:6px; flex-wrap:wrap; }
+.consult-panel .reply-choice { min-height:44px; background:white; border:1px solid #7d8ca4; color:#223961; padding:8px 12px; border-radius:8px; }
+.consult-panel .reply-choice[aria-pressed=true] { color:white; background:#244f9d; }
+.consult-panel .reply-choice:disabled { color:#5b677f; background:#f2f4f7; }
 .consult-panel [role=alert] { color:#9a212e; }
 @media (max-width:520px) {
   .consult-panel, .consult-panel form { padding:12px; }
