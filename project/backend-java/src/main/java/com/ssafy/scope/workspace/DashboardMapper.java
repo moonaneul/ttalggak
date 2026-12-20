@@ -154,7 +154,13 @@ public interface DashboardMapper {
       WHERE p.workspace_id=#{space} AND p.kind IN ('INITIAL','CHANGE') AND p.status IN ('DRAFT','PENDING') ORDER BY p.id DESC
       """) List<Proposal> proposals(long space);
     record Request(long id,String kind,String status,Long originInspectionId) {}
-    @Select("SELECT id,kind,status,origin_inspection_id FROM work_requests WHERE workspace_id=#{space} AND base_revision_id=#{revision} AND status IN ('WAITING','DISCUSSING','AWAITING_CHECK') ORDER BY id DESC") List<Request> requests(@Param("space")long space,@Param("revision")Long revision);
+    @Select("""
+      SELECT id,kind,status,origin_inspection_id FROM work_requests
+       WHERE workspace_id=#{space} AND base_revision_id=#{revision}
+         AND (status IN ('WAITING','DISCUSSING','AWAITING_CHECK')
+              OR (kind='CORRECTION' AND origin_inspection_id IS NULL AND status='IN_PROGRESS'))
+       ORDER BY id DESC
+      """) List<Request> requests(@Param("space")long space,@Param("revision")Long revision);
     record Help(long id,String status) {}
     @Select("""
       SELECT h.id,h.status FROM inspection_help_requests h WHERE h.workspace_id=#{space} AND h.inspection_id=#{inspection} AND h.status IN ('OPEN','ANSWERED')
