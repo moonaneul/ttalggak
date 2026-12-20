@@ -333,26 +333,100 @@ def _interpret(question, reply):
             or explicit_audience(question, reply) or explicit_operation(question, reply))
 
 
-def clarify_answer(question, answer):
-    """Ask for the missing distinction, without quoting untrusted answer text."""
-    fallback = "방금 답변에서 최종적으로 적용할 조건을 한 가지로 정리해 주실 수 있나요?"
-    if not isinstance(question, str) or not isinstance(answer, str) or UNSAFE.search(question + answer):
-        return fallback
-    if re.search(r"예산|제작비|개발비|구축\s*비용", question):
-        return "최종 개발 예산을 원 단위로 알려 주시겠어요?"
-    if _DUE.fullmatch(question.rstrip("?？ ")) or re.search(r"납품|희망 완료|전달해 드리", question):
+def _clarify_person(q):
+    """Distinguish a sender from a recipient or someone who can open the content."""
+    if re.search(r"수신\s*(?:자|대상)(?:는|은|가|이)|(?<!\w)받는\s*(?:분|사람)|누가.{0,10}(?<!\w)(?:받|수신)", q) or (
+            re.search(r"(?:누구|어떤\s*(?:분|사람))(?:에게|한테|께)", q)
+            and re.search(r"알리|알려|보내|보낼|발송|전송|전달|통지", q)):
+        return "이 내용을 받아야 하는 사람의 범위를 알려 주시겠어요?"
+    if re.search(r"누가|누구|어떤\s*(?:사람|분|역할)", q):
+        if re.search(r"보내|보낼|발송|전송", q):
+            return "이 내용을 누가 보내야 하나요?"
+        if re.search(r"보여|공개|열람|조회|볼\s*수|읽", q):
+            return "누가 이 내용을 볼 수 있어야 하나요?"
+        return "누가 이 작업을 할 수 있어야 하나요?"
+
+
+def _clarify_terms(q):
+    """Do not ask for project delivery when a business event has a deadline."""
+    project = re.search(r"개발|구축|제작|홈페이지|사이트|앱|서비스|프로젝트", q)
+    budget = _BUDGET.fullmatch(q)
+    if budget or (re.search(r"예산|(?:제작|개발|구축)\s*비", q) and re.search(r"얼마|정해|몇|어느|금액|원 단위", q)):
+        if budget or project:
+            return "최종 개발 예산을 원 단위로 알려 주시겠어요?"
+        return "예산으로 정한 금액을 원 단위로 알려 주시겠어요?"
+    # '앱에서 주문 완료' names a business event, not delivery of the app.
+    delivery = re.search(
+        r"희망\s*(?:완료|납품)|개발\s*기한|^(?:납품일|납기일|납품은)|"
+        r"(?:홈페이지|사이트|앱|서비스|프로젝트|개발|제작)(?:은|는|이|가|을|를)?\s*"
+        r"(?:(?:언제|어느\s*날)까지\s*)?(?:전달|납품|인도|넘겨|완료|완성)", q)
+    date_requested = re.search(r"언제|(?:몇|어느)\s*(?:날|월|일)|날짜|정해", q)
+    if _DUE.fullmatch(q) or (delivery and date_requested and not re.search(r"안내|알림|공지|통지", q)):
         return "개발을 마쳐야 하는 최종 날짜를 연도와 함께 알려 주시겠어요?"
-    if re.search(r"누가|누구|권한|공개|열람", question):
-        return "이 동작을 허용할 사람의 범위를 구체적으로 알려 주시겠어요?"
-    if re.search(r"몇\s*|상한|하한|최대|최소|제한", question):
+
+
+def _clarify_trigger(q):
+    """An exception to a limit needs a condition, not another number."""
+    if re.search(r"언제\s*까지|(?:몇\s*시|어느\s*(?:날|시점))\s*까지|"
+                 r"(?:기한|시한|마감일?)\s*(?:은|기준|이\s*언제)", q):
+        return "이 작업을 언제까지 할 수 있어야 하나요?"
+    if re.search(r"(?:언제|몇\s*시|어느\s*(?:날|시점))\s*부터", q):
+        return "이 작업은 언제부터 가능해야 하나요?"
+    if re.search(r"예외|(?:제한|한도).{0,15}(?:풀|넘|완화|해제).{0,14}(?:경우|조건|때|언제)", q):
+        return "어떤 경우에 예외를 허용해야 하나요?"
+    if re.search(r"선행|먼저\s*(?:필요|완료|끝|거쳐|해야)|무엇을\s*마쳐야", q):
+        return "이 작업을 하려면 먼저 어떤 단계를 마쳐야 하나요?"
+    if re.search(r"(?:어떤|무슨|어느)\s*(?:조건|경우|상황|때)|조건(?:은|이)\s*(?:뭔|무엇|있)", q):
+        return "이 작업을 하려면 어떤 조건을 충족해야 하나요?"
+    if re.search(r"언제|몇\s*시(?!간)|어느\s*(?:날|시점)|시점은|시점이", q):
+        if re.search(r"보여|보이|표시|공개", q):
+            return "이 내용은 언제부터 볼 수 있어야 하나요?"
+        if re.search(r"알리|알려|보내|보낼|발송|전송", q):
+            return "이 내용은 언제 보내면 좋을까요?"
+        return "이 작업은 언제 실행하면 좋을까요?"
+    if re.search(r"(?:뒤|후|전|다음|때|지나|지나서)에?도.{1,40}수\s*있", q):
+        return "말씀하신 상황에서 누가 이 작업을 할 수 있어야 하나요?"
+
+
+def _clarification_prompt(q, answer):
+    """Choose static wording only. The original question determines the open slot."""
+    prompt = _clarify_person(q) or _clarify_terms(q) or _clarify_trigger(q)
+    if prompt:
+        return prompt
+    if re.search(r"몇|상한|하한|최대|최소|한도|(?:횟수|인원|용량|건수|개수).{0,8}제한", q):
         return "제한을 적용할 대상과 기준 수치를 단위까지 함께 알려 주시겠어요?"
-    if re.search(r"반드시|꼭|필수|선택", question):
+    if not re.search(r"기능(?:을|도|은)?\s*(?:추가|포함|넣)", q) and re.search(
+            r"(?:어떤|어느|무슨)\s*(?:정보|항목|내용|값)|무엇|뭘|(?:도|를|을)\s*(?:넣|포함|표시|보여)", q):
+        if re.search(r"내려받|다운로드|엑셀|내보내|파일에|CSV", q, re.I):
+            return "파일에 포함할 항목을 하나씩 알려 주시겠어요?"
+        if re.search(r"보여|보이|표시|담을|넣을|들어가|포함|목록|화면", q):
+            return "결과에 표시할 항목을 하나씩 알려 주시겠어요?"
+    if re.search(r"권한|공개\s*범위|(?:열람|접근)\s*제한|만\s*.{0,12}(?:볼|열람할|조회할|수정할|고칠|삭제할)\s*수", q):
+        return "누가 이 작업을 할 수 있어야 하나요?"
+    if re.search(r"반드시|꼭|필수|선택\s*입력", q):
         return "해당 항목을 생략해도 다음 단계로 진행할 수 있어야 하나요?"
-    if re.search(r"[,，]|아니면|또는|혹은|\s중\s", question):
+    if re.search(r"[,，]|아니면|또는|혹은|\s중\s", q):
         return "앞서 제시한 방법 중 적용할 방법을 이름으로 알려 주시겠어요?"
     if re.search(r"아직|보류|나중|고민|상의|검토", answer):
         return "이 부분은 결정할 때까지 미정으로 남겨 둘까요?"
-    return "이 동작을 추가할지, 제외할지, 보류할지 정해 주시겠어요?" if question.strip() else fallback
+    if re.search(r"추가|포함|기능|제외|구현|필요|할까요$", q):
+        return "이 기능을 추가할지, 제외할지, 보류할지 정해 주시겠어요?"
+    return None
+
+
+def clarify_answer(question, answer):
+    """Never infer a decision, copy user text or repeat the same question."""
+    fallback = "방금 답변에서 최종적으로 적용할 조건을 한 가지로 정리해 주실 수 있나요?"
+    if not isinstance(question, str) or not isinstance(answer, str) or UNSAFE.search(question + answer):
+        return fallback
+    q = question.strip().rstrip("?？ ")
+    prior = {q, answer.strip().rstrip("?？ ")}
+    prompt = _clarification_prompt(q, answer) if q else None
+    if prompt and prompt.rstrip("?") not in prior:
+        return prompt
+    if fallback.rstrip("?") in prior:
+        return "적용할 기준을 짧은 예시로 설명해 주시겠어요?"
+    return fallback
 
 
 def linked_decision(model, question, answer, *, defer_open=False):
