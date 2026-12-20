@@ -202,6 +202,37 @@ def request_span(brief):
     return focus if len(focus)>=22 else brief
 
 
+def compact_background(brief):
+    """Keep one exact self-contained request after non-operative background.
+
+    The full input is still checked for unsafe instructions and stays in the
+    draft. Do not trim at a length boundary, rewrite the quote or drop a role.
+    """
+    if DANGER.search(brief) or BLOCK.search(brief):
+        return brief
+    focus = request_span(brief)
+    if focus == brief:
+        focus = re.split(r"(?<=[.])\s+",brief.strip())[-1]
+    if (not brief.strip().endswith(focus) or len(focus) > 700
+            or not (_ASK.search(focus) or re.search(r"주세요[.]?$", focus))
+            or not re.search(r"[가-힣]{2,}[을를이가은는]\s",focus)
+            or not re.match(r"^(?:우선 |이번에 |먼저 |지금 |필요한 |원하는 |제가 원하는 |"
+                            r"부탁드리는 |요청하는 |개발할 |만들고 싶은 |앞으로는 )", focus)
+            or re.search(r"(?:^| )(?:이 |그 |저 |이런 |그런 |해당 |위 |이걸|그걸|저걸|앞서|여기|거기|이를 |그대로)",focus)):
+        return brief
+    prefix = brief.strip()[:-len(focus)].strip()
+    if not prefix or _KEEP.search(prefix) or _ASK.search(prefix) or re.search(
+            r"담당|권한|고객|사용자|관리자|운영자|사장|회원|신청자|직원|접수|의뢰|선생님|학생|강사|"
+            r"에게|한테|께서|본인|한정|일부|이전과|대신|그대로|예외|사항|기준|조건|수정|변경|확인|공유|"
+            r"처리|제공|기록|입력|저장|선택|검색|조회|발송|안내|알림|노출|결제|구현|연동|삭제|요청|등록|"
+            r"원합|해요|필요|가능|충분|빼고|안 되|(?:한|두|세|네|다섯) *(?:개|명|장|시간|번)|[?!]", prefix):
+        return brief
+    # Neutral reminiscences only. Unsupported long inputs keep the normal
+    # indexed route, including its sampling warning.
+    return focus if all(re.search(r"(?:[했왔었았였됐났갔썼](?:어요|습니다|죠|고요)|더라고요|네요)[.]$",
+                                  part) for part in re.split(r"(?<=[.])\s+", prefix)) else brief
+
+
 def separate_decisions(brief):
     """Omit an introductory story only where the author marks the new request.
     Handle an explicit standalone exclusion or pending topic outside generation.
@@ -295,6 +326,7 @@ def problem_question(brief, topic):
 
 def clarify(wire, model, brief):
     """For an uncommitted problem ask about the problem, never create a feature."""
+    from app.consult_request_evidence import presupposes_solution
     schema=obj({"question":dict(type="string",maxLength=52)})
     data=model.generate({"상황":brief},schema,
         "핵심 대상과 불편을 원문에서 그대로 가져와, 필요한 동작을 묻는 짧은 한국어 질문 하나를 만든다. "
@@ -309,6 +341,7 @@ def clarify(wire, model, brief):
         q=re.sub(r"무엇인가나요\?$","무엇인가요?",q)
     if (not isinstance(q,str) or not readable_question(q) or not re.fullmatch(r"[^?!.。\n]{6,48}(?:나요|까요|가요|세요|습니까)\?",q)
             or any(t not in brief for t in re.findall(r"분석|시각화|입력|조회|선택|등록|저장|예측|추천|추적|발송|구현|설계|자동화|수집",q))
+            or (getattr(model,"open_dialogue",False) and presupposes_solution(brief,q))
             or re.search(r"어떻게 (?:구현|분석|해결|개발|설계)|해야 할까요|어떤 기술",q)
             or len(grams(brief)&grams(q))<2 or BLOCK.search(q) or DANGER.search(q)
             or set(GUARDED.findall(q))-set(GUARDED.findall(brief)) or numeric(q)-numeric(brief)):
@@ -332,6 +365,8 @@ def clarify(wire, model, brief):
 def interpret(wire, model, prompt, quotes, attempted=None):
     brief, sid = quotes["brief"]
     answers = prompt["answers"]
+    if not answers and len(brief)>700 and getattr(model, "open_dialogue", False):
+        brief = compact_background(brief)
     if (not sid or sid != f"draft-{wire.context.draft_id}-brief" or not 10 <= len(brief) <= 700
             or any(len(line)>320 for line in re.split(r"(?<=[.?!。])\s+",brief))
             or len(answers) > 1 or DANGER.search(brief) or BLOCK.search(brief)
@@ -382,6 +417,9 @@ def interpret(wire, model, prompt, quotes, attempted=None):
     if dialogue and re.search(r"막막|도무지|어디서부터|뭐가 좋을|어찌해야|뭘 하면|뭘 해\s*달라|"
                               r"무엇을 부탁|도움이 될지|생각이 안 나|방향을 못|답답한데",core) and not _ASK.search(core):
         unclear=True
+    from app.consult_request_evidence import needs_discovery, advise
+    if dialogue and not answers and needs_discovery(brief):
+        unclear=True
     if unclear and not answers:
         try:
             return clarify(wire, model, brief)
@@ -410,6 +448,7 @@ def interpret(wire, model, prompt, quotes, attempted=None):
         payload={"의뢰":core}
         guide = outcomes.GUIDE if dialogue else INSTRUCTIONS
         if dialogue:
+            guide = advise(payload,core,guide)
             statements=[s for s in re.split(r"(?<=[.?!。])\s+", core) if s]
             if len(core)>=90:
                 # Give the decoder structure, not a pre-filled answer. Quoted
@@ -478,6 +517,10 @@ def interpret(wire, model, prompt, quotes, attempted=None):
             if not rows or monotonic()+7 >= model.deadline:
                 return None
             review_payload=outcomes.revision_input(core,rows) if dialogue else {"의뢰":core,"검토할 초안":rows}
+            if dialogue:
+                from app.consult_request_evidence import check_draft
+                if missing := check_draft(core, rows):
+                    review_payload["다시 확인할 근거"] = missing
             # A rejected proposal can anchor a second answer on an invented
             # action. Never feed the offending wording back as evidence.
             invented = set(GUARDED.findall(" ".join(r["title"]+" "+r["text"] for r in rows))) - set(GUARDED.findall(core))
@@ -532,14 +575,11 @@ def interpret(wire, model, prompt, quotes, attempted=None):
                 question=choice.question,reason=f"‘{choice.a}’ 또는 ‘{choice.b}’ 중 원하는 방식을 적어 주세요. 아직 정하지 않았다면 ‘미정’이라고 답해 주세요."))
         items.append(detail)
     elif answers:
-        from app.consult_response_link import linked_decision, clarify_answer
+        from app.consult_response_link import clarify_answer
+        from app.consult_turn_decision import decide_turn
         if attempted is not None:
             attempted.add(reply["ref"])
-        linked = linked_decision(model,question,answer)
-        decisions = [linked] if linked else []
-        if not linked and dialogue:
-            from app.consult_reply_binding import bind
-            decisions=bind(model,question,answer)
+        decisions = decide_turn(model, question, answer, brief) or []
         for title,text,state,kind in decisions:
             key = ("budget" if BUDGET.search(title) else "delivery_date" if TARGET.search(title)
                    else scope_key(reply["question_id"]+"\n"+title))
