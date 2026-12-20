@@ -89,6 +89,17 @@ _OMITTED_ACTION = re.compile(
 
 
 def _commercial(s):
+    # Reuse the same answer grammar only for a complete project clause.
+    # A quote request on a marketplace or a subscription length is a feature.
+    from app.consult_answers import QUOTE_REQUEST, schedule_reply
+    if m := re.fullmatch(r"(?:(?:이번|이) )?(?:개발|제작|프로젝트|외주) *(?:예산|비용|금액|비)(?:은|는|의 경우)? (.+)",s):
+        if QUOTE_REQUEST.fullmatch(m[1].replace(" ", "")):
+            return dict(state="UNDECIDED",title="개발 예산",
+                        text="개발 예산은 미정이며 개발자의 견적 제안을 희망합니다.")
+    if m := re.fullmatch(r"(?:(?:희망|이번) )?(?:개발|제작|외주) *기간(?:은|는|으로)? (.+)",s):
+        if period := schedule_reply(m[1].replace(" ", "")):
+            state, text = period
+            return dict(state=state,title="희망 개발 기간",text=text)
     # Distinguish the project's ceiling from merchandise amounts quoted nearby.
     ceiling=re.fullmatch(
         r"(?:(?:이|이번|만들|제작할|개발할) )?(?:[가-힣]{2,8} )?"
