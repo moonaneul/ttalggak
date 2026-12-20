@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, useId, watchEffect } from 'vue'
+import { computed, ref, useId, watch, watchEffect } from 'vue'
 
-const props = defineProps<{ label: string; limit: number; rows?: number; placeholder?: string; required?: boolean }>()
+const props = defineProps<{ label: string; limit: number; rows?: number; placeholder?: string; required?: boolean; autoGrow?: boolean }>()
 const value = defineModel<string>({ required: true })
 const field = ref<HTMLInputElement | HTMLTextAreaElement>()
 const hint = useId()
@@ -26,11 +26,45 @@ const problem = computed(() => {
 })
 const showError = computed(() => !!problem.value && (attempted.value || !!value.value))
 watchEffect(() => field.value?.setCustomValidity(problem.value), { flush: 'post' })
+watchEffect(onCleanup => {
+  const el = field.value
+  if (!props.autoGrow || !(el instanceof HTMLTextAreaElement)) return
+  let frame = 0
+  let width = 0
+  const schedule = () => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      // Restore the native rows before measuring. scrollHeight excludes the border.
+      el.style.minHeight = ''
+      if (el.scrollHeight > el.clientHeight)
+        el.style.minHeight = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+    })
+  }
+  const observer = new ResizeObserver(([entry]) => {
+    if (width === entry.contentRect.width) return
+    width = entry.contentRect.width
+    schedule()
+  })
+  observer.observe(el)
+  // Reopening or deleting a row can replace the model without a native input event.
+  const stop = watch(value, schedule, { immediate: true })
+  el.addEventListener('input', schedule)
+  document.fonts.addEventListener('loadingdone', schedule)
+  onCleanup(() => {
+    stop()
+    observer.disconnect()
+    el.removeEventListener('input', schedule)
+    document.fonts.removeEventListener('loadingdone', schedule)
+    cancelAnimationFrame(frame)
+  })
+}, { flush: 'post' })
 defineExpose({ focus: () => field.value?.focus() })
 </script>
 
 <template>
   <label>{{ label }}
+    <slot />
     <textarea v-if="rows" ref="field" v-model="value" :rows="rows" :placeholder="placeholder" :required="required"
       :aria-invalid="showError" :aria-describedby="showError ? hint : undefined" @invalid="attempted = true"></textarea>
     <input v-else ref="field" v-model="value" :placeholder="placeholder" :required="required"
