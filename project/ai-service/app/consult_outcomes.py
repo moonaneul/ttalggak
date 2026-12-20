@@ -273,6 +273,7 @@ def choose(source,candidates,valid):
 
 def next_detail(source,items):
     """Ask about a testable missing detail only for an explicitly requested action."""
+    from app.consult_request_evidence import result_already_described
     known=[i for i in items if i.kind=="FEATURE" and i.state=="KNOWN"]
     if not known or any(i.state=="UNDECIDED" for i in items):
         return None
@@ -282,7 +283,7 @@ def next_detail(source,items):
     for item in known:
         if re.search(r"예약|접수|신청",item.title) and not re.search(r"시간대|날짜|연락처|이름|성명|전화|개인정보|입력",source):
             return item,f"‘{item.title}’에 필요한 정보는 무엇인가요?","접수에 필요한 정보만 정하려고 해요."
-        if re.search(r"조회|표시|보기|소개",item.title+item.text) and not re.search(
+        if re.search(r"조회|표시|보기|소개",item.title+item.text) and not result_already_described(source) and not re.search(
                 r"이름|가격|장소|정보|개수|수량|내역|현황|상태|항목|목록|마다|같이|함께|그대로|별로|"
                 r"위치|연락처|며칠|요일|시각|몇\s*(?:분|시간|명|개)|일정|번호|잔액|요금|수수료|"
                 r"만 (?:남기|남겨|표시|보여)|[을를] (?:알려|보여|표시|보고 싶)",source):
