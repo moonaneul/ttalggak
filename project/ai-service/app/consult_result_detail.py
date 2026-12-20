@@ -4,11 +4,15 @@ The first answer can supply the entire task. Its original detail question is
 already answered and must not be reused as the key for the result fields.
 """
 import re
+from dataclasses import dataclass
 from contracts.v3.adapters.models import Question
 from app.consult_intent import DANGER
 from app.consult_language import _recommendation
 from app.consult_surface_check import readable
 from app.consult_brief import object_form
+from app.consult_predicate import particle
+from app.consult_recommendation_policy import ask_policies
+from app.consult_sentences import scope_key
 
 KEY = "recommendation_fields"
 QID = "q-" + KEY
@@ -99,10 +103,149 @@ def focus(text):
         return proposed
 
 
-def clarify_result(response, answers, sources, saved):
+@dataclass(frozen=True)
+class SavedRecommendation:
+    base: str
+    detail: str | None
+    parent_keys: frozenset[str]
+    verified: frozenset[str]
+
+
+def saved_recommendation(wire, quotes, saved):
+    """Bind the applied draft and the original answers in the same version.
+
+    A saved item's source refers to the saved text. It is not proof of the
+    original request or the reply that chose what to display.
+    """
+    if not saved:
+        return
+    candidates = [(text, sid) for ref, (text, sid) in quotes.items()
+                  if ref in {"brief", "answer:q-detail"} and sid and focus(text)]
+    if len(candidates) != 1:
+        return
+    original, base = candidates[0]
+    if quotes["brief"][1] != f"draft-{wire.context.draft_id}-brief":
+        return
+    # The structured route uses a title-based key. The indexed route uses
+    # the original clause. Protect both if a user applied an early proposal.
+    title, body = focus(original)
+    subject = title.removesuffix(" 추천 챗봇")
+    parent_keys = frozenset(key for key, item in saved.items()
+                            if key == scope_key(original.strip())
+                            or item.kind == "FEATURE" and (
+                                item.title == title or item.text == body or
+                                "챗봇" in item.text and subject in item.text and _BOT.search(item.text)))
+    if not parent_keys and KEY not in saved:
+        return
+    verified = set()
+    for key in (parent_keys | {KEY}) & saved.keys():
+        item = saved[key]
+        sid = f"draft-{wire.context.draft_id}-item-{item.item_id}"
+        rows = [s for s in wire.sources if s.source_id == sid]
+        if item.source_ids != [sid] or len(rows) != 1 or item.state != "KNOWN":
+            continue
+        row = rows[0]
+        if (row.kind == "DRAFT" and row.role == "CANDIDATE_UNCONFIRMED"
+                and row.version == wire.context.draft_version
+                and row.text in {f"[사용 대상: {audience}]\n{item.title}\n{item.text}"
+                                 for audience in ("CUSTOMER", "OWNER", "COMMON")}):
+            verified.add(key)
+    return SavedRecommendation(base, quotes.get("answer:" + QID, ("", None))[1],
+                               parent_keys, frozenset(verified))
+
+
+def _explain_match(response, card, answers, sources, saved, snapshot):
+    """Explain a requested reason against its verified selection criterion."""
+    result = response.result
+    choices = [i for i in [*saved.values(), *result.suggested_items] if i.item_key == KEY]
+    replies = [a for a in answers if a["question_id"] == QID]
+    applied = {KEY, card.item_key} & saved.keys()
+    if ((applied and (not snapshot or not applied <= snapshot.verified))
+            or len(choices) != 1 or len(replies) != 1
+            or len(card.source_ids) != 1 or any(q.question_id == QID for q in result.questions)):
+        return response
+    option, reply = choices[0], replies[0]
+    if option.state != "KNOWN" or option.kind != "CONDITION" or len(option.source_ids) != 1:
+        return response
+    base = snapshot.base if card.item_key in saved else card.source_ids[0]
+    detail = snapshot.detail if KEY in saved else option.source_ids[0]
+    if applied and (not detail or (base, detail) != (snapshot.base, snapshot.detail)):
+        return response
+    original, value = sources.get(base, ""), sources.get(detail, "")
+    description = fields(reply["question"], value)
+    if (base == detail or (not applied and not {base, detail} <= set(response.used_source_ids))
+            or not value or value != reply["text"] or not description
+            or (KEY not in saved and description != option.text)
+            or not (request := focus(original))):
+        return response
+    # Never treat a negated field, an unselected example or a manually
+    # edited requirement as a request for an explanation.
+    if card.item_key not in saved and request != (card.title, card.text):
+        return response
+    parsed = re.fullmatch(
+        r"사용자가 ([가-힣 ]{1,26})[을를] 입력하면 챗봇이 그에 맞는 ([가-힣 ]{1,14})[을를] 추천합니다\.", request[1])
+    if not parsed:
+        return response
+    criterion, subject = parsed.groups()
+    if (criterion not in original or subject not in original or
+            re.search(r"(?:이름|명칭|제목|이유)$", subject) or
+            re.search(r"(?:대신|나중|후에|하나|개씩|모두|누구|아무|그냥)", criterion)):
+        return response
+    def policies(current):
+        original_card = card.model_copy(update={"source_ids": [base]})
+        updated = ask_policies(current, original_card, answers, sources, saved, criterion, subject)
+        if base not in updated.used_source_ids and any(base in i.source_ids for i in updated.result.suggested_items):
+            return updated.model_copy(update={"used_source_ids": [*updated.used_source_ids, base]})
+        return updated
+
+    description = description.removeprefix("챗봇이 추천 결과에 ").removesuffix(" 표시합니다.")
+    if not re.fullmatch(r"(?:(?:" + re.escape(subject) + r" )?(?:이름과|제목과|명칭과) )?추천 이유(?:를|만)", description):
+        if (request != (card.title, card.text)
+                or (option.title, option.text) != ("추천 결과 표시 항목", fields(reply["question"], value))):
+            return response
+        return policies(response)
+    # Preserve any 'only' and keep separate citations for the original
+    # request, and for the decision to display a reason in that context.
+    label = description if description.startswith(subject+" ") else subject+" "+description
+    name = label.removesuffix("를") + " 표시"
+    details = ("챗봇은 추천 결과마다 " + label
+               + " 표시합니다. 추천 이유에는 " + subject + "의 어떤 특징이 사용자가 입력한 "
+               + criterion + particle(criterion, "과와") + " 맞는지 구체적으로 설명합니다.")
+    title = criterion + "에 맞는 " + subject + " 추천"
+    action = ("사용자가 채팅창에 " + object_form(criterion) + " 입력해 보내면 챗봇은 그 표현을 추천 조건으로 사용합니다. "
+              + "조건에 맞는 " + object_form(subject) + " 골라 같은 채팅창에 답변합니다.")
+    if (max(len(name),len(title)) > 40 or max(len(details),len(action)) > 220
+            or any(i not in (card, option) and i.title in (name, title) for i in result.suggested_items)
+            or not readable(title, action, original) or not readable(name, details, original+" "+value)):
+        return response
+    items = list(result.suggested_items)
+    if card.item_key in saved:
+        if (card.title, card.text) not in (request, (title, action)):
+            return response
+    else:
+        items[items.index(card)] = card.model_copy(update={"title":title, "text":action})
+    if KEY in saved:
+        if (option.title, option.text) != (name, details):
+            return response
+    else:
+        items[items.index(option)] = option.model_copy(update={
+            "title":name, "text":details, "source_ids":[detail, base]})
+    enriched = response.model_copy(update={"result":result.model_copy(update={"suggested_items":items})})
+    return policies(enriched)
+
+
+def clarify_result(response, answers, sources, saved, snapshot=None):
     result=response.result
     asks=result.questions
     card = result_target([*saved.values(), *result.suggested_items])
+    if card and any(a["question_id"] == QID for a in answers):
+        return _explain_match(response, card, answers, sources, saved, snapshot)
+    if (card and snapshot and card.item_key in snapshot.verified and KEY not in saved
+            and focus(sources.get(snapshot.base, "")) == (card.title, card.text)
+            and not any(q.question_id == QID for q in asks)):
+        asks = [result_question(card), *(q for q in asks if not same_result_question(q))]
+        return response.model_copy(update={"result": result.model_copy(update={
+            "questions": asks, "unresolved_topics": [q.question for q in asks]})})
     if (not card or card.item_key in saved or len(card.source_ids) != 1
             or any(q.question_id==QID for q in asks) or any(a["question_id"]==QID for a in answers)):
         return response
