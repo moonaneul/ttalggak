@@ -1,5 +1,6 @@
 """Keep requirements tied to their outcomes, including conditional prohibitions."""
 import re
+from app.consult_predicate import short_cutoff
 from app.consult_revise import loss
 from app.consult_intent import grams
 from app.consult_fidelity import unusable_title, polish
@@ -31,7 +32,6 @@ DROP_TEXT = re.compile(r"제외|빼기로|빼겠습니다|포함하지|제공하
 PROBLEM = re.compile(r"도움이 (?:될|되)|뭘 해 볼|(?:있으면|하면) (?:좀 )?나아|해결.{0,9}모르|방법이 없을|어떻게 (?:풀|해결)|뭐라도.{0,20}(?:좋|될)|어떡하")
 UNIT_PRICE = re.compile(r"(?:[당씩]|단가|가격|요금|합산|합쳐|계산|정산)")
 SALE = re.compile(r"(?:딱|최대|최소)?\s*(\d[\d,]*\s*(?:천|만|백만|천만)?\s*원)")
-CUTOFF = re.compile(r"^(?P<verb>취소|변경|신청|수정|환불|접수|등록)(?:은|는| 마감은)?\s*(?P<time>\d+\s*(?:시간|분|일))\s*전까지(?:만)?[. ]*$")
 
 
 def layout(schema):
@@ -44,7 +44,7 @@ def layout(schema):
 def classify_tail(core, extra):
     """An independent deadline can coexist with a nearby scope exclusion."""
     parts = re.split(r"(?<=[.!?])\s+|,\s+",core.strip())
-    if len(parts)<2 or not (m:=CUTOFF.fullmatch(parts[-1])) or re.search(
+    if len(parts)<2 or not (cutoff:=short_cutoff(parts[-1])) or re.search(
             r"\d+\s*(?:시간|분|일)|미정|아니라|아니면|연기|말고|또는|대신|후까지|아직|하거나|(?:일|할) 때", " ".join(parts[:-1])):
         return core,extra
     prefix=core[:core.rfind(parts[-1])].rstrip(", ")
@@ -54,10 +54,8 @@ def classify_tail(core, extra):
     remainder,found=split_scope(prefix) or (prefix,[])
     if not remainder or len(found)+len(extra)>3:
         return core,extra
-    verb, time=m.groups()
-    detail={"title":verb+" 기한","text":f"{verb}는 {time} 전까지 가능합니다.","state":"KNOWN"}
-    if (ord(verb[-1])-0xac00)%28:
-        detail['text']=f"{verb}은 {time} 전까지 가능합니다."
+    verb, statement = cutoff
+    detail = {"title": verb + " 기한", "text": statement, "state": "KNOWN"}
     return remainder,extra+found+[detail]
 
 
@@ -122,6 +120,29 @@ def revision_input(source,rows):
 def polish_sentence(row,source):
     row=polish(row,source)
     text=row["text"]
+    # A truncated role in a title can misdirect a notification even though
+    # the body is correct. Use only a unique recipient shared by both texts.
+    if row["state"]=="KNOWN" and re.search(r"알림|안내|통보",row["title"]):
+        recipients=list(re.finditer(r"(?<!\w)((?:[가-힣]{2,9} )?[가-힣]{0,8}(?:담당자|책임자|관리자|운영자|신청자|회원|사용자|직원|선생님))(?:에게|한테)(?:만)?(?= )",text))
+        if len(recipients)==1:
+            person=recipients[0][1]
+            role=person.split()[-1]
+            if person in source and role not in row["title"] and len(role)>=3:
+                words=row["title"].split()
+                broken=[i for i,w in enumerate(words) if 2<=len(w)<len(role) and
+                        w not in source+text and w[0]==role[0] and
+                        (role.startswith(w) or w.endswith(("이","가")) and role.startswith(w[:-1]))]
+                if len(broken)==1:
+                    words[broken[0]]=role
+                    row=dict(row,title=" ".join(words))
+    if (row["state"]=="KNOWN" and re.search(r"(?:예약|신청|주문) 수신$",row["title"])
+            and re.search(r"(?:예약|신청|주문)[은는을를]?\s*받",source)
+            and not re.search(r"메시지|알림|통보|푸시|문자|이메일|메일|통신|팩스",source)):
+        row=dict(row,title=row["title"][:-3]+" 접수")
+    if row["state"]=="KNOWN" and re.search(r"(?:예약|신청|주문)[은을]? (?:받아|받고|받는)",source):
+        text=re.sub(r"^([가-힣 ]{2,28})[을를] (예약|주문|신청)받습니다[.]$",r"\1 \2을 접수합니다.",text)
+    if row["title"].endswith(("확인 가능","조회 가능","수정 가능","등록 가능")) and re.search(r"할 수 있습니다[.]$",text):
+        row=dict(row,title=row["title"][:-3])
     if re.search(r"연락이 (?:오|가)|연락을 (?:받|주)|연락해",source) and not re.search(
             r"알림|전화|이메일|문자|푸시|메시지",source+row['title'].replace('알림','')):
         # No transport was selected. Preserve the generic contact request.
