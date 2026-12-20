@@ -362,6 +362,49 @@ def clarify(wire, model, brief):
                      status="OK",result=result,warnings=[],error=None,used_source_ids=[])
 
 
+def role_assignment(brief, predictions):
+    """Retain both actors in one explicit grant + read-only instruction.
+
+    Only a complete clause can supply either permission. A model hypothesis
+    must identify the same object and at least one named actor. Never turn
+    an inclusive grant into an exclusive one, or vice versa.
+    """
+    from app.consult_predicate import particle
+    if not predictions or any(p["state"] != "KNOWN" for p in predictions):
+        return
+    parts = re.split(r"(?<=[.!。])\s+", brief.strip())
+    if len(parts) > 2 or len(parts) == 2 and not re.fullmatch(
+            r"(?:저는 |저희는 )[가-힣 ]{2,65}(?:정리해요|담당해요|맡고 있어요|일해요|운영해요)[.!。]", parts[0]):
+        return
+    if re.search(r"권한|만약|않|못 |안 |금지|제외|말고|대신|이후|까지|에서만|여부|그것|해당 |"
+                 r"승인 후|오직|외에는|공개|숨기|아니|없|않|뿐|하거나|또는|아니면|아직", brief):
+        return
+    role = r"((?:[가-힣]{1,9} )?[가-힣]{0,9}(?:직원|담당자|관리자|회원|봉사자|운영자|신청자|작성자|기사|팀장|학생|선생님|교사|강사|팀))"
+    match = re.fullmatch(
+        r"([가-힣]{1,12}(?: [가-힣]{1,12}){0,5})([을를은는]) " + role +
+        r"([은는이가도]) (?:새로 )?(보고 고칠 수 있게 하|조회하고 수정할 수 있게 하|등록하|수정하|변경하)고,? "
+        + role + r"([은는이가]) (?:보기|조회|열람)만 (?:하게|할 수 있게) 해 ?주세요[.!。]?", parts[-1])
+    if not match:
+        return
+    obj, case, editor, marker, operation, reader, subject = match.groups()
+    raw = " ".join(p["text"] for p in predictions)
+    if (editor == reader or obj.split()[-1] not in raw or not (editor in raw or reader in raw)
+            or re.search(r"(?:이랑|랑|에게|라면|으면|면서|하고|만|도|이나|거나|한테) ", obj+" "+editor+" "+reader)
+            or any(name.startswith(("다른 ", "그 ", "이 ", "모든 ")) for name in (editor,reader))
+            or any(c not in (particle(n,"은는"),particle(n,"이가"),"도","만")
+                   for n,c in ((editor,marker),(reader,subject)))
+            or case not in (particle(obj,"을를"),particle(obj,"은는"))):
+        return
+    target = object_form(obj)
+    verb = "조회하고 수정" if "수정할" in operation or "고칠" in operation else operation[:-1]
+    grant = f"{editor}{marker} {target} {verb}할 수 있습니다."
+    view = f"{reader}{subject} {target} 볼 수만 있습니다."
+    rows = [dict(state="KNOWN",title=editor+" "+verb.replace("하고 ", "·")+" 권한",text=grant),
+            dict(state="KNOWN",title=reader+" 조회 전용 권한",text=view)]
+    if all(readable(r["title"], r["text"], brief) for r in rows):
+        return rows
+
+
 def list_context(brief):
     """Existence of a per-entry attachment never grants the list audience access."""
     match = re.fullmatch(
@@ -529,6 +572,7 @@ def interpret(wire, model, prompt, quotes, attempted=None):
         if cleaned and len(cleaned)!=len(rows) and grounded(cleaned,core) and not outcomes.invalid_result(core,cleaned):
             rows=cleaned
         original_rows=rows
+        permissions = role_assignment(brief, rows) if dialogue and not (answers or choice or extra) else None
         if rows and len(rows)==1 and rows[0]["state"]=="KNOWN" and (direct:=direct_action(core)):
             rows=[direct]
         else:
@@ -549,8 +593,10 @@ def interpret(wire, model, prompt, quotes, attempted=None):
         restricted = list_action(attachment[0]) if attachment and core == attachment[0] else None
         if restricted and len(original_rows)==1 and original_rows[0]["state"]=="KNOWN":
             rows = [restricted]
+        if permissions:
+            rows = permissions
         def usable(candidates):
-            if restricted and candidates == [restricted]:
+            if (restricted and candidates == [restricted]) or (permissions and candidates == permissions):
                 # The verbatim object + reader need no approximate semantic matching.
                 return True
             return grounded(candidates,core) and not (dialogue and outcomes.invalid_result(core,candidates))
@@ -646,7 +692,7 @@ def interpret(wire, model, prompt, quotes, attempted=None):
             questions.append(Question(question_id="q-detail", related_item_ids=[recommendation.item_id],
                                       question="추천 결과에 어떤 정보를 보여 주면 될까요?",
                                       reason="결과에 포함할 내용은 아직 정해지지 않았습니다."))
-    if dialogue and not answers and not questions:
+    if dialogue and not answers and not questions and not permissions:
         cutoff=outcomes.missing_cutoff(brief,items,answers,questions)
         detail=outcomes.next_detail(brief,items)
         if cutoff:
