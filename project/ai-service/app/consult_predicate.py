@@ -80,6 +80,17 @@ def particle(word, pair):
     return pair[int((ord(word[-1]) - 44032) % 28 == 0)]
 
 
+def short_cutoff(text):
+    """Complete a bare upper bound without inferring an event or changing the unit."""
+    match = re.fullmatch(
+        r"(취소|변경|신청|수정|환불|접수|등록)(?:은|는| 마감은)?\s*"
+        r"(\d{1,4}\s*(?:시간|분|일))\s*(전까지(?:만)?)[.]?", text.strip())
+    if not match:
+        return None
+    verb, duration, bound = match.groups()
+    return verb, f"{verb}{particle(verb, '은는')} {duration} {bound} 가능합니다."
+
+
 def restriction(text):
     # Rendering an excluded *field* as an excluded download discards the
     # operation itself. Retain both the target surface and the prohibited field.
