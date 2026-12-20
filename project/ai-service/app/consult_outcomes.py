@@ -111,9 +111,7 @@ def revision_input(source,rows):
         if re.search(pattern,source) and qualifier not in ' '.join(r["text"] for r in rows):
             missing.append(qualifier)
     if missing:
-        info["본문에서 빠뜨리면 안 되는 표현"]=missing
-    if PENDING.search(source):
-        info["상태 확인"]="결정이 미뤄진 항목은 분리해서 UNDECIDED로 씁니다."
+        info["원문 대조 표현"]=missing
     return info
 
 
