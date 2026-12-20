@@ -28,6 +28,14 @@ _PRIOR_RULE = re.compile(
     r"권한|제외|금지|마세요|말아|않|안\s*돼|최대|최소|까지만|보류|빼\s*주|없어야|필요\s*없|"
     r"누구나|누구든|모두|[가-힣]만\s|[0-9]+\s*(?:건|명|회|장|개|팀|대|권)")
 _RECIPIENT = r"누구(?:에게|한테)만"
+_ADDRESS = re.compile(
+    _OBJECT + r"[은는을를] 누구(?:에게|한테)(?:만)? (?:보낼|전송할|발송할)까요")
+_TARGET = re.compile(
+    r"(?:(그|해당) )?(?:([가-힣]{1,12}?)((?:을|를)?) "
+    r"(맡긴|제출한|요청한|등록한|신청한|예약한|구매한|접수한|작성한|주문한) )?"
+    r"((?:[가-힣]{1,8} )?(?:손님|고객|직원|담당자|회원|작성자|신청자|구매자|판매자|"
+    r"기사|보호자|강사|학생|수강생|참가자|예약자|대표|교사|선생님|관리자))"
+    r"(?:에게|한테)만(?:요|이요|입니다| 보내 주세요| 보내면 돼요| 발송해 주세요)?")
 _DURATION = re.compile(
     r"(하루에|일주일에|한 달에|한 번에|한 사람당|한 명당|회원당|주문당|건당) "
     r"(?:최대 )?([1-9]\d{0,4})\s*(건|명|회|장|개|팀|대|권)까지(?:만)?(?:요|입니다|예요|이요)?")
@@ -38,6 +46,25 @@ _FORMAT = re.compile(r"(PDF|CSV|XLSX?|TXT|엑셀|HWPX?)(?: 파일)?(?:으로|로
 def _phrase(value):
     return not re.search(r"누구|누가|어디|어떤|몇|무엇|^그 |^이 |^저 |^그런 |^이런 |"
                          r"(?:[은는을를이가]|에게|으로|한테|까지|만|도|및|당|에|마다) ", value)
+
+
+def _addressed(q, a, brief):
+    """Preserve the entire relative clause. Never infer a new delivery channel."""
+    request, target = _ADDRESS.fullmatch(q), _TARGET.fullmatch(a)
+    if not request or not target or not _phrase(request[1]):
+        return
+    name = request[1]
+    marker, obj, case, verb, role = target.groups()
+    if (not brief or name not in brief or re.search(r"에게|한테|수신자|수신 대상|발송 대상|께만", brief)
+            or not _phrase(role) or (marker and not obj)
+            or re.search(r"(?:나|및|도|만|그|저|한|받은|인|된|하는|했던|새로운) ", role)
+            or obj and (not _phrase(obj) or obj in {"그", "이", "저", "다른"}
+                        or case and object_form(obj) != obj + case)):
+        return
+    person = role
+    if obj:
+        person = ("해당 " if marker else "") + f"{object_form(obj)} {verb} {role}"
+    return name + " 발송 대상", f"{object_form(name)} {person}에게만 보냅니다."
 
 
 def _proposal(q, a):
@@ -78,7 +105,10 @@ def resolve_slot(model, question, answer, brief=""):
     source = q + " " + a
     if any(pattern.search(source) for pattern in (DANGER, UNSAFE, UNSAFE_REPLY, AMBIGUOUS, _REJECT)):
         return
-    proposal = _proposal(q, a.removesuffix("."))
+    if re.search(r"누구(?:에게|한테)", q) and re.search(
+            r"에게|한테|수신자|수신 대상|발송 대상|께만", brief):
+        return
+    proposal = _proposal(q, a.removesuffix(".")) or _addressed(q, a.removesuffix("."), brief)
     if not proposal:
         return
     title, text = proposal
