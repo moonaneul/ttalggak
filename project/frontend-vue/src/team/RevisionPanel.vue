@@ -69,6 +69,13 @@ const status: Record<string,string> = {
   WAITING: '요청 등록', DISCUSSING: '협의 중', IN_PROGRESS: '계약 반영', CANCELED: '요청 취소',
   AWAITING_CHECK: '의뢰인 확인 대기', DONE: '완료',
 }
+function workingCorrection(row: ChangeRequest) {
+  return row.status === 'IN_PROGRESS' && row.kind === 'CORRECTION' && !row.originInspectionId
+    && !history.value.some(p => p.status === 'APPROVED' && p.contract.terms.change?.workRequestId === row.workRequestId)
+}
+function requestStatus(row: ChangeRequest) {
+  return workingCorrection(row) ? '보완 작업 중' : status[row.status] ?? '상태 확인 필요'
+}
 function targetName(id: string) {
   const item = props.agreement.contract.items.find(item => item.requirementId === id)
   return item?.name || item?.title || '계약 항목 #' + id
@@ -188,7 +195,7 @@ onMounted(() => act(load))
       <label v-if="requests.length">변경 요청 선택
         <select v-model="selected" @change="chooseRequest">
           <option v-for="r in requests" :key="r.workRequestId" :value="r.workRequestId">
-            요청 #{{ r.workRequestId }} · {{ status[r.status] ?? '상태 확인 필요' }}
+            요청 #{{ r.workRequestId }} · {{ requestStatus(r) }}
           </option>
         </select>
       </label>
@@ -196,7 +203,7 @@ onMounted(() => act(load))
         <summary>요청 내용 목록 보기</summary>
         <button v-for="r in requests" :key="r.workRequestId" type="button" :aria-pressed="selected === r.workRequestId"
           @click="selected = r.workRequestId; chooseRequest()">
-          <strong>요청 #{{ r.workRequestId }} · {{ status[r.status] ?? '상태 확인 필요' }}</strong>
+          <strong>요청 #{{ r.workRequestId }} · {{ requestStatus(r) }}</strong>
           <span>{{ r.description }}</span>
         </button>
       </details>
@@ -237,7 +244,8 @@ onMounted(() => act(load))
             <button type="button" @click="emit('analyze',request)">AI 비교 보기</button>
           </div>
           <button v-if="client && !archived && !closed && !request.originInspectionId && (['WAITING', 'DISCUSSING'].includes(request.status)
-            || (request.kind === 'CORRECTION' && request.status === 'AWAITING_CHECK' && request.baseRevisionId !== agreement.revisionId))"
+            || (request.kind === 'CORRECTION' && (request.status === 'AWAITING_CHECK' || workingCorrection(request))
+              && request.baseRevisionId !== agreement.revisionId))"
             type="button" class="danger-outline" @click="cancel(request)">변경 요청 취소</button>
         </template>
         <WorkRequestWorkflow v-if="!requestEdit && !request.originInspectionId"
