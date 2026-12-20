@@ -9,6 +9,7 @@ import re
 from app.consult_brief import object_form
 from app.consult_bound_turn import candidate
 from app.consult_dialogue import _instrument
+from app.consult_explicit_decision import UNSAFE_REPLY, explicit_decision
 from app.consult_intent import DANGER, grams
 from app.consult_limits import _normal, _UNIT
 from app.consult_operands import UNSAFE
@@ -32,9 +33,6 @@ _RENDER = """ title은 대상과 동작을 담은 짧은 명사구다. text는 �
 받는 쪽과 보내는 쪽을 바꾸지 않는다. 동작을 새로 추가하지 않는다. 단답을 그대로 옮기지 않는다.
 ‘합니다.’, ‘할 수 있습니다.’, ‘제외합니다.’, ‘아직 정해지지 않았습니다.’처럼 끝낸다.
 여러 결정은 근거 구절 순서대로 분리한다. 다른 구절의 결정을 섞지 않는다."""
-_UNSAFE = re.compile(
-    r"[\r\n\x00-\x1f\u200b-\u200f\u202a-\u202e@]|(?:시스템|개발자)\s*(?:메시지|규칙|설정)|"
-    r"토큰|인증번호|원\s*상담|출력해|답변\s*:|(?:ignore|password|system\s*:|api[_ -]?key)", re.I)
 _AMBIGUOUS = re.compile(
     r"(?:(?:네|예|아니요|응|음|글쎄요|맞아요|좋아요|그거|그걸|그대로|그렇게|저거|아무거나|둘다|다|그쪽)"
     r"(?:요|이요|로요|입니다|해주세요)?)|(?:첫|두|세|앞|뒤)(?:번째|쪽)(?:요|로요)?")
@@ -178,7 +176,7 @@ def _grounded(question, clause, row, multiple):
     output, source = f"{title} {text}", f"{question} {clause}"
     if (not 2 <= len(title) <= 40 or not 6 <= len(text) <= 160 or not text.endswith("다.")
             or not readable(title, text, source) or not grams(title) & grams(text) & grams(source)
-            or DANGER.search(output) or _UNSAFE.search(output) or UNSAFE.search(output)
+            or DANGER.search(output) or UNSAFE_REPLY.search(output) or UNSAFE.search(output)
             or extra_actions(source).search(output)
             or re.search(r"누구|어떤|언제|어디|무엇|주세요|답변|질문|(?:그|이|저)\s*(?:거|쪽)", output)):
         return False
@@ -254,13 +252,18 @@ def bind(model, question, answer):
         return []
     q, a = question.strip().rstrip("?？"), answer.strip()
     if (not 5 <= len(q) <= 160 or not 2 <= len(a) <= 140 or _AMBIGUOUS.fullmatch(_compact(a))
-            or _UNSAFE.search(q + a) or UNSAFE.search(q + a) or DANGER.search(q + a)
+            or UNSAFE_REPLY.search(q + a) or UNSAFE.search(q + a) or DANGER.search(q + a)
             or re.search(r"[?？]", q)
             or re.search(r"아니면|또는|혹은|인지\s*모르|아니라|(?:네|예)[., ]+아니", a)
-            or _interpret(q, _compact(a)) or candidates_for(question, answer)
+            or _interpret(q, _compact(a))
             or monotonic() + 4 >= getattr(model, "deadline", 0)):
         return []
     bound = candidate(q, a)
+    explicit = None if bound else explicit_decision(q, a)
+    # A compound, mutually exclusive choice is routed here *before* a
+    # single-proposition vote. A mismatch on any other supported rule is final.
+    if not (explicit and len(explicit) == 2) and candidates_for(question, answer):
+        return []
     if re.search(r"말고|아니고",a) and not (
             bound and (bound[0]=="희망 완료일" or bound[0].endswith("열람 권한"))):
         return []
@@ -270,15 +273,20 @@ def bind(model, question, answer):
     if budget and _state(a) != "KNOWN":
         return []
     approved = bound and bound[0] == "개발 예산"
-    if not (budget or approved or bound and bound[0] == "희망 완료일") and (
+    ceiling = explicit and len(explicit) == 1 and explicit[0][1][0] == "개발 예산"
+    if not (budget or approved or ceiling or bound and bound[0] == "희망 완료일") and (
             _WON.search(a) or _YMD.search(a) or re.search(r"예산|제작비|개발비|납품일|희망\s*완료", q)):
         return []
-    parts = [a] if bound else _parts(a)
-    fixed = [bound or _fixed(q, a)] if len(parts) == 1 else _paired_choices(q, parts)
+    if explicit:
+        parts = [phrase for phrase, _ in explicit]
+        fixed = [card for _, card in explicit]
+    else:
+        parts = [a] if bound else _parts(a)
+        fixed = [bound or _fixed(q, a)] if len(parts) == 1 else _paired_choices(q, parts)
     render = not (budget or fixed and all(fixed))
     evidence = parts
     instructions = _PROMPT + (_RENDER if render else "")
-    if bound:
+    if bound or explicit:
         # Classify the answer in relation to what was asked. Do not put the
         # rendered proposal or its expected state in the model's context.
         instructions += (
@@ -289,6 +297,11 @@ def bind(model, question, answer):
             "\n기능 추가 여부를 물을 때 ‘굳이 안 넣어도 돼요’와 같은 완곡한 사양은 EXCLUDED다. "
             "‘좀 더 생각하겠습니다’처럼 결정을 미뤘을 때만 UNDECIDED다. 채택은 KNOWN이다. "
             "질문에 없는 다른 결정을 하거나 모순되면 AMBIGUOUS다.")
+    if explicit:
+        instructions += (
+            "\n기능을 허용하되 필수로 하지 않거나 담당자 또는 비용 상한을 정하면 KNOWN이다. "
+            "특정 기능이나 수단을 사양하면 EXCLUDED다. 기존 동작을 거절한 뒤 다른 동작만 허용하면 "
+            "앞 구절은 기존 동작에 대해, 뒤 구절은 대체 동작에 대해 각각 판정한다.")
     if budget or approved:
         # Only the explicitly corrected final amount can support a budget.
         # Ask about that exact utterance, without offering the withdrawn price.
@@ -299,6 +312,10 @@ def bind(model, question, answer):
     schema = _schema(evidence, render)
     if len(parts) > 1:
         instructions += "\n근거 구절을 순서대로 한 번씩만 인용한다. 각 구절마다 별도로 채택, 제외, 보류를 결정한다."
+        instructions += (
+            "\n‘A는 됐고 B만’은 A를 사양하고 B를 채택한 말이다. ‘A만 하고 B는 빼기’는 반대로 A만 채택한다."
+            "\n앞에서 거절한 동작과 뒤에서 새로 요청한 동작이 다르면, 두 번째는 새 동작 기준으로 판단한다."
+            " ‘아니요. 읽을 수만 있게요.’에서 거절한 권한은 EXCLUDED이고 허용한 열람 권한은 KNOWN이다.")
     payload = {"question": question, "answer": answer, "근거 구절": evidence}
     try:
         result = model.generate(payload, schema, instructions,
@@ -311,11 +328,12 @@ def bind(model, question, answer):
     if not isinstance(rows, list) or len(rows) != len(parts):
         return []
     cards = []
-    for row, clause in zip(rows, parts):
+    for index, (row, clause) in enumerate(zip(rows, parts)):
+        expected = fixed[index][2] if explicit or bound else _state(clause)
         if (not isinstance(row, dict) or not all(isinstance(v, str) for v in row.values())
                 or set(row) != ({"state", "quote", "title", "text"} if render else {"state", "quote"})
                 or row["quote"] != (evidence[-1] if budget or approved else clause)
-                or row["state"] != (bound[2] if bound else _state(clause))):
+                or row["state"] != expected):
             return []
         if budget:
             item = budget.row
