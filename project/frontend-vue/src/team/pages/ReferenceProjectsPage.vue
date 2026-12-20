@@ -20,7 +20,27 @@ const retryMore = ref(false)
 const moneyFormat = new Intl.NumberFormat('ko-KR')
 const taxLabels = { INCLUDED: '부가세 포함', EXCLUDED: '부가세 별도', UNKNOWN: '부가세 여부 미확인' }
 const basisLabels = { CONTRACT_DATE: '계약일 기준', START_NOTICE: '착수 통보 기준', FIXED_DATE: '지정일 기준', UNKNOWN: '시작 기준 미확인' }
-const money = (amount: string) => moneyFormat.format(BigInt(amount)) + '원'
+function money(amount?: string | null) {
+  if (typeof amount !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(amount)) return '미확인'
+  const won = BigInt(amount)
+  return won <= 9223372036854775807n ? moneyFormat.format(won) + '원' : '미확인'
+}
+const period = (days: number | null) => days && days > 0 ? days + '일' : '기간 미확인'
+function periodBasis(row: ReferenceProject) {
+  if (row.periodStartBasis === 'UNKNOWN' && row.periodStartDetail === 'START_DATE'
+      && row.periodDays && row.periodDays > 0 && row.locator?.includes('착수일부터')) return '착수일 기준'
+  return basisLabels[row.periodStartBasis ?? 'UNKNOWN'] ?? basisLabels.UNKNOWN
+}
+// A withheld financial section has no public values. UNKNOWN is an explicit
+// tax status and a published zero amount is a valid figure.
+function hasPricing(row: ReferenceProject) {
+  return row.budgetAmountWon != null || row.taxTreatment != null || row.contractTotalWon != null
+}
+// The catalog's tax treatment belongs to the notice budget only.
+function budgetTax(row: ReferenceProject) {
+  return row.budgetAmountWon != null || row.contractTotalWon == null
+    ? taxLabels[row.taxTreatment ?? 'UNKNOWN'] : ''
+}
 const listQuery = (term: string) => term ? { q: term } : {}
 
 function search() {
@@ -34,6 +54,11 @@ async function load(more = false) {
   busy.value = true
   error.value = ''
   retryMore.value = more
+  if (!more) {
+    rows.value = []
+    detail.value = null
+    cursor.value = null
+  }
   try {
     if (props.id) {
       detail.value = await referenceProject(props.id)
@@ -68,16 +93,20 @@ onMounted(load)
       <dl class="reference-facts">
         <div v-if="detail.agencyName"><dt>기관</dt><dd>{{ detail.agencyName }}</dd></div>
         <div v-if="detail.noticeNumber"><dt>공고 번호</dt><dd>{{ detail.noticeNumber }}</dd></div>
-        <div v-if="detail.budgetAmountWon !== null || detail.taxTreatment">
+        <div v-if="hasPricing(detail)">
           <dt>공고 예산</dt>
-          <dd v-if="detail.budgetAmountWon !== null">{{ money(detail.budgetAmountWon) }}</dd>
-          <dd v-else>예산 미확인</dd>
-          <dd v-if="detail.taxTreatment">{{ taxLabels[detail.taxTreatment] }}</dd>
+          <dd>{{ detail.budgetAmountWon == null ? '예산 미확인' : money(detail.budgetAmountWon) }}</dd>
+          <dd v-if="budgetTax(detail)">{{ budgetTax(detail) }}</dd>
         </div>
-        <div v-if="detail.periodDays || detail.periodStartBasis">
+        <div v-if="hasPricing(detail)">
+          <dt>계약 총액</dt>
+          <dd>{{ money(detail.contractTotalWon) }}</dd>
+          <dd v-if="detail.contractTotalWon != null">{{ taxLabels.UNKNOWN }}</dd>
+        </div>
+        <div>
           <dt>기간</dt>
-          <dd v-if="detail.periodDays">{{ detail.periodDays }}일</dd>
-          <dd v-if="detail.periodStartBasis">{{ basisLabels[detail.periodStartBasis] }}</dd>
+          <dd>{{ period(detail.periodDays) }}</dd>
+          <dd>{{ periodBasis(detail) }}</dd>
         </div>
         <div v-if="detail.actualStartDate"><dt>시작일</dt><dd><time :datetime="detail.actualStartDate">{{ detail.actualStartDate }}</time></dd></div>
         <div v-if="detail.actualEndDate"><dt>종료일</dt><dd><time :datetime="detail.actualEndDate">{{ detail.actualEndDate }}</time></dd></div>
@@ -104,10 +133,12 @@ onMounted(load)
       <GalleryCard v-for="row in rows" :key="row.referenceProjectId" kind="project" heading="h2"
         :title="row.title" badge="참고 사례">
         <p>{{ row.agencyName || row.sourceName }}</p>
-        <p v-if="row.budgetAmountWon !== null || row.taxTreatment || row.periodDays" class="gallery-meta">
-          <span v-if="row.budgetAmountWon !== null">{{ money(row.budgetAmountWon) }}</span>
-          <span v-else-if="row.taxTreatment">예산 미확인</span>
-          <span v-if="row.periodDays">{{ row.periodDays }}일</span>
+        <p class="gallery-meta reference-terms">
+          <template v-if="hasPricing(row)">
+            <span>공고 예산 {{ row.budgetAmountWon == null ? '예산 미확인' : money(row.budgetAmountWon) }}<template v-if="budgetTax(row)"> · {{ budgetTax(row) }}</template></span>
+            <span>계약 총액 {{ money(row.contractTotalWon) }}<template v-if="row.contractTotalWon != null"> · {{ taxLabels.UNKNOWN }}</template></span>
+          </template>
+          <span>{{ period(row.periodDays) }} · {{ periodBasis(row) }}</span>
         </p>
         <template #actions>
           <RouterLink :to="{ name: 'reference-project', params: { id: row.referenceProjectId }, query: listQuery(appliedKeyword) }"
@@ -129,7 +160,8 @@ onMounted(load)
 .reference-search { max-width: 420px; margin-bottom: 20px; }
 .reference-search .actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 0; }
 .reference-search button { display: inline-flex; align-items: center; gap: 5px; }
-.reference-detail { display: grid; justify-items: start; gap: 20px; overflow-wrap: anywhere; }
+.reference-terms { display: grid; gap: 6px; line-height: 1.5; }
+.reference-detail { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 20px; overflow-wrap: anywhere; }
 .reference-detail article { width: min(100%, 960px); }
 .reference-detail article h1 { margin: 6px 0 22px; font-size: clamp(24px,3vw,34px); }
 .reference-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; margin: 0; }
