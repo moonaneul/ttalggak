@@ -4,8 +4,8 @@
   "source_files": {
     "project/docs/planning-v2/requirements/요구사항명세서.json": "160292d0129fdd901b92aa09850d08922917c6996ba4ad2570f300b025b620a9",
     "project/docs/service-design-v3/요구사항_DB_API_추적표.json": "da70f499d7fb442b5e1796953cd4a30ed244d9b5e702be96b80b0633252b3c41",
-    "project/docs/service-design-v3/API/openapi.json": "0fb34b6c89ab52cc9e019663411492c31584d88ef0e58b9bd6a6f981718779ff",
-    "specs/sdd3-review-index.json": "00fbf417c41fb68fa10adaf57db4af40561501116fe51b937fd786be2627fa05"
+    "project/docs/service-design-v3/API/openapi.json": "74b126c1426d9054220aab7204b924488ba91d60d30ea0fb93be9f95b3948041",
+    "specs/sdd3-review-index.json": "4e25695fcf2bdf35c89091b6df1857c0d5a47fd65ef8ecec1e579525b91c3dd9"
   },
   "requirements": [
     {
@@ -2249,17 +2249,22 @@
       },
       "implementation_candidates": [
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeDtos.java",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeMapper.java",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeService.java",
         "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryController.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardMapper.java",
+        "project/backend-java/src/main/java/com/ssafy/scope/workspace/DashboardService.java",
         "project/frontend-vue/src/team/RevisionPanel.vue",
-        "project/frontend-vue/src/team/WorkRequestWorkflow.vue"
+        "project/frontend-vue/src/team/WorkRequestWorkflow.vue",
+        "project/frontend-vue/src/team/change-api.ts"
       ],
       "test_candidates": [
         "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
         "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
-        "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java",
+        "project/frontend-vue/tests/correction-workflow.mjs"
       ],
       "acceptance_trace": [
         {
@@ -2270,6 +2275,21 @@
             "target": "PARTIAL",
             "if_unexecuted": "NOT_RUN",
             "tests": [
+              {
+                "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+                "method": "developerCanStartAndRestartWorkButOnlyClientCanCloseTheSameRequest",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+                "method": "startRequiresDeveloperCurrentBasisAndAnOpenOrdinaryCorrection",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+              },
+              {
+                "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+                "method": "ordinaryCorrectionStartIsIdempotentAndVisibleToBothSides",
+                "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+              },
               {
                 "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
                 "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
@@ -2286,13 +2306,14 @@
                 "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
               }
             ],
-            "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
+            "scope": "일반 보완 작업 시작, 결과 등록, 양측 재조회, 의뢰인 확인과 재작업을 검증한다. MySQL 실행 결과는 검증 기록을 확인한다."
           },
           "test_candidates": [
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java",
+            "project/frontend-vue/tests/correction-workflow.mjs"
           ]
         },
         {
@@ -2320,7 +2341,8 @@
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java",
             "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java",
-            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+            "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java",
+            "project/frontend-vue/tests/correction-workflow.mjs"
           ]
         }
       ],
@@ -6613,8 +6635,8 @@
     "acceptance_ids": 104,
     "use_cases": 35,
     "screens": 36,
-    "api_operations": 185,
-    "static_java_routes": 177,
+    "api_operations": 186,
+    "static_java_routes": 178,
     "tables": 68,
     "with_code_candidates": 48,
     "with_test_candidates": 45
