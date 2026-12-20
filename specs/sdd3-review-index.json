@@ -492,6 +492,21 @@
       "if_unexecuted": "NOT_RUN",
       "tests": [
         {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "developerCanStartAndRestartWorkButOnlyClientCanCloseTheSameRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "startRequiresDeveloperCurrentBasisAndAnOpenOrdinaryCorrection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "ordinaryCorrectionStartIsIdempotentAndVisibleToBothSides",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
           "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
           "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
@@ -507,7 +522,7 @@
           "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
         }
       ],
-      "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
+      "scope": "일반 보완 작업 시작, 결과 등록, 양측 재조회, 의뢰인 확인과 재작업을 검증한다. MySQL 실행 결과는 검증 기록을 확인한다."
     },
     "FR-14-AC02": {
       "target": "PARTIAL",
