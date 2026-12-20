@@ -5,6 +5,7 @@ import re
 from app.consult_answers import UNBOUND_ACTION, scope_decision
 from app.consult_brief import PROJECT, object_form
 from app.consult_operands import UNSAFE
+from app.consult_surface_check import usable_title
 
 
 # A storefront on its own could be a place of purchase. Require a build
@@ -50,7 +51,7 @@ _HOLD = re.compile(
     + _UNDECIDED)
 _SCOPE = r"(?:(?:이번(?:에는|엔|에)|(?:이번 *)?(?:외주|의뢰|작업|개발|범위|견적)(?:에서|에)(?:는)?) *)?"
 _NO = (
-    r"(?:뺍시다|(?:빼|제외해) *주세요|빼도 (?:됩니다|돼요)|하지 않기로 했습니다|"
+    r"(?:뺍시다|빼고요|제외하고요|(?:빼|제외해) *주세요|빼도 (?:됩니다|돼요)|하지 않기로 했습니다|"
     r"원(?:하지|치) (?:않습니다|않아요)|필요(?:는|가)? 없(?:어요|습니다|고요)|"
     r"(?:(?:저희|우리)(?:끼리|가)? )?안 (?:하|넣|만들)기로 (?:합의했|정했|했)(?:어요|습니다|고요|구요)|"
     r"(?:하지|넣지|포함하지|구현하지) 않(?:습니다|겠습니다|을 (?:거예요|겁니다))|"
@@ -86,6 +87,25 @@ _ACTION_NOUN = re.compile(
 # Do not accept bare entities or extend this to optional input/hold decisions.
 _OMITTED_ACTION = re.compile(
     rf"(?:[가-힣A-Za-z]{{2,10}})?(?:{_ACTION_NOUN.pattern}|주문|이체|선택|첨부|접수)")
+EXCLUSION_ID = "q-clarify_exclusion"
+EXCLUSION_QUESTION = "이번 작업에서 제외할 기능의 이름을 알려 주시겠어요?"
+
+
+def named_exclusion(question, answer):
+    """A short noun can name an exclusion only in our own unambiguous follow-up."""
+    if question != EXCLUSION_QUESTION or not 1 <= len(answer) <= 135 or UNSAFE.search(answer):
+        return None
+    result = decision_clause(answer)
+    if result:
+        return result if result["state"] == "EXCLUDED" else None
+    label = re.fullmatch(r"([가-힣a-zA-Z ]{2,36}?)(?:이요|요|입니다)?[.!。]*", answer.strip())
+    if not label:
+        return None
+    name = label[1].strip()
+    if (not usable_title(name) or not _OMITTED_ACTION.fullmatch(name.split()[-1])
+            or re.search(r"(?:아니|대신|그대로|아직|보류|포함|제외|말고|말아|빼|취소해|필요|미정|없|않|(?:^| )안 )", name)):
+        return None
+    return decision_clause(name + "은 제외합니다")
 
 
 def _commercial(s):
@@ -199,9 +219,20 @@ def _specific_decision(s):
 
 def decision_clause(sentence):
     """Accept only a self-contained extra sentence. Never extract a partial match."""
+    result = _decision(sentence)
+    if result and usable_title(result["title"]):
+        return result
+
+
+def _decision(sentence):
     if not isinstance(sentence, str) or len(sentence) > 135 or UNSAFE.search(sentence):
         return None
     s = " ".join(sentence.split()).rstrip(".!。")
+    # A complete scope decision about an operation. Never interpret a waived
+    # prerequisite, optional input, or a conditional "if" as dropping a feature.
+    if m := re.fullmatch(r"([가-힣A-Za-z]{2,16})[은는을를] (계산|인쇄|전송|발송|번역|집계|분석|내보내기)"
+                         r"(?:은|는)? 안 해도 (?:돼요|됩니다)",s):
+        s=f"{m[1]} {m[2]} 기능은 빼 주세요"
     if not re.search(r"대신|아니|말고|못하게|금지|않으면|없으면|(?:할|될) 때|경우|뺄지|말지",s):
         s=re.sub(r"(?:하지 (?:맙시다|않기로 해요)|(?:저희는 )?안 (?:할랍니다|할래요|하겠습니다)|"
                  r"(?:저희가 )?안 쓰기로 했으니 넣지 마시고요)$","제외합니다",s)
