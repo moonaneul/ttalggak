@@ -100,11 +100,12 @@ def edit(model, original, rows, schema, valid, context=""):
     if missing or conditions:
         data["누락 확인 대상"]=list(dict.fromkeys(missing+conditions))[:14]
     steps=missing_steps(original," ".join(r["text"] for r in rows))
+    guide=EDITOR
     if steps:
         data["반드시 확인할 동작"]=steps
-        data["교정 기준"]="원문에 있는 주체와 중간 단계도 text에 명시하세요. 먼저 처리한 뒤에 다음 일이 일어나는 순서를 지키세요."
+        guide+="\n원문에 있는 주체와 중간 단계도 text에 명시하세요. 먼저 처리한 뒤에 다음 일이 일어나는 순서를 지키세요."
     try:
-        candidate=model.generate(data,schema,EDITOR,model.port,max_tokens=428)
+        candidate=model.generate(data,schema,guide,model.port,max_tokens=428)
     except ValueError:
         return rows
     if not isinstance(candidate,dict) or set(candidate)!={"items"}:
