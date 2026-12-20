@@ -6,6 +6,8 @@ import unicodedata
 
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_display import display_items
+from app.consult_answer_details import primary_rows
+from app.consult_requirements import interpret
 from app.consult_clarification import clarification, upload_issue
 from app.consult_intent import read_narrative
 from app.consult_narration import restore_workflow, direct_action
@@ -509,6 +511,12 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
     excluded_titles = {feature_signature(current[key].title) for key in excluded}
     answered = {key for key, value in answers.items() if value.strip()}
     answer_labels = {normalized(value) for value in answers.values() if len(normalized(value)) >= 8}
+    # The follow-up may have a fresh ID after the user answered an opt-in.
+    # Never ask again whether to add a feature already resolved by that turn.
+    resolved = {normalized(item.title).removesuffix("기능") for key,item in current.items()
+                if f"q-{key}" in answered and item.kind=="FEATURE"
+                and item.state in ("KNOWN","EXCLUDED") and any(
+                    sid.startswith("answer-") for sid in item.source_ids)}
 
     for key in conflicts:
         topic = "예산" if key == "budget" else "희망 완료일" if key == "delivery_date" else "취소 기한" if key == "cancellation" else (
@@ -569,6 +577,10 @@ def build_questions(draft, by_key, selected, fixed, specified, conflicts, answer
         linked = set(follow_up.related_keys)
         if not label:
             raise ValueError("Consultation question is empty")
+        if (resolved and re.search(r"포함|넣을|추가할|지원할|넣어|빼도|제외할",label)
+                and any(len(t)>=2 and t in normalized(label) for t in resolved)
+                and not re.search(r"어떤|언제|어디|누구|누가|몇 |무엇|왜|어떻게",label)):
+            continue
         if len(questions) >= 3:
             break
         if cutoff_known and "취소" in label and CANCELLATION_WINDOW.search(label) and "수수료" not in label:
@@ -668,7 +680,7 @@ def intake_units(quotes):
     return units
 
 
-def indexed_intake(model, prompt, quotes, by_key, *, units=None):
+def indexed_intake(model, prompt, quotes, by_key, *, units=None, initial=None):
     """Use one label per source span and reject shifted or incomplete output."""
     if units is None:
         units = intake_units(quotes)
@@ -714,7 +726,7 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
                        "한 문장에 여러 항목이 나열되면 마지막 서술어에 따라 문장 전체를 한 번만 분류한다. "
                        "명시적으로 작업에서 제외하는 경우에만 X를 쓴다. ")
     try:
-        output = model.generate(payload, schema, directions +
+        output = initial if initial is not None else model.generate(payload, schema, directions +
             "question은 사용자에게 필요한 정보 하나만 30자 내외의 완전한 한국어 질문으로 묻는다. "
             "구현법·예시·선택지·예산·일정·제외·이미 답한 것은 묻지 않는다. 없으면 빈 문자열.",
             model.port, max_tokens=160)
@@ -804,8 +816,16 @@ def indexed_intake(model, prompt, quotes, by_key, *, units=None):
 
 def analyze_consult(wire, model):
     prompt, quotes, fixed, by_key, saved_questions = draft_context(wire)
+    original_answers=prompt["answers"]
+    initial = None
+    if (not by_key and not fixed and getattr(model, "structured_consult", False)
+            and not META_DIRECTION.search(wire.payload.brief)):
+        result = interpret(wire, model, prompt, quotes)
+        if isinstance(result, ConsultOK):
+            return result
+        initial = result
     units = intake_units({ref: pair for ref, pair in quotes.items() if ref == "brief" or pair[1]})
-    draft = indexed_intake(model, prompt, quotes, by_key, units=units)
+    draft = indexed_intake(model, prompt, quotes, by_key, units=units, initial=initial)
     # The model sees each answer alongside the original question. Resolve short
     # replies from the verified source, never by the tag or the array position.
     # Only a verified reply to our own choice question can resolve a saved deadline.
@@ -925,7 +945,7 @@ def analyze_consult(wire, model):
         missing_action = (review.items and not remaining and not any(
             i.kind == "FEATURE" and i.state == "KNOWN" and source[1] in i.source_ids for i in selected.values()
         ))
-        rows = (to_rows(source[0]) or anchored(source[0])) if grounded else []
+        rows = (primary_rows(source[0]) or to_rows(source[0]) or anchored(source[0])) if grounded else []
         if grounded and not rows and (ordered := sequence(source[0])):
             rows = [(ordered[0],ordered[1],"KNOWN")]
             if ordered[2]:
@@ -976,6 +996,26 @@ def analyze_consult(wire, model):
                 selected[key]=clean_label(item)
     selected = {key: item for key, item in selected.items() if key not in by_key
                 or (item.text, item.state) != (by_key[key].text, by_key[key].state)}
+    if getattr(model,"structured_consult",False):
+        from app.consult_surface_check import readable
+        from app.consult_register import repair_fallback, extra_actions
+        rejected=set()
+        for key,item in selected.items():
+            if key in by_key:
+                continue
+            source=" ".join(wording_sources.get(s,"") for s in item.source_ids)
+            if item.kind=="CONDITION" and GUEST_ACCESS.match(item.text) and item.text in source:
+                item=item.model_copy(update={"title":"비회원 이용 조건"})
+            if not readable(item.title,item.text,source):
+                item=repair_fallback(item,source)
+            if (not readable(item.title,item.text,source)
+                    or (source and extra_actions(source).search(item.title+" "+item.text))):
+                rejected.add(key)
+            else:
+                selected[key]=item
+        if rejected:
+            unresolved.update(rejected)
+            selected={key:item for key,item in selected.items() if key not in rejected}
     questions = build_questions(draft, by_key, selected, fixed, specified, conflicts,
                                 {a.question_id: a.answer_text for a in wire.payload.answers}, saved_questions, warnings, differences)
     if unresolved:
@@ -1073,6 +1113,13 @@ def analyze_consult(wire, model):
                     "신청 인원" in i.title for i in selected.values()) else "인원을 누가 확인할 수 있어야 하나요?"
     if any(not item.source_ids for item in selected.values()):
         warnings.add("CONSULT_QUOTE_HAS_NO_SOURCE_ID")
+    if (isinstance(draft,IndexedAnalysis) and not conflicts and not review.questions
+            and quotes["brief"][1] and not META_DIRECTION.search(wire.payload.brief)):
+        from app.consult_outcomes import missing_cutoff
+        cutoff = missing_cutoff(wire.payload.brief,list(current.values()),original_answers,questions)
+        if cutoff and not any(q.question_id=="q-cancellation" for q in questions):
+            questions.insert(0,Question(question_id="q-cancellation",related_item_ids=[],
+                            question=cutoff,reason="취소할 수 있는 마지막 시점이 아직 정해지지 않았어요."))
     result = ConsultResult(
         suggested_items=list(selected.values()),
         excluded_item_keys=[key for key, item in {**by_key, **selected}.items() if item.state == "EXCLUDED"],
