@@ -10,6 +10,7 @@ from time import monotonic
 from contracts.v3.adapters.models import ConsultOK, ConsultResult, Item, Question, VERSION
 from app.consult_intent import DANGER, faithful, grams
 from app.consult_sentences import scope_key
+from app.consult_brief import object_form
 from app.consult_predicates import constrain, final_unit
 from app.consult_standalone import split_scope
 from app.consult_revise import edit
@@ -202,6 +203,34 @@ def separate_decisions(brief):
     return " ".join(parts), extra
 
 
+_INFORMATION = r"(?:메뉴판?|시간표|안내문|일정표|가격표|요금표|공지사항|공지|식단표?|목록|상품 목록|강의 목록|작품 목록|대진표|순위표|지도|카탈로그)"
+_ACTOR = r"(?:손님|고객|학생|회원|수강생|신청자|사용자|방문자|참가자|관람객|독자|이용자)"
+
+
+def distinct_requests(source, rows):
+    """A view and a named actor's action require two independent selections.
+
+    Do not split a shared input list, an event with many fields, an alternative
+    or access-control conditions. Require both concepts in model evidence.
+    """
+    if not rows or any(r["state"]!="KNOWN" for r in rows):
+        return
+    raw=" ".join(r["title"]+" "+r["text"] for r in rows)
+    display=re.fullmatch(rf"({_INFORMATION})만 (?:보여\s*주세요|표시해\s*주세요|보고 싶어요)[.! ]*",source)
+    if display and display[1] in raw and re.search("표시|보여|조회|확인|볼 수",raw):
+        return [dict(title=display[1]+" 조회",text=f"사용자는 {display[1]}만 조회할 수 있습니다.",state="KNOWN")]
+    request=re.fullmatch(rf"({_INFORMATION})(?:와|과|랑|이랑|,| 및)\s+({_ACTOR})\s+"
+                         r"(신청|예약|주문|접수|등록|구매|참여|예매|대여)(?:이|가|도)? "
+                         r"(?:필요(?:해요|합니다)|부탁(?:드려요|합니다)|원해요)[.! ]*",source)
+    if not request or not all(term in raw for term in request.groups()):
+        return
+    info, actor, action=request.groups()
+    subject=actor+("이" if (ord(actor[-1])-44032)%28 else "가")
+    return [
+        dict(title=info+" 조회",text=f"사용자는 {object_form(info)} 볼 수 있습니다.",state="KNOWN"),
+        dict(title=actor+" "+action,text=f"{subject} {action}할 수 있습니다.",state="KNOWN")]
+
+
 def direct_action(text):
     """Keep the filter and search result in their source roles."""
     query = re.fullmatch(r"(.{2,34}?)[을를] ([\w ]{2,22}?)(?:으로|로) (?:찾|검색하)"
@@ -345,6 +374,17 @@ def interpret(wire, model, prompt, quotes):
         payload={"의뢰":core}
         if dialogue:
             statements=[s for s in re.split(r"(?<=[.?!。])\s+", core) if s]
+            if len(core)>=90:
+                # Give the decoder structure, not a pre-filled answer. Quoted
+                # fragments are exact spans and never serve as evidence IDs.
+                actors=list(dict.fromkeys(m[0] for m in re.finditer(
+                    r"(?<!\w)[가-힣]{0,12}?(?:담당자|사용자|고객|신청자|관리자|운영자|직원|선생님|기사|회원|본인|사람|학생|교사|손님|대표|팀장|책임자|판매자|구매자|작업자)(?:에게만|한테만|에게|한테|은|는|가|이|만)(?!\w)"
+                    r"|(?<!\w)[가-힣]{2,12}?(?:께만|에게만|한테만|에게|한테)(?!\w)",core)))
+                if actors:
+                    payload["행위자와 수신자 확인"]=actors[:8]
+                payload["서술 원칙"]=(
+                    "예전 일과 현재 원하는 행동을 구분하세요. 같은 사람이 하는 후속 단계와 다른 사람이 받는 결과를 "
+                    "한꺼번에 요약하지 마세요. 실제로 요청된 순서대로 주어와 동작이 분명한 짧은 문장을 만드세요.")
             if len(statements)>1:
                 if re.search(r"정정|잘못 (?:썼|적|말)|말고|바로잡|착각|반대로",core):
                     payload["확인"]="앞의 잘못된 조건을 제거하고 마지막에 바로잡은 기준만 적용합니다."
@@ -379,11 +419,14 @@ def interpret(wire, model, prompt, quotes):
         else:
             rows = constrain(core, rows)
         if dialogue:
+            distinct=distinct_requests(core,original_rows)
+            if distinct and grounded(distinct,core) and not outcomes.invalid_result(core,distinct):
+                rows=original_rows=distinct
             stable=alternative(core,rows[0]) if len(rows)==1 else None
             best=outcomes.choose(core,[original_rows,rows,[stable] if stable else []],grounded)
             if best:
                 rows=best
-                if outcomes.quality(core,rows) or len(core)>80 or re.search(r"[.?!]\s",core):
+                if rows!=distinct and (outcomes.quality(core,rows) or len(core)>80 or re.search(r"[.?!]\s",core)):
                     revised=edit(model,core,rows,schema,grounded,context)
                     rows=outcomes.choose(core,[rows,revised],grounded) or rows
             elif original_rows:
