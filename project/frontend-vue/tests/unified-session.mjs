@@ -121,7 +121,8 @@ const attachments = await import('data:text/javascript;base64,' + Buffer.from(do
 const referenceSource = await readFile(new URL('../src/team/reference-api.ts', import.meta.url), 'utf8')
 const referenceJs = ts.transpileModule(referenceSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const reference = await import('data:text/javascript;base64,' + Buffer.from(referenceJs.replace('./session-api-client', clientUrl)).toString('base64'))
-const referenceItem = { referenceProjectId: 'REF:24', recordKind: 'HISTORICAL_REFERENCE', budgetAmountWon: '9007199254740993' }
+const referenceItem = { referenceProjectId: 'REF:24', recordKind: 'HISTORICAL_REFERENCE',
+  budgetAmountWon: '9007199254740993', contractTotalWon: '9007199254740995' }
 const reportSource = await readFile(new URL('../src/team/report-api.ts', import.meta.url), 'utf8')
 const reportJs = ts.transpileModule(reportSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const reports = await import('data:text/javascript;base64,' + Buffer.from(reportJs.replace('./session-api-client', clientUrl)).toString('base64'))
