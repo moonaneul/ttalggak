@@ -120,6 +120,10 @@ PRICE_QUESTION = re.compile(
     r"(?:얼마(?:나|정도|쯤|가|정도나)?(?:드|들|나오|인가|예요|일까|할까|정도일|정도예|입니까)|"
     r"(?:예상)?(?:견적|개발비|비용|가격|예산)(?:은|는|을|이|이얼마|좀)?(?:어느정도|알고싶|알려|문의|궁금|부탁|받고싶|이궁금|얼마|어떻게되))"
 )
+QUOTE_REQUEST = re.compile(
+    r"(?:먼저|우선|일단)?(?:개발|예상|대략적인)?견적(?:서)?(?:을|만|부터)?(?:좀)?"
+    r"(?:(?:받아보|받)고싶(?:어요|습니다|은데요)|받아볼게요|요청(?:합니다|할게요|해요|드려요))[.!~。]*"
+)
 MONTH_COUNTS = dict(zip("한두세네일이삼사오육칠팔구십", (1, 2, 3, 4, *range(1, 11))))
 SCHEDULE_PREFIX = r"(?:(?:희망)?(?:개발|작업|제작|완료|납품|납기|기간|일정)(?:기간|일정)?(?:은|는|까지)?[:：]?)?"
 DURATION = re.compile(
@@ -476,6 +480,13 @@ def schedule_reply(compact):
     return "KNOWN", f"희망하는 개발 기간은 {period}입니다."
 
 
+def project_example_answer(answer):
+    """Non-numeric project replies use the same path alone and in a batch."""
+    compact = re.sub(r"\s+", "", answer["text"])
+    return (answer["question_id"] == "q-budget" and QUOTE_REQUEST.fullmatch(compact)
+            or answer["question_id"] == "q-delivery_date" and NEGOTIABLE.fullmatch(compact))
+
+
 def review_answers(answers, quotes, draft_id, blocked):
     from app.consult_decision import FieldQuestion, decision, needs_context
     from app.consult_followup import constraint
@@ -505,6 +516,8 @@ def review_answers(answers, quotes, draft_id, blocked):
                     or re.match("개발|작업|제작|완료|납품|납기|일정", compact))
         price = (PRICE_QUESTION.search(compact) and not re.search(r"\d|[.。!?]\s*\S|제외|빼고|빼\s*주세요|하지\s*않", stripped)
                  and (topic == "budget" or re.search("견적|예산|개발비|비용|가격|만들려면|개발하려면", question + stripped)))
+        if topic == "budget" and QUOTE_REQUEST.fullmatch(compact):
+            price = True
         capacity = HEADCOUNT.fullmatch(stripped) if CAPACITY.search(question) else None
         interval = INTERVAL.fullmatch(stripped) if "취소" in question else None
         qualifier = QUALIFIED.fullmatch(stripped)
