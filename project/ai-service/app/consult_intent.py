@@ -7,6 +7,7 @@ from contracts.v3.adapters.models import Item
 from app.consult_sentences import scope_key
 from app.consult_brief import structured
 from app.consult_limits import compatible, derive
+from app.consult_semantic_guard import preserves_relationships
 
 INSTRUCTIONS = """당신은 한국어 웹 개발 기획자다. 발주자의 자유 서술을 개발자가 테스트할 수 있는 요건으로 바꾼다.
 반드시 전체를 읽어 시간 순서, 정정, 예외, 조건, 권한을 이해한 뒤, 최종 의도만 기능 단위로 묶는다.
@@ -92,7 +93,7 @@ def faithful(rows,brief):
     if not rows:
         return False
     body=" ".join(row["text"] for row in rows)
-    if not compatible(brief,body):
+    if not preserves_relationships(brief,body):
         return False
     if re.search(r"동작하지 않|기능을 중단|제공하지 않|실행되지 않|처리되지 않|사용이 중지",body) and not re.search(
             r"않|없|중지|중단|금지|차단|막아|안 되|곤란|누른 후|후에만|하기 전",brief):
