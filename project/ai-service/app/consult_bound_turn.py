@@ -259,6 +259,11 @@ def _comparison(q, a):
 
 def candidate(question, answer):
     """Only complete, source-preserving decisions can request a model vote."""
+    from app.consult_relation import recover
+    if not (_UNSAFE.search(question+answer) or _CHOICE.search(question)):
+        card=recover(question,answer)
+        if card:
+            return card
     if (_UNSAFE.search(question + answer) or _CHOICE.search(question + " " + answer)
             or re.search(r"또는|말고|아니라|반대로|혹은|아니면|정정할게",answer)):
         return
