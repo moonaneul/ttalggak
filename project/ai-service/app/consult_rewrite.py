@@ -4,6 +4,7 @@ from time import monotonic
 import re
 
 from contracts.v3.adapters.models import Item
+from app.consult_semantic_guard import preserves_relationships
 
 
 REWRITE = """웹 기능을 평범한 말로 의뢰한 문장에서, 개발자가 구현할 구체적 동작만 정리한다.
@@ -51,6 +52,8 @@ def verified(row, brief):
     if (quote not in brief or not END.search(text) or BLOCK.search(quote) or BLOCK.search(text)
             or not ACTION.search(quote) or len(title) > 42 or re.search(r"[\n<>{}?!]|합니다$|주세요$|하고$|[을를]$", title)
             or re.search(r"[<>{}\r\n]|https?://|[?？]", text) or title in (text,quote) or text == quote):
+        return False
+    if not preserves_relationships(quote, text):
         return False
     if any(v not in quote for v in PROTECTED.findall(title+" "+text)):
         return False
