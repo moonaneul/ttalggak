@@ -32,6 +32,7 @@ DROP_TEXT = re.compile(r"제외|빼기로|빼겠습니다|포함하지|제공하
 PROBLEM = re.compile(r"도움이 (?:될|되)|뭘 해 볼|(?:있으면|하면) (?:좀 )?나아|해결.{0,9}모르|방법이 없을|어떻게 (?:풀|해결)|뭐라도.{0,20}(?:좋|될)|어떡하")
 UNIT_PRICE = re.compile(r"(?:[당씩]|단가|가격|요금|합산|합쳐|계산|정산)")
 SALE = re.compile(r"(?:딱|최대|최소)?\s*(\d[\d,]*\s*(?:천|만|백만|천만)?\s*원)")
+MONEY = re.compile(r"요금|금액|금전|차액|이용료|대여료|대금|가격|과금|정산|청구|단가|매출|수익|비용|임금|수당|인건비|결제|환불|지불|지급|보증금|할인|시급|수수료|예산|견적|얼마를 내|돈을|\d[\d,]*\s*(?:만|천|억)?\s*원")
 
 
 def layout(schema):
@@ -63,7 +64,7 @@ def invalid_result(source,rows):
     """Block silent loss of a decision or inversion of a preservation request."""
     bodies = ' '.join(row['text'] for row in rows)
     if PROTECT.search(source) and (DESTRUCTIVE.search(bodies) or not re.search(
-            r"유지|보존|남아|그대로|남겨|남깁|변경하지|지우지|지워지지|사라지지|삭제하지|삭제되지|않습니다|만 삭제",bodies)):
+            r"유지|보존|남아|그대로|남겨|남깁|변경하지|변경되지|바뀌지|지우지|지워지지|사라지지|삭제하지|삭제되지|않습니다|만 삭제",bodies)):
         return True
     if PENDING.search(source) and not any(row['state']=='UNDECIDED' for row in rows):
         return True
@@ -118,6 +119,45 @@ def revision_input(source,rows):
 def polish_sentence(row,source):
     row=polish(row,source)
     text=row["text"]
+    if row["state"] == "KNOWN":
+        # Preserve an independently supported measurement when a second,
+        # purely monetary conclusion was appended by the model.
+        if not MONEY.search(source) and MONEY.search(text):
+            computed = re.fullmatch(
+                r"(.{5,130}(?:비교하여|비교해|빼서|뺀 뒤|더해|합산해) (?:실제 )?"
+                r"((?:[가-힣]{2,8} )?(?:거리|시간|중량|면적|길이|수량|개수|횟수))[을를] 계산)하고,? "
+                r"(?:그 |해당 )?(?:차액|거리|수량|결과|시간)(?:에 따라|를 기준으로|으로) "
+                r"(?:요금|금액|비용)을 (?:산정|계산)합니다[.]",text)
+            if (computed and computed[2] in source and not MONEY.search(computed[1])
+                    and not re.search(r"[와과] 빼서",computed[1])
+                    and re.search(r"계산|빼서|빼고|합산|합쳐|더해|차이",source)):
+                row=dict(row,title=computed[2]+" 계산")
+                text=computed[1]+"합니다."
+        # A reader checking a result does not grant permission to share it.
+        if (row["title"].endswith(" 공유") and "공유" not in source+text
+                and re.search(r"확인|조회|볼 수|보게",text)
+                and re.search(r"확인|조회|보게|볼 수|보여",source)):
+            row=dict(row,title=row["title"][:-3]+" 확인")
+        # Restore the original order of a relative clause, only when both
+        # the source and the proposal's body contain that exact phrase.
+        modifier=re.fullmatch(r"(\w+) (\w+[이가])인 (.+)",row["title"])
+        if modifier:
+            phrase=f"{modifier[2]} {modifier[1]}인"
+            if phrase in source and phrase in text:
+                row=dict(row,title=f"{phrase} {modifier[3]}")
+        # If the source asks only to check progress, an inferred notification
+        # channel is not warranted. Keep the verified audience and event.
+        notice=re.fullmatch(r"([^.!?]{2,48}(?:되면|나면|하면)) ([\w ]{2,18})에게 알립니다\.",text)
+        if (notice and row["title"].endswith(" 알림") and
+                re.search(r"알 수 있|확인할 수 있",source)
+                and not re.search(r"연락|알려|알릴|알림|문자|이메일|통보|자동|직접|푸시|만 |않|말고|허용",source)):
+            receiver=notice[2]
+            if receiver not in source and receiver=="의뢰인" and "의뢰한 사람" in source:
+                receiver="의뢰한 사람"
+            if receiver in source:
+                suffix="이" if (ord(receiver[-1])-44032)%28 else "가"
+                row=dict(row,title=row["title"][:-3]+" 확인")
+                text=f"{notice[1]} {receiver}{suffix} 이를 확인할 수 있습니다."
     # A truncated role in a title can misdirect a notification even though
     # the body is correct. Use only a unique recipient shared by both texts.
     if row["state"]=="KNOWN" and re.search(r"알림|안내|통보",row["title"]):
