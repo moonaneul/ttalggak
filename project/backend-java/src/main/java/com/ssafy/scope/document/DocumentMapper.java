@@ -131,4 +131,22 @@ public interface DocumentMapper {
           ))
         """)
     Row downloadable(@Param("document") long document, @Param("member") long member);
+
+    // A normal download (including an owner's private file) does not authorize analysis.
+    // Lock just for the file read, then check again after parsing in a new transaction.
+    @Select("SELECT " + FIELDS + """
+        FROM documents d
+        JOIN document_grants g ON g.document_id=d.id AND g.granted_by=d.owner_id
+        JOIN workspace_members viewer ON viewer.workspace_id=g.workspace_id AND viewer.member_id=#{member}
+        JOIN workspace_members counterpart ON counterpart.workspace_id=g.workspace_id AND counterpart.side!=viewer.side
+        JOIN members requester ON requester.id=viewer.member_id
+        JOIN members participant ON participant.id=counterpart.member_id
+        WHERE g.workspace_id=#{workspace} AND d.id=#{document}
+          AND requester.auth_version=#{authVersion} AND requester.status='ACTIVE' AND requester.account_type='USER'
+          AND participant.status='ACTIVE' AND participant.account_type='USER'
+          AND d.owner_id IN (viewer.member_id,counterpart.member_id)
+          AND d.owner_ai_allowed=1 AND g.ai_allowed=1 AND
+        """ + CAN_SHARE + " FOR SHARE")
+    Row extractable(@Param("workspace") long workspace, @Param("document") long document,
+                    @Param("member") long member, @Param("authVersion") long authVersion);
 }
