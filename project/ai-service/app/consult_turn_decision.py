@@ -1,0 +1,116 @@
+"""Resolve an authenticated turn without making the brief's wording a precondition.
+
+None is an unsupported indexed turn (leave existing handling alone). An empty
+list is a final refusal. Only a parser that did not vote can delegate.
+"""
+import re
+from time import monotonic
+
+from app.consult_bound_turn import candidate
+from app.consult_explicit_decision import UNSAFE_REPLY, has_explicit_decision
+from app.consult_intent import DANGER
+from app.consult_linked_proposal import read_decision
+from app.consult_operands import UNSAFE
+from app.consult_reply_binding import bind
+from app.consult_response_link import linked_decision
+from app.consult_single_slot import resolve_slot
+from app.consult_surface_check import readable
+
+
+# A prompt for an entire new request has no earlier proposition to bind.
+_OPEN = re.compile(
+    r"(?:어떤|무슨|원하는|필요한) (?:기능|동작|일|서비스|작업|내용|상황|부분)|"
+    r"누가 어떤|어떤 점|불편|어려운 점|무엇을 (?:원|도와|만들)|어떻게 사용|"
+    r"(?:이|그|저|해당|그런|이런) (?:부분|동작|기능|항목|작업|내용|것)(?:[은는을를이가]|에|도|만|\s)")
+_UNRESOLVED = re.compile(
+    r"잘 모르|아니면|또는|혹은|다른 (?:건|것)|지금은 몰라|아무거나|그쪽|그거|그걸|"
+    r"둘 다|두 가지 다|정확하지|(?:아니요|네)[,. ]+(?:아니요|네)")
+_CHOICE = re.compile(r"아니면|또는|혹은|어느 쪽|어느 것|중에서|둘 중")
+_OPERAND = re.compile(r"(?:^|\s)[가-힣A-Za-z0-9]{2,18}?(?:은|는|을|를|도|이|가|에|에서|에게|한테|마다|만)\s")
+_SCOPE = re.compile(r"동시에|한 번에|한 사람당|각각|본인|직접|(?<!\w)서로|(?<!\w)[가-힣]{2,10}(?:마다|당)(?!\w)")
+_RECIPIENT = re.compile(r"^([가-힣]{2,12}(?: [가-힣]{2,12}){0,2}?)(?:에게|한테)(만|도)?(?=\s|요|[.!。]|$)")
+_THEN = re.compile(r"(?<!\w)([가-힣]{2,12}?)(?:하고|하며|한 뒤|한 후|한 다음|하면서)(?=\s|,)")
+_FINAL = re.compile(r"(?<!\w)([가-힣]{2,12}?)(?:합니다|됩니다|할 수 있습니다)(?=[.]|$)")
+
+
+def _indexed_detail(q, a):
+    """Additional recovery is only for a single concrete question.
+
+    Keep new requests, ambiguous references and corrections with the dedicated
+    intake and conflict handlers, even if the model could write fluent prose.
+    """
+    return (5 <= len(q) <= 160 and 2 <= len(a) <= 140
+            and not _OPEN.search(q) and not _UNRESOLVED.search(a)
+            and _OPERAND.search(q) and q.endswith(("요", "죠", "까"))
+            and not re.search(r"[?？\r\n]|어느 쪽인지|다른 조건", q))
+
+
+def _validated(rows, question, answer):
+    """Keep a compound decision atomic. A verbatim answer is not a requirement."""
+    if not rows:
+        return []
+    source = question + " " + answer
+    for title, text, state, kind in rows:
+        if (state not in {"KNOWN", "UNDECIDED", "EXCLUDED"} or kind not in {"FEATURE", "CONDITION"}
+                or not readable(title, text, source)
+                or any(v.strip(".?!？ 。") == answer.strip(".?!？ 。") for v in (title, text))):
+            return []
+    return rows
+
+
+def _generated(rows, question, answer):
+    """Check the combined text, so separate choices can share a subject."""
+    if not _validated(rows, question, answer):
+        return []
+    source = question + " " + answer
+    body = " ".join(text for _, text, _, _ in rows)
+    steps = _THEN.findall(body)
+    if steps and (not _THEN.search(source)
+                  or any(step not in source for step in steps + _FINAL.findall(body))):
+        return []
+    if any(term not in body for term in _SCOPE.findall(source)):
+        return []
+    recipient = _RECIPIENT.match(answer)
+    if recipient:
+        who, restriction = recipient.groups()
+        # A role may be qualified by several words. Its last noun alone
+        # can inadvertently grant access to a larger group.
+        if who + "에게" + (restriction or "") not in body.replace("한테", "에게"):
+            return []
+    return rows
+
+
+def decide_turn(model, question, answer, brief, *, indexed=False):
+    """Select one interpreter for the question and consume at most one vote."""
+    if not isinstance(question, str) or not isinstance(answer, str):
+        return None
+    dialogue = getattr(model, "open_dialogue", False)
+    if not dialogue:
+        linked = linked_decision(model, question, answer)
+        return [linked] if linked else []
+    q, a = question.strip().rstrip("?？"), answer.strip()
+    if (not q or not a or len(q) > 180 or len(a) > 175
+            or any(pattern.search(q + " " + a) for pattern in (UNSAFE_REPLY, DANGER, UNSAFE))):
+        return None
+    # Typed propositions and compound decisions already have a source-bound
+    # renderer. Use it on both paths, without asking for a paraphrase first.
+    typed = has_explicit_decision(q, a) or candidate(q, a)
+    if indexed and not typed and not _indexed_detail(q, a):
+        return None
+    if monotonic() + 3 >= getattr(model, "deadline", 0):
+        return []
+    if not typed:
+        slot = resolve_slot(model, question, answer, brief)
+        if slot is not None:
+            return _validated(slot, question, answer)
+    linked = linked_decision(model, question, answer, defer_open=True)
+    if linked is not NotImplemented:
+        return _validated([linked] if linked else [], question, answer)
+    # A choice must cite the selected alternative and omit the other one.
+    # The generic binder handles exact conditions, compound answers and
+    # deferrals with a constrained quote for each part, in source order.
+    if not typed and _CHOICE.search(q) and not re.search(r"[?？]", a):
+        row = read_decision(model, question, answer)
+        return _generated([row] if row else [], question, answer)
+    rows = bind(model, question, answer)
+    return _validated(rows, question, answer) if typed else _generated(rows, question, answer)
