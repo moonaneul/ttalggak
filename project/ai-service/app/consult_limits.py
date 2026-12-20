@@ -92,10 +92,12 @@ def _bounds(text):
         a = next((op for word, op in _PREFIX.items() if before.endswith(word)), "")
         after = re.sub(r"^(?:만|을|를|이(?= 넘)|가(?= 넘))\s*", "", tail)
         b = next((op for word, op in _SUFFIX.items() if after.startswith(word)), "")
+        if not b and re.match(r"(?:이|가)\s*(?:끝|한계|상한)(?:이에요|입니다|예요|이다|이야|이죠)",tail):
+            b = "<="
         if not (a or b):
             continue
         op = "?" if a and b and a != b else (a or b)
-        if op != "?" and re.match(r"(?:미만|초과|이상|이하|넘)[^.,!?]{0,18}(?:막|차단|불가|거부|금지|받지 않|할 수 없)", after):
+        if op != "?" and re.match(r"(?:미만|초과|이상|이하|넘)[^.,!?]{0,18}(?:막|차단|불가|거부|금지|받지 않|할 수 없|하지 못)", after):
             op = _INVERSE[op]
         owner = _OWNER.search(text[max(0, m.start()-24):m.start()])
         yield _Bound(int(m[1]), "명" if unit == "인" else unit, op, owner[1] if owner else "")
