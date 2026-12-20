@@ -133,10 +133,12 @@ export async function verifyConsultSuggestions(page, origin) {
     if (path !== '/drafts/31/consultation-results/apply') return route.fulfill({ status: 400 })
     const { selectedItems } = request.postDataJSON()
     draft.items = selectedItems.map(({ itemId, audience }, index) => {
-      const { item_key, title, text, state, kind } = suggestions.find(item => item.item_id === itemId)
+      const { item_key, title, text, state, kind } = (extraResult?.suggested_items ?? suggestions)
+        .find(item => item.item_id === itemId)
       return { itemId: String(index + 1), itemKey: item_key, audience, title, text, state, kind }
     })
     draft.rowVersion++
+    extraResult = undefined
     draft.scopeHash = sha('draft-31-v8')
     return ok({ draft, appliedItems: selectedItems.map(({ itemId }, i) => ({ sourceItemId: itemId, draftItemId: draft.items[i].itemId })) })
   })
@@ -337,5 +339,62 @@ export async function verifyConsultSuggestions(page, origin) {
   assert.equal(await posting.locator('.requirements-grid li').count(), 3)
   for (const width of [320, 390, 1440]) await measure(page, posting, 'consult-posting', width)
   await verifyPostingDates(page, origin, measure)
+  const writeCount = writes.length
+  draft.brief = '수업 예약은 받고 카드 결제는 제외해 주세요.'
+  draft.items = []
+  draft.consultationAnswers = []
+  const booking = { item_id: 'reserve', item_key: 'reserve', kind: 'FEATURE', state: 'KNOWN',
+    title: '수업 예약 접수', text: '손님이 수업을 예약할 수 있습니다.', source_ids: ['draft-31-brief'] }
+  const exclusion = { ...booking, item_id: 'exclude-pay', item_key: 'payment', state: 'EXCLUDED',
+    title: '카드 결제', text: '이번 작업 범위에서 ‘카드 결제’ 항목을 제외합니다.' }
+  extraResult = { questions: [], suggested_items: [booking, exclusion,
+    { ...exclusion, item_id: 'bad-source', item_key: 'other', source_ids: ['unknown'] },
+    { ...exclusion, item_id: 'copied', item_key: 'copy', title: draft.brief, text: draft.brief },
+  ] }
+  await page.goto(new URL('/team/#/intake', origin).href)
+  const openDraft = () => page.getByRole('button', { name: draft.title + ' 열기' }).click()
+  await openDraft()
+  const record = panel.getByRole('button', { name: '카드 결제 제외 조건으로 기록' })
+  await record.waitFor()
+  assert.equal(await panel.getByRole('button', { name: /제외 조건으로 기록/ }).count(), 1)
+  const general = cards.nth(1).getByRole('checkbox')
+  assert.ok(await general.isDisabled())
+  assert.equal(await record.getAttribute('aria-pressed'), 'false')
+  assert.ok(await apply.isDisabled())
+  await record.press('Space')
+  assert.equal(await record.getAttribute('aria-pressed'), 'true')
+  assert.ok(await apply.isEnabled())
+  assert.ok(await general.isDisabled() && !await general.isChecked())
+  await record.click()
+  assert.ok(await apply.isDisabled())
+  await cards.first().getByRole('checkbox').check()
+  assert.equal(await record.getAttribute('aria-pressed'), 'false')
+  await record.click()
+  assert.equal(writes.length, writeCount)
+  for (const width of [320, 390, 1440]) await measure(page, panel, 'consult-exclusion', width)
+  const version = draft.rowVersion
+  await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' &&
+      response.url().endsWith('/drafts/31/consultation-results/apply') && response.ok()),
+    apply.click(),
+  ])
+  assert.deepEqual(writes.slice(writeCount), [['/drafts/31/consultation-results/apply', {
+    expectedDraftVersion: version, aiRunId: '904',
+    selectedItems: [{ itemId: 'reserve', audience: 'COMMON' }, { itemId: 'exclude-pay', audience: 'COMMON' }],
+  }]])
+  assert.deepEqual(draft.items.map(item => item.state), ['KNOWN', 'EXCLUDED'])
+  const savedRow = page.getByRole('group', { name: '의뢰 항목 2', exact: true })
+  const storedState = savedRow.getByRole('combobox', { name: '범위 상태', exact: true })
+  assert.equal(await storedState.inputValue(), 'EXCLUDED')
+  // Neither a matching item key nor a matching item ID can be recorded as a new exclusion.
+  extraResult = { questions: [], suggested_items: [exclusion, { ...exclusion, item_key: 'other-key', item_id: draft.items[1].itemId }] }
+  await page.reload()
+  await openDraft()
+  await cards.nth(1).waitFor()
+  assert.equal(await storedState.inputValue(), 'EXCLUDED')
+  assert.equal(await savedRow.getByLabel('항목 내용', { exact: true }).inputValue(), exclusion.text)
+  assert.equal(await panel.getByRole('button', { name: /제외 조건으로 기록/ }).count(), 0)
+  assert.equal(await panel.locator('.consult-item input:enabled').count(), 0)
+  assert.equal(writes.length, writeCount + 1)
   console.log('TEAM_CONSULT_PASS mock saved answers, legacy review, evidence, audience, explicit draft selection')
 }
