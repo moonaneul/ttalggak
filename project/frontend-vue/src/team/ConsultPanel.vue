@@ -19,6 +19,7 @@ const consent = ref(false)
 const job = ref<Job<Result>>()
 const answers = ref<Record<string,string>>({})
 const picks = ref<string[]>([])
+const exclusionPicks = ref(new Set<string>())
 const audience = ref<Record<string,RequestItem['audience']>>({})
 const busy = ref(false)
 const message = ref('')
@@ -32,7 +33,21 @@ const failure = computed(() => ({
 const waiting = computed(() => job.value?.status === 'PENDING' || job.value?.status === 'RUNNING')
 const controller = new AbortController()
 const sources = shallowRef(new Map<string, SourceLines>())
-const cards = computed(() => job.value?.result?.suggested_items.map(item => presentSuggestion(item, sources.value)) ?? [])
+const cards = computed(() => job.value?.result?.suggested_items.map(item => {
+  const card = presentSuggestion(item, sources.value)
+  // A new exclusion has its own opt-in. Never overwrite an existing draft decision here.
+  const canRecordExclusion = item.state === 'EXCLUDED' && !card.legacy && !card.missing &&
+    !props.draft.items.some(row => row.itemId === item.item_id || row.itemKey === item.item_key)
+  return { ...card, canRecordExclusion }
+}) ?? [])
+function toggleExclusion(id: string) {
+  if (exclusionPicks.value.has(id)) exclusionPicks.value.delete(id)
+  else exclusionPicks.value.add(id)
+}
+function clearPicks() {
+  picks.value = []
+  exclusionPicks.value.clear()
+}
 const questions = computed(() => job.value?.result?.questions.map(q => ({
   ...q, ...presentQuestion(q.question), reason: questionReason(q.reason),
 })) ?? [])
@@ -42,7 +57,9 @@ function audienceFor(item: Suggestion) {
   return audience.value[item.item_id] ?? props.draft.items.find(i => i.itemId === item.item_id)?.audience ?? 'COMMON'
 }
 const selectedItems = computed(() => cards.value
-  .filter(card => card.selectable && picks.value.includes(card.item.item_id))
+  .filter(card => card.canRecordExclusion
+    ? exclusionPicks.value.has(card.item.item_id)
+    : card.selectable && picks.value.includes(card.item.item_id))
   .map(({ item, term }) => ({
     itemId: item.item_id, audience: term ? 'COMMON' : audienceFor(item),
   })))
@@ -94,7 +111,7 @@ function start() {
     attempt = undefined
     consent.value = false
     answers.value = {}
-    picks.value = []
+    clearPicks()
     audience.value = {}
     job.value = next
     await refresh(next.aiRunId)
@@ -112,7 +129,7 @@ function save(action: 'answer' | 'apply') {
   return run(async () => {
     await post(base + (action === 'answer' ? '/consultation-answers' : '/consultation-results/apply'), body, key(action,body))
     answers.value = {}
-    picks.value = []
+    clearPicks()
     job.value = undefined
     emit('updated', props.draft.draftId, action)
   })
@@ -123,7 +140,7 @@ function revoke(id: string) {
     await write('DELETE', '/ai-runs/' + id + '/consent', undefined, key('revoke',{ id }))
     job.value = undefined
     answers.value = {}
-    picks.value = []
+    clearPicks()
     consent.value = false
     message.value = '이 상담의 동의를 철회했어요.'
   })
@@ -169,7 +186,7 @@ function revoke(id: string) {
         <h3>초안에 넣을 항목</h3>
         <p v-if="cards.some(c => c.legacy)" class="reply-warning">원문이나 짧은 답변만 담긴 항목은 선택할 수 없어요. 다시 상담하거나 직접 의뢰 항목을 작성해 주세요.</p>
         <p v-if="cards.some(c => c.selectable)">필요한 항목을 선택하세요. 미정 항목은 초안에서도 미정으로 남아요.</p>
-        <div v-for="{ item, title, text, condition, term, legacy, missing, selectable } in cards" :key="item.item_id"
+        <div v-for="{ item, title, text, condition, term, legacy, missing, selectable, canRecordExclusion } in cards" :key="item.item_id"
           class="consult-item" :data-state="item.state" :data-legacy="!!legacy">
           <div class="consult-tags">
             <span v-if="legacy">다시 상담 필요</span>
@@ -201,12 +218,20 @@ function revoke(id: string) {
               <p v-else>원문과 연결할 수 없어요. 위에서 저장한 의뢰와 답변을 확인해 주세요.</p>
             </div>
           </details>
+          <template v-if="canRecordExclusion">
+            <button type="button" class="button record-exclusion" :aria-label="title + ' 제외 조건으로 기록'"
+              :aria-pressed="exclusionPicks.has(item.item_id)" @click="toggleExclusion(item.item_id)">
+              <span v-if="exclusionPicks.has(item.item_id)" aria-hidden="true">✓</span>
+              제외 조건으로 기록
+            </button>
+            <p class="muted">선택한 뒤 초안에 반영하면 이번 작업에서 뺄 내용으로 남아요.</p>
+          </template>
           <label v-if="selectable && !condition" class="audience">이용 대상<select :value="audienceFor(item)" @change="audience[item.item_id] = ($event.target as HTMLSelectElement).value as RequestItem['audience']">
             <option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option>
           </select></label>
         </div>
         <p v-if="cards.some(c => c.term && c.selectable)" class="muted">선택한 예산과 개발 기간은 희망 조건으로만 저장해요. 금액과 완료일은 직접 입력할 수 있어요.</p>
-        <template v-if="cards.some(c => c.selectable)">
+        <template v-if="cards.some(c => c.selectable || c.canRecordExclusion)">
           <p role="status">{{ pendingAnswers ? '작성 중인 답변을 저장하고 다시 상담하거나 입력한 내용을 지워 주세요.' : selectedItems.length + '개 선택' }}</p>
           <button class="button primary" :disabled="!selectedItems.length || pendingAnswers">선택 항목만 초안에 반영</button>
         </template>
@@ -252,6 +277,8 @@ function revoke(id: string) {
 .consult-panel dd + dt { margin-top:10px; }
 .consult-panel [data-state=EXCLUDED] { color:var(--muted); }
 .consult-panel [data-state=EXCLUDED] label.check { cursor:default; }
+.consult-panel .record-exclusion { margin-top:8px; min-height:44px; word-break:keep-all; }
+.consult-panel .record-exclusion[aria-pressed=true] { background:#eef4ff; border-color:#244f9d; color:#244f9d; }
 .consult-panel .button { white-space:normal; }
 .consult-panel [role=alert] { color:#9a212e; }
 @media (max-width:520px) {
