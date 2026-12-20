@@ -12,10 +12,11 @@ from app.consult_standalone import EXCLUSION_ID, EXCLUSION_QUESTION, named_exclu
 from app.consult_clarification import clarification, upload_issue
 from app.consult_intent import read_narrative
 from app.consult_narration import restore_workflow, direct_action
-from app.consult_scope_list import EXPORT, MASK, anchored, replace_primary
+from app.consult_scope_list import anchored, mask_export, replace_primary
+from app.consult_export import FILE_ID, FILE_PROMPT, RETRY_PROMPT, file_help, partial_mask_answer, protected_export
 from app.consult_sequence import sequence
 from app.consult_deferred import pending_term
-from app.consult_fields import clean_label, invalid_surface, field_action, FIELD_HINT, to_rows
+from app.consult_fields import clean_label, invalid_surface, field_action, to_rows
 from app.consult_language import repeated_permission
 from app.consult_brief import display_term as term, commercial_parts, separate, object_form, STATED_BUDGET, BUILD_COST
 from app.consult_composition import action as affirmative_clause, qualify
@@ -35,7 +36,7 @@ from app.consult_predicate import (
 from app.consult_prompt import QUESTION_LIMIT, IndexedAnalysis, IntakeAnalysis, Proposal, complete_question
 from app.consult_answers import (
     CAPACITY, DEFERRED_DECISION, OTHER_TIME, answer_evidence, confirmed_feature, feature_signature, merge_replies,
-    pending_name, project_example_answer, review_answers,
+    pending_name, project_example_answer, review_answers, export_review_required,
 )
 
 COMMERCIAL = {
@@ -894,6 +895,7 @@ def analyze_consult(wire, model):
     snapshot = saved_recommendation(wire, quotes, by_key)
     from app.consult_recommendation_policy import POLICIES
     verified={sid:text for text,sid in quotes.values() if sid}
+    file_proof = quotes.get(f"answer:{FILE_ID}", ("", None))[1]
     # A catalog, example or exception is never an independent feature.
     # Retain its exact authenticated turn for presentation, not model inference.
     original_answers=[]
@@ -907,7 +909,13 @@ def analyze_consult(wire, model):
     initial = None
     # Only the indexed path enforces the exact set of fields allowed in
     # exports. Never return an unconstrained draft before this check.
-    private_export = (MASK.search(wire.payload.brief) and EXPORT.search(wire.payload.brief)) or FIELD_HINT.search(wire.payload.brief)
+    file_turn = next((a for a in original_answers if a["question_id"] == FILE_ID), None)
+    private_export = protected_export(wire.payload.brief, file_reply=export_review_required(original_answers))
+    if private_export and file_turn:
+        # An export reply cannot authorize a standalone disclosure through
+        # the generic title, answer, or scope interpreters.
+        quotes.pop(file_turn["ref"], None)
+        prompt["answers"] = [a for a in prompt["answers"] if a is not file_turn]
     # A medium is not an operation. The first question must be reachable
     # through this same request before the client can answer it.
     medium_only = (not original_answers and not by_key
@@ -1108,20 +1116,42 @@ def analyze_consult(wire, model):
     # Free-form model text must never replace a redaction with disclosure.
     # A question is safer than publishing an unverified field selection.
     if private_export:
-        from app.consult_answers import export_review_required
         literal = separate(quotes["brief"][0])
-        safe_rows = field_action(literal) or anchored(literal)
+        safe_rows = field_action(literal) or mask_export(literal.strip().rstrip(".!。 "))
         independent = {k: i for k, i in selected.items() if k in COMMERCIAL or i in review.independent_limits}
         protected = [i for k, i in selected.items() if k not in independent]
-        if (not safe_rows or export_review_required(original_answers) or len(protected) != len(safe_rows)
+        # Resolve only the precise turn that requested a missing mask, and
+        # retain both proofs. Persisted decisions and conflicts take priority.
+        proof = verified.get(f"draft-{wire.context.draft_id}-brief")
+        other = [a for a in original_answers if a is not file_turn]
+        independent_only = all(a["question_id"] in {"q-budget", "q-delivery_date"} and a["question"] for a in other)
+        detail = (file_turn and file_proof and proof == wire.payload.brief
+                  and independent_only and not export_review_required(other)
+                  and not (by_key.keys() - COMMERCIAL.keys()) and not conflicts
+                  and not META_DIRECTION.search(proof + file_turn["text"])
+                  and partial_mask_answer(proof, file_turn))
+        if detail:
+            title, body = detail
+            key = scope_key(proof + "\n" + title)
+            selected = {**independent, key: Item(
+                item_key=key, item_id="consult-" + sha256(f"{wire.context.draft_id}:{key}".encode()).hexdigest()[:24],
+                title=title, text=body, kind="FEATURE", state="KNOWN",
+                source_ids=[f"draft-{wire.context.draft_id}-brief", file_proof],
+            )}
+            unresolved.clear()
+            review.questions.pop(FILE_ID, None)
+            draft = draft.model_copy(update={"questions": []})
+        elif (not safe_rows or export_review_required(original_answers) or len(protected) != len(safe_rows)
                 or any(i.source_ids != [quotes["brief"][1]] for i in protected)
                 or {(i.title, i.text, i.state) for i in protected} != set(safe_rows)):
             selected = independent
             unresolved.clear()
-            review.questions["q-export_fields"] = Question(
-                question_id="q-export_fields", related_item_ids=[],
-                question="파일에 표시할 항목과 가릴 항목을 나누어 알려 주실 수 있나요?",
-                reason="내보내기 제안을 보류했어요. 의뢰 내용에서 파일 형식과 가릴 항목을 확인하고 수정해 주세요.")
+            # The generated follow-up referred to the suppressed file
+            # proposal. The format is already known. Ask about its scope.
+            draft = draft.model_copy(update={"questions": []})
+            review.questions[FILE_ID] = Question(
+                question_id=FILE_ID, related_item_ids=[], question=RETRY_PROMPT if file_turn else FILE_PROMPT,
+                reason=file_help(wire.payload.brief, bool(file_turn)))
     if isinstance(draft, IndexedAnalysis):
         for key,item in list(selected.items()):
             if key in by_key:
