@@ -19,6 +19,9 @@ const fontAssets = join(dirname(require.resolve('pretendard/package.json')), 'di
 export default defineConfig({
   plugins: [vue()],
   server: {
+    // The offline verification and peer installs put thousands of cached
+    // packages under the Vite root. Only source changes need hot reload.
+    watch: { ignored: ['**/verification/pnpm-store/**', '**/.pnpm-store/**'] },
     fs: { allow: [searchForWorkspaceRoot(frontendRoot), fontAssets] },
     proxy: { '/api': { target: javaOrigin.origin } },
   },
