@@ -44,9 +44,11 @@ class ReferenceProjectHttpIntegrationTest {
             JsonNode detail = data("/reference-projects/REF:90001");
             assertEquals("HISTORICAL_REFERENCE", detail.path("recordKind").asText());
             assertEquals("9007199254740993", detail.path("budgetAmountWon").asText());
+            assertTrue(detail.path("contractTotalWon").isNull());
             assertEquals("EXCLUDED", detail.path("taxTreatment").asText());
             assertEquals(90, detail.path("periodDays").asInt());
             assertEquals("CONTRACT_DATE", detail.path("periodStartBasis").asText());
+            assertTrue(detail.path("periodStartDetail").isNull());
             assertTrue(detail.path("actualEndDate").isNull());
             assertTrue(detail.path("noticeNumber").isNull());
             assertEquals("https://example.invalid/reference/notice", detail.path("sourceUrl").asText());
@@ -58,6 +60,8 @@ class ReferenceProjectHttpIntegrationTest {
             for (int hidden : new int[]{90003, 90004, 90005, 90006}) {
                 assertEquals(404, get("/reference-projects/REF:" + hidden).statusCode());
             }
+            verifyContractEvidence();
+            verifyStartDateEvidence();
             jdbc.update("UPDATE reference_documents SET rights_status='PROHIBITED' WHERE id=90001");
             assertEquals(404, get("/reference-projects/REF:90001").statusCode());
             assertEquals(0, data("/reference-projects").path("items").size());
@@ -68,6 +72,64 @@ class ReferenceProjectHttpIntegrationTest {
             jdbc.update("DELETE FROM reference_documents WHERE id BETWEEN 90001 AND 90003");
             jdbc.update("DELETE FROM reference_sources WHERE id=90001");
         }
+    }
+
+    private void verifyStartDateEvidence() throws Exception {
+        jdbc.update("UPDATE reference_projects SET period_days=30, period_start_basis='UNKNOWN' WHERE id=90001");
+        jdbc.update("UPDATE reference_evidence_links SET locator='합성 자료 2쪽 · 착수일부터 30일' WHERE id=90001");
+        String terms = "\"periodDays\",\"periodStartBasis\"";
+        String grant = "\"periodStartDetail\"";
+        String value = "{\"periodStartDetail\":\"START_DATE\"}";
+        String approved = terms + "," + grant + "," + value;
+        setEvidence(approved);
+        var detail = data("/reference-projects/REF:90001");
+        assertEquals("UNKNOWN", detail.path("periodStartBasis").asText());
+        assertEquals("START_DATE", detail.path("periodStartDetail").asText());
+        assertEquals(detail, data("/reference-projects?limit=1&cursor=90002").path("items").get(0));
+
+        for (String invalid : new String[]{terms + "," + grant, terms + "," + value,
+                "\"periodDays\"," + grant + "," + value, "\"periodStartBasis\"," + grant + "," + value,
+                approved + "," + value, terms + "," + grant + "," + grant + "," + value,
+                terms + "," + grant + ",{\"periodStartDetail\":\"START_DATE\",\"other\":1}"}) {
+            setEvidence(invalid);
+            assertTrue(data("/reference-projects/REF:90001").path("periodStartDetail").isNull());
+        }
+        setEvidence(approved);
+        jdbc.update("UPDATE reference_projects SET period_start_basis='START_NOTICE' WHERE id=90001");
+        var notice = data("/reference-projects/REF:90001");
+        assertEquals("START_NOTICE", notice.path("periodStartBasis").asText());
+        assertTrue(notice.path("periodStartDetail").isNull());
+    }
+
+    private void verifyContractEvidence() throws Exception {
+        String grant = "\"contractTotalWon\"";
+        String value = "{\"contractTotalWon\":\"9007199254740995\"}";
+        setEvidence(grant + "," + value);
+        var detail = data("/reference-projects/REF:90001");
+        assertEquals("9007199254740995", detail.path("contractTotalWon").asText());
+        assertTrue(detail.path("budgetAmountWon").isNull());
+        assertTrue(detail.path("taxTreatment").isNull());
+        assertTrue(detail.path("periodDays").isNull());
+        assertEquals(detail, data("/reference-projects?limit=1&cursor=90002").path("items").get(0));
+
+        // Remove only the grant, then exercise unapproved, duplicate and malformed values.
+        for (String invalid : new String[]{value, grant, grant + "," + value + "," + value,
+                grant + "," + grant + "," + value, grant + ",{\"contractTotalWon\":15}",
+                grant + ",{\"contractTotalWon\":\"12\",\"other\":\"34\"}", grant + ",{\"budgetAmountWon\":\"15\"}",
+                grant + ",{\"contractTotalWon\":\"1.5\"}", grant + ",{\"contractTotalWon\":\"9223372036854775808\"}"}) {
+            setEvidence(invalid);
+            assertTrue(data("/reference-projects/REF:90001").path("contractTotalWon").isNull());
+            assertTrue(data("/reference-projects?limit=1&cursor=90002").path("items").get(0).path("contractTotalWon").isNull());
+        }
+        setEvidence("\"budgetAmountWon\"," + grant + ",{\"contractTotalWon\":\"0\"}");
+        var both = data("/reference-projects/REF:90001");
+        assertEquals("9007199254740993", both.path("budgetAmountWon").asText());
+        assertEquals("0", both.path("contractTotalWon").asText());
+    }
+
+    private void setEvidence(String fields) {
+        String approved = "[\"title\",\"sourceName\",\"sourceUrl\",\"locator\"," + fields + "]";
+        jdbc.update("UPDATE reference_evidence_links SET approved_fields_json=? WHERE id=90001", approved);
     }
 
     private HttpResponse<String> get(String path) throws Exception {
