@@ -256,11 +256,14 @@ def bind(model, question, answer):
     if (not 5 <= len(q) <= 160 or not 2 <= len(a) <= 140 or _AMBIGUOUS.fullmatch(_compact(a))
             or _UNSAFE.search(q + a) or UNSAFE.search(q + a) or DANGER.search(q + a)
             or re.search(r"[?？]", q)
-            or re.search(r"아니면|또는|혹은|인지\s*모르|말고|아니라|아니고|(?:네|예)[., ]+아니", a)
+            or re.search(r"아니면|또는|혹은|인지\s*모르|아니라|(?:네|예)[., ]+아니", a)
             or _interpret(q, _compact(a)) or candidates_for(question, answer)
             or monotonic() + 4 >= getattr(model, "deadline", 0)):
         return []
     bound = candidate(q, a)
+    if re.search(r"말고|아니고",a) and not (
+            bound and (bound[0]=="희망 완료일" or bound[0].endswith("열람 권한"))):
+        return []
     if not bound and re.search(r"[?？]", a) and _state(a) != "UNDECIDED":
         return []
     budget = _corrected_budget(q, a)
@@ -276,8 +279,16 @@ def bind(model, question, answer):
     evidence = parts
     instructions = _PROMPT + (_RENDER if render else "")
     if bound:
-        instructions += ("\n질문한 동작에 대해서만 판정한다. 그 동작을 허용하거나 제한 조건이 정해지면 KNOWN, "
-                         "동작 자체를 하지 말라고 하면 EXCLUDED, 추후에 답하거나 아직 정한 내용이 없으면 UNDECIDED다.")
+        # Classify the answer in relation to what was asked. Do not put the
+        # rendered proposal or its expected state in the model's context.
+        instructions += (
+            "\n가장 먼저 question이 묻는 대상을 확인한다. 마지막의 부정 표현만으로 분류하지 않는다."
+            "\n누가 가능한지, 최대 얼마인지 묻는 질문은 허용 대상이나 한도가 정해지면 KNOWN이다. "
+            "예를 들어 ‘서명자 외에는 공개하지 말아 주세요’는 서명자 한정이라는 권한 조건이므로 KNOWN이다. "
+            "‘공개 기능 자체를 빼 주세요’는 EXCLUDED다."
+            "\n기능 추가 여부를 물을 때 ‘굳이 안 넣어도 돼요’와 같은 완곡한 사양은 EXCLUDED다. "
+            "‘좀 더 생각하겠습니다’처럼 결정을 미뤘을 때만 UNDECIDED다. 채택은 KNOWN이다. "
+            "질문에 없는 다른 결정을 하거나 모순되면 AMBIGUOUS다.")
     if budget or approved:
         # Only the explicitly corrected final amount can support a budget.
         # Ask about that exact utterance, without offering the withdrawn price.
