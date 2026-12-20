@@ -97,6 +97,24 @@ def test_ignore_ambiguous_unrelated_or_contradictory_sentence(sentence):
     assert decision_clause(sentence) is None
 
 
+@pytest.mark.parametrize("sentence", [
+    "그런 기능은 제외해 주세요.", "저런 기능도 제외해 주세요.", "아까 말한 기능을 빼 주세요.",
+    "이걸로 할지는 미정입니다.", "그런 걸 보여 줄지는 보류할게요.", "그렇게 하는 기능은 제외해 주세요.",
+    "그 부분을 보낼 필요 없어요.", "이쪽 기능을 제외해 주세요.", "지난번에 말한 기능은 빼 주세요.",
+    "이런 기능을 넣을지는 미정입니다.", "그것을 제외해 주세요.",
+])
+def test_scope_decision_needs_a_named_operand(sentence):
+    assert decision_clause(sentence) is None
+
+
+@pytest.mark.parametrize("value", ["그것이요.", "그런 기능", "이 부분을 보낼 필요 없어요.", "아까 말한 기능",
+                                   "문자 발송 말고 메일 발송", "문자 발송은 제외하지 마세요.", "포함할 기능", "아니요"])
+def test_a_short_reply_needs_the_correct_question_and_a_concrete_exclusion(value):
+    from app.consult_standalone import named_exclusion, EXCLUSION_QUESTION
+    assert named_exclusion(EXCLUSION_QUESTION, value) is None
+    assert named_exclusion("포함할 기능이 무엇인가요?", "문자 발송") is None
+
+
 def test_service_price_stays_with_calculation_after_initial_project_cap():
     from app.consult_requirements import separate_decisions
 
