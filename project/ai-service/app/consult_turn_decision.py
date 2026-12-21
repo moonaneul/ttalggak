@@ -95,10 +95,29 @@ def decide_turn(model, question, answer, brief, *, indexed=False):
     # Typed propositions and compound decisions already have a source-bound
     # renderer. Use it on both paths, without asking for a paraphrase first.
     typed = has_explicit_decision(q, a) or candidate(q, a)
+    # Parse only positive, complete intervals. Never infer inclusion from "to".
+    if not re.search(r"제외|않|금지|말고|취소|삭제|이전|이후", q+a):
+        if (re.search(r"검색|조회|기간",q) and re.search(r"검색|조회",brief or "")
+                and re.fullmatch(r"(?:(?:시작일(?:부터|과) 종료일(?:까지| 사이)(?:의 기록만)?(?: 조회합니다| 검색하고| 보여 주세요)?[.,]?\s*)?)(?:시작일과 종료일을|양쪽 날짜(?:도|를)?)\s*(?:모두\s*)?포함(?:해 주세요|해요|합니다)[.]?",a)):
+            return _validated([("조회 기간의 범위","시작일부터 종료일까지의 기록을 조회합니다. 시작일과 종료일에 해당하는 기록도 포함합니다.","KNOWN","CONDITION")],question,answer)
+        if (re.search(r"정렬|순서",q) and re.search(r"조회|목록|검색",brief or "")
+                and re.fullmatch(r"등록 (?:시각|시간)이 (?:늦은|최근인) (?:순|순서)으로 보여 주세요[.]?",a)):
+            return _validated([("등록 시각순 정렬","목록은 등록 시각이 늦은 항목부터 표시합니다.","KNOWN","CONDITION")],question,answer)
     if indexed and not typed and not _indexed_detail(q, a):
         return None
     if monotonic() + 3 >= getattr(model, "deadline", 0):
         return []
+    # A closed, one-sided threshold with a matching explicit boundary.
+    # Reject ambiguous comparators, additional actions and inconsistent equality.
+    if re.search(r"경고|알림", q) and not re.search(r"않|제외|금지|취소|말아", q):
+        bound = re.fullmatch(
+            r"([0-9]{1,9})(?:을|를)?\s*(초과|미만)(?:일)? 때만 화면에 (경고|알림)(?:해요|[을를] 표시해 주세요)\.\s*"
+            r"같은 값(?:은 제외합니다|일 때는 띄우지 마세요)[.]?", a)
+        if bound:
+            number, op, event = bound.groups()
+            particle = "를" if event == "경고" else "을"
+            body = f"입력값이 {number} {op}일 때만 화면에 {event}{particle} 표시합니다. 경계값은 제외합니다."
+            return _validated([(event + " 표시 조건", body, "KNOWN", "CONDITION")], question, answer)
     if not typed:
         slot = resolve_slot(model, question, answer, brief)
         if slot is not None:

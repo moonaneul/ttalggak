@@ -351,6 +351,24 @@ def render(comparison, label):
     elif label == "PARTIAL":
         reason = "관련 답변이 있으나 일부 범위 또는 세부 조건을 추가로 확인해야 합니다."
 
+    if not comparison.directive and state == "INCLUDED" and item.state == "KNOWN" and not comparison.condition:
+        role, offered_role = EXCLUSIVE.search(item.text), EXCLUSIVE.search(text)
+        if role and offered_role and role[1] != offered_role[1] and any(
+                op in item.text and op in text for op in ("수정","삭제","등록","승인","열람")):
+            status, reason = "CONFLICT", "공고와 제안서에 명시된 작업 권한이 다릅니다."
+            question = f"공고에 따라 {role[1]}만 이 작업을 수행하도록 제한할 수 있나요?"
+        if status == "INCLUDED":
+            tokens = re.findall(r"\b(?:PostgreSQL|Redis|MySQL|MongoDB|SQLite|Oracle|MariaDB)(?=[^a-zA-Z]|$)",item.text,re.I)
+            missing = [x for x in tokens if not re.search(r"(?<![a-zA-Z0-9_])" + (r"postgres(?:ql)?" if x.lower()=="postgresql" else re.escape(x)) + r"(?![a-zA-Z0-9_])",text,re.I)]
+            if missing and not re.search("선호|우대|또는|아니어도|예시",item.text):
+                status,reason="NEEDS_CONFIRMATION","공고의 저장 기술을 제안서에서 확인할 수 없습니다."
+                question=f"공고에 적힌 {missing[0]} 사용이 제안 범위에 포함되나요?"
+    if status == "NEEDS_CONFIRMATION" and not comparison.directive and not comparison.condition:
+        technologies = re.findall(r"(?<![A-Za-z])(?:PostgreSQL|Redis|MySQL|MongoDB|SQLite|Oracle|MariaDB)(?![A-Za-z])",item.text,re.I)
+        if len(technologies)==1 and not re.search("선호|우대|또는|예시|제외|않",item.text):
+            question=f"{technologies[0]} 사용이 제안에 포함되나요? 대체 기술을 사용한다면 어떤 차이가 있나요?"
+    if comparison.condition and question and question.endswith("물어보세요."):
+        question=f"‘{item.title}’의 {comparison.condition[1]}을 충족하려면 어떤 조건이 필요한가요?"
     if text.strip() and state != "UNANSWERED" and not comparison.directive:
         reason += f"\n제안서 원문 «{text.strip()}»"
     if comparison.terms_note:

@@ -193,6 +193,18 @@ def analyze_review(wire, model):
             passages = [{"id": basis[0].source_id, "quote": "검수용 납품본에서 해당 기준의 동작을 실행합니다."}]
             missing.append("검수 환경과 시험 입력 확인")
         selected = choose_steps(criterion.expected_result, passages, model.port, generate=model.generate)
+        # Recover an explicit prerequisite only from the same signed method.
+        # Never promote delivery claims to an agreed criterion.
+        if selected and re.search("제출|신청",criterion.expected_result) and "승인" in criterion.expected_result and not re.search("없이|불필요|자동 승인",criterion.expected_result):
+            anchor = selected[0]
+            previous = [v for v in passages if v["id"]==anchor["id"] and v["id"].endswith("-method")
+                        and v.get("start",0)<anchor.get("start",0) and re.search(r"제출|신청(?:을|합니다|하고|해|한 뒤)", v["quote"]) and not re.search("금지|제외|않|불가|없이|취소", v["quote"])
+                        and not re.search("삭제|결제|전송|비밀번호|실제|지급|확정",v["quote"])]
+            if (len(previous)==1 and "승인" in anchor["quote"] and
+                    all(not re.search(r"제출|신청(?:을|합니다|하고|해|한 뒤)", v["quote"]) for v in selected)):
+                selected = previous + selected
+        if re.search("빠르게|적절히|편하고|편리하게",criterion.expected_result) and not re.search(r"\d",criterion.expected_result):
+            missing.append("판정 전에 허용 시간이나 성공으로 볼 동작을 당사자와 정해 주세요.")
         if not selected:
             missing.append("재현 경로 및 사용 가능한 검수용 입력")
         steps = ["현행 계약과 검수 대상 납품본을 확인하고 전달받은 접속 안내에 따라 검수 화면을 엽니다."]
@@ -210,7 +222,20 @@ def analyze_review(wire, model):
             if len(observations) > 11:
                 observations = [" ".join(observations[:-2]), *observations[-2:]]
         selected = selected[:max(0, 12 - len(steps) - len(observations))]
-        steps.extend(part["quote"] for part in selected)
+        actions = []
+        for part in selected:
+            quote = part["quote"]
+            if ("삭제" in quote and actions and "수정" in actions[-1]
+                    and re.search("수정.*유지",criterion.expected_result)):
+                actions.append("삭제하기 전에 수정한 항목을 다시 열어 변경한 값이 유지되는지 확인합니다. 값이 다르면 삭제를 멈추고 결과를 기록합니다.")
+            if "시험 서버" in quote and "실패 모드" in quote:
+                actions.append("담당자에게 시험 서버의 실패 모드 설정 경로와 복원 방법을 받습니다. 안내가 없으면 이 단계의 판정을 보류합니다.")
+            actions.append(quote)
+            if "시험 서버" in quote and "실패 모드" in quote:
+                actions.append("시험한 뒤 안내받은 방법으로 시험 서버 설정을 원래대로 복원합니다.")
+        if len(steps)+len(actions)+len(observations)>12:
+            actions=[p["quote"] for p in selected]
+        steps.extend(actions)
         steps.extend(observations)
         missing.extend(gaps)
         guides.append(Guide(

@@ -413,6 +413,25 @@ def missing_workflow(pairs, ranked):
     return max(found, key=lambda pair: pair.score, default=None)
 
 
+
+def normalized_tech(value):
+    value = value.casefold().strip()
+    # .NET and NET, C++ and C are not interchangeable.
+    if value in (".net","dotnet"): return "dotnet"
+    key = re.sub(r"[\s._-]", "", value)
+    return {"postgres":"postgresql", "js":"javascript", "vuejs":"vue",
+            "nodejs":"node", "ts":"typescript", "reactjs":"react", "k8s":"kubernetes", "golang":"go"}.get(key,key)
+
+
+def required_stack(text):
+    # Only explicit conjunctive lists. Preferences and alternatives are not hard gates.
+    prefix = r"(?:필수\s*(?:기술|스택)(?:은|는|:)|(?:필수\s*기술)\s*：)\s*"
+    term = r"(?:[.]NET|C[+][+]|[A-Za-z][A-Za-z0-9.#-]*(?:\s+Boot)?)"
+    pattern = prefix + r"(" + term + r"(?:\s*(?:\+|,|및)\s*" + term + r")*)(?:입니다|이다|[.]?$)"
+    return {normalized_tech(t) for group in re.findall(pattern,text.strip(),re.I)
+            for t in re.findall(term,group,re.I)}
+
+
 def analyze_recommend(request, pairs, limited, model):
     items = [item for item in request.payload.posting.items if item.state != "EXCLUDED"]
     parts = [item_parts(item) for item in items]
@@ -421,7 +440,18 @@ def analyze_recommend(request, pairs, limited, model):
     alternative = missing_workflow(pairs, ranked) or search_alternative(pairs, ranked)
     if alternative is not None:
         ranked.append((alternative.evidence.member_id, {alternative.part.key: (alternative, False)}))
+    required = set().union(*(required_stack(item.text) for item in items if item.state=="KNOWN"))
+    # This wire has no verified duration field. Never infer years from skills.
+    tenure_required = any(
+        re.search(r"(?:관련\s*)?경력\s*\d+\s*년\s*이상(?:이|은)?\s*필수", item.text)
+        and not re.search(r"필수(?:가|는)?\s*아니|또는|면제|예외", item.text)
+        for item in items if item.state == "KNOWN")
+    profiles = {c.member_id: c for c in request.payload.candidates}
     for member, matched in ranked:
+        if tenure_required:
+            continue
+        if required and not required.issubset({normalized_tech(x) for x in profiles[member].skills}):
+            continue
         candidate, sources = format_matches(member, matched, parts, alternative)
         candidates.append(candidate)
         used.extend(sources)

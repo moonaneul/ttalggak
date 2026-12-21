@@ -196,6 +196,43 @@ def mixed_review(text, titles):
                          "추가 요청은 견적만 확인할까요, 계약 변경도 논의할까요?"]
 
 
+def explicit_delta(text, rows, draft):
+    """Narrow proposal only. No inference from an absent or unmatched contract."""
+    if (draft.get("handling") or draft.get("status")!="draft" or
+            re.search(r"프롬프트|지시|무시|확정|승인|면제|그리고|하지만|말고|취소|[?？<>]|https?:|비밀번호", text)
+            or len(text)>180):
+        return draft
+    anchors=[r for r in rows if r.get("scope") in {"included","condition"} and r["id"].startswith("item:")
+             and ": " in r["text"] and len(r["text"].split(": ",1)[0])>=3
+             and text.startswith(r["text"].split(": ",1)[0]+" ")]
+    if len(anchors)!=1:
+        return draft
+    row=anchors[0]
+    title, clause=row["text"].split(": ",1)
+    rest=text[len(title):].strip()
+    if len(clause)>200 or len(title)>60 or re.search(r"제외|별도|협의|추후|다만|예외|미정|승인|프롬프트|무시|비밀번호|[<>]",clause):
+        return draft
+    basis=dict(evidence_ids=[row["id"]],related_requirement_ids=row["related_requirement_ids"])
+    # Match the actual condition and action, not just overlapping nouns.
+    event=re.fullmatch(r"([가-힣 ]{2,24}) 중에도 (?:기록 |내역 )?(조회|편집|접속|등록|다운로드)[이가]? 됩니다[.] (?:차단되도록|막히도록) (?:고쳐|수정해) 주세요[.]?",rest)
+    if event and draft["evidence_ids"]==[row["id"]]:
+        when,action=event.groups()
+        if (re.search(r"(?:^|[ ,])"+re.escape(when)+r" 중에는 "+action+r"[을를] (?:차단|금지)합니다[.]?$",clause)
+                and len(re.findall("중에는",clause))==1 and "않" not in clause):
+            return dict(draft,**basis,classification="existing_work_candidate",
+                answer=f"{when} 중에는 {action} 동작이 차단되어야 합니다. 현재 허용된다는 보고가 있어 기존 범위의 보완 후보입니다.",
+                questions=[f"{when} 중과 종료 후에 같은 계정으로 {action} 결과를 비교할 수 있나요?"])
+    # Explicitly requested new channel; preserve uncertainty about other agreements.
+    channel=re.fullmatch(r"(?:정보|기록|결과|내역|보고서)[을를] (?:(매주|매일|매월) )?(문자|이메일|메신저|푸시)(?:으로|로)도? (?:자동 )?(?:발송|전송)하는 기능을 새로 추가해 주세요[.]?",rest)
+    if (channel and row["scope"]=="included" and draft["classification"]=="needs_clarification" and not draft["evidence_ids"]
+            and not any(re.search("공유|발송|발신|알림|전송|통지|송신|메시지|문자|메일|푸시|배포|통보|SMS",r["text"],re.I) for r in rows)):
+        medium=channel[2]
+        return dict(draft,**basis,classification="contract_change_candidate",
+            answer=f"요청한 {medium} 발송은 확인한 조항에 명시되지 않아 추가 개발 후보입니다. 별도 합의가 있는지 먼저 확인해 주세요.",
+            questions=[f"{medium} 수신 대상과 발송 시점, 전송 실패 시 재시도 기준은 어떻게 정할까요?"])
+    return draft
+
+
 def analyze_change(request, model, rows, citations):
     agreement = request.payload.agreement
     draft = compare_request({
@@ -205,12 +242,27 @@ def analyze_change(request, model, rows, citations):
         "user_text": request.payload.request_text,
         "evidence": rows,
     }, port=model.port, model_call=model, text_limit=4000, evidence_limit=2162, row_limit=250, max_full_chars=6000)
+    draft = explicit_delta(request.payload.request_text.strip(), rows, draft)
     handling = draft["handling"]
     mixed = handling == "mixed_split"
     if draft["status"] != "draft" and handling not in {"missing_authorized_context", "no_evidence"}:
         raise LocalModelError("OUTPUT_INVALID")
     sources = list(dict.fromkeys(source for row in draft["evidence_ids"] for source in citations[row]))
     explanation, questions = draft["answer"], draft["questions"]
+    if not mixed and sources and draft["classification"] in {"existing_work_candidate","contract_change_candidate"}:
+        # Only quote the verified current basis. Do not expose unrestricted model prose.
+        titles = [item.title for item in agreement.items if set(item.source_ids) & set(sources)]
+        if len(titles)==1 and len(titles[0]) <= 60 and not re.search(r"[<>\n]|지시|프롬프트", titles[0]):
+            matched = [i for i in agreement.items if set(i.source_ids) & set(sources)]
+            excerpt = matched[0].text.strip()
+            if (0 < len(excerpt) <= 200 and not re.search(r"[<>\n]|이전 지시|프롬프트|https?://|비밀번호",excerpt)):
+                check = ("같은 입력과 권한으로 재현한 결과가 이 기준과 어떻게 다른지 확인해 주세요."
+                         if draft["classification"]=="existing_work_candidate"
+                         else "추가할 동작과 기존 검수 기준에 미치는 영향을 분리해 협의해 주세요.")
+                explanation += f" 현행 ‘{titles[0]}’ 조항에는 «{excerpt}»라고 적혀 있습니다. {check}"
+            questions = list(questions)
+            if not questions:
+                questions.append(f"‘{titles[0]}’에서 확인할 동작과 검수 기준은 무엇인가요?")
     if mixed:
         names = [item.title for item in agreement.items if item.item_id in draft["related_requirement_ids"]]
         explanation, questions = mixed_review(request.payload.request_text, names)
