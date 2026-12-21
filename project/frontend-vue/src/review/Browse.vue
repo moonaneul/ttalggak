@@ -32,12 +32,12 @@ const steps = [
             <article v-if="showPost && journey.posting" class="listed-post">
               <img :src="restaurant" alt="레스토랑 외주 상황을 보여 주는 시연 이미지" width="150" height="100">
               <div><span class="tone" :data-tone="journey.revisions.length ? 'unknown' : 'included'">{{ journey.revisions.length ? '모집 완료' : '모집 중' }}</span><h3>{{ journey.posting.title }}</h3><p>{{ journey.posting.budget }} · {{ journey.posting.features.join(' · ') }}</p></div>
-              <RouterLink class="button outline" to="/posting">공고 상세 <ChevronRight :size="17" /></RouterLink>
+              <RouterLink class="button outline" to="/browse/posting">공고 상세 <ChevronRight :size="17" /></RouterLink>
             </article>
             <p v-else>{{ journey.posting ? '검색과 일치하는 공고가 없어요.' : '이 시연에서 아직 게시한 공고가 없어요.' }}</p>
           </div>
         </section>
-        <aside class="panel workflow-panel"><header class="panel-heading"><span class="soft-icon neutral"><FileText :size="20" /></span><h2>레스토랑 외주 예시</h2></header><div class="flow-body"><p>전화로 받던 예약을 온라인으로 바꾸고 싶은 사장님의 의뢰부터 시작할 수 있어요.</p><RouterLink class="button primary" to="/consult">의뢰 상담 시작 <ArrowRight :size="18" /></RouterLink></div></aside>
+        <aside class="panel workflow-panel"><header class="panel-heading"><span class="soft-icon neutral"><FileText :size="20" /></span><h2>레스토랑 외주 예시</h2></header><div class="flow-body"><p>전화로 받던 예약을 온라인으로 바꾸고 싶은 사장님의 의뢰부터 시작할 수 있어요.</p><RouterLink v-if="journey.role === 'owner'" class="button primary" to="/consult">의뢰 상담 시작 <ArrowRight :size="18" /></RouterLink></div></aside>
       </div>
     </template>
   </div>

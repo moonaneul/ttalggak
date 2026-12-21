@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight, MessagesSquare, UsersRound, FileCheck2, PackageCheck, ChevronRight, CalendarDays, Check } from 'lucide-vue-next'
 import homeArt from './assets/home.webp'
-import { inJourney } from './journey'
+import { inJourney, journey } from './journey'
 
 const steps = [
   { icon: MessagesSquare, title: '필요한 기능 정리', text: '상담에서 설명한 내용을 공고 초안으로 정리합니다.' },
@@ -20,8 +20,8 @@ const steps = [
         <h1 v-else>매장에 필요한 웹사이트,<br>무엇부터 맡길지 같이 정리해요.</h1>
         <p class="hero-description">{{ inJourney ? '의뢰인과 개발자가 합의한 범위를 기록하고, 새 요청과 납품 결과를 그 계약에 맞춰 함께 확인합니다.' : '만들고 싶은 기능을 이야기해 보세요. 딸깍에서 개발자를 찾고, 합의한 범위대로 결과물을 확인할 수 있어요.' }}</p>
         <div class="hero-actions">
-          <RouterLink class="button primary" to="/consult"><MessagesSquare :size="20" /> AI와 의뢰 시작 <ArrowRight :size="18" /></RouterLink>
-          <RouterLink class="button outline" to="/developers">개발자 둘러보기</RouterLink>
+          <RouterLink v-if="journey.role === 'owner'" class="button primary" to="/consult"><MessagesSquare :size="20" /> AI와 의뢰 시작 <ArrowRight :size="18" /></RouterLink>
+          <RouterLink v-if="inJourney" class="button outline" to="/browse">공고 둘러보기</RouterLink>
         </div>
       </div>
       <figure class="hero-photo">

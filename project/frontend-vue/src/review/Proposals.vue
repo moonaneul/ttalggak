@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, FileText, Sparkles } from 'lucide-vue-next'
 import { formatMoney, people, type PersonId } from '../studio-content'
-import { checkResultNames, chooseOffer, goTo, inviteStatus, journey, selectRole, submitOffer, type Checks } from './journey'
+import { checkResultNames, chooseOffer, goTo, inviteStatus, journey, submitOffer, unlockStage, type Checks } from './journey'
 import RolePicker from './RolePicker.vue'
 import WorkflowHeading from './WorkflowHeading.vue'
 
@@ -36,8 +36,7 @@ watch(() => journey.account, id => {
 }, { immediate: true })
 function submit() {
   if (!submitOffer(draft.amount, draft.days, draft.remarks, draft.checks)) return
-  selectRole('owner')
-  router.push(goTo('/compare'))
+  unlockStage('/compare')
 }
 function select(id: PersonId) {
   if (chooseOffer(id)) router.push(goTo('/contract'))
@@ -90,9 +89,9 @@ function select(id: PersonId) {
               <label v-for="feature in features" :key="feature" class="field-label feature-answer">{{ feature }}<select v-model="draft.checks[feature]"><option v-for="(label, value) in checkResultNames" :key="value" :value="value">{{ label }}</option></select></label>
             </fieldset>
           </div>
-          <footer class="flow-actions"><button class="button primary">제안 제출 <ArrowRight :size="17" /></button></footer>
+          <footer class="flow-actions"><p v-if="journey.offers[journey.account]" role="status">제안 제출 완료</p><button class="button primary">{{ journey.offers[journey.account] ? '제안 수정' : '제안 제출' }} <ArrowRight :size="17" /></button></footer>
         </form>
-        <section v-else class="panel workflow-panel"><header class="panel-heading"><span class="soft-icon"><FileText :size="20" /></span><h2>제안 작성 상태</h2></header><div class="flow-body"><p>{{ journey.role === 'owner' ? '개발자가 받은 요청을 확인하고 제안을 제출하면 비교할 수 있어요.' : '기한이 지났거나 계약 협의가 시작된 요청이에요.' }}</p><RouterLink class="button outline" to="/developers">지원 요청 목록</RouterLink></div></section>
+        <section v-else class="panel workflow-panel"><header class="panel-heading"><span class="soft-icon"><FileText :size="20" /></span><h2>제안 작성 상태</h2></header><div class="flow-body"><p>{{ journey.role === 'owner' ? '개발자가 받은 요청을 확인하고 제안을 제출하면 비교할 수 있어요.' : '기한이 지났거나 계약 협의가 시작된 요청이에요.' }}</p><RouterLink v-if="journey.role === 'owner' && offers.length" class="button primary" to="/compare">받은 제안 보기</RouterLink><RouterLink v-else-if="journey.role === 'owner'" class="button outline" to="/developers">이 공고의 추천 후보</RouterLink><RouterLink v-else class="button outline" to="/browse">공고 탐색</RouterLink></div></section>
         <aside class="panel workflow-panel">
           <header class="panel-heading"><span class="soft-icon neutral"><FileText :size="20" /></span><h2>받은 외주 공고</h2></header>
           <div class="flow-body"><h3>{{ journey.posting?.title }}</h3><p class="body-copy">{{ journey.posting?.reason }}</p><ul class="bullet-list"><li v-for="feature in features" :key="feature">{{ feature }}</li></ul><p v-if="journey.posting?.cancellation"><b>예약 운영 조건</b> · {{ journey.posting.cancellation }}</p><div class="info-line">희망 예산 · {{ journey.posting?.budget }}</div></div>

@@ -8,6 +8,7 @@ import { updateNickname, localSecurity, changePassword, withdrawalPreview, reque
 const auth = useAuthStore(), router = useRouter()
 const nickname = ref(''), currentPassword = ref(''), newPassword = ref(''), passwordAgain = ref(''), canPassword = ref<boolean | null>(null)
 const loaded = ref(false), busy = ref(false), error = ref(''), notice = ref(''), preview = ref<Withdrawal | null>(null), dialog = ref<HTMLDialogElement>(), confirmation = ref(''), agreed = ref(false)
+const logoutDialog = ref<HTMLDialogElement>()
 const savedProfile = ref<Profile | null>(null), headline = ref(''), bio = ref(''), field = ref('WEB'), isPublic = ref(false), matching = ref(false), available = ref(false)
 const policy = ref<{ version: string; publicNotice: string; recommendationNotice: string } | null>(null)
 let nicknameAttempt: { body: string; key: string } | null = null, profileAttempt: { body: string; key: string } | null = null
@@ -18,6 +19,10 @@ function saveIntroduction() { return act(async () => { if (!policy.value) return
 function savePassword() { return act(async () => { try { if (newPassword.value !== passwordAgain.value) throw new Error('새 비밀번호를 동일하게 입력해 주세요.'); if (new TextEncoder().encode(newPassword.value).length > 72) throw new Error('새 비밀번호는 UTF-8 기준 72바이트 이하여야 합니다.'); await changePassword(currentPassword.value, newPassword.value); finishAccountExit(); auth.notice = '비밀번호를 변경했습니다. 다시 로그인해 주세요.'; await router.replace('/login') } finally { currentPassword.value = ''; newPassword.value = ''; passwordAgain.value = '' } }) }
 function openWithdrawal() { return act(async () => { preview.value = await withdrawalPreview(); confirmation.value = ''; agreed.value = false; dialog.value?.showModal() }) }
 function leave() { return act(async () => { if (!preview.value || !agreed.value) return; if (!preview.value.canWithdraw) { preview.value = await requestWithdrawal(); notice.value = '탈퇴 요청을 접수했습니다. 진행 중인 계약을 먼저 정리해 주세요.'; dialog.value?.close(); return } if (confirmation.value !== '탈퇴') return; await withdraw(); finishAccountExit(); auth.notice = '탈퇴가 완료되어 로그인이 해제되었습니다.'; await router.replace('/login') }) }
+function logoutEverywhere() {
+  logoutDialog.value?.close()
+  return auth.logout('ALL')
+}
 onMounted(load)
 </script>
 <template>
@@ -34,6 +39,14 @@ onMounted(load)
   <section v-if="loaded" class="panel fields">
     <h2>로그인 관리</h2>
     <p class="muted">모든 기기에서 다시 로그인해야 해요.</p>
-    <button type="button" :disabled="busy || auth.logoutPending" @click="auth.logout('ALL')">모든 기기에서 로그아웃</button>
+    <button type="button" :disabled="busy || auth.logoutPending" @click="logoutDialog?.showModal()">모든 기기에서 로그아웃</button>
   </section>
+  <dialog ref="logoutDialog" class="modal" aria-labelledby="logout-all-title">
+    <div class="page-head"><h2 id="logout-all-title">모든 기기에서 로그아웃할까요?</h2></div>
+    <p>이 기기를 포함해 모든 기기에서 다시 로그인해야 해요.</p>
+    <div class="actions">
+      <button type="button" autofocus @click="logoutDialog?.close()">취소</button>
+      <button type="button" class="danger" :disabled="auth.logoutPending" @click="logoutEverywhere">모든 기기에서 로그아웃</button>
+    </div>
+  </dialog>
 </template>

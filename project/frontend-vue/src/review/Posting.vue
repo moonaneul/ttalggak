@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ArrowRight, ClipboardList, ListChecks } from 'lucide-vue-next'
 import { availableFeatures, review } from './model'
-import { budgetOptions, goTo, journey, publish, selectRole } from './journey'
+import { budgetOptions, unlockStage, journey, publish } from './journey'
+import { canCompareOffers, isPostingOwner } from './access'
 import WorkflowHeading from './WorkflowHeading.vue'
 
-const router = useRouter()
+defineProps<{ publicDetail?: boolean }>()
+
 const form = reactive({
   title: review.brief.title, shop: '작은 이탈리안 레스토랑', reason: review.brief.reason,
   features: [...review.brief.features], budget: budgetOptions[2], requestedDate: '', cancellation: review.cancelPolicy,
@@ -14,14 +15,13 @@ const form = reactive({
 const preview = ref(false)
 function submit() {
   if (!preview.value) { preview.value = true; return }
-  selectRole('owner')
-  if (publish(form, review.brief.reason)) router.push(goTo('/developers'))
+  if (publish(form, review.brief.reason)) unlockStage('/developers')
 }
 </script>
 
 <template>
   <div class="wrap route journey-page">
-    <WorkflowHeading :title="journey.posting || preview ? '외주 공고 확인' : '외주 공고 작성'" summary="상담에서 정리한 내용을 확인하고 개발자에게 공개합니다." section="외주 의뢰" />
+    <WorkflowHeading :title="journey.posting || preview ? '외주 공고 확인' : '외주 공고 작성'" summary="상담에서 정리한 내용을 확인하고 개발자에게 공개합니다." section="외주 의뢰" :actor="!publicDetail" />
     <div class="flow-split">
       <section v-if="journey.posting || preview" class="panel workflow-panel">
         <header class="panel-heading"><span class="soft-icon"><ClipboardList :size="21" /></span><h2>{{ (journey.posting ?? form).title }}</h2><span class="status panel-status">{{ journey.posting ? '모집 중' : '게시 전' }}</span></header>
@@ -33,7 +33,11 @@ function submit() {
         </div>
         <footer class="flow-actions">
           <template v-if="!journey.posting"><button class="button outline" type="button" @click="preview = false">내용 수정</button><button class="button primary" type="button" @click="submit">공고 게시 <ArrowRight :size="18" /></button></template>
-          <RouterLink v-else class="button primary" to="/developers">개발자 찾아보기 <ArrowRight :size="18" /></RouterLink>
+          <template v-else-if="!publicDetail && isPostingOwner()">
+            <RouterLink v-if="canCompareOffers()" class="button outline" to="/compare">받은 제안 보기</RouterLink>
+            <RouterLink class="button primary" to="/developers">이 공고의 개발자 추천 <ArrowRight :size="18" /></RouterLink>
+          </template>
+          <RouterLink v-else class="button outline" to="/browse">공고 목록</RouterLink>
         </footer>
       </section>
       <form v-else class="panel workflow-panel" @submit.prevent="submit">

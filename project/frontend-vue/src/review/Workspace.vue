@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowUpRight, PanelsTopLeft, ChevronRight } from 'lucide-vue-next'
 import { inJourney, journey, resetJourney } from './journey'
+import { canOpenProject, entryRedirect, hasInvitations, isPostingOwner } from './access'
 import { resetConsultation } from './model'
 
 const content = ref<HTMLElement | null>(null)
 const router = useRouter()
+watch(() => [journey.role, journey.account], () => {
+  const target = entryRedirect(router.currentRoute.value.path)
+  if (target) void router.replace(target)
+})
 function restart() {
   if (!confirm('이 탭의 시연 기록을 지우고 처음부터 시작할까요?')) return
   resetJourney()
@@ -23,12 +28,13 @@ function restart() {
       <nav class="main-links" aria-label="주요 메뉴">
         <RouterLink to="/" exact-active-class="active">홈</RouterLink>
         <RouterLink v-if="inJourney" to="/browse" exact-active-class="active">공고 찾기</RouterLink>
-        <RouterLink to="/developers" exact-active-class="active">개발자 찾기</RouterLink>
-        <RouterLink :to="inJourney ? '/project' : '/analysis'" exact-active-class="active">프로젝트</RouterLink>
+        <RouterLink v-if="isPostingOwner()" to="/posting" exact-active-class="active">내 공고</RouterLink>
+        <RouterLink v-if="journey.role === 'developer' && hasInvitations()" to="/offer" exact-active-class="active">받은 지원 요청</RouterLink>
+        <RouterLink v-if="canOpenProject()" to="/project" exact-active-class="active">프로젝트</RouterLink>
         <a href="/team/#/login">로그인</a>
-        <a href="/team/#/mypage">마이페이지</a>
+        <a href="/team/#/">내 작업</a>
       </nav>
-      <RouterLink class="button primary nav-cta" :to="inJourney && journey.posting ? journey.current : '/consult'">{{ inJourney && journey.posting ? '진행 화면' : '의뢰 시작' }} <ChevronRight :size="16" /></RouterLink>
+      <RouterLink v-if="journey.role === 'owner'" class="button primary nav-cta" :to="isPostingOwner() ? '/posting' : '/consult'">{{ isPostingOwner() ? '내 공고 관리' : '의뢰 시작' }} <ChevronRight :size="16" /></RouterLink>
     </div>
   </header>
   <main id="content" ref="content" tabindex="-1" :data-route="$route.path"><RouterView :key="$route.path" /></main>

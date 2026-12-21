@@ -49,9 +49,12 @@ const integer = (input: number, min: number, max: number) => Number.isInteger(in
 function reject(message: string) { journey.error = message; return false }
 function action() { journey.error = '' }
 
+export function unlockStage(stage: Stage) {
+  journey.unlocked = Math.max(journey.unlocked, stages.indexOf(stage))
+}
 export function goTo(stage: Stage) {
   journey.current = stage
-  journey.unlocked = Math.max(journey.unlocked, stages.indexOf(stage))
+  unlockStage(stage)
   action()
   return stage
 }

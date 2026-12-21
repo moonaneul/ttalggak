@@ -7,7 +7,8 @@ import Home from './Home.vue'
 import Consult from './Consult.vue'
 import Developers from './Developers.vue'
 import Analysis from './Analysis.vue'
-import { inJourney, journey, participant, stages, type Stage } from './journey'
+import { inJourney } from './journey'
+import { entryRedirect } from './access'
 import './journey.css'
 
 const router = createRouter({
@@ -28,6 +29,7 @@ const router = createRouter({
       { path: '/delivery', component: () => import('./Delivery.vue'), props: { inspection: false } },
       { path: '/inspection', component: () => import('./Delivery.vue'), props: { inspection: true } },
       { path: '/payment', component: () => import('./Payment.vue') },
+      { path: '/browse/posting', component: () => import('./Posting.vue'), props: { publicDetail: true } },
       { path: '/browse', component: () => import('./Browse.vue') },
       { path: '/guide', component: () => import('./Browse.vue'), props: { guide: true } },
     ] : []),
@@ -35,12 +37,6 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(to => {
-  if (!inJourney) return
-  if (to.path === '/developers') return
-  const index = stages.indexOf(to.path as Stage)
-  if (journey.candidate && index >= stages.indexOf('/contract') && !participant()) return '/developers'
-  if (index > journey.unlocked) return journey.current
-})
+router.beforeEach(to => entryRedirect(to.path))
 
 createApp(Workspace).use(router).mount('#app')

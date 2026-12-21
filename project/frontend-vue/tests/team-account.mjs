@@ -21,6 +21,7 @@ try {
   const accounts = new Map()
   let registrations = 0
   const errors = []
+  const logoutScopes = []
   page.on('pageerror', error => errors.push(error.message))
 
   await page.route('**/api/v1/**', async route => {
@@ -49,12 +50,18 @@ try {
       const nickname = pending === 'naver' ? '네이버 테스트 회원' : '카카오 테스트 회원'
       assert.deepEqual(request.postDataJSON(), { nickname, termsAgreed: true, privacyAgreed: true,
         termsVersion: 'terms-test', privacyVersion: 'privacy-test' })
-      member = { nickname, memberId: String(pending === 'naver' ? 1 : 2) }
+      member = { nickname, memberId: String(pending === 'naver' ? 1 : 2),
+        loginId: `fixture_${pending}`, accountType: 'USER', status: 'ACTIVE' }
       accounts.set(pending, member)
       pending = null
       registrations++
       return ok(member)
     }
+    if (path === '/api/v1/members/me/security') return ok({ passwordChangeAvailable: true })
+    if (path === '/api/v1/members/me/profile') return ok(null)
+    if (path === '/api/v1/members/me/withdrawal') return ok({ activeWorkspaces: [] })
+    if (path === '/api/v1/developer-profile-policy') return ok({ version: 'fixture' })
+    if (path === '/api/v1/postings') return ok({ items: [], nextCursor: null })
     if (path === '/api/v1/members/me/workspaces') {
       assert.ok(member)
       return ok({ items: [{ workspaceId: '1', title: '예약 프로젝트', mySide: 'CLIENT', currentRevisionId: '7',
@@ -68,53 +75,68 @@ try {
     }
     if (path === '/api/v1/sessions/current' && request.method() === 'DELETE') {
       assert.equal(request.headers()['x-csrf-token'], 'synthetic-csrf')
+      logoutScopes.push(new URL(request.url()).searchParams.get('scope'))
       member = null
       return ok({ loggedOut: true })
     }
     return route.fulfill({ status: 404, json: { error: { code: 'UNEXPECTED_ROUTE' } } })
   })
 
-  await page.goto(origin)
-  await page.getByRole('link', { name: '마이페이지', exact: true }).waitFor()
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const heading = name => page.getByRole('heading', { name, exact: true })
+  const button = name => page.getByRole('button', { name, exact: true })
+  const openAccountMenu = nickname => button(nickname).click()
+  const logOutCurrent = async nickname => {
+    await openAccountMenu(nickname)
+    await button('로그아웃').click()
+    await heading('로그인').waitFor()
+  }
+
+  await page.goto(new URL('/team/#/', origin).href)
   await page.getByRole('link', { name: '로그인', exact: true }).click()
-  await page.getByRole('heading', { name: '내 작업을 이어가세요', exact: true }).waitFor()
+  await heading('로그인').waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.equal(await page.getByLabel('딸깍 닉네임').count(), 0)
+
   for (const [index, providerName] of ['네이버', '카카오'].entries()) {
+    const nickname = `${providerName} 테스트 회원`
     const providerLogin = page.getByRole('link', { name: `${providerName}로 로그인`, exact: true })
     await providerLogin.click()
     await page.waitForURL('**/team/#/signup')
     await page.reload()
-    await page.getByRole('heading', { name: `${providerName}로 회원가입` }).waitFor()
+    await heading(`${providerName}로 회원가입`).waitFor()
     assert.equal(await page.getByLabel('비밀번호', { exact: true }).count(), 0)
-    await page.getByLabel('딸깍 닉네임').fill(`${providerName} 테스트 회원`)
+    await page.getByLabel('딸깍 닉네임').fill(nickname)
     await page.getByLabel('이용약관에 동의합니다.', { exact: true }).check()
     await page.getByLabel('개인정보처리방침에 동의합니다.', { exact: true }).check()
-    await page.getByRole('button', { name: '가입하기' }).click()
+    await button('가입하기').click()
     await page.waitForURL('**/team/#/mypage')
-    await page.getByRole('heading', { name: '내 프로젝트' }).waitFor()
-    await page.getByText('상대 수령 확인').waitFor()
+    await heading('내 할 일').waitFor()
+    await page.getByText('상대 수령 확인', { exact: true }).waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    await page.getByRole('button', { name: '로그아웃', exact: true }).click()
-    await page.getByLabel('이 로그인에서만').check()
-    await page.getByRole('button', { name: '선택한 범위에서 로그아웃' }).click()
-    await page.getByRole('heading', { name: '내 작업을 이어가세요', exact: true }).waitFor()
+    await logOutCurrent(nickname)
 
     await providerLogin.click()
-    await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '마이페이지' }).click()
-    await page.waitForURL('**/team/#/mypage')
-    await page.getByText(`${providerName} 테스트 회원 님`).waitFor()
+    await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '내 할 일', exact: true }).click()
+    await heading('내 할 일').waitFor()
+    await button(nickname).waitFor()
     assert.equal(registrations, index + 1)
     assert.equal(await page.getByLabel('딸깍 닉네임').count(), 0)
-    await page.getByRole('button', { name: '로그아웃', exact: true }).click()
-    await page.getByLabel('이 로그인에서만').check()
-    await page.getByRole('button', { name: '선택한 범위에서 로그아웃' }).click()
-    await page.getByRole('heading', { name: '내 작업을 이어가세요', exact: true }).waitFor()
+    await openAccountMenu(nickname)
+    await page.getByRole('link', { name: '회원정보', exact: true }).click()
+    await button('모든 기기에서 로그아웃').click()
+    const logoutDialog = page.getByRole('dialog', { name: '모든 기기에서 로그아웃할까요?' })
+    await logoutDialog.getByRole('button', { name: '취소', exact: true }).click()
+    await heading('회원정보').waitFor()
+    assert.equal(logoutScopes.length, index * 2 + 1)
+    await button('모든 기기에서 로그아웃').click()
+    await logoutDialog.getByRole('button', { name: '모든 기기에서 로그아웃', exact: true }).click()
+    await heading('로그인').waitFor()
   }
+  assert.deepEqual(logoutScopes, ['CURRENT', 'ALL', 'CURRENT', 'ALL'])
   await page.goto(new URL('/team/#/mypage', origin).href)
-  await page.waitForURL('**/team/#/login?next=mypage')
+  await page.waitForURL(url => url.hash.startsWith('#/login?') && new URLSearchParams(url.hash.split('?')[1]).get('next') === '/mypage')
   assert.deepEqual(errors, [])
-  console.log('TEAM_ACCOUNT_PASS: home links, separate signup, repeat login for both providers, logout, guest redirect')
+  console.log('TEAM_ACCOUNT_PASS: social signup and repeat login, current logout, all-device logout and guest redirect')
 } finally {
   if (browser) await browser.close()
   await server.close()
