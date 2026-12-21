@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue'
 import { Sparkles, FileText, MessageCircle, RefreshCw } from 'lucide-vue-next'
 import { api, currentAgreement, getPolicy, readAnalysis, startAnalysis } from './change-api'
 import type { Agreement, ChangeRequest, Job, Policy } from './change-api'
 import { errorMessage } from './policy-api'
 
-const props = defineProps<{ request: ChangeRequest; agreement: Agreement; canStart: boolean; client: boolean }>()
+const props = defineProps<{ request: ChangeRequest; agreement: Agreement; canStart: boolean; client: boolean; canReview: boolean }>()
+const emit = defineEmits<{ result: [job: Job | null]; review: [] }>()
 const policy = ref<Policy | null>(null)
 const job = ref<Job | null>(null)
 const basisCurrent = ref(props.request.basisCurrent)
@@ -22,6 +23,8 @@ const conclusions = {
   NEEDS_CLARIFICATION: { label: '추가 확인 필요', detail: '아래 확인 질문을 검토한 후 요청 유형을 결정해 주세요.', tone: 'question' },
 } as const
 const conclusion = computed(() => job.value?.result ? conclusions[job.value.result.classification_candidate] : undefined)
+const relatedItems = computed(() => props.agreement.contract.items.filter(item => job.value?.result?.related_requirement_ids?.includes(String(item.requirementId))))
+watchEffect(() => emit('result', basisCurrent.value && job.value?.status === 'SUCCEEDED' && !busy.value ? job.value : null))
 const staleNote = computed(() => ({
   IN_PROGRESS: '이 변경 요청은 확정 계약에 반영됐어요.',
   DONE: '처리가 완료된 요청이에요.',
@@ -119,6 +122,11 @@ onMounted(load)
         <div class="conclusion" :data-tone="conclusion.tone">
           <small>AI 검토 의견</small><h4>{{ conclusion.label }}</h4><p>{{ job.result.explanation }}</p>
           <p class="feedback-next">{{ conclusion.detail }}</p>
+          <p class="feedback-note">AI 의견은 실제 계약 범위와 다를 수 있어요. 아래에 인용된 조건이 이번 요청과 일치하는지 확인해 주세요.</p>
+        </div>
+        <div v-if="relatedItems.length" class="feedback-card">
+          <h4>AI가 연결한 계약 항목</h4>
+          <ul><li v-for="item in relatedItems" :key="item.requirementId"><strong>{{ item.title ?? item.name }}</strong> <span class="badge">{{ item.scopeType === 'INCLUDED' ? '계약 포함' : item.scopeType === 'EXCLUDED' ? '계약 제외' : '미확정' }}</span><p class="preserve">{{ item.description }}</p></li></ul>
         </div>
         <div v-if="citations.length" class="feedback-card">
           <h4><FileText :size="17" aria-hidden="true" /> 판단 근거 · 확정 계약 v{{ agreement.versionNo }}</h4>
@@ -131,7 +139,8 @@ onMounted(load)
           <h4><MessageCircle :size="17" aria-hidden="true" /> 양측이 확인할 질문</h4>
           <ol aria-label="확인 질문"><li v-for="(question,index) in job.result.questions" :key="index">{{ question }}</li></ol>
         </div>
-        <p class="feedback-note">AI 의견을 바탕으로 요청 유형과 계약 조건을 양측이 직접 확인해 주세요. 계약 확정은 양측 동의 후 적용돼요.</p>
+        <p class="feedback-note">기존 계약 항목의 오류인지, 합의한 범위에 없던 작업인지 양측이 확인하고 요청 유형을 결정해 주세요.</p>
+        <button v-if="canReview" class="primary" type="button" @click="emit('review')">요청 유형 직접 확인하기</button>
       </div>
       <p v-else-if="running" role="status">계약 기준과 요청의 차이를 검토하고 있어요.</p>
       <p v-else-if="job?.status === 'FAILED'">AI 검토를 완료하지 못했어요. 요청은 등록되어 있으며 수동으로 협의할 수 있습니다.</p>

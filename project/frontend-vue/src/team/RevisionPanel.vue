@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from './auth-store'
 import { ApiError, createChangeDraft, currentAgreement, editWorkRequest, post } from './change-api'
-import type { Agreement, ChangeDraftInput, ChangeRequest } from './change-api'
+import type { Agreement, ChangeDraftInput, ChangeRequest, Job } from './change-api'
 import { decideProposal, submitProposal } from './intake-api'
 import type { Proposal } from './intake-api'
 import { normalizeContractIds } from './contract-types'
@@ -22,6 +22,14 @@ const emit = defineEmits<{ refresh: []; pendingProposal: [proposal: Proposal | n
 const auth = useAuthStore()
 const actorId = computed(() => auth.member?.memberId)
 const panel = ref<HTMLElement>()
+const workflow = ref<HTMLElement>()
+const aiReview = ref<{ requestId: string; version: number; job: Job } | null>(null)
+const currentAiReview = computed(() => aiReview.value?.requestId === request.value?.workRequestId
+  && aiReview.value?.version === request.value?.rowVersion ? aiReview.value?.job : undefined)
+function rememberAnalysis(job: Job | null) {
+  const row = request.value
+  aiReview.value = row && job ? { requestId: row.workRequestId, version: row.rowVersion, job } : null
+}
 const requests = ref<ChangeRequest[]>([])
 const history = ref<Proposal[]>([])
 const selected = ref('')
@@ -120,6 +128,7 @@ function reset() {
   attempt = undefined
 }
 function chooseRequest() {
+  aiReview.value = null
   openedProposal.value = ''
   initialSelection = false
   reset()
@@ -273,7 +282,8 @@ onMounted(() => act(load))
           <RevisionComparison :key="current.proposalId + ':' + current.snapshotHash" :revision="current" :agreement="agreement" />
         </article>
         <ChangeFeedback v-if="!requestEdit && !request.originInspectionId" :key="request.workRequestId + ':' + request.rowVersion + ':' + agreement.revisionId"
-          :request="request" :agreement="agreement" :can-start="canAnalyze" :client="client" />
+          :request="request" :agreement="agreement" :can-start="canAnalyze" :client="client" :can-review="workflowWritable"
+          @result="rememberAnalysis" @review="workflow?.focus()" />
         <section v-if="current && current.contract.terms.change && !editing" class="proposal-actions fields">
           <details class="full-proposal"><summary>개정안 전체 계약 내용 확인</summary><ContractPreview :proposal="current" /></details>
           <template v-if="active && current.basisCurrent && current.contract.terms.change.baseSnapshotHash === agreement.snapshotHash">
@@ -290,12 +300,14 @@ onMounted(() => act(load))
             <button v-if="current.proposerId === actorId && current.status === 'PENDING'" @click="respond(current,'withdraw')">개정안 철회</button>
           </template>
         </section>
-        <WorkRequestWorkflow v-if="!requestEdit && !request.originInspectionId"
+        <div v-if="!requestEdit && !request.originInspectionId" ref="workflow" tabindex="-1">
+        <WorkRequestWorkflow
           :key="request.workRequestId + ':' + request.rowVersion" :request="request" :client="client"
           :writable="workflowWritable" @updated="act(load)" @busy="workflowBusy = $event" />
+        </div>
         <template v-if="canDraft">
           <button v-if="!editing" type="button" class="primary" @click="editing = true; consent = false">{{ counterSource ? '수정안 작성' : '개정안 작성' }}</button>
-          <RevisionDraftForm v-else :agreement="agreement" :counter-seed="counterSeed" :counter-proposal-id="counterSource?.proposalId"
+          <RevisionDraftForm v-else :agreement="agreement" :counter-seed="counterSeed" :counter-proposal-id="counterSource?.proposalId" :ai-review="currentAiReview"
             @save="create(request, $event)" @cancel="reset" />
         </template>
         <details v-for="prior in versions.slice(1)" :key="prior.proposalId">

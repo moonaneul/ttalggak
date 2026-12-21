@@ -18,7 +18,49 @@ public class ChangeResponseValidator {
         if(status.equals("ERROR")){
             require(r.get("result").isNull());var error=r.get("error");fields(error,"code","message","retryable");String code=literal(error.get("code"),ERRORS);text(error.get("message"),0,Integer.MAX_VALUE);require(error.get("retryable").isBoolean());return new Validated(r,code);
         }
-        require(status.equals("OK")&&r.get("error").isNull());var result=r.get("result");fields(result,"classification_candidate","related_requirement_ids","explanation","questions","price_delta","source_ids");literal(result.get("classification_candidate"),Set.of("IN_SCOPE_CORRECTION_CANDIDATE","CONTRACT_CHANGE_CANDIDATE","NEEDS_CLARIFICATION"));var related=ids(result.get("related_requirement_ids"));var requirements=new HashSet<String>();request.path("payload").path("agreement").path("items").forEach(i->requirements.add(i.path("item_id").asText()));require(requirements.containsAll(related));text(result.get("explanation"),0,Integer.MAX_VALUE);strings(result.get("questions"));require(result.get("price_delta").isNull());require(used.containsAll(ids(result.get("source_ids"))));return new Validated(r,null);
+        require(status.equals("OK") && r.get("error").isNull());
+        var result = r.get("result");
+        fields(result, "classification_candidate", "related_requirement_ids", "explanation", "questions", "price_delta", "source_ids");
+        String classification = literal(result.get("classification_candidate"), Set.of("IN_SCOPE_CORRECTION_CANDIDATE", "CONTRACT_CHANGE_CANDIDATE", "NEEDS_CLARIFICATION"));
+        var related = ids(result.get("related_requirement_ids"));
+        var agreement = request.path("payload").path("agreement");
+        var requirements = new HashSet<String>();
+        agreement.path("items").forEach(i -> requirements.add(i.path("item_id").asText()));
+        require(requirements.containsAll(related));
+        text(result.get("explanation"), 0, Integer.MAX_VALUE);
+        strings(result.get("questions"));
+        require(result.get("price_delta").isNull());
+        var citations = ids(result.get("source_ids"));
+        require(used.containsAll(citations));
+        if (classification.equals("IN_SCOPE_CORRECTION_CANDIDATE")) {
+            requireCorrectionGrounding(request, agreement, related, citations);
+        }
+        return new Validated(r, null);
+    }
+    // An in-scope correction needs evidence from an included requirement in the confirmed agreement.
+    // This verifies contractual provenance; actual semantic relevance still requires the parties' review.
+    private void requireCorrectionGrounding(JsonNode request, JsonNode agreement, Set<String> related, Set<String> citations) {
+        require(!related.isEmpty());
+        var confirmed = new HashSet<String>();
+        for (var source : request.path("sources")) {
+            if (source.path("role").asText().equals("CURRENT_CONFIRMED")) {
+                confirmed.add(source.path("source_id").asText());
+            }
+        }
+        for (var item : agreement.path("items")) {
+            String id = item.path("item_id").asText();
+            if (!related.contains(id)) continue;
+            require(item.path("state").asText().equals("KNOWN"));
+            var linked = new HashSet<String>();
+            item.path("source_ids").forEach(source -> linked.add(source.asText()));
+            for (var criterion : agreement.path("criteria")) {
+                if (criterion.path("requirement_id").asText().equals(id)) {
+                    criterion.path("source_ids").forEach(source -> linked.add(source.asText()));
+                }
+            }
+            linked.retainAll(confirmed);
+            require(!Collections.disjoint(linked, citations));
+        }
     }
     private void fields(JsonNode value,String... names){require(value!=null&&value.isObject());Set<String> actual=new HashSet<>();value.properties().forEach(e->actual.add(e.getKey()));require(actual.equals(Set.of(names)));}
     private Set<String> ids(JsonNode value){array(value);var result=new HashSet<String>();for(var x:value)require(result.add(text(x,1,120)));return result;}

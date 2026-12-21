@@ -48,11 +48,12 @@ export type ChangeDraftInput = {
   patches: ChangeScopeInput[]
   conditions?: ChangeConditionsInput
   counterProposalId?: string
+  aiRunId?: string
 }
 export type Policy = { version: string; content: string }
 export type DraftResult = {
   classification_candidate: 'IN_SCOPE_CORRECTION_CANDIDATE' | 'CONTRACT_CHANGE_CANDIDATE' | 'NEEDS_CLARIFICATION'
-  explanation: string; questions: string[]; source_ids: string[]
+  related_requirement_ids?: string[]; explanation: string; questions: string[]; source_ids: string[]
 }
 export type Job<T = DraftResult> = {
   aiRunId: string; status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'STALE'

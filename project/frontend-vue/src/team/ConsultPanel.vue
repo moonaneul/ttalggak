@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Sparkles } from 'lucide-vue-next'
 import { api, ApiError, post, write } from './change-api'
 import type { Job, Policy } from './change-api'
 import type { IntakeDraft, RequestItem } from './intake-api'
 
 type Result = {
-  suggested_items: { item_id: string; title: string; text: string; state: RequestItem['state'] }[]
+  suggested_items: { item_id: string; item_key?: string; title: string; text: string; state: RequestItem['state']; source_ids?: string[] }[]
+  excluded_item_keys?: string[]
+  unresolved_topics?: string[]
   questions: { question_id: string; question: string; reason: string }[]
 }
 const props = defineProps<{ draft: IntakeDraft }>()
@@ -22,6 +25,16 @@ const message = ref('')
 const waiting = computed(() => job.value?.status === 'PENDING' || job.value?.status === 'RUNNING')
 const controller = new AbortController()
 const states = { KNOWN: '정해짐', EXCLUDED: '제외', UNDECIDED: '미정' }
+const excludedTitles = computed(() => [...new Set((job.value?.result?.excluded_item_keys ?? []).map(key =>
+  job.value?.result?.suggested_items.find(item => item.item_key === key)?.title
+  ?? props.draft.items.find(item => item.itemKey === key)?.title ?? key))])
+function sourceLabel(id: string) {
+  const prefix = 'draft-' + props.draft.draftId
+  const item = props.draft.items.find(row => id === prefix + '-item-' + row.itemId)
+  if (item) return item.title
+  if (id.startsWith('answer-')) return '저장한 상담 답변'
+  return ({ [prefix + '-title']: '의뢰 제목', [prefix + '-brief']: '의뢰 설명', [prefix + '-budget']: '예산 조건', [prefix + '-deadline']: '희망 완료일' } as Record<string,string>)[id] ?? id
+}
 let attempt: { signature: string; key: string } | undefined
 function key(action: string, body: object) {
   const signature = JSON.stringify([action,body])
@@ -96,8 +109,9 @@ function revoke(id: string) {
 </script>
 
 <template>
-  <fieldset class="fields" :disabled="busy">
-    <legend>의뢰 상담</legend>
+  <fieldset class="fields consultation-card" :disabled="busy">
+    <legend><Sparkles :size="17" aria-hidden="true" /> AI 의뢰 상담</legend>
+    <p class="muted">의뢰 내용을 검토해 예상 작업 범위와 계약 전에 확인할 조건을 제안해요.</p>
     <p v-if="message" role="status">{{ message }}</p>
     <details v-if="draft.consultationAnswers?.length">
       <summary>저장한 답변 보기</summary>
@@ -108,6 +122,12 @@ function revoke(id: string) {
     <p v-if="job?.status === 'FAILED'">상담 결과를 받지 못했어요. 다시 요청하거나 직접 작성해 주세요.</p>
     <p v-if="job?.status === 'STALE'">이전 결과는 사용할 수 없어요. 현재 초안으로 다시 상담해 주세요.</p>
     <template v-if="job?.status === 'SUCCEEDED' && job.result">
+      <div class="consult-result" aria-label="AI 상담 결과 요약">
+        <div><span class="badge" data-state="COMPLETE">분석 완료</span><h3>상담 결과</h3></div>
+        <div class="consult-counts"><span>제안 {{ job.result.suggested_items.length }}개</span><span>확인 질문 {{ job.result.questions.length }}개</span><span>제외 {{ excludedTitles.length }}개</span></div>
+        <template v-if="excludedTitles.length"><strong>AI가 확인한 제외 범위</strong><ul><li v-for="title in excludedTitles" :key="title">{{ title }}</li></ul></template>
+        <template v-if="job.result.unresolved_topics?.length"><strong>추가로 결정할 조건</strong><ul><li v-for="topic in job.result.unresolved_topics" :key="topic">{{ topic }}</li></ul></template>
+      </div>
       <form v-if="job.result.questions.length" class="fields" @submit.prevent="save('answer')">
         <h3>추가 질문</h3>
         <label v-for="q in job.result.questions" :key="q.question_id">{{ q.question }}
@@ -121,6 +141,7 @@ function revoke(id: string) {
         <div v-for="item in job.result.suggested_items" :key="item.item_id">
           <label><input v-model="picks" type="checkbox" :value="item.item_id"> {{ item.title }} ({{ states[item.state] }})</label>
           <p>{{ item.text }}</p>
+          <p v-if="item.source_ids?.length" class="muted">제안 근거 — {{ item.source_ids.map(sourceLabel).join(', ') }}</p>
           <label>이용 대상<select :value="audience[item.item_id] ?? 'COMMON'" @change="audience[item.item_id] = ($event.target as HTMLSelectElement).value as RequestItem['audience']">
             <option value="COMMON">공통</option><option value="CUSTOMER">고객</option><option value="OWNER">운영자</option>
           </select></label>
@@ -137,3 +158,12 @@ function revoke(id: string) {
     </template>
   </fieldset>
 </template>
+
+<style scoped>
+.consultation-card { min-width: 0; }
+.consultation-card legend { display: flex; gap: 7px; align-items: center; color: var(--accent); font-weight: 750; }
+.consult-result { display: grid; gap: 9px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--soft); }
+.consult-result h3, .consult-result ul { margin: 0; }
+.consult-result ul { padding-inline-start: 1.3rem; }
+.consult-counts { display: flex; flex-wrap: wrap; gap: 10px; font-weight: 650; }
+</style>

@@ -36,6 +36,8 @@ const portfolio = (app: { applicantId: string; applicationId: string }) => ({
   name: 'developer-portfolio', params: { memberId: app.applicantId }, query: { application: app.applicationId },
 })
 const applicationHeading = ref<HTMLElement>()
+const questionDetails = ref<HTMLDetailsElement>()
+const questionText = ref<HTMLTextAreaElement>()
 const postingDetail = ref<HTMLElement>()
 const applyButton = ref<HTMLButtonElement>()
 const applicationForm = ref<HTMLElement>()
@@ -115,6 +117,18 @@ async function showApplication(id: string) {
   await nextTick()
   applicationHeading.value?.focus()
 }
+async function prepareAiQuestion(appId: string, revisionId: string, postingRevisionId: string, selectedItem: string, suggestedQuestion: string) {
+  await showApplication(appId)
+  if (error.value || !owner.value || !canWrite.value || application.value?.applicationId !== appId
+    || application.value.applicationRevisionId !== revisionId || current.value?.postingRevisionId !== postingRevisionId
+    || !current.value.items.some(item => item.itemId === selectedItem) || !questionDetails.value) return
+  itemId.value = selectedItem
+  question.value = suggestedQuestion
+  questionDetails.value.open = true
+  await nextTick()
+  questionText.value?.focus()
+}
+
 onMounted(async () => {
   if (props.mode === 'browse') {
     void referenceProjects('', undefined, 1)
@@ -244,7 +258,7 @@ onMounted(async () => {
         <section v-if="mode === 'posted'" class="recruitment-gallery">
           <h2>받은 지원서 <span class="badge">{{ received.length }}건</span></h2>
           <ComparisonPanel :key="current.postingRevisionId + ':' + current.rowVersion"
-            :posting="current" :applications="received" :can-write="canWrite" @inspect="showApplication" />
+            :posting="current" :applications="received" :can-write="canWrite" @inspect="showApplication" @clarify="prepareAiQuestion" />
           <p v-if="!received.length">아직 지원자가 없어요.</p>
           <div v-else class="gallery-grid">
             <GalleryCard v-for="a in received" :key="a.applicationId" kind="developer"
@@ -319,13 +333,13 @@ onMounted(async () => {
             </template>
           </article>
           <p v-if="unresolved.length && application.status === 'SUBMITTED' && !offer?.workspaceId">계약 전에 질문과 답변으로 범위를 결정해 주세요. 미정 항목 — {{ unresolved.map(i => i.title).join(', ') }}</p>
-          <details v-if="owner && application.postingRevisionId === current.postingRevisionId && (!offer?.workspaceId || offer.basisCurrent) && ['SUBMITTED','ACCEPTED'].includes(application.status)" class="question-form">
+          <details v-if="owner && application.postingRevisionId === current.postingRevisionId && (!offer?.workspaceId || offer.basisCurrent) && ['SUBMITTED','ACCEPTED'].includes(application.status)" ref="questionDetails" class="question-form">
             <summary>지원자에게 질문하기</summary>
           <form @submit.prevent="ask(application)">
             <label>질문할 항목<select v-model="itemId" required><option value="">선택</option>
               <option v-for="item in current.items" :key="item.itemId" :value="item.itemId">{{ item.title }}</option>
             </select></label>
-            <label>지원자에게 확인할 내용<textarea v-model.trim="question" required maxlength="4000"></textarea></label>
+            <label>지원자에게 확인할 내용<textarea ref="questionText" v-model.trim="question" required maxlength="4000"></textarea></label>
             <button class="button">질문 보내기</button>
           </form>
           </details>

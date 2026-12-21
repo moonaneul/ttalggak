@@ -17,7 +17,7 @@ type Analysis = {
 type Column = { applicant: Submitted; application?: Application; analysis?: Analysis; error?: string }
 
 const props = defineProps<{ posting: Posting; applications: Submitted[]; canWrite: boolean }>()
-const emit = defineEmits<{ inspect: [id: string] }>()
+const emit = defineEmits<{ inspect: [id: string]; clarify: [applicationId: string, applicationRevisionId: string, postingRevisionId: string, itemId: string, question: string] }>()
 const submitted = computed(() => props.applications.filter(row => row.status === 'SUBMITTED'))
 const chosen = ref<string[]>([])
 const columns = ref<Column[]>([])
@@ -186,6 +186,8 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
                   <strong :data-result="finding(row, item.itemId)!.status">{{ labels[finding(row, item.itemId)!.status] }}</strong>
                   <p>{{ finding(row, item.itemId)!.explanation }}</p>
                   <p v-if="finding(row, item.itemId)!.question"><strong>확인 질문</strong> {{ finding(row, item.itemId)!.question }}</p>
+                  <button v-if="canWrite && row.application && finding(row, item.itemId)!.question" type="button" class="button" :disabled="busy"
+                    @click="emit('clarify', row.application.applicationId, row.application.applicationRevisionId, row.application.postingRevisionId, item.itemId, finding(row, item.itemId)!.question!)">이 질문으로 조건 협의</button>
                 </template>
               </template>
               <p v-else-if="row.application">이전 공고에 제출한 지원서</p>

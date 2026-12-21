@@ -39,8 +39,14 @@ let guideGeneration = 0
 let activeOperations = 0
 onUnmounted(() => pending.abort())
 
+function criterion(id: string) {
+  return current.value?.criteria.find(item => item.criterionId === id)
+}
 function criterionTitle(id: string) {
-  return current.value?.criteria.find(item => item.criterionId === id)?.title
+  return criterion(id)?.title
+}
+function submittedVerification(id: string) {
+  return current.value?.delivery.checks.find(item => item.criterionId === id)?.verification
 }
 
 function focusManual(id?: string) {
@@ -218,7 +224,14 @@ function guide() {
           <article v-for="(item, index) in job.result.guide_items" :key="item.criterion_id" class="guide-step">
             <span class="guide-number">{{ index + 1 }}</span>
             <h4>{{ criterionTitle(item.criterion_id) ?? '검수 항목' }}</h4>
-            <p class="expected-result"><strong>예상 결과</strong> {{ item.expected_result }}</p>
+            <p class="expected-result"><strong>계약의 예상 결과</strong> {{ item.expected_result }}</p>
+            <div v-if="criterion(item.criterion_id)" class="guide-basis">
+              <p v-if="criterion(item.criterion_id)?.method"><strong>계약에서 정한 확인 방법</strong> {{ criterion(item.criterion_id)?.method }}</p>
+              <p v-if="criterion(item.criterion_id)?.environmentNote"><strong>필요 환경</strong> {{ criterion(item.criterion_id)?.environmentNote }}</p>
+              <p v-if="submittedVerification(item.criterion_id)?.testInput"><strong>개발자가 제출한 시험 입력</strong> {{ submittedVerification(item.criterion_id)?.testInput }}</p>
+              <p v-if="submittedVerification(item.criterion_id)?.testEnvironment"><strong>개발자가 제출한 시험 환경</strong> {{ submittedVerification(item.criterion_id)?.testEnvironment }}</p>
+              <p v-if="criterion(item.criterion_id)?.developerEvidence"><strong>개발자 확인 자료</strong> {{ criterion(item.criterion_id)?.developerEvidence }}</p>
+            </div>
             <strong class="muted">확인 순서</strong>
             <ol><li v-for="step in item.steps" :key="step">{{ step }}</li></ol>
             <details><summary>근거 식별자</summary><small>{{ item.source_ids.join(', ') }}</small></details>
@@ -267,7 +280,11 @@ small { color: var(--muted); }
 .guide-icon { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; color: var(--accent); background: var(--accent-soft); }
 .guide-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .guide-step { position: relative; margin: 0; display: grid; gap: 7px; border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
-.guide-step h4, .guide-step p, .guide-step ol { margin: 0; }
+.guide-step h4, .guide-step p, .guide-basis { display: grid; gap: 7px; padding: 10px; border-radius: 6px; background: var(--soft); overflow-wrap: anywhere; }
+.guide-basis strong { display: block; font-size: 13px; }
+.guide-step ol { margin: 0; }
+.guide-basis { display: grid; gap: 7px; padding: 10px; border-radius: 6px; background: var(--soft); overflow-wrap: anywhere; }
+.guide-basis strong { display: block; font-size: 13px; }
 .guide-step ol { padding-left: 1.25rem; }
 .guide-number { width: fit-content; background: var(--accent-soft); color: var(--accent); font-weight: 760; padding: 3px 8px; border-radius: 5px; }
 .expected-result { background: var(--soft); border-radius: 6px; padding: 8px; }

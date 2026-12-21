@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import type { Agreement, ChangeConditionsInput, ChangeCriterionInput, ChangeDraftInput, ChangeScopeInput } from './change-api'
+import type { Agreement, ChangeConditionsInput, ChangeCriterionInput, ChangeDraftInput, ChangeScopeInput, Job } from './change-api'
 import { environmentNote } from './contract-format'
 import ContractImpact from './ContractImpact.vue'
 import type { Proposal } from './intake-api'
 import type { ContractSnapshot } from './contract-types'
 
-const props = defineProps<{ agreement: Agreement; counterSeed?: Proposal; counterProposalId?: string }>()
+const props = defineProps<{ agreement: Agreement; counterSeed?: Proposal; counterProposalId?: string; aiReview?: Job }>()
 const emit = defineEmits<{ save: [draft: ChangeDraftInput]; cancel: [] }>()
 const maxScopes = 50
 const maxCriteria = 10
@@ -61,6 +61,7 @@ function conditionsFrom(contract: ContractSnapshot): ChangeConditionsInput {
   }
 }
 
+const reviewedAiRunId = ref<string>()
 const seed = props.counterSeed?.contract.terms.change
 const form = reactive<Omit<ChangeDraftInput, 'patches' | 'conditions' | 'counterProposalId'> & { scopes: ScopeForm[] }>({
   requestKind: seed?.requestKind === 'CORRECTION' ? 'CORRECTION' : 'CHANGE',
@@ -118,6 +119,7 @@ function save() {
   emit('save', {
     requestKind, classificationReason, amountDeltaWon: requestKind === 'CORRECTION' ? 0 : amountDeltaWon, durationDeltaDays,
     conditions: newConditions.value, counterProposalId: props.counterProposalId,
+    aiRunId: reviewedAiRunId.value === props.aiReview?.aiRunId ? reviewedAiRunId.value : undefined,
     patches: form.scopes.map(scope => ({
       requirementId: scope.requirementId, title: scope.title, text: scope.text, kind: scope.kind, scopeType: scope.scopeType,
       criteria: scope.scopeType === 'EXCLUDED' ? [] : scope.criteria.map(({ key, ...criterion }) => criterion),
@@ -132,6 +134,10 @@ function save() {
     <label>변경 유형<select v-model="form.requestKind">
       <option value="CHANGE">계약 범위 변경</option><option value="CORRECTION">기존 범위 오류 수정 (무상)</option>
     </select></label>
+    <div v-if="aiReview?.result" class="fields">
+      <p class="muted">AI 검토 의견 — {{ aiReview.result.explanation }}</p>
+      <label class="inline"><input type="checkbox" :checked="reviewedAiRunId === aiReview.aiRunId" @change="reviewedAiRunId = ($event.target as HTMLInputElement).checked ? aiReview.aiRunId : undefined"> 이 AI 검토 의견을 참고하여 직접 변경 조건을 작성했어요.</label>
+    </div>
     <label>판단 사유<textarea v-model.trim="form.classificationReason" required maxlength="2000"></textarea></label>
     <label v-if="form.requestKind === 'CHANGE'">금액 증감 (원, 감액은 음수)<input v-model.number="form.amountDeltaWon" type="number" required></label>
     <label>기간 증감 (일, 단축은 음수)<input v-model.number="form.durationDeltaDays" type="number" required></label>
