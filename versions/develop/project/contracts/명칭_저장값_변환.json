@@ -1,0 +1,39 @@
+{
+  "warning": "앞서 만든 AI 평가 파일의 태스크명/라벨을 DB 코드로 그대로 넣지 않는다. 아래는 어댑터 후보이며 자동 업무 상태 변경이 아님.",
+  "task_aliases": {
+    "MATCH": "RECOMMEND",
+    "CONTRACT": "EXTRACT",
+    "REVIEW": "REVIEW_GUIDE",
+    "GUARD": "전송 전 Java/출력 검증 테스트, ai_runs.kind 아님",
+    "JAVA_BRIDGE": "통합 예시, ai_runs.kind 아님"
+  },
+  "change_candidates": [
+    {
+      "ai_label": "IN_SCOPE_CORRECTION_CANDIDATE",
+      "suggested_java_kind": "CORRECTION"
+    },
+    {
+      "ai_label": "CONTRACT_CHANGE_CANDIDATE",
+      "suggested_java_kind": "CHANGE"
+    },
+    {
+      "ai_label": "NEEDS_CLARIFICATION",
+      "suggested_java_kind": "UNKNOWN",
+      "note": "질문 업무가 확실한 경우 QUESTION 가능. 추가확인과 QUESTION은 항상 같은 의미 아님."
+    }
+  ],
+  "tax_aliases": {
+    "VAT_INCLUDED": "INCLUDED",
+    "VAT_EXCLUDED": "EXCLUDED",
+    "TAX_EXEMPT": "EXEMPT",
+    "UNKNOWN": "UNDECIDED"
+  },
+  "scope_semantics": {
+    "INCLUDED": "명시 포함",
+    "EXCLUDED": "명시 제외",
+    "DEFERRED": "양측이 이번 범위에서 보류하기로 한 값",
+    "UNSPECIFIED_or_NOT_AGREED": "미기재/합의 없음. DEFERRED나 EXCLUDED로 자동 저장하지 않고 details_json/확인질문에 남김.",
+    "CONFLICT": "DB scope enum에 없음. ai_runs.result_json에 충돌 후보로 남김."
+  },
+  "unknown_fields": "금액·일자 null, 세금 UNDECIDED. 조건 미정은 확정 차단. 희망 예산/지원 견적/현행 합의액은 서로 다른 필드."
+}

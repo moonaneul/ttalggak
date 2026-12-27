@@ -1,0 +1,47 @@
+딸깍 Java–AI 공유 규격 v3
+문하늘: Java·DB·보안 / 신수빈: AI
+
+먼저 볼 문서
+  project/docs/service-design-v3/integration/Java_AI_연동규격.html
+  CURRENT.json: 버전·경로·합의 상태
+  contract-lock.json: 스키마·공유 모델 SHA-256
+
+지금 공유할 기준
+  java-ai-handoff-v3.0.0
+  POST /internal/v3/analyses
+  X-Internal-Token: AI_SERVICE_TOKEN 환경 변수의 값 (실제 값 공유 ZIP에 넣지 않음)
+  X-Request-SHA256: 전송하는 원본 UTF-8 바이트의 SHA-256
+  CONSULT / RECOMMEND / COMPARE / CHANGE / REVIEW_GUIDE
+
+수빈이 시작 순서
+  1. 기존 환경 가이드의 Python·uv 버전을 맞춘다.
+  2. 저장소 또는 이 ZIP의 project/ai-service에서 uv sync --frozen --group dev.
+  3. project 폴더에서 다음 형식 검증을 실행한다.
+     uv run --project ai-service python -m unittest discover -s contracts/v3/tests -v
+     verification_java_*.json은 Java에서 생성한 합성 교차 검증 fixture이다.
+  4. models.py의 Request/Response와 validate_pair를 모델 호출 전후에 사용한다.
+  5. mock_ai.py를 개발 시작점으로 복사하거나 새 /internal/v3/analyses 라우트에 연결한다.
+     mock_ai는 실제 분석을 하지 않고 MODEL_NOT_CONFIGURED(503)를 반환한다.
+  6. 각 task 핸들러 구현 후 신수빈이 같은 lock·예시로 확인하고 문하늘과 실제 호출 검증.
+     이 파일을 받았다는 이유만으로 peer_acknowledged=true로 바꾸지 않는다.
+
+문하늘 시작 순서
+  1. 새 빈 DB에 전체 SQL과 보호 트리거를 적용한다. 기존 41개 DB에는 바로 덮어쓰지 않는다.
+  2. AiDtos.java를 공유 DTO로 참고하고 JavaAiClient.java의 UTF-8/해시/offset 규칙을 사용한다.
+  3. AI 작업 저장·조회와 실제 업무 Service의 권한·현재 버전·동의·멱등 검증을 구현한다.
+  4. AI 결과는 사용자가 선택해 반영한다. 계약·검수·정산 자동 확정 금지.
+
+공통 검사
+  project/scripts/check_ai_contract_v3.py: Java 21 + Python 양방향 DTO 검사.
+  Java classpath에는 Jackson core/databind 3.1.8, annotations 2.21 필요.
+  Mac·Windows 구분은 자동 처리. 필요하면 JDK_BIN, JACKSON_CLASSPATH,
+  PYTHON_FOR_CONTRACT로 도구 위치를 지정한다. 실제 키·비밀번호를 넣지 않는다.
+  check_design_v3.py는 별도 검증 환경의 openapi-spec-validator 0.7.2가 필요하다.
+
+전환
+  기존 실행용 v2 /internal/v1/analyses는 유지했다.
+  실제 AI 모델과 Java 소비 코드가 준비되면 함께 v3 경로로 바꾸고 통합 테스트한다.
+  모델 선택·운영 한도·개인정보 처리 동의 문구는 두 사람이 구현 단계에서 확정한다.
+
+examples와 verification_java 파일은 합성 연동 검증용이다.
+실제 수집 자료, 학습용 데이터, 평가용 정답 데이터로 취급하지 않는다.

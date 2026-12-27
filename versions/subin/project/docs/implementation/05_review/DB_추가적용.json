@@ -1,0 +1,9 @@
+{
+  "status": "ALREADY_APPLIED",
+  "database": "ddalkkak_dev_v3",
+  "tables": 62,
+  "added_columns": 2,
+  "legacy_database_modified": false,
+  "legacy_unbound_threads_relabelled": false,
+  "sha256": "bdaea9aa54687b3bbc3ae717a17c0574d6d25dab3cba94bc61e2832437a18dc3"
+}

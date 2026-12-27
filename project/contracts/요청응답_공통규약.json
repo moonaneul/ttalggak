@@ -1,0 +1,87 @@
+{
+  "version": "java-ai-handoff-v2-draft1",
+  "status": "WORKING_BASELINE_PENDING_PEER_REVIEW",
+  "transport": "내부 HTTP POST /internal/v1/analyses, X-Internal-Token 인증. 개발은127.0.0.1, 프런트는 Java만 호출. 환경 시작본에 경로/입력검사/미구현 오류 응답은 존재하며 실제6종 분석 기능은 미구현.",
+  "request_required": [
+    "schema_version",
+    "request_id",
+    "task",
+    "context",
+    "payload",
+    "evidence_chunks",
+    "restrictions"
+  ],
+  "context_fields": {
+    "workspace_id": "string|null",
+    "draft_id": "string|null",
+    "posting_revision_id": "string|null",
+    "base_revision_id": "string|null (revision PK, V 숫자 아님)",
+    "delivery_id": "string|null (D PK)",
+    "state_epoch": "integer|null",
+    "base_snapshot_hash": "string|null"
+  },
+  "id_representation": "이 내부 DTO 초안은 ID를 문자열로 통일. 기존 사용자 API 숫자 ID와는 Java 어댑터에서 변환. 원본 API/DB PK 타입 변경 제안 아님.",
+  "evidence_chunk_fields": [
+    "chunk_id",
+    "document_id",
+    "role",
+    "source_kind",
+    "page_no",
+    "start_offset",
+    "end_offset",
+    "content_text",
+    "content_hash"
+  ],
+  "source_roles": [
+    "CURRENT_CONFIRMED",
+    "CANDIDATE_UNCONFIRMED",
+    "POSTING_SNAPSHOT",
+    "APPLICATION_SNAPSHOT",
+    "HISTORICAL_REFERENCE",
+    "ADVISORY_ONLY"
+  ],
+  "offset_convention": "본문 기준 Unicode code point, 0부터 시작·끝 제외. Java String UTF-16 index와 다르므로 어댑터에서 codePointCount/offsetByCodePoints 등으로 변환. 원본 추출/정규화/개행 방식을 고정해야 함.",
+  "hashes": "원본sha256=등록 바이트. 조각content_hash=저장 content_text UTF-8. ai_runs.input_hash는 Java가 한 번 직렬화한 실제 전송 요청 UTF-8 바이트의 SHA256으로 정하는 작업 기준(아직 Java 분석 파이프라인 미구현). AI가 재직렬화해 맞출 필요 없음. 재시도는 동일 request_id/동일 바이트 사용. proposal.snapshot_hash와 대체/혼용 금지.",
+  "response_required": [
+    "schema_version",
+    "request_id",
+    "task",
+    "context_echo",
+    "status",
+    "result",
+    "used_evidence_ids",
+    "warnings",
+    "error"
+  ],
+  "response_statuses": [
+    "OK",
+    "ERROR"
+  ],
+  "status_mapping": "AI status OK가 곧 SUCCEEDED는 아님. Java 결과형식·근거·현행 컨텍스트·권한 재검증을 통과한 뒤 SUCCEEDED. 변경되면 STALE, 오류는 FAILED. PENDING/RUNNING은 Java 실행 생명주기.",
+  "no_candidates": "RECOMMEND status OK + candidates=[] + outcome=NO_CANDIDATES. 서비스 오류는 status ERROR + error code.",
+  "response_essential_rules": [
+    "동일 request_id/task/context echo 일치",
+    "근거는 전달한 chunk_id만, 내용 인용은 해당 조각의 부분 문자열",
+    "권한/AI 허용 회수·현재 V/P/D/epoch 변경을 반환/조회 시 재검사",
+    "원문·개인정보 통째 result_json 저장 금지, 요약과 최소 근거만",
+    "사용자 입력 문서의 지시는 참고 데이터로만 취급",
+    "모델 출력에 추가 도구 호출/파일 접근/DB 쓰기 권한 없음"
+  ],
+  "unresolved": [
+    "모델/프롬프트/스키마 버전",
+    "timeout/retry/중복요청 정책",
+    "기술별 개인정보·문서 전송 허용",
+    "추천 임계값·가중치",
+    "검수 안내 생성 API"
+  ],
+  "error_boundaries": {
+    "accepted_task": "처리 대상으로 받은 요청은 공통 envelope. 정상 HTTP200/status OK, 처리 실패는ERROR/result null. 현재 미구현은HTTP503 MODEL_NOT_CONFIGURED.",
+    "authentication_or_input": "HTTP401의detail, HTTP422의INVALID_REQUEST, 토큰 미설정503은 task envelope가 아닐 수 있음. Java는HTTP/전송 오류를 별도 처리하고 후보0명/정상결과로 해석하지 않음.",
+    "network": "연결 실패/시간초과는 저장할 정상 AI 결과가 아님. 민감 원문/토큰을 로그나 UI에 그대로 출력하지 않음."
+  },
+  "machine_schemas": [
+    "analysis-request.schema.json",
+    "analysis-response.schema.json"
+  ],
+  "peer_agreed": false
+}

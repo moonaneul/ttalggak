@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "version": "java-ai-handoff-v3.0.0",
+  "persisted_compare_request_response_pairs": 2,
+  "missing_answers_stay_unanswered": true,
+  "clarifications_advisory_only": true,
+  "scope_hash_tracks_review_basis": true,
+  "private_profile_excluded": true,
+  "source_sha256_and_unicode_offsets": "PASS",
+  "shared_contract_lock": "UNCHANGED",
+  "classification": "SYNTHETIC_INTEGRATION_TEST",
+  "is_training_or_gold": false,
+  "real_ai_calls": 0
+}

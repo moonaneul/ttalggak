@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "python -B harness/agent_hook.py"}]}],
+    "PreCompact": [{"hooks": [{"type": "command", "command": "python -B harness/agent_hook.py"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "python -B harness/agent_hook.py"}]}]
+  }
+}

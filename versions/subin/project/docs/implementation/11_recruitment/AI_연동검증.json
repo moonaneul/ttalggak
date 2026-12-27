@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_HTTP_INTEGRATION_NOT_TRAINING_OR_GOLD",
+  "request_response_pairs": 5,
+  "shared_ai_contract": "UNCHANGED v3.0.0",
+  "shared_contract_lock": "UNCHANGED",
+  "reopened_same_content_new_posting_context": true,
+  "new_application_revision_uses_latest_posting_context": true,
+  "source_hash_unicode_offsets": "PASS",
+  "real_model_calls": 0
+}

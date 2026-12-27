@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_NOT_TRAINING_OR_GOLD",
+  "request_response_pairs": 5,
+  "tasks": [
+    "CONSULT",
+    "CHANGE",
+    "REVIEW_GUIDE"
+  ],
+  "consultation_to_direct_invitation_contract": "PASS",
+  "immutable_invitation_snapshot_to_all_contract_versions": "PASS",
+  "latest_contract_to_change_guide_settlement_completion": "PASS",
+  "same_final_criteria_on_reinspection": "PASS",
+  "correction_automatic_fee_won": 0,
+  "same_final_amount_won": 3257000,
+  "payment_dispute_replacement_without_double_count": "PASS",
+  "completion_shape_and_hash": "PASS",
+  "shared_contract_lock": "UNCHANGED",
+  "shared_ai_contract": "UNCHANGED v3.0.0",
+  "real_model_calls": 0,
+  "actual_bank_transfers": 0
+}

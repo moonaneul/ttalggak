@@ -1,0 +1,38 @@
+{
+  "java": {
+    "feature": 21,
+    "vendor": "Eclipse Temurin",
+    "target_release": "21.0.13.1+2"
+  },
+  "spring_boot": "4.1.3",
+  "mybatis_starter": "4.1.0",
+  "maven": "3.10.2",
+  "python": "3.13.18",
+  "uv": "0.13.12",
+  "fastapi": "0.165.0",
+  "uvicorn": "0.55.0",
+  "pydantic": "2.14.4",
+  "pytest": "9.2.0",
+  "httpx": "0.29.0",
+  "mysql": "8.4.13.1",
+  "node_optional": "24.21.0",
+  "npm_optional": "11.19.0",
+  "java_ide": "Spring Tools for Eclipse 5.4.0",
+  "ai_ide": "VS Code",
+  "ports": {
+    "java": 8080,
+    "ai": 8000,
+    "mysql": 3307,
+    "vue_future": 5173
+  },
+  "encoding": "UTF-8",
+  "line_endings": "LF except cmd/PowerShell compatible",
+  "db_time_zone": "+00:00",
+  "quota_time_zone": "Asia/Seoul",
+  "ai_transport": "Internal HTTP; Java -> AI; localhost-only development",
+  "contract_version": "java-ai-handoff-v2-draft1",
+  "status": "PROJECT_BASELINE_SELECTED; peer execution pending; explicit course constraints override if supplied",
+  "model_provider": "NOT_SELECTED; runtime model dependencies managed separately by AI owner",
+  "mysql_base_server_version": "8.4.13",
+  "mysql_version_check": "@@version_with_update = 8.4.13.1; VERSION() reports the base 8.4.13"
+}

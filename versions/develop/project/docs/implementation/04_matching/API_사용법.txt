@@ -1,0 +1,108 @@
+딸깍 · 04B AI 추천·지원 요청·실제 지원서
+문하늘: Java·DB·권한 / 신수빈: 실제 AI 모델
+
+사장님: 내 공고 → 추천 실행 → 후보·경험·추천 이유 확인 → 지원 요청 → 실제 제출된 지원서 보기.
+개발자: 받은 요청 → 현재 공고 확인 → 기능/조건별 답변·금액·기간 작성 → 직접 지원서 제출.
+요청만 보낸 개발자는 받은 지원서 목록에 나오지 않습니다. 한 명이 제출했으면 한 건만 보입니다.
+
+AI 추천
+GET /api/v1/ai-recommendation-policy
+현재 안내 version/content/sha256 조회. 개발용 recommend-dev-v1.
+POST /api/v1/postings/{postingId}/recommendations
+로그인+X-CSRF-TOKEN+Idempotency-Key.
+{"expectedVersion":1,"allowAiUse":true,"consentVersion":"recommend-dev-v1"}
+현재 공고의 rowVersion을 보냅니다. 사장님만 실행. 202 data.aiRunId로 조회합니다.
+GET /api/v1/ai-runs/{aiRunId} : CONSULT와 RECOMMEND의 상태/결과 공통 조회.
+GET /api/v1/postings/{postingId}/recommendations : 사장님 전용 최신 작업·개발자 카드·검색 범위 정보.
+job.result에는 outcome/candidates, developers에는 프로필·기술·경험 제목·추천 이유·맞는 항목/확인할 항목이 있습니다.
+eligibleCandidateCount/consideredCandidateCount/coverageLimited로 일부 후보만 살펴본 결과인지 구분합니다.
+공고가 바뀌거나 종료되고, 후보 프로필 버전·계정·동의·작업 가능 상태가 바뀌면 이전 추천은 STALE입니다.
+프로필 공개·추천 참여·신규 작업 가능·정상 계정과 동의 기록을 모두 확인합니다. 공고 사장님과 이미 지원한 개발자는 새 추천 후보 수집에서 제외합니다.
+기본 최대20명(설정1~50), 프로필마다 최근 등록 경험3개, 전송256KiB 이내에서 준비합니다. 제한된 후보군 안의 추천입니다.
+후보가 아예 없으면409 NO_ELIGIBLE_CANDIDATES로 안내하고 AI 작업/호출을 만들지 않습니다.
+후보가 있지만 AI가 적합한 사람을 찾지 못한 성공 응답은 NO_CANDIDATES입니다.
+추천이 실패하면 후보를 임의로 생성하지 않습니다. 실제 모델 미연결/시간 초과/형식 오류는 FAILED입니다.
+동일 요청 재전송은 같은 키, 실제 재실행은 새 키. 자동 외부 호출 재시도 없음. 기본 하루20회 요청 제한(UTC 날짜).
+DELETE /api/v1/ai-runs/{aiRunId}/consent : 해당 작업 동의 철회. 로그인+CSRF+요청 키.
+
+지원 요청
+POST /api/v1/postings/{postingId}/support-invitations
+로그인+CSRF+요청 키. 사장님만 보냅니다.
+{"postingRevisionId":"123","recipientId":"456","message":"공고를 보고 제안해 주세요.","aiRunId":"789"}
+responseHours를 생략/null이면48. 1~8760시간으로 지정 가능하며 모집 마감을 넘기지 않습니다.
+aiRunId를 보내면 현재 성공 추천의 실제 후보인지 검사하고 출처를 저장합니다.
+AI 추천 없이 공개 매칭 대상에게 공고 지원 요청을 보낼 수도 있습니다(aiRunId 생략).
+현재 프로필 공개·추천 참여·작업 가능 상태를 충족하는 개발자에게만 요청합니다.
+자기 자신·이미 지원한 개발자·비공개/철회한 개발자에게 새 요청을 보내지 못합니다.
+같은 공고/개발자에 대기 요청은 하나. 만료/거절/취소 이후에는 새 요청을 만들 수 있습니다.
+201 data.invitationId, expiresAt(UTC), responseHours, status=PENDING, rowVersion을 받습니다.
+응답의 실제 expiresAt을 화면에 표시하세요. 요청48시간이어도 공고가 더 일찍 끝나면 그때 마감됩니다.
+
+GET /api/v1/support-invitations/{invitationId} : 보낸/받은 당사자만 조회.
+GET /api/v1/members/me/support-invitations?box=RECEIVED : 받은 요청. SENT이면 보낸 요청.
+목록: limit1~50 기본20, nextCursor→cursor, ID 내림차순.
+PATCH /api/v1/support-invitations/{invitationId}
+{"expectedVersion":1,"responseHours":72}
+보낸 사장님이 현재 시점에서 다시 계산해 조정합니다. 모집 마감으로 제한됩니다. 같은 키 재전송은 중복 연장하지 않습니다.
+POST /api/v1/support-invitations/{invitationId}/decline : 개발자가 거절.
+POST /api/v1/support-invitations/{invitationId}/cancel : 사장님이 취소.
+둘 다 {"expectedVersion":1}, 로그인+CSRF+요청 키. 현재 대기 요청만 변경합니다.
+기한이 지나거나 공고가 종료/변경/공개 제한되면 EXPIRED. 자동 승낙이나 지원서/계약 생성 없음.
+기한 지난 요청은 되살리지 않습니다. 새 요청을 보내거나 개발자가 아직 모집 중인 공개 공고에 직접 지원합니다.
+만료 처리는 별도 스케줄러로 동작하고 조회/변경 때도 기한을 검사합니다.
+
+실제 지원서
+POST /api/v1/postings/{postingId}/applications
+개발자 로그인+CSRF+요청 키. 자기 공고에는 지원할 수 없습니다.
+{
+ "postingRevisionId":"123","invitationId":"999",
+ "quoteAmountWon":3000000,"durationDays":21,"availableStartDate":null,
+ "answers":[{"itemId":"777","state":"INCLUDED","text":"메뉴와 가격 화면을 구현합니다."}],
+ "workPlan":"메뉴 화면과 관리 화면을 순서대로 개발합니다.",
+ "additionalCosts":"문자·도메인·서버 비용은 별도입니다."
+}
+현재 공고 버전 필수. 금액은 양의 원 단위 정수, 기간은 양의 정수, 착수일 null은 협의입니다.
+개발자 프로필이 필요하며 제출 시 소개·기술·경험의 스냅샷을 해당 사장님에게 공유합니다. 제출 전에 본인 프로필을 확인하세요.
+직접 지원은 추천 참여/프로필 공개 여부와 별개로 가능합니다. 지원서와 프로필 스냅샷은 당사자 전용입니다.
+초대 링크로 지원하면 invitationId를 전달합니다. 비워도 같은 공고의 유효한 대기 요청이 있으면 자동 연결합니다.
+기한이 지난 요청 ID로 제출하면409. 만료 요청을 자동 승낙하거나 새 요청으로 바꿔치기하지 않습니다.
+기능/조건 답변: INCLUDED(포함), EXCLUDED(제외), DISCUSS(협의), UNANSWERED(미답변).
+INCLUDED에는 구현 설명 필수. UNANSWERED는 text=null. text 최대2000자.
+생략한 공고 항목은 서버가 UNANSWERED/null로 기록합니다. 미답변을 포함으로 추정하지 않습니다.
+다른 공고/임의/중복 항목 ID와 공고의 제외 항목을 INCLUDED로 답하는 것은 거절합니다.
+201로 실제 제출한 Application을 반환합니다. 지원서 버전·답변 행·프로필 스냅샷·해시를 함께 고정합니다.
+연결된 요청은 같은 트랜잭션에서 APPLIED가 됩니다. 저장 오류나 제출 중 기한 초과면 전체를 롤백합니다.
+한 개발자는 공고별 한 건 제출. 같은 키 재전송은 기존 결과, 새 키로 중복 제출은409 APPLICATION_EXISTS.
+지원서 수정·철회·개발자 선정/계약은 후속 단계입니다.
+
+GET /api/v1/postings/{postingId}/applications : 해당 사장님의 실제 제출 지원서 목록.
+GET /api/v1/applications/{applicationId} : 사장님/개발자 당사자의 상세와 제출 당시 프로필 스냅샷.
+GET /api/v1/members/me/applications : 본인이 실제 제출한 지원서 목록.
+목록은 금액·기간·상태 요약, 상세를 열면 기능별 답변·작업 계획·추가 비용을 확인합니다.
+
+경로와 기존 설계
+지원서 entry_route: DIRECT_APPLICATION(요청 없는 직접 지원), AI_RECOMMENDATION_INVITE(추천 출처 요청), DIRECT_INVITE(AI 출처 없는 공고 지원 요청).
+이는 이번 공고/지원서의 유입 기록입니다. 기존 ‘초안에서 아는 상대 직접 초대→수락→계약’ DIRECT(kind=DIRECT, entry_mode) 설계는 별도로 그대로 유지합니다.
+기존 /drafts/{draftId}/direct-invitations 및 직접 초대 수락→작업 공간 생성은 이번 공고 지원 요청(kind=SUPPORT)과 합치지 않았으며 후속 구현입니다.
+기존 매칭 3경로를 제거하거나 AI 추천을 필수로 만들지 않습니다. 지원 요청은 개발자 선정/계약 동의가 아닙니다.
+
+수빈 전달
+java-ai-handoff-v3.0.0 변경 없음. POST /internal/v3/analyses, task=RECOMMEND.
+현재 posting_revision_id/snapshot_hash, 공개 동의된 후보 member_id/profile_revision/skills/최근경험, 근거 source_id와 SHA·Unicode 위치를 보냅니다.
+정확히 저장한 UTF-8 바이트를 X-Request-SHA256과 전송합니다. 토큰은 각자 .env에서만 설정합니다.
+응답 candidate는 입력 후보 중 최대5명, 공고의 제외 항목을 matched/unverified로 연결하지 않습니다.
+근거는 요청 allowlist 및 그 후보 본인의 프로필/경험·공고 근거만 사용합니다. 다른 개발자 경험을 바꿔 붙이면 Java가 거절합니다.
+request_id/task/context_echo/후보·항목·출처 ID 불일치는 FAILED. 응답 저장/조회/지원 요청 전 현재 상태 재검사.
+Java는 작업/정확한 요청/후보 버전/동의를 저장하고 외부 AI 호출 중 DB 잠금을 유지하지 않습니다.
+실제 모델은 신수빈 구현·연결 필요. 합성_연동검증은 실제 수집/학습·평가 정답과 구분합니다.
+
+개발 DB·실행
+기존62테이블 유지, invitations4개·applications2개 컬럼과 FK/검사 제약 추가: DB/04_matching_delta.sql.
+새 빈 DB: 01_schema_mysql84.sql → 03_immutability.sql → 04_matching_delta.sql → 기술 기준데이터.
+맥: python3 scripts/dev.py db-v3-prepare (원본 scope_dev 보존, 별도 ddalkkak_dev_v3에 기록된 추가분만 적용).
+기존/부분 적용을 임의로 덮지 않습니다. 실제 .env·DB·토큰·요청 파일은 공유하지 않습니다.
+실행: python3 scripts/dev.py java-v3
+검사: python3 scripts/check_java_matching.py
+공유 규격: ai-service/.venv/bin/python scripts/check_matching_ai_contract.py
+현재 AI worker는 개발용 단일 서버 전용. CONSULT/RECOMMEND는 작업별 처리, 만료 스케줄러는 독립 실행합니다.
+서버 재시작 시 PENDING은 이어서 처리, RUNNING은 실패로 기록하며 외부 요청을 자동 재시도하지 않습니다.

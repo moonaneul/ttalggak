@@ -1,0 +1,806 @@
+{
+  "version": 2,
+  "clients": {
+    "shop": "한끼상점 운영자",
+    "studio": "다정공방 운영자",
+    "academy": "모눈학원 운영자",
+    "clinic": "초록동물병원 운영자"
+  },
+  "developers": {
+    "java": {
+      "nickname": "새봄 개발자",
+      "career": "실무 5년 이상",
+      "field": "예약 플랫폼",
+      "headline": "식당 예약 정원과 관리자 설정을 설계합니다",
+      "skills": ["JAVA", "SPRING_BOOT", "VUE", "MYSQL"],
+      "bio": "평일·주말 정원이 다른 예약 시스템과 관리자 시간표를 맡아 운영자의 변경 절차를 단순화했습니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "식당 시간대별 정원 관리", "roleName": "풀스택 설계·개발", "summary": "손님 2명이 마지막 예약 자리를 요청하는 경우 한 건만 확정되도록 했고 운영자가 영업일마다 정원을 바꿀 수 있게 했습니다.", "startMonth": "2024-08", "endMonth": "2025-01", "ongoing": false},
+        {"title": "예약 취소 시간 정책 개편", "roleName": "API·경계 테스트", "summary": "예약 두 시간 전, 정각, 직후를 각각 시도해 규칙 경계에서 같은 결과가 나오도록 검증했습니다.", "startMonth": "2023-05", "endMonth": "2024-02", "ongoing": false},
+        {"title": "작은 공연장의 회차별 좌석 관리", "roleName": "기술 리드", "summary": "운영자가 회차마다 판매 한도를 설정하고 승인·취소 이력을 확인하는 기능을 구현했습니다.", "startMonth": "2025-07", "endMonth": "2026-05", "ongoing": false}
+      ]
+    },
+    "vue": {
+      "nickname": "하람 개발자",
+      "career": "실무 2~4년",
+      "field": "프론트엔드·접근성",
+      "headline": "모바일에서 신청 과정을 줄이는 Vue 개발자",
+      "skills": ["VUE", "TYPESCRIPT", "CSS", "HTML"],
+      "bio": "공방과 학원 신청 화면을 만들고 키보드로 오류 항목에 이동할 수 있도록 개선했습니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "공방 수업 목록과 모바일 신청", "roleName": "프론트엔드 구현·접근성 검증", "summary": "수업 목록에서 정원과 접수 상태를 표시하고 입력 오류가 나면 첫 오류 필드로 이동하도록 했습니다.", "startMonth": "2025-02", "endMonth": "2025-05", "ongoing": false},
+        {"title": "수업 취소 화면 개선", "roleName": "프론트엔드·QA", "summary": "취소 가능 기한과 환불 문의 절차를 화면에서 구분하고 모바일과 키보드 조작으로 점검했습니다.", "startMonth": "2025-09", "endMonth": "2026-01", "ongoing": false}
+      ]
+    },
+    "react": {
+      "nickname": "서진 개발자",
+      "career": "실무 2~4년",
+      "field": "검색·카탈로그",
+      "headline": "상품을 쉽게 찾는 React 카탈로그 개발자",
+      "skills": ["REACT", "TYPESCRIPT", "CSS", "POSTGRESQL"],
+      "bio": "보유 재고가 자주 바뀌는 동네 가게에서 검색과 품절 안내를 함께 설계했습니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "지역 서점 상품 목록과 검색", "roleName": "프론트엔드·검색 화면", "summary": "도서 제목과 작가로 검색, 재입고 예정 표시, 빈 결과에서 유사 분류 안내를 구현했습니다.", "startMonth": "2024-11", "endMonth": "2025-03", "ongoing": false},
+        {"title": "반려동물 돌봄 비교 화면", "roleName": "접근성·사용성 점검", "summary": "방문·숙박 조건을 표에서 비교하고 모바일에서는 카드를 접어 요금과 소요 시간을 분명히 보이게 했습니다.", "startMonth": "2025-08", "endMonth": "2026-02", "ongoing": false}
+      ]
+    },
+    "python": {
+      "nickname": "지후 개발자",
+      "career": "실무 5년 이상",
+      "field": "백엔드·운영 자동화",
+      "headline": "반복 작업과 데이터 오입력을 줄이는 Python 개발자",
+      "skills": ["PYTHON", "FASTAPI", "POSTGRESQL"],
+      "bio": "신청, 출결, 운영자 문의 기록처럼 변경 이력을 남겨야 하는 기능을 구현합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "학원 출결과 문의 분류", "roleName": "API·데이터 모델 설계", "summary": "학생별 출결 수정 이력을 기록하고 문의를 유형별로 분류해 운영자 목록에 나타냈습니다.", "startMonth": "2024-03", "endMonth": "2024-12", "ongoing": false},
+        {"title": "학원 접수와 상담 일정 조정", "roleName": "API 설계·회귀 검증", "summary": "상담 희망 시간 여러 개 중 담당자가 한 회차를 확정할 때 중복 확정을 막았습니다.", "startMonth": "2025-05", "endMonth": "2026-04", "ongoing": false},
+        {"title": "운영 데이터 가져오기 작업", "roleName": "배치 및 SQL", "summary": "예전 CSV 자료의 오류 행을 별도 파일로 남기고 동작 중인 문의 기록의 ID를 보존했습니다.", "startMonth": "2023-07", "endMonth": "2024-01", "ongoing": false}
+      ]
+    },
+    "web": {
+      "nickname": "은솔 개발자",
+      "career": "실무 0~1년",
+      "field": "소규모 웹사이트·접근성",
+      "headline": "작은 가게의 첫 모바일 웹사이트 제작",
+      "skills": ["HTML", "CSS", "JAVASCRIPT"],
+      "bio": "메뉴와 운영 시간처럼 방문 전에 필요한 정보를 적은 페이지에서 찾을 수 있도록 구성합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "가게 소개와 키보드 탐색", "roleName": "웹 퍼블리싱·테스트", "summary": "메뉴와 영업시간을 모바일에서 읽기 쉽게 구성하고 키보드와 화면 낭독기로 탐색 흐름을 점검했습니다.", "startMonth": "2025-05", "endMonth": "2025-07", "ongoing": false},
+        {"title": "시장 상인용 픽업 안내", "roleName": "웹 제작", "summary": "영업 중과 임시 휴무 상태를 구분하고 픽업 시간 수정과 홈페이지 공고 반영을 확인했습니다.", "startMonth": "2026-01", "endMonth": "2026-03", "ongoing": false}
+      ]
+    },
+    "private": {
+      "nickname": "지안 개발자",
+      "career": "실무 0~1년",
+      "field": "백엔드·신청 관리",
+      "headline": "소규모 신청 승인과 목록 관리",
+      "skills": ["JAVA", "MYSQL"],
+      "bio": "신청 이력과 신청서 다운로드를 구현한 경험이 있으며 프로필은 비공개로 설정했습니다.",
+      "status": "PRIVATE",
+      "experiences": [
+        {"title": "동아리 신청 관리", "roleName": "DB·관리 API", "summary": "신청 상태별 목록과 중복 신청 차단을 구현했습니다.", "startMonth": "2025-06", "endMonth": "2025-10", "ongoing": false}
+      ]
+    },
+    "optout": {
+      "nickname": "유나 개발자",
+      "career": "실무 0~1년",
+      "field": "프론트엔드·콘텐츠",
+      "headline": "대표 메뉴와 이용 정보를 관리하는 웹 화면",
+      "skills": ["VUE", "JAVASCRIPT", "CSS"],
+      "bio": "소상공인 메뉴 안내 화면을 운영한 경험이 있으며 신규 의뢰는 직접 검토합니다.",
+      "status": "OPT_OUT",
+      "experiences": [
+        {"title": "소상공인 메뉴 안내", "roleName": "프론트엔드", "summary": "판매 종료 메뉴가 목록에서 빠지고 원산지 정보가 메뉴 상세에 표시되게 했습니다.", "startMonth": "2024-09", "endMonth": "2025-01", "ongoing": false}
+      ]
+    },
+    "busy": {
+      "nickname": "민서 개발자",
+      "career": "실무 2~4년",
+      "field": "예약 백엔드",
+      "headline": "강좌 신청과 정원 관리 API",
+      "skills": ["JAVA", "SPRING_BOOT", "MYSQL"],
+      "bio": "학원 접수 운영 업무를 맡고 있어 지금은 신규 작업을 받지 않습니다.",
+      "status": "BUSY",
+      "experiences": [
+        {"title": "강좌 예약과 정원 관리", "roleName": "백엔드 개발", "summary": "수강 단계마다 기록할 정보를 분리하고 정원 초과 경합을 통합 테스트했습니다.", "startMonth": "2025-01", "endMonth": "2025-07", "ongoing": false}
+      ]
+    },
+    "slots": {
+      "nickname": "도현 개발자",
+      "career": "실무 5년 이상",
+      "field": "예약·동시성",
+      "headline": "예약 중복과 정원 초과를 막는 백엔드",
+      "skills": ["JAVA", "SPRING_BOOT", "POSTGRESQL"],
+      "bio": "여러 사용자가 같은 시간을 고를 때 확정 결과와 대기 화면을 연결해 설계합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "공용 작업실 동시 예약", "roleName": "예약 API 개발", "summary": "같은 시간에 요청이 몰려도 자원당 한 번만 예약되고 충돌 시 가능한 시간으로 돌아갈 수 있게 했습니다.", "startMonth": "2023-10", "endMonth": "2024-06", "ongoing": false},
+        {"title": "수영장 시간대별 동시 등록", "roleName": "서버 개발·경합 검증", "summary": "동일 계정 재요청에 같은 결과를 반환하고 서로 다른 20개 신청의 잔여 자리를 대조했습니다.", "startMonth": "2025-01", "endMonth": "2025-11", "ongoing": false}
+      ]
+    },
+    "search": {
+      "nickname": "로하 개발자",
+      "career": "실무 2~4년",
+      "field": "검색·콘텐츠",
+      "headline": "오타와 빈 결과를 다루는 검색 화면",
+      "skills": ["REACT", "TYPESCRIPT", "POSTGRESQL"],
+      "bio": "상품이나 문서가 수백 건 있는 소규모 검색 서비스에서 운영자가 검색어를 분석하기 쉽게 만듭니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "독립 서점 도서 검색", "roleName": "검색 구현", "summary": "띄어쓰기와 대소문자 정규화를 적용하고 인기 분류와 유사 검색어를 보여줬습니다.", "startMonth": "2024-06", "endMonth": "2024-10", "ongoing": false},
+        {"title": "로컬 전시 작품 탐색", "roleName": "검색 UX", "summary": "작품 이름과 작가, 재료로 필터링하고 결과를 공유할 때 선택 조건을 URL로 복원했습니다.", "startMonth": "2025-04", "endMonth": "2025-07", "ongoing": false}
+      ]
+    },
+    "a11y": {
+      "nickname": "서우 개발자",
+      "career": "실무 2~4년",
+      "field": "접근성·프론트엔드",
+      "headline": "키보드와 낭독기 사용 흐름을 검증합니다",
+      "skills": ["HTML", "CSS", "JAVASCRIPT", "VUE"],
+      "bio": "이동 초점, 오류 알림, 색 대비처럼 화면만 캡처해서는 확인하기 어려운 품질을 점검합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "주민 강좌 모바일 신청 개선", "roleName": "접근성 개선", "summary": "탭 순서를 바로잡고 접수 성공을 화면 낭독기가 읽게 했으며 오류를 색 외에도 텍스트로 표시했습니다.", "startMonth": "2024-02", "endMonth": "2024-07", "ongoing": false},
+        {"title": "동물 진료 과목 페이지 점검", "roleName": "웹 접근성", "summary": "장식 이미지를 낭독에서 제외하고 색상으로만 구분하던 진료 상태에 텍스트를 추가했습니다.", "startMonth": "2025-10", "endMonth": "2026-02", "ongoing": false}
+      ]
+    },
+    "admin": {
+      "nickname": "태율 개발자",
+      "career": "실무 5년 이상",
+      "field": "운영 도구·관리자 화면",
+      "headline": "운영자 변경을 예측 가능한 관리 화면으로",
+      "skills": ["JAVA", "SPRING_BOOT", "VUE", "MYSQL"],
+      "bio": "운영자가 자주 바꾸는 콘텐츠와 승인 권한을 구분해 화면과 API를 설계합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "공방 점주용 대시보드", "roleName": "풀스택 개발", "summary": "진행 회차, 잔여 자리, 재료 준비를 정리하고 신청서를 시트 형식으로 내려받게 했습니다.", "startMonth": "2025-02", "endMonth": "2025-09", "ongoing": false},
+        {"title": "소매점 입고와 진열 예약", "roleName": "운영 UI", "summary": "미리 쓴 입고 안내를 지정일에 공개하고 운영자가 모바일에서 진열 순서를 변경하도록 했습니다.", "startMonth": "2024-01", "endMonth": "2024-08", "ongoing": false}
+      ]
+    },
+    "notify": {
+      "nickname": "예람 개발자",
+      "career": "실무 5년 이상",
+      "field": "알림·백엔드",
+      "headline": "예약 알림 중복과 발송 실패를 관리합니다",
+      "skills": ["PYTHON", "FASTAPI", "POSTGRESQL"],
+      "bio": "발송 횟수와 수신 동의가 중요한 업무에서 재시도와 중복 방지를 설계합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "카페 예약 알림 작업", "roleName": "백엔드·운영", "summary": "예약 변경 시 기존 알림을 취소하고 발송 실패는 운영자가 유형별로 확인할 수 있게 했습니다.", "startMonth": "2024-05", "endMonth": "2025-02", "ongoing": false},
+        {"title": "정기 이벤트 예약 알림", "roleName": "백엔드·운영 검증", "summary": "중복 발송 요청을 한 건으로 처리하고 한국 시각을 기준으로 조용한 시간의 발송을 다음 시간대로 밀었습니다.", "startMonth": "2025-05", "endMonth": "2026-03", "ongoing": false}
+      ]
+    },
+    "venue": {
+      "nickname": "해담 개발자",
+      "career": "실무 5년 이상",
+      "field": "시설·예약 웹",
+      "headline": "공간 예약과 이용 조건을 정리합니다",
+      "skills": ["JAVA", "SPRING_BOOT", "VUE", "MYSQL"],
+      "bio": "시설마다 다른 대관 시간과 휴무 규칙을 운영자가 쉽게 고칠 수 있게 구현합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "스터디 공간 운영 시스템", "roleName": "예약·운영 기능", "summary": "공휴일과 운영 시간에 맞는 예약 슬롯만 생성하고 정기 대관과 일회성 대관 취소 규칙을 분리했습니다.", "startMonth": "2023-07", "endMonth": "2024-03", "ongoing": false},
+        {"title": "공용 회의실 휴무 일정", "roleName": "API·웹 화면", "summary": "정기 휴무와 임시 휴무 중 나중에 추가된 날짜를 관리자가 미리 찾을 수 있게 했습니다.", "startMonth": "2024-10", "endMonth": "2025-05", "ongoing": false}
+      ]
+    },
+    "bakery": {
+      "nickname": "다빈 개발자",
+      "career": "실무 2~4년",
+      "field": "웹 주문·픽업",
+      "headline": "재고와 방문 수령 흐름을 설계합니다",
+      "skills": ["REACT", "JAVASCRIPT", "FASTAPI", "POSTGRESQL"],
+      "bio": "장바구니 없이 예약 수량과 방문 시각을 정하는 가게의 주문 흐름을 구현했습니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "베이커리 주말 픽업", "roleName": "풀스택 개발", "summary": "판매 수량이 소진되면 접수를 막고 예약 코드로 방문 수령 상태를 확인하도록 했습니다.", "startMonth": "2025-04", "endMonth": "2025-08", "ongoing": false},
+        {"title": "음식점 휴일 주문과 미수령 관리", "roleName": "웹 주문 개발", "summary": "수령하지 않은 주문을 별도 분류하고 마감 직전과 직후에 가게 운영 시간이 제대로 반영되는지 확인했습니다.", "startMonth": "2025-10", "endMonth": "2026-02", "ongoing": false}
+      ]
+    },
+    "waitlist": {
+      "nickname": "민하 개발자",
+      "career": "실무 2~4년",
+      "field": "예약·대기열",
+      "headline": "정원이 차면 대기 신청으로 이어지는 화면",
+      "skills": ["VUE", "TYPESCRIPT", "SPRING_BOOT", "MYSQL"],
+      "bio": "선착순과 승인형을 구분하고 신청자에게 자기 차례를 추적할 수 있는 정보를 제공합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "공방 추가 수강 대기열", "roleName": "풀스택 개발", "summary": "정원 초과 신청을 대기열에 저장하고 이전 신청자가 취소하면 다음 대기자에게 확인 절차를 열었습니다.", "startMonth": "2024-01", "endMonth": "2024-08", "ongoing": false}
+      ]
+    },
+    "stock": {
+      "nickname": "건우 개발자",
+      "career": "실무 2~4년",
+      "field": "재고·관리 화면",
+      "headline": "재고 동기화와 품절 표시를 다룹니다",
+      "skills": ["JAVA", "SPRING_BOOT", "REACT", "MYSQL"],
+      "bio": "한 제품의 재고가 여러 화면에 표시될 때 일관된 상태와 변경 이력이 중요하다고 생각합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "서점 도서 재고 문의", "roleName": "백엔드·관리 화면", "summary": "입고, 재고 문의, 예약 보유량을 분리하고 매장별 품절 상태를 관리했습니다.", "startMonth": "2023-11", "endMonth": "2024-07", "ongoing": false},
+        {"title": "계절 품목 품절 알림 현황", "roleName": "DB·대시보드", "summary": "품절 이후 접수된 문의를 제품과 날짜로 집계해 점주가 필요한 재고를 우선 파악하게 했습니다.", "startMonth": "2024-10", "endMonth": "2025-06", "ongoing": false}
+      ]
+    },
+    "mobile": {
+      "nickname": "라희 개발자",
+      "career": "실무 0~1년",
+      "field": "모바일 UX",
+      "headline": "좁은 화면에서 입력하기 쉬운 모바일 웹",
+      "skills": ["REACT", "TYPESCRIPT", "CSS", "HTML"],
+      "bio": "입력 자동완성, 느린 네트워크, 터치 영역을 고려해 모바일 폼을 개선합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "보호자 상담 신청 모바일 개선", "roleName": "프론트엔드", "summary": "제출 버튼 중복 탭을 막고 연결이 끊겨도 입력 내용을 복구하도록 했습니다.", "startMonth": "2025-06", "endMonth": "2025-11", "ongoing": false}
+      ]
+    },
+    "audit": {
+      "nickname": "주원 개발자",
+      "career": "실무 5년 이상",
+      "field": "권한·감사 이력",
+      "headline": "관리 기능과 변경 이력을 함께 만듭니다",
+      "skills": ["JAVA", "SPRING_BOOT", "MYSQL"],
+      "bio": "운영 권한을 역할별로 나누고 관리자 수정이 반영된 이유를 기록합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "예약 관리자 변경 이력", "roleName": "백엔드 설계·테스트", "summary": "운영자만 변경할 수 있는 가격과 영업시간 데이터를 구분하고 조작 전후 값과 변경자를 기록했습니다.", "startMonth": "2023-08", "endMonth": "2024-04", "ongoing": false}
+      ]
+    },
+    "api": {
+      "nickname": "하온 개발자",
+      "career": "실무 2~4년",
+      "field": "API·연동",
+      "headline": "서로 다른 운영 도구를 HTTP API로 연결",
+      "skills": ["PYTHON", "FASTAPI", "POSTGRESQL"],
+      "bio": "기존 CSV 업무와 웹 대시보드가 같은 기준으로 데이터를 다루도록 연동합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "강좌 일정 API 구축", "roleName": "API 분석·구현", "summary": "교습 과목과 휴강을 반영하는 일정 API를 만들고 잘못된 날짜와 중복 데이터를 거절했습니다.", "startMonth": "2024-06", "endMonth": "2025-01", "ongoing": false}
+      ]
+    },
+    "langui": {
+      "nickname": "윤오 개발자",
+      "career": "실무 0~1년",
+      "field": "다국어·콘텐츠",
+      "headline": "언어별 콘텐츠가 어긋나지 않는 화면",
+      "skills": ["VUE", "TYPESCRIPT", "CSS", "HTML"],
+      "bio": "번역 누락과 긴 문구로 배치가 깨지는 문제를 미리 점검합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "지역 전시 다국어 안내", "roleName": "프론트엔드·콘텐츠", "summary": "영어와 한국어의 경로를 분리하고 번역이 없는 안내는 기본 언어 문구로 보여 주었습니다.", "startMonth": "2024-04", "endMonth": "2024-08", "ongoing": false}
+      ]
+    },
+    "craftui": {
+      "nickname": "온기 개발자",
+      "career": "실무 0~1년",
+      "field": "견적 폼·웹 UX",
+      "headline": "제품 옵션이 많은 견적 입력 화면",
+      "skills": ["REACT", "TYPESCRIPT", "VUE", "CSS"],
+      "bio": "제품 규격과 각인 옵션이 많은 맞춤 주문을 한 단계씩 입력하게 구성합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "가죽 공방 견적 요청", "roleName": "프론트엔드 구현", "summary": "가죽 색상, 각인 문구, 희망 배송일에 따라 후속 질문이 바뀌는 폼을 구현했습니다.", "startMonth": "2025-01", "endMonth": "2025-03", "ongoing": false}
+      ]
+    },
+    "schedule": {
+      "nickname": "가람 개발자",
+      "career": "실무 2~4년",
+      "field": "교육 운영·일정",
+      "headline": "반 편성과 휴강 일정이 반영되는 학원 웹",
+      "skills": ["JAVA", "VUE", "MYSQL", "TYPESCRIPT"],
+      "bio": "주간 일정에서 임시 변경과 정기 일정을 함께 표시하는 기능을 개발했습니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "학원 시간표와 대체 수업", "roleName": "풀스택 개발", "summary": "요일별 강좌 일정을 필터링하고 강사 변경은 다음 일정부터 반영하도록 했습니다.", "startMonth": "2023-04", "endMonth": "2024-01", "ongoing": false}
+      ]
+    },
+    "listux": {
+      "nickname": "이안 개발자",
+      "career": "실무 0~1년",
+      "field": "검색 UX·프론트엔드",
+      "headline": "검색 조건을 잃지 않는 상품 목록",
+      "skills": ["REACT", "VUE", "TYPESCRIPT", "CSS"],
+      "bio": "페이지를 뒤로 갔을 때 기존 정렬과 필터를 복원하고 모바일에서 결과 수를 알기 쉽게 보여 줍니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "수공예품 필터와 비교", "roleName": "프론트엔드", "summary": "카테고리 다중 선택, 가격 범위, 검색어 공유 링크와 빈 결과 안내를 만들었습니다.", "startMonth": "2025-03", "endMonth": "2025-07", "ongoing": false}
+      ]
+    },
+    "motion": {
+      "nickname": "한결 개발자",
+      "career": "실무 2~4년",
+      "field": "미디어·프론트엔드",
+      "headline": "이미지를 많이 쓰는 화면의 속도를 개선",
+      "skills": ["HTML", "CSS", "JAVASCRIPT", "REACT"],
+      "bio": "사진 중심 사이트에서 느린 연결을 고려해 용량과 로딩 순서를 관리합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "사진관 테마 갤러리", "roleName": "웹 개발", "summary": "썸네일과 원본 크기를 구분하고 이미지가 늦게 떠도 페이지 배치가 바뀌지 않도록 했습니다.", "startMonth": "2024-08", "endMonth": "2024-12", "ongoing": false},
+        {"title": "작은 전시 사진 모음 최적화", "roleName": "프론트엔드", "summary": "작품 이미지 형식과 용량을 조정하고 스크롤 아래 사진을 지연 로딩하도록 바꿨습니다.", "startMonth": "2026-04", "endMonth": null, "ongoing": true}
+      ]
+    },
+    "report": {
+      "nickname": "수안 개발자",
+      "career": "실무 2~4년",
+      "field": "데이터 시각화·운영",
+      "headline": "운영자가 이해할 수 있는 요약과 다운로드",
+      "skills": ["PYTHON", "FASTAPI", "VUE", "POSTGRESQL"],
+      "bio": "날짜별 접수 추이와 작업 목록의 수치가 일치하는지 검증하며 운영 지표를 구성합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "수업 접수 현황 리포트", "roleName": "백엔드·리포트 UI", "summary": "조회 기간의 접수 수를 상태별로 집계하고 화면 수치와 내보낸 표의 값이 같은지 시험했습니다.", "startMonth": "2024-02", "endMonth": "2024-11", "ongoing": false}
+      ]
+    },
+    "auth": {
+      "nickname": "여을 개발자",
+      "career": "실무 5년 이상",
+      "field": "계정·권한",
+      "headline": "관리자와 고객의 화면 권한을 분리",
+      "skills": ["JAVA", "SPRING_BOOT", "VUE", "MYSQL"],
+      "bio": "운영자에게 필요한 접근만 허용하도록 초대, 세션, 변경 내역을 구현했습니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "매장 본사와 지점 계정 분리", "roleName": "인증·권한 개발", "summary": "본사는 전체 지점을 조회하고 각 지점은 자기 예약 목록만 볼 수 있도록 API 권한을 검증했습니다.", "startMonth": "2023-06", "endMonth": "2024-05", "ongoing": false}
+      ]
+    },
+    "register": {
+      "nickname": "서율 개발자",
+      "career": "실무 2~4년",
+      "field": "신청·데이터 품질",
+      "headline": "중복 신청을 줄이는 교육 접수 서비스",
+      "skills": ["PYTHON", "FASTAPI", "POSTGRESQL", "REACT"],
+      "bio": "한 이용자가 여러 수업에 신청할 때 허용하는 경우와 중복으로 잡아야 하는 경우를 구분합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "레벨테스트 회차 접수", "roleName": "API·접수 화면", "summary": "서로 겹치는 시험 시간 중복 신청을 차단하고 빈 시간으로 옮기는 흐름을 설계했습니다.", "startMonth": "2025-01", "endMonth": "2025-05", "ongoing": false}
+      ]
+    },
+    "photo": {
+      "nickname": "휘우 개발자",
+      "career": "실무 2~4년",
+      "field": "포트폴리오·웹 성능",
+      "headline": "촬영 유형별 작업물을 찾기 쉽게",
+      "skills": ["REACT", "TYPESCRIPT", "CSS", "HTML"],
+      "bio": "사진의 분위기가 중요한 사이트에서 이미지 검색, 대체 텍스트, 반응형 배치를 설계합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "증명사진과 가족사진 포트폴리오", "roleName": "프론트엔드", "summary": "사진 유형에 따른 분류와 대표 작품을 표시하고 저사양 기기에서 목록 속도를 확인했습니다.", "startMonth": "2024-05", "endMonth": "2024-09", "ongoing": false}
+      ]
+    },
+    "calendar": {
+      "nickname": "재이 개발자",
+      "career": "실무 2~4년",
+      "field": "캘린더·외부 연동",
+      "headline": "영업 시간과 휴무가 반영되는 달력",
+      "skills": ["JAVASCRIPT", "VUE", "FASTAPI", "POSTGRESQL"],
+      "bio": "달력에 표시되는 시간이 서버의 휴무 규칙과 일치하도록 검증합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "미용실 상담 일정 달력", "roleName": "풀스택 개발", "summary": "임시 휴무가 있으면 공개 슬롯을 숨기고 이미 잡힌 예약은 운영자에게 구분해 보여 주었습니다.", "startMonth": "2025-08", "endMonth": null, "ongoing": true}
+      ]
+    },
+    "cms": {
+      "nickname": "마루 개발자",
+      "career": "실무 5년 이상",
+      "field": "콘텐츠 관리·백엔드",
+      "headline": "공개 예약과 수정 이력이 있는 운영 도구",
+      "skills": ["JAVA", "SPRING_BOOT", "MYSQL", "VUE"],
+      "bio": "운영자가 공개 내용을 바꾸더라도 기존 공개본과 작성 중인 버전을 구분하는 기능을 구현합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "계절 상품 공개 예약", "roleName": "관리자 기능", "summary": "품목 설명과 공개 순서를 수정하고 지정일에만 고객에게 나타나게 했습니다.", "startMonth": "2023-09", "endMonth": "2024-05", "ongoing": false},
+        {"title": "제과점 주말 상품 공개 예약", "roleName": "관리 화면·QA", "summary": "임시 저장한 개별 상품이 영업시간 이전에는 보이지 않도록 공개 시점을 검증했습니다.", "startMonth": "2025-10", "endMonth": "2026-04", "ongoing": false}
+      ]
+    },
+    "qaweb": {
+      "nickname": "유하 개발자",
+      "career": "실무 0~1년",
+      "field": "프론트엔드·품질 검증",
+      "headline": "상태별 시나리오를 테스트하는 웹 개발자",
+      "skills": ["TYPESCRIPT", "VUE", "HTML", "CSS"],
+      "bio": "버튼을 누른 뒤 실패, 재시도, 완료 상태가 화면에 명확한지 점검합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "접수 오류와 재시도 검증", "roleName": "프론트엔드·테스트", "summary": "취소된 회차, 정원 초과, 미응답 서버에 대한 결과 문구와 재시도를 검증했습니다.", "startMonth": "2025-07", "endMonth": "2025-10", "ongoing": false}
+      ]
+    },
+    "cleanup": {
+      "nickname": "로운 개발자",
+      "career": "실무 2~4년",
+      "field": "데이터 정리·이관",
+      "headline": "운영 목록이 바뀌어도 기존 기록을 검증",
+      "skills": ["PYTHON", "POSTGRESQL", "MYSQL", "FASTAPI"],
+      "bio": "엑셀 시트처럼 입력 편차가 있는 자료에서 중복과 누락을 찾아 정제합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "공방 품목 목록 이관", "roleName": "데이터 이관·검증", "summary": "제품 코드와 옵션 중복 기준을 정의하고 원본 건수와 성공·거절 건수를 대조했습니다.", "startMonth": "2024-09", "endMonth": "2024-12", "ongoing": false},
+        {"title": "지역 서점 재고 목록 이전", "roleName": "데이터 검증", "summary": "유사한 서적 항목을 ISBN이 있는 경우와 제목만 있는 경우로 나누고 예외는 원본 번호로 추적했습니다.", "startMonth": "2025-04", "endMonth": "2025-12", "ongoing": false}
+      ]
+    },
+    "webhook": {
+      "nickname": "시아 개발자",
+      "career": "실무 2~4년",
+      "field": "연동·비동기 처리",
+      "headline": "응답 지연과 중복 호출을 구분하는 API",
+      "skills": ["PYTHON", "FASTAPI", "JAVASCRIPT", "POSTGRESQL"],
+      "bio": "외부 응답이 늦거나 두 번 도착하는 경우 데이터가 한 번만 바뀌도록 설계합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "견적 요청 이벤트 연동", "roleName": "백엔드 연동", "summary": "같은 외부 요청의 상태 재전송을 한 건으로 합치고 실패 이벤트는 운영자가 재시도하게 했습니다.", "startMonth": "2024-11", "endMonth": "2025-06", "ongoing": false}
+      ]
+    },
+    "pass": {
+      "nickname": "건해 개발자",
+      "career": "실무 2~4년",
+      "field": "현장 접수·운영 화면",
+      "headline": "발권과 실제 입장 처리를 연결합니다",
+      "skills": ["JAVA", "SPRING_BOOT", "HTML", "MYSQL"],
+      "bio": "현장 접수 담당자와 사전 신청자가 보는 내용을 구분해 승인과 입장 상태를 관리합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "지역 행사 사전접수와 입장 처리", "roleName": "풀스택 개발", "summary": "접수 코드를 받은 방문자가 현장에서 한 번만 입장 처리되도록 상태를 검증했습니다.", "startMonth": "2023-11", "endMonth": "2024-02", "ongoing": false}
+      ]
+    },
+    "social": {
+      "nickname": "다온 개발자",
+      "career": "실무 0~1년",
+      "field": "소규모 상점 웹·콘텐츠",
+      "headline": "가게 정보를 찾기 쉽고 편집하기 쉽게",
+      "skills": ["HTML", "CSS", "JAVASCRIPT", "REACT"],
+      "bio": "외부 채널을 사용하는 점주가 핵심 운영 정보를 웹에서 한 번만 정리하도록 돕습니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "동네 공방 안내형 웹", "roleName": "웹 퍼블리싱", "summary": "영업일, 장소, 가격, 휴무 공지를 모바일 한 화면에서 확인하도록 설계했습니다.", "startMonth": "2025-05", "endMonth": "2025-08", "ongoing": false}
+      ]
+    },
+    "clinicfe": {
+      "nickname": "유건 개발자",
+      "career": "실무 2~4년",
+      "field": "의료 안내·웹 UX",
+      "headline": "접근성을 고려한 진료 정보 화면",
+      "skills": ["VUE", "TYPESCRIPT", "HTML", "CSS"],
+      "bio": "진료 과목과 이용자 문의를 구분하며 필요 이상의 민감 입력을 피하는 화면을 개발합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "동물병원 진료 안내", "roleName": "프론트엔드·사용성 점검", "summary": "휴진과 야간 진료를 구분하고 문의 영역에 필요한 입력만 노출했습니다.", "startMonth": "2025-09", "endMonth": "2025-12", "ongoing": false}
+      ]
+    },
+    "migrate": {
+      "nickname": "은유 개발자",
+      "career": "실무 5년 이상",
+      "field": "웹 리뉴얼·데이터 이관",
+      "headline": "페이지 개편 때 오래된 주소와 기록을 보존",
+      "skills": ["JAVA", "MYSQL", "VUE", "JAVASCRIPT"],
+      "bio": "기존 주소와 새 주소를 매핑하고 기능 공개 시 기존 방문 흐름이 끊기지 않게 점검합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "책방 기존 상품 페이지 개편", "roleName": "개발·이관 검증", "summary": "백업 자료를 이용해 상품 목록과 기존 글 주소를 매핑하고 공개 전에 누락 URL을 확인했습니다.", "startMonth": "2023-05", "endMonth": "2024-02", "ongoing": false}
+      ]
+    },
+    "content": {
+      "nickname": "유정 개발자",
+      "career": "실무 0~1년",
+      "field": "콘텐츠·프론트엔드",
+      "headline": "기술 표현을 일상 용어로 풀어낸 사이트",
+      "skills": ["HTML", "CSS", "JAVASCRIPT", "VUE"],
+      "bio": "웹 운영이 처음인 사람에게 제목, 가격, 이미지 규격을 직접 수정할 수 있는 작업 환경을 만듭니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "동네 꽃집 브랜드 소개", "roleName": "퍼블리싱·인수 교육", "summary": "대표 상품과 취급 기간을 쉽게 바꾸도록 한 뒤 모바일 수정 방법을 한 장으로 문서화했습니다.", "startMonth": "2025-01", "endMonth": "2025-03", "ongoing": false}
+      ]
+    },
+    "finance": {
+      "nickname": "가온 개발자",
+      "career": "실무 5년 이상",
+      "field": "정산·운영 백엔드",
+      "headline": "분할 입금 내역과 작업 상태를 연결합니다",
+      "skills": ["JAVA", "SPRING_BOOT", "POSTGRESQL"],
+      "bio": "정산 업무에서 입력일과 확인일을 구분하고 누적 수령액을 이력에서 재계산합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "소규모 공급사 지급 기록", "roleName": "백엔드·품질 검증", "summary": "분할 수령과 이중 등록을 구분하고 부분 지급 시 잔액과 다음 행동을 보여 줬습니다.", "startMonth": "2023-09", "endMonth": "2024-03", "ongoing": false}
+      ]
+    },
+    "forms": {
+      "nickname": "소리 개발자",
+      "career": "실무 2~4년",
+      "field": "폼·조건부 입력",
+      "headline": "긴 문의 양식을 단계별로 정리합니다",
+      "skills": ["REACT", "TYPESCRIPT", "FASTAPI", "CSS"],
+      "bio": "입력에 따라 질문을 달라지게 하고 결과를 전달하기 전 사용자가 다시 확인하는 흐름을 설계합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "리모델링 상담 요청 양식", "roleName": "풀스택 개발", "summary": "작업 유형별 질문, 제출 전 검토, 오류 필드 이동과 임시 저장을 구현했습니다.", "startMonth": "2024-10", "endMonth": "2025-01", "ongoing": false},
+        {"title": "온라인 클래스 강사 지원 양식", "roleName": "프론트엔드·테스트", "summary": "큰 파일과 허용되지 않는 형식에 오류를 안내하고 필수 값 누락 상태에서 입력값이 유지되도록 했습니다.", "startMonth": "2025-08", "endMonth": "2026-03", "ongoing": false}
+      ]
+    },
+    "grow": {
+      "nickname": "하늬 개발자",
+      "career": "실무 2~4년",
+      "field": "모바일·서비스 운영",
+      "headline": "서비스 운영자가 직접 정보를 수정할 수 있게",
+      "skills": ["VUE", "TYPESCRIPT", "JAVA", "MYSQL"],
+      "bio": "시즌 메뉴처럼 자주 바뀌는 정보를 운영 담당자가 모바일로 직접 수정하게 합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "텃밭 체험 예약 관리", "roleName": "풀스택 개발", "summary": "시즌별 운영 시간과 재료비를 조정하고 어린이와 보호자 자리를 함께 신청하도록 했습니다.", "startMonth": "2024-06", "endMonth": "2025-02", "ongoing": false}
+      ]
+    },
+    "renew": {
+      "nickname": "리온 개발자",
+      "career": "실무 2~4년",
+      "field": "검색·웹 접근성",
+      "headline": "검색에서 잘 찾히는 가게 소개 페이지",
+      "skills": ["HTML", "CSS", "REACT", "JAVASCRIPT"],
+      "bio": "가게 소개와 예약을 빠르게 오가도록 페이지 구조, 이미지, 제목을 점검합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "미용실 웹 소개 리뉴얼", "roleName": "프론트엔드·성능 개선", "summary": "시술별 가격과 예상 시간을 제목 구조로 표시하고 이미지 성능을 개선했습니다.", "startMonth": "2025-05", "endMonth": "2025-10", "ongoing": false},
+        {"title": "상점 오픈 안내 페이지 개편", "roleName": "SEO·퍼블리싱", "summary": "폐점과 임시 휴무 내용을 검색에 구분해서 표시하고 기존 안내 주소를 새 메뉴로 연결했습니다.", "startMonth": "2024-04", "endMonth": "2024-09", "ongoing": false}
+      ]
+    },
+    "desk": {
+      "nickname": "지온 개발자",
+      "career": "실무 2~4년",
+      "field": "운영·문의 관리",
+      "headline": "담당자가 문의 단계별로 볼 수 있는 대시보드",
+      "skills": ["VUE", "TYPESCRIPT", "PYTHON", "POSTGRESQL"],
+      "bio": "메일함에 섞인 문의를 접수, 답변 중, 처리 완료 상태로 나누는 기능을 구현합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "수리점 문의 접수 대시보드", "roleName": "풀스택 구현", "summary": "문의 유형과 답변 소요를 목록과 상세로 연결하고 오래된 미처리 요청을 상단에 표시했습니다.", "startMonth": "2025-02", "endMonth": "2025-06", "ongoing": false}
+      ]
+    },
+    "dataapi": {
+      "nickname": "새온 개발자",
+      "career": "실무 5년 이상",
+      "field": "API·데이터 검색",
+      "headline": "분류와 가격 범위가 있는 검색 API",
+      "skills": ["PYTHON", "FASTAPI", "MYSQL", "POSTGRESQL"],
+      "bio": "상품 속성이 업종마다 다를 때 공통 필터와 업종별 필터를 분리합니다.",
+      "status": "AVAILABLE",
+      "experiences": [
+        {"title": "매장별 제품 검색 API", "roleName": "백엔드 개발", "summary": "가격 정렬, 분류 조합, 품절 포함 여부를 쿼리로 지원하고 결과가 없을 때 호출 형식을 유지했습니다.", "startMonth": "2023-06", "endMonth": "2024-02", "ongoing": false}
+      ]
+    },
+    "privui": {
+      "nickname": "우림 개발자",
+      "career": "실무 0~1년",
+      "field": "모바일 웹 UI",
+      "headline": "모바일 첫 화면과 예약 진입 개선",
+      "skills": ["REACT", "TYPESCRIPT", "HTML", "CSS"],
+      "bio": "모바일 화면 개선 경험이 있으며 프로필과 작업 이력은 비공개로 두었습니다.",
+      "status": "PRIVATE",
+      "experiences": [
+        {"title": "스튜디오 모바일 첫 화면", "roleName": "프론트엔드", "summary": "시설 소개를 먼저 노출하고 상담 신청으로 이어지는 버튼을 정리했습니다.", "startMonth": "2025-06", "endMonth": "2025-09", "ongoing": false}
+      ]
+    },
+    "optapi": {
+      "nickname": "서하 개발자",
+      "career": "실무 2~4년",
+      "field": "운영 자동화·API",
+      "headline": "정기 집계와 간단한 API 연결",
+      "skills": ["PYTHON", "FASTAPI", "POSTGRESQL"],
+      "bio": "정기 집계 업무를 구현했으며 공개 요청은 실제 내용을 직접 보고 판단합니다.",
+      "status": "OPT_OUT",
+      "experiences": [
+        {"title": "작업 목록 주간 집계", "roleName": "백엔드 개발", "summary": "주간 문의 수와 상태 전이를 운영 대시보드로 요약하도록 했습니다.", "startMonth": "2024-02", "endMonth": "2024-09", "ongoing": false}
+      ]
+    },
+    "busyops": {
+      "nickname": "담희 개발자",
+      "career": "실무 2~4년",
+      "field": "예약 운영 도구",
+      "headline": "여러 지점의 휴무와 일정 관리",
+      "skills": ["JAVA", "SPRING_BOOT", "VUE", "MYSQL"],
+      "bio": "다른 작업을 진행 중이라 현재 신규 작업은 받지 않습니다.",
+      "status": "BUSY",
+      "experiences": [
+        {"title": "지점별 예약 운영 화면", "roleName": "풀스택 개발", "summary": "지점별 휴무 임시 변경과 예약 시간 이동 기능을 연결했습니다.", "startMonth": "2025-09", "endMonth": null, "ongoing": true}
+      ]
+    },
+    "privdata": {
+      "nickname": "정원 개발자",
+      "career": "실무 2~4년",
+      "field": "데이터·관리 도구",
+      "headline": "품목 데이터 이관과 원본 검증",
+      "skills": ["PYTHON", "MYSQL", "POSTGRESQL"],
+      "bio": "상품 분류 이관과 데이터 정리 경험을 비공개로 유지합니다.",
+      "status": "PRIVATE",
+      "experiences": [
+        {"title": "소매점 복수 상품 목록 통합", "roleName": "데이터 검증", "summary": "기존 이름이 다른 유사 품목을 검토 목록으로 모으고 최종 매핑을 확인했습니다.", "startMonth": "2024-04", "endMonth": "2024-08", "ongoing": false}
+      ]
+    },
+    "busyfe": {
+      "nickname": "별하 개발자",
+      "career": "실무 0~1년",
+      "field": "갤러리·소상공인 웹",
+      "headline": "모바일 갤러리와 문의 화면 개발",
+      "skills": ["VUE", "TYPESCRIPT", "CSS", "HTML"],
+      "bio": "포트폴리오를 공개해 두었고 진행 중인 작업이 끝나면 신규 의뢰를 검토합니다.",
+      "status": "BUSY",
+      "experiences": [
+        {"title": "전시회 사진 기록 웹", "roleName": "프론트엔드", "summary": "작품별 이미지와 설명을 갤러리로 구성하고 느린 환경에서 썸네일을 먼저 읽어왔습니다.", "startMonth": "2025-11", "endMonth": null, "ongoing": true}
+      ]
+    }
+  },
+  "postings": [
+    {
+      "key": "restaurant",
+      "owner": "shop",
+      "title": "한끼식당 메뉴와 예약 사이트",
+      "brief": "평일, 주말마다 예약 정원이 다릅니다. 점주가 시간을 닫거나 빈자리를 늘릴 수 있어야 합니다.",
+      "budgetAmountWon": 1450000,
+      "recruitInDays": 7,
+      "completeInDays": 30,
+      "items": [
+        {"itemKey": "booking", "kind": "FEATURE", "audience": "CUSTOMER", "title": "시간대별 예약", "text": "손님이 방문 날짜와 인원을 선택하면 남은 좌석을 볼 수 있습니다.", "state": "KNOWN"},
+        {"itemKey": "capacity", "kind": "FEATURE", "audience": "OWNER", "title": "정원과 휴무 관리", "text": "점주가 요일별 정원을 지정하고 휴무일에는 예약을 닫을 수 있습니다.", "state": "KNOWN"},
+        {"itemKey": "notice", "kind": "CONDITION", "audience": "COMMON", "title": "예약 문자 알림 범위", "text": "", "state": "UNDECIDED"},
+        {"itemKey": "payment", "kind": "FEATURE", "audience": "CUSTOMER", "title": "카드 선결제", "text": "우선 전화 안내와 현장 결제를 사용합니다.", "state": "EXCLUDED"}
+      ]
+    },
+    {
+      "key": "workshop",
+      "owner": "studio",
+      "title": "도자기 공방 수업 예약과 대기 신청",
+      "brief": "토요일 수업에 회차당 6명을 받습니다. 신청이 찰 때 전화 문의 대신 대기 신청을 받고 싶습니다.",
+      "budgetAmountWon": 980000,
+      "recruitInDays": 13,
+      "completeInDays": 28,
+      "items": [
+        {"itemKey": "classes", "kind": "FEATURE", "audience": "CUSTOMER", "title": "회차별 수업 예약", "text": "신청 가능한 회차, 시간과 준비물을 한 화면에서 확인합니다.", "state": "KNOWN"},
+        {"itemKey": "queue", "kind": "FEATURE", "audience": "CUSTOMER", "title": "취소 자리 대기 신청", "text": "정원이 찬 회차에 대기 신청을 접수하고 접수 순서를 표시합니다.", "state": "KNOWN"},
+        {"itemKey": "cancel", "kind": "CONDITION", "audience": "COMMON", "title": "취소 처리 기한", "text": "수업 시작 전날 오후 6시까지 취소할 수 있습니다.", "state": "KNOWN"}
+      ]
+    },
+    {
+      "key": "language",
+      "owner": "academy",
+      "title": "학원 레벨테스트 신청 페이지",
+      "brief": "보호자가 모바일에서 시험 시간을 골라 신청합니다. 학원은 시험 1주 전부터 신청자를 확인해야 합니다.",
+      "budgetAmountWon": null,
+      "recruitInDays": 15,
+      "completeInDays": 35,
+      "items": [
+        {"itemKey": "schedule", "kind": "FEATURE", "audience": "CUSTOMER", "title": "시험 시간 선택", "text": "공개된 시험 시간에서 하나를 선택하고 접수 결과를 확인합니다.", "state": "KNOWN"},
+        {"itemKey": "meeting", "kind": "FEATURE", "audience": "OWNER", "title": "회차별 신청자 내려받기", "text": "담당자가 선택한 회차의 접수 목록을 CSV로 내려받을 수 있습니다.", "state": "KNOWN"},
+        {"itemKey": "duplicate", "kind": "CONDITION", "audience": "COMMON", "title": "중복 신청 규칙", "text": "한 신청자가 시간이 겹치는 두 회차에 신청하면 뒤의 접수를 거절합니다.", "state": "KNOWN"}
+      ]
+    },
+    {
+      "key": "clinic",
+      "owner": "clinic",
+      "title": "동물병원 진료 안내와 사전 문의",
+      "brief": "첫 방문 보호자가 휴진과 야간 진료 여부를 쉽게 확인하고, 간단한 문의를 남길 수 있으면 좋겠습니다.",
+      "budgetAmountWon": 650000,
+      "recruitInDays": 12,
+      "completeInDays": null,
+      "items": [
+        {"itemKey": "hours", "kind": "FEATURE", "audience": "CUSTOMER", "title": "진료 시간과 임시 휴진", "text": "진료 과목과 요일별 운영 시간을 보여 주고 임시 휴진 공지는 상단에 표시합니다.", "state": "KNOWN"},
+        {"itemKey": "contact", "kind": "FEATURE", "audience": "CUSTOMER", "title": "진료 유형별 문의", "text": "문의 유형과 질문을 필수로 받고 제출 직전에 내용을 확인합니다.", "state": "KNOWN"},
+        {"itemKey": "accessibility", "kind": "CONDITION", "audience": "COMMON", "title": "키보드 탐색", "text": "키보드만 이용해 진료 안내에서 문의 폼으로 이동하고 오류도 확인할 수 있게 합니다.", "state": "KNOWN"}
+      ]
+    },
+    {
+      "key": "bakery",
+      "owner": "shop",
+      "title": "제과점 주말 한정 상품과 방문 픽업",
+      "brief": "오전과 오후에 다른 제품을 판매합니다. 제품별 판매 수량에 맞춰 방문 픽업을 받고 싶습니다.",
+      "budgetAmountWon": 720000,
+      "recruitInDays": 18,
+      "completeInDays": 32,
+      "items": [
+        {"itemKey": "pickup", "kind": "FEATURE", "audience": "CUSTOMER", "title": "제품별 픽업 시간과 접수", "text": "제품과 픽업 가능 시간을 선택하고 접수 번호를 확인합니다.", "state": "KNOWN"},
+        {"itemKey": "inventory", "kind": "FEATURE", "audience": "OWNER", "title": "한정 판매 수량 설정", "text": "요일별 판매 수량이 다를 수 있고 수량 소진 후에는 추가 접수를 막습니다.", "state": "KNOWN"},
+        {"itemKey": "noclaim", "kind": "CONDITION", "audience": "OWNER", "title": "미수령 주문 처리", "text": "", "state": "UNDECIDED"}
+      ]
+    },
+    {
+      "key": "photo",
+      "owner": "studio",
+      "title": "사진관 포트폴리오와 촬영 문의",
+      "brief": "증명사진과 가족 촬영의 사례가 섞이지 않게 보여 주고 저속 모바일 환경에서도 사진을 보기 쉬웠으면 좋겠습니다.",
+      "budgetAmountWon": null,
+      "recruitInDays": 19,
+      "completeInDays": null,
+      "items": [
+        {"itemKey": "gallery", "kind": "FEATURE", "audience": "CUSTOMER", "title": "촬영 유형별 갤러리", "text": "촬영 유형을 선택하면 해당 사진 사례만 볼 수 있습니다.", "state": "KNOWN"},
+        {"itemKey": "package", "kind": "FEATURE", "audience": "CUSTOMER", "title": "촬영 구성과 소요 시간", "text": "상품별 결과물 수, 제공 형태, 예상 소요 시간을 표시합니다.", "state": "KNOWN"},
+        {"itemKey": "performance", "kind": "CONDITION", "audience": "COMMON", "title": "모바일 이미지 표시", "text": "목록에 썸네일을 사용하고 전체 크기 사진은 상세에서 표시합니다.", "state": "KNOWN"}
+      ]
+    },
+    {
+      "key": "book",
+      "owner": "java",
+      "title": "동네 서점 도서 검색과 재고 문의",
+      "brief": "서가에 책 수백 권이 있습니다. 기존 재고 목록을 활용해 제목이나 작가로 검색하고 품절 책은 문의를 받을 수 있으면 합니다.",
+      "budgetAmountWon": 1320000,
+      "recruitInDays": 22,
+      "completeInDays": 50,
+      "items": [
+        {"itemKey": "search", "kind": "FEATURE", "audience": "CUSTOMER", "title": "도서 제목과 작가 검색", "text": "제목 일부와 작가명으로 검색하고 품절 도서도 재고 상태와 함께 표시합니다.", "state": "KNOWN"},
+        {"itemKey": "csv", "kind": "FEATURE", "audience": "OWNER", "title": "기존 재고 목록 가져오기", "text": "기존 CSV에서 정상 행만 반영하고 중복 코드와 누락된 항목은 각각 알려 줍니다.", "state": "KNOWN"},
+        {"itemKey": "history", "kind": "CONDITION", "audience": "OWNER", "title": "품절 문의 기록", "text": "품절 도서 문의는 접수일과 처리 여부로 조회할 수 있습니다.", "state": "KNOWN"}
+      ]
+    },
+    {
+      "key": "food",
+      "owner": "shop",
+      "title": "식품점 계절 상품과 공개 순서 관리",
+      "brief": "상품 주문 기능 없이 사계절 상품을 소개합니다. 가게 직원이 설명과 진열 순서를 바꿀 수 있어야 합니다.",
+      "budgetAmountWon": 890000,
+      "recruitInDays": 24,
+      "completeInDays": null,
+      "items": [
+        {"itemKey": "catalog", "kind": "FEATURE", "audience": "CUSTOMER", "title": "계절별 상품 목록", "text": "계절과 상품 분류를 선택해 현재 공개 중인 품목을 둘러봅니다.", "state": "KNOWN"},
+        {"itemKey": "publish", "kind": "FEATURE", "audience": "OWNER", "title": "공개 예약과 순서 변경", "text": "직원이 상품 설명과 공개일을 입력하고 공개 전에 목록을 미리 확인합니다.", "state": "KNOWN"},
+        {"itemKey": "permission", "kind": "CONDITION", "audience": "OWNER", "title": "편집자와 게시 담당 구분", "text": "편집 담당자는 초안을 저장하고 게시 권한이 있는 직원만 공개 날짜를 확정합니다.", "state": "KNOWN"}
+      ]
+    },
+    {
+      "key": "craft",
+      "owner": "studio",
+      "title": "가죽공방 맞춤 제작 견적 폼",
+      "brief": "가죽 종류, 제품 규격, 각인 방식마다 필요한 질문이 다릅니다. 문의자가 한 번에 필요한 내용을 적었으면 좋겠습니다.",
+      "budgetAmountWon": null,
+      "recruitInDays": 25,
+      "completeInDays": 45,
+      "items": [
+        {"itemKey": "options", "kind": "FEATURE", "audience": "CUSTOMER", "title": "제품 유형에 따른 질문", "text": "가방과 지갑에 서로 다른 제품 옵션을 표시합니다.", "state": "KNOWN"},
+        {"itemKey": "preview", "kind": "FEATURE", "audience": "CUSTOMER", "title": "희망 수령일과 제출 전 요약", "text": "회신 요청 전에 제품 규격, 각인 문구와 희망 수령일을 확인합니다.", "state": "KNOWN"},
+        {"itemKey": "estimate", "kind": "CONDITION", "audience": "COMMON", "title": "실시간 가격 산출", "text": "접수 후 공방에서 제작 가능 여부와 견적을 안내합니다.", "state": "EXCLUDED"}
+      ]
+    },
+    {
+      "key": "selected",
+      "owner": "academy",
+      "title": "학원 기존 수강 문의 화면 개편",
+      "brief": "기존 문의 데이터를 유지하며 PC 위주 폼을 모바일에서도 쓰기 쉽게 바꾸고 싶습니다.",
+      "budgetAmountWon": 1150000,
+      "recruitInDays": 17,
+      "completeInDays": 40,
+      "items": [
+        {"itemKey": "visit_hours", "kind": "FEATURE", "audience": "CUSTOMER", "title": "희망 상담 시간대 복수 선택", "text": "방문 가능 시간대를 여러 개 선택하고 제출 전에 확인합니다.", "state": "KNOWN"},
+        {"itemKey": "migration", "kind": "CONDITION", "audience": "OWNER", "title": "기존 문의를 보존", "text": "기존 문의 내역의 번호를 유지하고 개편 전후의 문의 수를 대조합니다.", "state": "KNOWN"}
+      ]
+    },
+    {
+      "key": "canceled",
+      "owner": "clinic",
+      "title": "병원 행사 사전 신청 페이지",
+      "brief": "건강 상담 행사의 인원을 집계하는 내부 검토 건입니다.",
+      "budgetAmountWon": 430000,
+      "recruitInDays": 10,
+      "completeInDays": null,
+      "items": [
+        {"itemKey": "event", "kind": "FEATURE", "audience": "CUSTOMER", "title": "행사 참석 신청", "text": "행사 일정을 확인하고 참석 여부를 제출합니다.", "state": "KNOWN"}
+      ]
+    }
+  ],
+  "extraApplications": [
+    {"posting": "workshop", "developer": "waitlist", "quoteAmountWon": 920000, "durationDays": 13, "workPlan": "회차 예약과 대기 순번을 우선 구현하고 취소 직후의 대기 전환을 확인합니다.", "additionalCosts": "호스팅 도메인 비용은 별도입니다."},
+    {"posting": "language", "developer": "register", "quoteAmountWon": 1090000, "durationDays": 18, "workPlan": "겹치는 시험 시간 경합과 CSV 오류를 검증하겠습니다.", "additionalCosts": "기본 기능 외 별도 과금이 없습니다."},
+    {"posting": "clinic", "developer": "a11y", "quoteAmountWon": 610000, "durationDays": 9, "workPlan": "키보드와 화면 낭독기를 사용해 휴진 안내부터 문의 오류까지 확인합니다.", "additionalCosts": "운영 유지보수는 별도 협의합니다."},
+    {"posting": "bakery", "developer": "bakery", "quoteAmountWon": 830000, "durationDays": 17, "workPlan": "판매 수량과 픽업 주문을 함께 검증합니다. 마감 뒤 주문은 받지 않도록 하겠습니다.", "additionalCosts": "문자 발송료는 사용량에 따라 협의합니다."},
+    {"posting": "photo", "developer": "photo", "quoteAmountWon": 590000, "durationDays": 11, "workPlan": "대표 이미지, 촬영 유형 필터와 모바일 배치를 먼저 시연합니다.", "additionalCosts": "촬영 사진 준비를 부탁드립니다."},
+    {"posting": "book", "developer": "search", "quoteAmountWon": 1200000, "durationDays": 16, "workPlan": "도서 제목과 작가 검색을 구현하고 CSV 오류 목록을 운영자에게 안내합니다.", "additionalCosts": "시범 운영 후 검색 설정 추가 작업은 별도입니다."},
+    {"posting": "book", "developer": "cleanup", "quoteAmountWon": 1370000, "durationDays": 20, "workPlan": "CSV 중복 기준을 함께 정리하고 원본과 이관 결과를 건수별로 대조합니다.", "additionalCosts": "재고 양식 개편은 따로 협의합니다."},
+    {"posting": "food", "developer": "cms", "quoteAmountWon": 920000, "durationDays": 19, "workPlan": "초안 저장 권한과 공개 권한을 분리하고 예약 시각의 변경 이력을 남깁니다.", "additionalCosts": "이미지 보정 서비스는 별도입니다."},
+    {"posting": "craft", "developer": "forms", "quoteAmountWon": 780000, "durationDays": 12, "workPlan": "제품 유형별 문항과 제출 전 요약을 먼저 검증합니다.", "additionalCosts": "이미지 첨부를 추가할 때 보관 비용을 확인합니다."}
+  ],
+  "projects": [
+    ["invited", "studio", "vue", "뜨개공방 수강 신청 사이트", "수강 신청", "가능한 수강 회차와 잔여 자리를 확인한 뒤 신청합니다.", 870000],
+    ["agreement", "academy", "python", "학원 상담 일정 확정 화면", "상담 일정 확인", "상담 신청 후 확정된 날짜와 시간을 확인합니다.", 1420000],
+    ["develop", "shop", "web", "분식점 주문 픽업 안내", "픽업 시간 안내", "영업일별 픽업 가능 시간과 주문 준비 유의사항을 확인합니다.", 740000],
+    ["change", "clinic", "java", "동물병원 예방접종 예약", "예방접종 예약", "방문할 날짜와 접종 유형을 선택해 예약합니다.", 1580000],
+    ["review", "studio", "vue", "목공 수업 일정과 취소 화면", "수업 신청 취소", "수업 시작 24시간 전까지 신청을 취소하고 상태를 확인합니다.", 1220000],
+    ["correction", "academy", "python", "미술학원 체험 수업 접수", "체험 회차 접수", "정원에 도달한 회차는 신청 가능한 목록에 표시하지 않습니다.", 1340000],
+    ["payment", "clinic", "react", "반려동물 돌봄 서비스 소개", "서비스 요금 비교", "돌봄 유형별 시간과 가격이 모바일 화면에 일관되게 표시됩니다.", 960000],
+    ["completed", "shop", "java", "동네 식당 단체 예약 사이트", "단체 예약 접수", "6명 이상 단체만 신청할 수 있고 접수한 인원을 확인합니다.", 1730000]
+  ]
+}

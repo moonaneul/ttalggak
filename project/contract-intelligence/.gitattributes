@@ -1,0 +1,2 @@
+# The reviewed baseline batch records the hash of the original CRLF bytes.
+/source_plan.json -text whitespace=cr-at-eol

@@ -1,0 +1,1081 @@
+{
+  "$defs": {
+    "Agreement": {
+      "additionalProperties": false,
+      "properties": {
+        "revision_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "snapshot_hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Snapshot Hash",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "total_amount_won": {
+          "maximum": 999999999999999,
+          "minimum": 0,
+          "title": "Total Amount Won",
+          "type": "integer"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/Criterion"
+          },
+          "maxItems": 150,
+          "title": "Criteria",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revision_id",
+        "snapshot_hash",
+        "items",
+        "total_amount_won",
+        "criteria"
+      ],
+      "title": "Agreement",
+      "type": "object"
+    },
+    "Answer": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "INCLUDED",
+            "EXCLUDED",
+            "DISCUSS",
+            "UNANSWERED"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text"
+        }
+      },
+      "required": [
+        "item_id",
+        "state",
+        "text"
+      ],
+      "title": "Answer",
+      "type": "object"
+    },
+    "Candidate": {
+      "additionalProperties": false,
+      "properties": {
+        "member_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Member Id",
+          "type": "string"
+        },
+        "profile_revision": {
+          "title": "Profile Revision",
+          "type": "integer"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "experiences": {
+          "items": {
+            "$ref": "#/$defs/Experience"
+          },
+          "title": "Experiences",
+          "type": "array"
+        }
+      },
+      "required": [
+        "member_id",
+        "profile_revision",
+        "skills",
+        "experiences"
+      ],
+      "title": "Candidate",
+      "type": "object"
+    },
+    "ChangePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "agreement": {
+          "$ref": "#/$defs/Agreement"
+        },
+        "request_text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Request Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agreement",
+        "request_text"
+      ],
+      "title": "ChangePayload",
+      "type": "object"
+    },
+    "ChangeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v3.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "maxItems": 100,
+          "title": "Sources",
+          "type": "array"
+        },
+        "restrictions": {
+          "$ref": "#/$defs/Restrictions"
+        },
+        "task": {
+          "const": "CHANGE",
+          "title": "Task",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ChangePayload"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "context",
+        "sources",
+        "restrictions",
+        "task",
+        "payload"
+      ],
+      "title": "ChangeRequest",
+      "type": "object"
+    },
+    "ComparePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "posting": {
+          "$ref": "#/$defs/Scope"
+        },
+        "application_revision_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Application Revision Id",
+          "type": "string"
+        },
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/Answer"
+          },
+          "title": "Answers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "posting",
+        "application_revision_id",
+        "answers"
+      ],
+      "title": "ComparePayload",
+      "type": "object"
+    },
+    "CompareRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v3.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "maxItems": 100,
+          "title": "Sources",
+          "type": "array"
+        },
+        "restrictions": {
+          "$ref": "#/$defs/Restrictions"
+        },
+        "task": {
+          "const": "COMPARE",
+          "title": "Task",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ComparePayload"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "context",
+        "sources",
+        "restrictions",
+        "task",
+        "payload"
+      ],
+      "title": "CompareRequest",
+      "type": "object"
+    },
+    "ConsultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "brief": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Brief",
+          "type": "string"
+        },
+        "known_items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "title": "Known Items",
+          "type": "array"
+        },
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/QuestionAnswer"
+          },
+          "title": "Answers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "brief",
+        "known_items",
+        "answers"
+      ],
+      "title": "ConsultPayload",
+      "type": "object"
+    },
+    "ConsultRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v3.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "maxItems": 100,
+          "title": "Sources",
+          "type": "array"
+        },
+        "restrictions": {
+          "$ref": "#/$defs/Restrictions"
+        },
+        "task": {
+          "const": "CONSULT",
+          "title": "Task",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ConsultPayload"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "context",
+        "sources",
+        "restrictions",
+        "task",
+        "payload"
+      ],
+      "title": "ConsultRequest",
+      "type": "object"
+    },
+    "Context": {
+      "additionalProperties": false,
+      "properties": {
+        "draft_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Draft Id"
+        },
+        "draft_version": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Draft Version"
+        },
+        "posting_revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Posting Revision Id"
+        },
+        "application_revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Application Revision Id"
+        },
+        "workspace_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Workspace Id"
+        },
+        "agreement_revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Agreement Revision Id"
+        },
+        "work_request_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Work Request Id"
+        },
+        "delivery_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Delivery Id"
+        },
+        "state_epoch": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "State Epoch"
+        },
+        "evidence_epoch": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Epoch"
+        },
+        "scope_hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Scope Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "draft_id",
+        "draft_version",
+        "posting_revision_id",
+        "application_revision_id",
+        "workspace_id",
+        "agreement_revision_id",
+        "work_request_id",
+        "delivery_id",
+        "state_epoch",
+        "evidence_epoch",
+        "scope_hash"
+      ],
+      "title": "Context",
+      "type": "object"
+    },
+    "Correction": {
+      "additionalProperties": false,
+      "properties": {
+        "criterion_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Criterion Id",
+          "type": "string"
+        },
+        "observed_problem": {
+          "title": "Observed Problem",
+          "type": "string"
+        },
+        "corrected_work": {
+          "title": "Corrected Work",
+          "type": "string"
+        },
+        "evidence_source_ids": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Evidence Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "criterion_id",
+        "observed_problem",
+        "corrected_work",
+        "evidence_source_ids"
+      ],
+      "title": "Correction",
+      "type": "object"
+    },
+    "Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "criterion_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Criterion Id",
+          "type": "string"
+        },
+        "requirement_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Requirement Id",
+          "type": "string"
+        },
+        "expected_result": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Expected Result",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "criterion_id",
+        "requirement_id",
+        "expected_result",
+        "source_ids"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    },
+    "Delivery": {
+      "additionalProperties": false,
+      "properties": {
+        "delivery_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Delivery Id",
+          "type": "string"
+        },
+        "previous_delivery_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous Delivery Id"
+        },
+        "evidence_epoch": {
+          "minimum": 0,
+          "title": "Evidence Epoch",
+          "type": "integer"
+        },
+        "corrections": {
+          "items": {
+            "$ref": "#/$defs/Correction"
+          },
+          "title": "Corrections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "delivery_id",
+        "previous_delivery_id",
+        "evidence_epoch",
+        "corrections"
+      ],
+      "title": "Delivery",
+      "type": "object"
+    },
+    "Experience": {
+      "additionalProperties": false,
+      "properties": {
+        "experience_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Experience Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "implemented_features": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Implemented Features",
+          "type": "array"
+        },
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "experience_id",
+        "title",
+        "implemented_features",
+        "source_id"
+      ],
+      "title": "Experience",
+      "type": "object"
+    },
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "item_key": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Item Key",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "FEATURE",
+            "CONDITION"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "KNOWN",
+            "UNDECIDED",
+            "EXCLUDED"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "item_key",
+        "kind",
+        "title",
+        "text",
+        "state",
+        "source_ids"
+      ],
+      "title": "Item",
+      "type": "object"
+    },
+    "QuestionAnswer": {
+      "additionalProperties": false,
+      "properties": {
+        "question_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Question Id",
+          "type": "string"
+        },
+        "answer_text": {
+          "maxLength": 2000,
+          "title": "Answer Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id",
+        "answer_text"
+      ],
+      "title": "QuestionAnswer",
+      "type": "object"
+    },
+    "RecommendPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "posting": {
+          "$ref": "#/$defs/Scope"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          },
+          "maxItems": 50,
+          "title": "Candidates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "posting",
+        "candidates"
+      ],
+      "title": "RecommendPayload",
+      "type": "object"
+    },
+    "RecommendRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v3.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "maxItems": 100,
+          "title": "Sources",
+          "type": "array"
+        },
+        "restrictions": {
+          "$ref": "#/$defs/Restrictions"
+        },
+        "task": {
+          "const": "RECOMMEND",
+          "title": "Task",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RecommendPayload"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "context",
+        "sources",
+        "restrictions",
+        "task",
+        "payload"
+      ],
+      "title": "RecommendRequest",
+      "type": "object"
+    },
+    "Restrictions": {
+      "additionalProperties": false,
+      "properties": {
+        "read_only": {
+          "const": true,
+          "title": "Read Only",
+          "type": "boolean"
+        },
+        "allowlisted_sources_only": {
+          "const": true,
+          "title": "Allowlisted Sources Only",
+          "type": "boolean"
+        },
+        "external_fetch_allowed": {
+          "const": false,
+          "title": "External Fetch Allowed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "read_only",
+        "allowlisted_sources_only",
+        "external_fetch_allowed"
+      ],
+      "title": "Restrictions",
+      "type": "object"
+    },
+    "ReviewPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "agreement": {
+          "$ref": "#/$defs/Agreement"
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery"
+        }
+      },
+      "required": [
+        "agreement",
+        "delivery"
+      ],
+      "title": "ReviewPayload",
+      "type": "object"
+    },
+    "ReviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v3.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "maxItems": 100,
+          "title": "Sources",
+          "type": "array"
+        },
+        "restrictions": {
+          "$ref": "#/$defs/Restrictions"
+        },
+        "task": {
+          "const": "REVIEW_GUIDE",
+          "title": "Task",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ReviewPayload"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "context",
+        "sources",
+        "restrictions",
+        "task",
+        "payload"
+      ],
+      "title": "ReviewRequest",
+      "type": "object"
+    },
+    "Scope": {
+      "additionalProperties": false,
+      "properties": {
+        "revision_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Revision Id",
+          "type": "string"
+        },
+        "snapshot_hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Snapshot Hash",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Item"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "revision_id",
+        "snapshot_hash",
+        "items"
+      ],
+      "title": "Scope",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "DRAFT",
+            "POSTING",
+            "APPLICATION",
+            "PROFILE",
+            "AGREEMENT",
+            "CRITERION",
+            "DELIVERY",
+            "EVIDENCE"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "CURRENT_CONFIRMED",
+            "CANDIDATE_UNCONFIRMED",
+            "HISTORICAL_REFERENCE",
+            "ADVISORY_ONLY"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        },
+        "content_hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text"
+        },
+        "document_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Document Id"
+        },
+        "start_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start Offset"
+        },
+        "end_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Offset"
+        }
+      },
+      "required": [
+        "source_id",
+        "kind",
+        "role",
+        "version",
+        "content_hash",
+        "text",
+        "document_id",
+        "start_offset",
+        "end_offset"
+      ],
+      "title": "Source",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "CHANGE": "#/$defs/ChangeRequest",
+      "COMPARE": "#/$defs/CompareRequest",
+      "CONSULT": "#/$defs/ConsultRequest",
+      "RECOMMEND": "#/$defs/RecommendRequest",
+      "REVIEW_GUIDE": "#/$defs/ReviewRequest"
+    },
+    "propertyName": "task"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ConsultRequest"
+    },
+    {
+      "$ref": "#/$defs/RecommendRequest"
+    },
+    {
+      "$ref": "#/$defs/CompareRequest"
+    },
+    {
+      "$ref": "#/$defs/ChangeRequest"
+    },
+    {
+      "$ref": "#/$defs/ReviewRequest"
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,122 @@
+{
+  "status": "PASS",
+  "database": "isolated native MySQL 8.4.13; 62-table v3 target",
+  "existing_database_modified": false,
+  "database_user_privileges": [
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE"
+  ],
+  "suites": [
+    {
+      "name": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+      "tests": "21",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.EnvironmentControllerTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.auth.AccessPolicyTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+      "tests": "21",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.draft.DraftHttpIntegrationTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+      "tests": "24",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+      "tests": "23",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+      "tests": "21",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.MySqlFixtureIntegrationTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "1"
+    },
+    {
+      "name": "com.ssafy.scope.agreement.ContractDraftHttpIntegrationTest",
+      "tests": "22",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.auth.LoginThrottleTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+      "tests": "21",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "log": "/var/folders/nr/26js88096nsbj1bsrrd9wjf40000gn/T/ddalkkak-delivery-_wuqusk0/java-delivery.log",
+  "real_ai_calls": 0,
+  "skill_master_rows_verified": 12,
+  "skill_master_repeat_safe": true
+}

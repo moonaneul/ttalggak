@@ -1,0 +1,127 @@
+/* Shared layouts for editable conditions, actions and project milestones. */
+.team-app .term-grid,.team-app .term-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); align-items:start; gap:16px; margin:0; }
+.team-app .term-list { grid-template-columns:1fr; gap:0; border-block:1px solid var(--border); }
+.team-app .term-list > div { display:grid; grid-template-columns:minmax(118px,23%) 1fr; gap:16px; padding:14px 4px; align-items:baseline; }
+.team-app .term-list > div + div { border-top:1px solid var(--border); }
+.team-app .term-list dt { color:var(--muted); font-size:14px; font-weight:650; }
+.team-app .term-list dd { margin:0; white-space:pre-wrap; line-height:1.65; }
+.team-app .contract-tools,.team-app .workflow-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.team-app .initial-page .account-panel { display:grid; gap:18px; min-width:0; }
+.team-app .initial-page :is(.account-panel,.fields) > button { justify-self:start; }
+.team-app .initial-page .fields { gap:16px; }
+.team-app :is(.team-change,.initial-page,.intake-page) fieldset.fields:not(:disabled) { margin-inline:0; min-width:0; }
+.team-app :is(.initial-page,.team-change,.intake-page,.restriction-form) :is(input,textarea,select):not([type=checkbox],[type=radio]) { font-weight:400; line-height:1.55; }
+.team-app :is(.initial-page,.team-change,.intake-page,.restriction-form) label { line-height:1.5; gap:9px; }
+.team-app :is(.initial-page,.team-change) :is(p,dd,li) { line-height:1.65; }
+.team-app .initial-page fieldset.fields,.team-app .team-change form fieldset.fields { background:var(--soft); padding:18px; border:0; border-radius:12px; }
+.team-app :is(.initial-page,.team-change) fieldset.fields > legend,.team-app .form-heading { float:left; width:100%; padding:0; font-size:16px; font-weight:750; }
+.team-app .team-change .workspace-picker { display:grid; gap:14px; padding:24px; max-width:700px; }
+.team-app .team-change .workspace-switch { margin:18px 0; gap:4px; padding:5px; background:var(--soft); border:0; border-radius:12px; }
+.team-app .workspace-switch button { background:transparent; border:0; border-radius:8px; color:var(--muted); }
+.team-app .workspace-switch button[aria-pressed=true] { background:var(--ink); color:white; }
+.team-app .team-change :is(.request-editor,.revision-editor,.task-stage,.guide-results,.review,.delivery,.feedback) { min-width:0; display:grid; gap:18px; }
+.team-app .team-change .task-stage,.team-app .team-change .revision-editor { padding:clamp(14px,2vw,24px); border:1px solid var(--border); border-radius:14px; }
+.team-app .team-change .task-stage:empty { display:none; }
+.team-app .team-change .task-stage :is(p,h3),.team-app .team-change .revision-editor h3 { margin:0; }
+.team-app .team-change .task-stage > form > button,.team-app .team-change .request-editor > button { justify-self:end; }
+.team-app .task-timeline { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+.team-app .task-timeline li { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 16px; border-left:3px solid var(--line); background:var(--soft); border-radius:0 10px 10px 0; padding:14px 16px; }
+.team-app .task-timeline li time { margin-left:auto; font-size:13px; color:var(--muted); }
+.team-app .task-timeline li p { width:100%; }
+.team-app .team-change .completion-facts { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); background:none; padding:0; }
+.team-app .completion-facts > div { padding:16px; background:var(--soft); border-radius:12px; }
+.team-app .completion-facts > div:last-child { background:var(--green-soft); color:var(--green-text); }
+.team-app .completion-facts dd { margin:6px 0 0; font-weight:700; }
+.team-app .team-change .change-request:has(.request-editor) + .revision-list { display:none; }
+.team-app .team-change .revision-editor fieldset.fields fieldset.fields { background:white; }
+@media(max-width:600px){
+ .team-app .term-list > div { grid-template-columns:1fr; gap:4px; }
+ .team-app .team-change .workspace-switch { flex-wrap:wrap; overflow:visible; }
+ .team-app .workspace-switch button { padding:8px 10px; font-size:13px; }
+}
+.team-app .manual > article,.team-app .review .help { display:grid; gap:14px; padding:clamp(14px,2vw,22px); border:1px solid var(--border); border-radius:14px; min-width:0; }
+.team-app .manual > article > dl { display:grid; gap:12px 18px; grid-template-columns:minmax(100px,22%) minmax(0,1fr); margin:0; }
+.team-app .manual > article > dl dt { color:var(--muted); font-size:14px; }
+.team-app .manual > article > dl dd { margin:0; }
+.team-app .review .help > :is(ul,article) { background:var(--soft); border-radius:10px; padding:14px; list-style:none; margin:0; }
+.team-app .review .help > button,.team-app .review .help > .badge { justify-self:start; }
+@media(max-width:560px){.team-app .manual > article > dl { grid-template-columns:1fr; gap:4px; }.team-app .manual > article > dl dt { margin-top:8px; }}
+/* Project navigation and the selected task */
+.team-app .team-change .workspace-picker { max-width:none; width:100%; gap:20px; }
+.team-app .workspace-picker select { margin-top:8px; min-height:50px; }
+.team-app .workspace-layout { margin-top:24px; display:grid; grid-template-columns:148px minmax(0,1fr); align-items:start; gap:24px; }
+.team-app .team-change .workspace-layout .workspace-switch { display:grid; grid-template-columns:minmax(0,1fr); padding:6px; align-items:stretch; margin:0; gap:4px; }
+.team-app .workspace-layout .workspace-switch button { justify-content:flex-start; gap:12px; width:100%; min-height:46px; padding:10px 13px; }
+.team-app .workspace-switch button:last-child:not([aria-pressed=true]) { color:var(--red-text); }
+.team-app .workspace-content { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.team-app .workspace-content > button { justify-self:end; }
+.team-app .workspace-content > :is(.panel,.delivery,.review,.settlement) { margin:0; }
+.team-app .workspace-content .change-request { padding:0; gap:18px; }
+.team-app .workspace-content .request-editor { padding:22px; border:1px solid var(--border); border-radius:14px; gap:12px; }
+.team-app .request-editor .target-picker { display:flex; flex-wrap:wrap; gap:10px; padding:0; margin:12px 0; background:none; border:0; }
+.team-app .target-picker legend { margin-bottom:10px; }
+.team-app .target-picker label { border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+.team-app .target-picker label:has(:checked) { background:var(--green-soft); color:var(--green-text); }
+.team-app .workspace-content .revision-list > fieldset { border:0; padding:0; margin:0; background:none; gap:18px; }
+.team-app .workspace-content .request-context { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding-top:16px; border-top:1px solid var(--border); }
+.team-app .request-context .action-note { margin:0; font-size:14px; line-height:1.65; color:var(--muted); }
+.team-app .requested-work { margin:0; font-weight:650; font-size:18px; white-space:pre-wrap; line-height:1.65; }
+.team-app .revision-list .request-edit-actions { margin:0; justify-content:flex-end; }
+.team-app .request-edit-actions:empty { display:none; }
+.team-app .workspace-content .revision-list > fieldset > button { justify-self:end; }
+.team-app .workspace-content .revision-editor { border:0; padding:0; }
+.team-app .workspace-content .revision-editor h3 { padding-top:20px; border-top:1px solid var(--border); }
+.team-app .change-delta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); align-items:start; gap:16px; }
+.team-app .task-stage .actions,.team-app .revision-editor .actions { justify-content:flex-end; }
+.team-app .workspace-content .delivery-editor { gap:20px; }
+.team-app .delivery-editor .source-delivery { padding:14px; background:var(--soft); border-radius:10px; }
+.team-app .delivery-editor > fieldset.fields { border:0; padding:0; margin:0; background:none; gap:18px; }
+.team-app .delivery-editor > fieldset.fields > fieldset.fields { padding:20px; border:0; border-radius:12px; background:var(--soft); gap:14px; }
+.team-app .delivery-editor > fieldset.fields > fieldset.fields > legend { float:left; padding:0; font-weight:700; font-size:16px; }
+.team-app .delivery-editor > fieldset.fields > button,.team-app .delivery-editor .artifact-row button { justify-self:end; }
+.team-app .delivery-editor h4 { border-top:1px solid var(--border); padding-top:22px; font-size:18px; margin:6px 0 0; }
+.team-app .delivery-editor .artifact-row { grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr)); }
+.team-app .delivery-editor .artifact-row button { grid-column:1/-1; }
+.team-app .review .guide-controls { display:flex; gap:12px; flex-wrap:wrap; align-items:center; border-top:1px solid var(--border); padding-top:14px; }
+.team-app .guide-controls button.primary { margin-left:auto; }
+.team-app .review .guide-card .guide-refresh { justify-self:end; }
+.team-app .review .guide-step { padding:20px; gap:14px; }
+.team-app .review .guide-step h4 { padding:0; background:transparent; font-size:18px; }
+.team-app .review .guide-step p { background:none; padding:0; line-height:1.65; }
+.team-app .review .guide-step .expected-result { background:#eff8f3; color:#165c43; border-radius:10px; padding:14px; }
+.team-app .review .guide-step ol { display:grid; list-style:disc; gap:8px; }
+.team-app .review .guide-step > button,.team-app .manual > article > button,.team-app .review .help form > button { justify-self:end; }
+.team-app .review .help form { display:grid; gap:18px; }
+.team-app .review .help ul { display:grid; gap:14px; }
+.team-app .review .manual { gap:20px; }
+.team-app .review .manual h4 { margin:0; font-size:17px; }
+.team-app .review .manual article dl { background:var(--soft); border-radius:12px; padding:18px; line-height:1.7; }
+.team-app .review .manual .review-actions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
+@media(min-width:1060px) { .team-app .workspace-layout .workspace-switch { position:sticky; top:92px; } }
+@media(max-width:1059px) {
+ .team-app .workspace-layout { grid-template-columns:minmax(0,1fr); gap:16px; }
+ .team-app .team-change .workspace-layout .workspace-switch { grid-template-columns:repeat(4,minmax(0,1fr)); }
+ .team-app .workspace-layout .workspace-switch button { justify-content:center; padding:8px 2px; gap:5px; font-size:13px; }
+}
+@media(max-width:600px) {
+ .team-app .workspace-layout .workspace-switch button { flex-direction:column; line-height:1.35; }
+ .team-app .workspace-content > :is(.panel,.delivery,.review,.settlement) { padding:15px; }
+ .team-app .guide-controls button.primary { width:100%; }
+ .team-app .workspace-content :is(.manual,.guide-card,.task-stage,.revision-editor,.delivery-editor) fieldset { min-width:0; }
+}
+.team-app .workspace-content .request-editor { gap:14px; padding:clamp(16px,3vw,28px); }
+.team-app .request-editor .request-label { display:flex; align-items:center; gap:6px; font-size:17px; font-weight:700; }
+.team-app .request-editor .target-picker { padding-block:20px; border-top:1px solid var(--border); margin:4px 0; }
+.team-app .request-editor .target-picker legend { float:left; width:100%; margin:0; font-weight:650; }
+.team-app .request-editor .target-picker label { cursor:pointer; }
+.team-app .workspace-content .request-message { padding:16px 20px; background:#f0f5fb; border-left:4px solid #3b638e; border-radius:4px 12px 12px 4px; }
+.team-app .request-message > strong { font-size:13px; color:#365782; }
+.team-app .request-message .requested-work { margin:7px 0 0; font-size:17px; font-weight:550; }
+.team-app .request-edit-actions:empty { display:none; }
+.team-app .workspace-content .task-stage .classify { grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:14px; }
+.team-app .task-stage .classify select { min-width:0; width:100%; }
+.team-app .workspace-content .ai-feedback { border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; padding:22px 0 0; }
+.team-app .workspace-content .ai-feedback .feedback-card { background:none; border:0; padding:0; }
+.team-app .workspace-content .ai-feedback .feedback-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:14px; padding:14px; border-radius:12px; background:var(--soft); }
+.team-app .workspace-content .ai-feedback .feedback-actions .feedback-consent { order:-1; margin-right:auto; }
+@media(max-width:540px){ .team-app .workspace-content .task-stage .classify { grid-template-columns:1fr; } }

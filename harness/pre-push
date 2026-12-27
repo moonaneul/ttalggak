@@ -1,0 +1,6 @@
+#!/bin/sh
+# Installed only after checking that no active hook would be replaced.
+set -eu
+repo=$(git rev-parse --show-toplevel)
+python=$(git config --get ddalkkak.harnessPython || printf '%s' python)
+exec "$python" -B "$repo/harness/guard.py" "$@"

@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_DB_INTEGRATION_TEST",
+  "is_training_or_gold": false,
+  "contract_version": "java-ai-handoff-v3.0.0",
+  "shared_contract_lock": "UNCHANGED",
+  "confirmed_full_snapshot_sha256": "PASS",
+  "two_distinct_actors_same_snapshot_hash": true,
+  "amount_and_duration_from_latest_selected_terms": true,
+  "pydantic_confirmed_agreement_and_sources": "PASS",
+  "criterion_requirement_origin_links": "PASS",
+  "source_hash_and_unicode_offsets": "PASS",
+  "new_model_calls": 0
+}

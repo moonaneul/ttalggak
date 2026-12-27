@@ -1,0 +1,158 @@
+{
+  "status": "PASS",
+  "phase": "05A",
+  "database": "ddalkkak_dev_v3",
+  "classification": "SYNTHETIC_RUNTIME_SMOKE",
+  "http_events": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/members/me/profile",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings/3/applications",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/ai-comparison-policy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/applications/2/analyses",
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/4",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/4",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/applications/2/clarifications",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/clarifications/1/replies",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/clarifications/1",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/2",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/2/clarifications",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/ai-runs/4/consent",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/members/me/profile",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "comparison_failure_visible": "MODEL_UNAVAILABLE",
+  "real_model_configured": false,
+  "actual_model_calls": 0,
+  "condition_question_reply_persisted": true,
+  "application_version_incremented": true,
+  "original_quote_and_unanswered_preserved": true,
+  "additional_amount_not_auto_added": true,
+  "history_visible_to_parties": true,
+  "synthetic_owner_id": 8,
+  "synthetic_developer_id": 9,
+  "synthetic_posting_id": 3,
+  "cleanup": "SYNTHETIC_ACCOUNTS_WITHDRAWN_POSTING_RESTRICTED_CANCELED_APPLICATION_CLOSED_AUDIT_RETAINED",
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true,
+  "legacy_database_modified": false
+}

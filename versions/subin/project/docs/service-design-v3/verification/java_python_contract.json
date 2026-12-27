@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "golden_tasks": 5,
+  "java_request_round_trips": 5,
+  "java_response_round_trips": 5,
+  "tests": 8,
+  "negative_checks": [
+    "wrong criterion expected value",
+    "unanswered included",
+    "unknown candidate/source",
+    "stale delivery/evidence/epoch",
+    "numeric ID/string money/wrong task",
+    "Unicode offsets",
+    "auth/hash/format/no-model response"
+  ],
+  "model_calls": 0
+}

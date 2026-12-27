@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "skill_rows": 12,
+  "repeat_execution_without_duplicates": true,
+  "database": "isolated temporary MySQL",
+  "existing_database_modified": false
+}

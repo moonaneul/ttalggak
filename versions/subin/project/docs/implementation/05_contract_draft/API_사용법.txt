@@ -1,0 +1,91 @@
+딸깍 Java05B · 협의 조건 선택 → 계약 초안
+
+1. 사장님이 개발자를 선정 요청하고, 개발자가 수락합니다.
+POST /api/v1/postings/{postingId}/selection-offers
+applicationId, applicationRevisionId, postingRevisionId, expectedApplicationVersion,
+expectedPostingVersion, expiresAt(시간대가 포함된 미래 시각)를 입력합니다.
+응답201의 offerId로 GET /selection-offers/{offerId}를 조회합니다.
+개발자는 POST /selection-offers/{offerId}/accept에
+expectedApplicationVersion, applicationRevisionId, postingRevisionId를 보냅니다.
+200 응답의 workspaceId를 다음 단계에 사용합니다.
+사장님 취소 /cancel, 개발자 거절 /decline은 본문 없이 POST합니다.
+기한이 지나면 만료이며 자동 수락하지 않습니다. 기한은 사장님이 명시합니다.
+공고별 활성 선정 요청1개, 수락 시 두 당사자 작업 공간을 한 번만 생성합니다.
+선정 수락은 계약 동의가 아닙니다.
+
+2. 사장님이 최초 계약 초안을 만듭니다.
+POST /workspaces/{workspaceId}/revisions
+expectedEpoch(작업 공간 stateEpoch), expectedApplicationVersion,
+postingRevisionId, applicationRevisionId를 입력합니다.
+선정 수락 때 지원서 rowVersion이1 증가하므로 현재 지원서를 다시 조회합니다.
+응답201: revisionId, rowVersion, stateEpoch, 원금액/기간, 총액/기간,
+items, 선택 출처, snapshotHash, basisCurrent가 나옵니다.
+원지원서에서 확실히 포함한 항목만 INCLUDED입니다.
+미답변·협의·공고 미정은 DEFERRED, 제외는 EXCLUDED입니다.
+세금·검수 기준·지급 조항 등의 확정 입력과 계약 동의는 후속 단계에서 작성합니다.
+
+3. 사장님이 선택한 답변 전체를 반영합니다.
+POST /workspaces/{workspaceId}/clarification-applications
+{
+ "candidateRevisionId":"45",
+ "expectedDraftVersion":1,
+ "expectedEpoch":2,
+ "expectedApplicationVersion":3,
+ "postingRevisionId":"123",
+ "applicationRevisionId":"456",
+ "selections":[{
+  "replyId":"567",
+  "expectedThreadVersion":2,
+  "finalText":"예약은30분 간격으로 신청하고 사장님 승인 후 확정한다.",
+  "scopeType":"INCLUDED"
+ }]
+}
+selections는 현재 선택 집합 전체입니다. 이전 선택을 유지하려면 함께 보냅니다.
+빈 배열은 전체 선택 해제입니다. 여러 답변을 한 번에 선택할 수 있습니다(최대50개).
+같은 공고 항목에는 최신 답변 하나만 선택합니다. 서로 다른 질문이어도 같은 항목이면 중복 거절합니다.
+최종 문장과 범위(INCLUDED/EXCLUDED/DEFERRED)는 사용자가 명시합니다.
+답변의 추가 금액·일수는 서버 저장 값을 읽으며 클라이언트가 임의로 금액을 보내지 않습니다.
+공고에서 제외한 항목을 바로 INCLUDED로 바꾸는 것은 거절합니다.
+
+금액 계산
+원지원서300만원 + 선택한 최신 추가 금액1만원 =301만원
+같은 답변 재반영 →301만원 유지
+새 답변5천원으로 교체 →300만5천원
+선택 해제 →300만원
+기간도 원기간 + 선택한 최신 추가 일수 합으로 계산합니다.
+이전 총액에 다시 더하지 않습니다. 금액/기간 한도 초과는400이며 전체 반영을 취소합니다.
+
+최신 기준과 조회
+GET /workspaces/{workspaceId}/revisions/{revisionId}는 당사자만 조회합니다.
+rowVersion, stateEpoch, 공고/지원서 버전, applicationVersion, 각 질문 버전과 최신 replyId를 검사합니다.
+답변이 바뀌거나 취소되면 기존 초안은 자동 수정하지 않고 basisCurrent=false로 표시합니다.
+선택한 답변 전체를 현재 기준으로 다시 제출해야 합니다.
+공고·지원서가 개정되면 과거 초안에 섞지 않고409로 차단합니다.
+선정 후에도 해당 두 사람의 NEGOTIATING 작업 공간에서는 조건 질문·답변/분석이 가능합니다.
+다른 지원자, 종료된 협의, FROZEN/CONFIRMED 초안에는 적용할 수 없습니다.
+원지원서·답변 이력을 변경하지 않습니다. 변경 전/후 출처·금액·해시를 감사 이력에 남깁니다.
+
+재전송과 권한
+모든 변경은 로그인·X-CSRF-TOKEN·Idempotency-Key가 필요합니다.
+같은 키·같은 본문 재전송은 저장 응답을 반환합니다. 같은 키의 다른 본문은409입니다.
+저장 응답의 버전은 당시 버전이므로 이후 작업 전 GET으로 현재 상태를 확인합니다.
+새 키로 재반영해도 원지원서 기준으로 다시 계산합니다.
+동시에 수정하면 하나만 저장되고 다른 요청은409입니다.
+사장님만 초안 생성/반영, 개발자는 답변·선정 수락/거절, 두 당사자만 조회합니다.
+
+DB·AI 연동
+기존62테이블의 selection_offers/workspaces/agreement_revisions,
+revision_requirements/revision_item_origins/audit_events를 사용합니다. 새 DDL 없음.
+terms_json에 원공고/지원서 버전·지원서 검토 버전·해시·원금액/기간을 저장합니다.
+revision_item_origins에 선택한 thread_id/reply_id와 최종 문장을 남깁니다.
+items.scopeType과 최종 text가 초안의 현재 제안입니다. details_json의 knowledgeState/원답변은 원공고·원지원서의 추적용 상태입니다.
+최종 계약의 AI 항목은 확정 후 INCLUDED→KNOWN, EXCLUDED→EXCLUDED, DEFERRED→UNDECIDED로 변환하고 같은 출처 ID를 이어갑니다.
+선택은 DRAFT의 사용자 제안이며 아직 CURRENT_CONFIRMED 계약이 아닙니다.
+java-ai-handoff-v3.0.0의 스키마·요청 경로·토큰/바이트 해시 규칙은 그대로입니다.
+COMPARE에는 원지원서 답변을 유지하고 최신 협의 답변을 ADVISORY_ONLY로 보냅니다.
+최종 확정 계약의 CHANGE/REVIEW_GUIDE 연결은 이후 계약 확정 단계에서 같은 항목 출처로 이어집니다.
+실제 모델은 신수빈 연결 필요. 합성 검증 자료는 실제 수집/학습·평가 정답과 구분합니다.
+
+검사: python3 scripts/check_java_contract_draft.py
+규격·출처 검사: ai-service/.venv/bin/python scripts/check_contract_draft_trace.py
+실행: python3 scripts/dev.py java-v3

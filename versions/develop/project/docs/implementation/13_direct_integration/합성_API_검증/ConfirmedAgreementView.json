@@ -1,0 +1,113 @@
+{
+  "workspaceId": "11",
+  "revisionId": "27",
+  "versionNo": 1,
+  "snapshotHash": "c67e136f7deb86e2051e53130d32254edc4fbd0ee19ed7c40faa2166e1a5de31",
+  "confirmedAt": "2026-12-08T23:43:37.096923Z",
+  "contract": {
+    "format": "agreement-snapshot-v1",
+    "workspaceId": "11",
+    "revisionId": "27",
+    "parties": {
+      "developerId": "33",
+      "clientId": "32"
+    },
+    "amountWon": 3000000,
+    "durationDays": 21,
+    "terms": {
+      "supplement": {
+        "paymentClause": "검수 완료 후 외부 지급 기록",
+        "additionalCosts": "자동 추가 없음",
+        "sourceCodeClause": "소스와 운영 안내 전달",
+        "cancellationClause": "진행 범위 별도 합의",
+        "defectSupportClause": "30일 오류 수정"
+      },
+      "basisFormat": "direct-invitation-contract-v1",
+      "draftVersion": 1,
+      "invitationId": "5",
+      "baseAmountWon": 3000000,
+      "baseDurationDays": 21,
+      "invitationSnapshotHash": "4129463212d2972fa2a753bb6fa17d256051b6d2ddd863f7f81f1d1a742eff80"
+    },
+    "scheduleAndReview": {
+      "taxType": "INCLUDED",
+      "startMode": "AGREED_START",
+      "startDate": null,
+      "deliveryDueDate": null,
+      "reviewDays": 3,
+      "recheckDays": 2,
+      "reviewStartRule": "SUBMISSION",
+      "explicitReviewDate": null
+    },
+    "items": [
+      {
+        "requirementId": 31,
+        "postingItemId": null,
+        "name": "메뉴 소개",
+        "description": "메뉴 가격 표시",
+        "kind": "FUNCTION",
+        "scopeType": "INCLUDED",
+        "detailsJson": "{\"audience\": \"CUSTOMER\", \"draftItemId\": \"6e6dccd0-a08d-46ca-9092-2b2ef87d198f\"}",
+        "threadId": null,
+        "replyId": null,
+        "finalText": "메뉴 가격 표시"
+      },
+      {
+        "requirementId": 32,
+        "postingItemId": null,
+        "name": "예약 승인",
+        "description": "사장님 승인 후 확정",
+        "kind": "QUALITY",
+        "scopeType": "INCLUDED",
+        "detailsJson": "{\"audience\": \"OWNER\", \"draftItemId\": \"b248cc79-518d-474c-81f3-4477a79b182f\"}",
+        "threadId": null,
+        "replyId": null,
+        "finalText": "사장님 승인 후 확정"
+      }
+    ],
+    "criteria": [
+      {
+        "id": 64,
+        "requirementId": 31,
+        "criterionKey": "CR_1",
+        "inspectorType": "CLIENT",
+        "method": "검수용 웹에서 실행",
+        "expectedResult": "메뉴 가격 표시",
+        "environmentJson": "{\"note\": \"검수 계정\"}",
+        "isRequired": true
+      },
+      {
+        "id": 65,
+        "requirementId": 32,
+        "criterionKey": "CR_2",
+        "inspectorType": "CLIENT",
+        "method": "검수용 웹에서 실행",
+        "expectedResult": "사장님 승인 후 확정",
+        "environmentJson": "{\"note\": \"검수 계정\"}",
+        "isRequired": true
+      }
+    ],
+    "payments": [
+      {
+        "sequenceNo": 1,
+        "amount": 3000000,
+        "conditionText": "검수 완료 후 외부 지급 기록",
+        "dueDate": null
+      }
+    ]
+  },
+  "decisions": [
+    {
+      "actorId": "32",
+      "action": "SUBMIT",
+      "snapshotHash": "c67e136f7deb86e2051e53130d32254edc4fbd0ee19ed7c40faa2166e1a5de31",
+      "createdAt": "2026-12-08T23:43:37.072115Z"
+    },
+    {
+      "actorId": "33",
+      "action": "ACCEPT",
+      "snapshotHash": "c67e136f7deb86e2051e53130d32254edc4fbd0ee19ed7c40faa2166e1a5de31",
+      "createdAt": "2026-12-08T23:43:37.096182Z"
+    }
+  ]
+}

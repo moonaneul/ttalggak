@@ -1,0 +1,31 @@
+딸깍 Java 최신 소스 ·14 내 프로젝트·할 일·상대 응답 대기
+
+연결 방법: project/docs/implementation/14_dashboard/API_사용법.txt
+입력·응답: project/docs/service-design-v3/API/openapi.json
+GET /api/v1/members/me/workspaces
+GET /api/v1/members/me/tasks
+
+본인 프로젝트만 조회하며, 같은 회원도 프로젝트마다 역할을 구분합니다.
+제목·상대방·진행 단계·현재 확정 계약 금액과 다음 행동을 보여 줍니다.
+초대·선정 응답 → 계약 → 변경 → 납품·검수 → 정산·완료의 담당자를 구분합니다.
+myTasks / waitingForOther로 내 할 일과 상대 처리 대기를 나눕니다.
+기한 경과·오래된 동의·계정 제한을 표시하고 상세 화면으로 이동합니다.
+읽음·개인 보관으로 실제 업무를 완료하지 않습니다.
+완료 프로젝트는 할 일에서 사라지고 프로젝트 목록의 이력에 남습니다.
+
+신규 HTTP30개 + 공통8개 검사 통과.
+직접 초대·공고 경로 각각14개 지점에서 양측 행동·대기·본인 권한·읽기 전용 확인.
+두 경로의 AI 요청·응답12쌍을 공유 모델로 대조했습니다.
+java-ai-handoff-v3.0.0 유지. 실제 모델 연결은 신수빈 담당입니다.
+검증 계정·계약·납품·지급·AI 응답은 합성 자료입니다.
+
+DB63테이블 유지·추가 DDL 없음. 기존 실제 자료와 과거 이력을 보존합니다.
+서버: python scripts/dev.py java-v3
+신규 검증: python scripts/check_java_lifecycle.py --dashboard-only
+직접 초대 통합: ai-service/.venv/bin/python scripts/check_dashboard_flow.py
+공고 통합: ai-service/.venv/bin/python scripts/check_dashboard_flow.py --public
+수빈 화면에서 detailApi는 GET 상세 이동으로 매핑하고, 실제 변경은 최신 버전으로 요청합니다.
+
+기능 브랜치: feature/java-14-project-dashboard
+기반: feature/java-13-direct-project-integration
+비밀키·실행 DB·storage·빌드 파일 제외. 수집 자료 ZIP은 별도입니다.

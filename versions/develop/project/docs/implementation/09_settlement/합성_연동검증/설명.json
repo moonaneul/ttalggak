@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_DB_INTEGRATION_TEST",
+  "is_training_or_gold": false,
+  "shared_ai_contract": "UNCHANGED java-ai-handoff-v3.0.0",
+  "shared_contract_lock": "UNCHANGED",
+  "review_guide_request_response_pairs_validated": 2,
+  "completion_full_snapshot_hash": "PASS",
+  "contract_dual_consent_history": "PASS",
+  "same_final_agreement_delivery_inspection_basis": "PASS",
+  "contract_total_equals_developer_confirmed_receipts": true,
+  "correction_and_reinspection_history_preserved": true,
+  "automatic_correction_fee_won": 0,
+  "actual_bank_transfers": 0,
+  "real_model_calls": 0
+}

@@ -1,0 +1,11 @@
+{
+  "status": "ALREADY_APPLIED",
+  "database": "ddalkkak_dev_v3",
+  "tables": 63,
+  "added_tables": [
+    "direct_invitation_bases"
+  ],
+  "legacy_database_modified": false,
+  "legacy_row_counts_preserved": true,
+  "sha256": "3936a4fc330eb72c08e8bf55a3efe7b9c50562ef57204be2486785ae90f19fa7"
+}

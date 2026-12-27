@@ -1,0 +1,8 @@
+#!/usr/bin/python.exe
+# Opt-in Git for Windows launcher. Keep Git's actual hook arguments and ref stream.
+import subprocess
+import sys
+
+repo = subprocess.check_output(['git', 'rev-parse', '--show-toplevel']).decode('utf-8').strip()
+python = subprocess.check_output(['git', 'config', '--get', 'ddalkkak.harnessPython']).decode('utf-8').strip()
+raise SystemExit(subprocess.call([python, '-B', repo + '/harness/guard.py', *sys.argv[1:]]))

@@ -1,0 +1,30 @@
+딸깍 백엔드 통합 테스트  |  2026-12-24 01:52 KST
+demo/peer-ai-20261222  7eed9b5b9df050094528a4b9bc967b638eec8a2d
+
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.09 s -- in com.ssafy.scope.matching.MatchingHttpIntegrationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.63 s -- in com.ssafy.scope.agreement.DeliveryHttpIntegrationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.556 s -- in com.ssafy.scope.agreement.SettlementHttpIntegrationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.369 s -- in com.ssafy.scope.agreement.ChangeHttpIntegrationTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-24T01:52:37+09:00
+
+MatchingHttpIntegrationTest
+  PASS  profileOptOutDuringModelCallMakesResultStale
+  PASS  directInvitationBecomesAppliedOnlyAfterActualSubmissionAndReplayIsSafe
+  PASS  recommendationsAndSupportRequestsNotifyOnlyTheRecipientWithoutDuplicates
+
+DeliveryHttpIntegrationTest
+  PASS  historicalInspectionDeadlineStaysWithItsOwnDeliveryAfterReinspection
+  PASS  failedOrSlowAiDoesNotStopManualContractInspection
+  PASS  reviewTimingWaitsForAccessConfirmationThenMatchesForBothParties
+
+SettlementHttpIntegrationTest
+  PASS  completionShowsFinalContractCorrectionReinspectionAndReceipts
+  PASS  concurrentPaymentRecordsUseOneCurrentVersion
+  PASS  installmentsCountOnlyDeveloperConfirmedAmounts
+
+ChangeHttpIntegrationTest
+  PASS  concurrentAcceptanceConfirmsOneNewVersion
+  PASS  exactChangePlanNeedsTwoDifferentActorsAndBecomesVersionTwo
+  PASS  fixedDeliveryDateFollowsChangedTotalDuration

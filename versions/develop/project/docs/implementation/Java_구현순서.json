@@ -1,0 +1,250 @@
+{
+  "version": "implementation-14",
+  "date": "2026-12-09",
+  "completed_step": "14",
+  "steps": [
+    {
+      "order": "01",
+      "title": "공통 설정·회원·권한",
+      "status": "완료",
+      "work": "회원가입·로그인·로그아웃·본인 정보·비밀번호 변경·프로젝트 접근 조회",
+      "acceptance": "JSON 응답·입력 검증·요청 ID·CORS·CSRF·세션·계정 상태·역할 검사",
+      "owner": "문하늘"
+    },
+    {
+      "order": "02",
+      "title": "공통 변경 처리·프로필",
+      "status": "완료",
+      "work": "기술 검색·프로필 공개/추천 동의·프로젝트별 경험 CRUD·멱등 저장·버전 충돌",
+      "acceptance": "임시 MySQL의 실제 HTTP 8개 시나리오·동시성·소유권·동의 철회 통과",
+      "owner": "문하늘"
+    },
+    {
+      "order": "03",
+      "title": "의뢰 초안·AI 상담",
+      "status": "Java 구현 완료 · 실제 AI 연결 대기",
+      "work": "초안·항목·동의·상담 스냅샷/실행/조회·질문 답변·선택 항목 반영. 답변은 재상담 입력과 근거로 연결",
+      "acceptance": "Java53개·Python 요청/응답2쌍 통과. 초안 변경·동시 반영·전체 롤백 검증. 실제 모델은 신수빈 연결 필요.",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "04",
+      "title": "공고·매칭·지원",
+      "status": "공고·추천 연동·지원 요청·지원서 완료 / 직접 계약초대는 후속",
+      "work": "추천 작업/현재 후보·프로필·동의 검증 → 기본48시간 요청·기한 조정/만료 → 실제 지원/항목 답변·견적·기간·출처 저장",
+      "acceptance": "Java85개·RECOMMEND 요청/응답과 실제 지원 답변의 Python v3 검증. 자동 지원/승낙 없음. 직접 초안초대·계약 경로 설계 유지.",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "05",
+      "title": "제안 검토·조건 협의",
+      "status": "Java 구현 완료 · 실제 AI 모델 연결 대기",
+      "work": "최신 제안 분석 → 조건 질문·답변 → 선정 수락·작업 공간 → 선택한 최신 협의 조건을 계약 초안으로 반영",
+      "acceptance": "최신 공고/지원서/질문·답변·초안/작업 공간 버전 검사. 원견적+현재 선택 추가분으로 재계산. 원지원서 보존·선택 출처·변경 전후 감사 이력.",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "06",
+      "title": "계약 확정",
+      "status": "완료",
+      "work": "최신 협의 조건 보완 → 전체안 제출·제출자 동의 → 상대방 동일 해시 수락 → 계약 확정·개발 진행. 재협의 시 새 초안·새 동의.",
+      "acceptance": "원자적 동의·확정·workspace 기준선 갱신. 공고/지원서/협의/epoch/해시 검사·기한·당사자 권한·불변 확정본. 확정 계약 v3 어댑터 검증.",
+      "owner": "문하늘"
+    },
+    {
+      "order": "07",
+      "title": "추가 기능·변경 합의",
+      "status": "Java 구현 완료 · 실제 AI 모델 연결 대기",
+      "work": "사장님 추가 요청·버전 → AI 현재 계약 비교 → 개발자 증감 금액/기간·기능/검수 조건 제안 → 동일 전체 변경안 양측 동의 → 새 확정 계약 버전",
+      "acceptance": "현재 계약/요청/epoch/해시 재검사·원자적 동의/변경. AI 금액은 null. 오류 수정 추가비용0. 현재 계약+증감 재계산·불변 이력·현재 버전 v3 근거.",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "08",
+      "title": "납품·검수·수정",
+      "status": "Java 구현 완료 · 실제 AI 모델 연결 대기",
+      "work": "최종 계약 납품·자체 증빙 → AI 확인 순서 → 사장님 관찰·도움 요청 → 수정 요청·재납품·재검수",
+      "acceptance": "최신 계약/납품/검수·증빙 버전 검사. 제출본·관찰 이력 불변. 재검수 같은 계약 유지·추가 비용0. AI 자동 실행/합격 없음.",
+      "owner": "문하늘 + 신수빈"
+    },
+    {
+      "order": "09",
+      "title": "정산·완료",
+      "status": "완료",
+      "work": "최종 계약/검수 완료 납품 정산 → 외부 지급 기록 → 개발자 수령 확인·재확인 → 정산 완료 → 불변 프로젝트 완료 이력",
+      "acceptance": "수령 확인 합계=최종 계약 총액·대기/미해결0. 중복/동시성·역할·버전 검사. 계약·수정·재검수·지급/수령 이력 보존. 실제 이체·에스크로 후속.",
+      "owner": "문하늘"
+    },
+    {
+      "order": "10",
+      "title": "통합 시연·마무리",
+      "status": "백엔드 통합 검증 완료 · 실제 AI·화면 통합 대기",
+      "work": "로그인부터 완료까지 동일 프로젝트 HTTP 통합 ·5종 AI 규격·권한/오래된 결과·금액·계약/납품 이력 검증",
+      "acceptance": "전체 회귀214개·정상150건+차단10건·AI 요청/응답7쌍·맥 현재 서버 저장 확인. 과거 검수 기한과 완료 후 최종 납품 현재 표시 보완.",
+      "owner": "함께"
+    },
+    {
+      "order": "11",
+      "title": "공고·지원 변경 관리",
+      "status": "Java 구현 완료 · 전체 회귀 검증",
+      "work": "공고 새 조건본·모집 취소/재모집 → 지원 재확인·수정/철회 → 과거 AI·초대 무효·원문 이력 보존",
+      "acceptance": "현재 공고/지원 버전·선정/계약 단계 검사. 3경로 출처 유지·동시 수정·지연 AI 응답 차단. 새24개와 기존214개 검증.",
+      "owner": "문하늘"
+    }
+  ],
+  "data_basis": "Java_자료_최신_통합.zip: 수집 원본47·합성11 / 목표DB62테이블",
+  "next_step": "PAIR_FRONTEND_AND_MODEL_INTEGRATION",
+  "collection_in_parallel": [
+    "동의 받은 개인 프리랜서 프로필·작업 경험",
+    "소규모 웹 1건의 계약·기능변경·납품·검수 원본 세트",
+    "동일 계약의 실제 수정/재납품·재검수·수령 확인"
+  ],
+  "runtime": {
+    "run": "python3 scripts/dev.py java-v3",
+    "database": "ddalkkak_dev_v3",
+    "tables": 63,
+    "legacy_scope_dev_tables_preserved": 41,
+    "synthetic_smoke_account": "WITHDRAWN",
+    "actual_profiles_collected": 0
+  },
+  "phase_03": {
+    "draft_storage_and_items": "COMPLETE",
+    "optimistic_version_and_scope_hash": "COMPLETE",
+    "consult_request_adapter": "COMPLETE",
+    "consult_job_and_request_snapshot_persistence": "COMPLETE",
+    "actual_model_call": "HTTP_INTEGRATION_COMPLETE_MODEL_NOT_CONFIGURED",
+    "questions_answers_and_selected_apply": "COMPLETE",
+    "schema_migration_required": false,
+    "answer_wire_contract": "UNCHANGED_V3_WITH_SAVED_ANSWERS"
+  },
+  "phase_04": {
+    "posting_publish_search_detail": "COMPLETE",
+    "posting_scope_v3_adapter": "COMPLETE",
+    "matching_routes": [
+      "DIRECT_APPLICATION",
+      "AI_RECOMMENDATION_INVITE",
+      "DIRECT_INVITE"
+    ],
+    "actual_applications": "COMPLETE",
+    "posting_revision_reopen_cancel": "COMPLETE_11",
+    "schema_migration_required": true,
+    "recommendation_job_and_validated_results": "COMPLETE_MODEL_CONNECTION_PENDING",
+    "support_invitation_48h_adjust_expire": "COMPLETE",
+    "direct_draft_invite_accept_contract": "DESIGN_PRESERVED_PENDING",
+    "additive_migration": "04_matching_delta.sql (6 columns; 62 tables unchanged)",
+    "application_revision_reconfirmation_withdrawal": "COMPLETE_11"
+  },
+  "phase_05": {
+    "compare_job_snapshot_and_validated_results": "COMPLETE_MODEL_CONNECTION_PENDING",
+    "condition_question_reply_history": "COMPLETE",
+    "current_revision_and_application_version_guard": "COMPLETE",
+    "reply_proposals": "ADVISORY_ONLY_NOT_AUTO_APPLIED",
+    "selection_and_contract_draft_apply": "COMPLETE",
+    "additive_migration": "05_review_delta.sql (2 nullable columns; 62 tables unchanged)",
+    "selection_offer_acceptance_and_workspace": "COMPLETE",
+    "full_selection_replacement_and_base_recalculation": "COMPLETE",
+    "current_feature_schema_migration_required": false,
+    "contract_confirm": "COMPLETE_06"
+  },
+  "phase_06": {
+    "supplement_and_criteria_payment_terms": "COMPLETE",
+    "proposer_submit_and_counterparty_accept_same_hash": "COMPLETE",
+    "new_terms_require_new_draft_and_consents": "COMPLETE",
+    "confirmed_agreement_v3_projection": "COMPLETE",
+    "shared_ai_contract": "UNCHANGED_V3",
+    "schema_migration_required": false
+  },
+  "phase_07": {
+    "versioned_work_requests": "COMPLETE",
+    "change_ai_job_snapshot_result": "COMPLETE_MODEL_CONNECTION_PENDING",
+    "human_classification_and_delta_proposal": "COMPLETE",
+    "same_change_snapshot_dual_consent": "COMPLETE",
+    "versioned_contract_rollover": "COMPLETE",
+    "base_plus_delta_not_unapproved_total": "COMPLETE",
+    "correction_no_additional_fee": "COMPLETE",
+    "schema_migration": "06_change_delta.sql (2 columns; 62 tables unchanged)",
+    "shared_ai_contract": "UNCHANGED_V3"
+  },
+  "phase_08": {
+    "delivery_immutable_submit": "COMPLETE",
+    "inspection_observations_help": "COMPLETE",
+    "review_guide_snapshot_result": "COMPLETE_MODEL_CONNECTION_PENDING",
+    "correction_redelivery_recheck": "COMPLETE",
+    "correction_no_additional_fee": "COMPLETE",
+    "schema_migration": "07_delivery_delta.sql (3 nullable columns; 62 tables unchanged)",
+    "shared_ai_contract": "UNCHANGED_V3",
+    "next_phase": "REVIEW_ACCEPTED →09 정산·완료"
+  },
+  "phase_09": {
+    "settlement_from_latest_accepted_delivery": "COMPLETE",
+    "external_payment_record": "COMPLETE",
+    "developer_receipt_or_dispute": "COMPLETE",
+    "superseding_disputed_record_without_double_count": "COMPLETE",
+    "fully_received_settlement_complete": "COMPLETE",
+    "immutable_completion_history_snapshot": "COMPLETE",
+    "same_final_contract_delivery_and_inspection_basis": "COMPLETE",
+    "schema_migration_required": false,
+    "shared_ai_contract": "UNCHANGED_V3",
+    "bank_transfer_or_escrow": "FOLLOW_UP"
+  },
+  "phase_10": {
+    "single_project_full_http_flow": "VERIFIED_SYNTHETIC_AI",
+    "five_ai_tasks_shared_v3": "VERIFIED_7_REQUEST_RESPONSE_PAIRS",
+    "historical_inspection_deadline": "FIXED_PER_DELIVERY_CONTRACT_BASIS",
+    "completed_current_delivery_basis": "FIXED_READ_ONLY_CURRENT_BASIS",
+    "closed_project_write_guards": "PRESERVED",
+    "real_ai_model": "PEER_CONNECTION_PENDING",
+    "remaining_design_routes": "DIRECT_DRAFT_INVITE_CONTRACT_PENDING",
+    "bank_transfer_or_escrow": "FOLLOW_UP"
+  },
+  "phase_11": {
+    "posting_revisions_cancel_reopen": "COMPLETE",
+    "application_revisions_reconfirmation_withdraw": "COMPLETE",
+    "prior_recommend_compare_jobs": "STALE",
+    "old_pending_invitations": "CANCELED_OR_EXPIRED",
+    "immutable_revision_histories": "PRESERVED",
+    "matching_routes": "UNCHANGED_3_ROUTES",
+    "shared_ai_contract": "UNCHANGED_V3",
+    "schema_migration_required": false,
+    "direct_draft_invite_contract": "IMPLEMENTED_IN_PHASE_12"
+  },
+  "phase_12": {
+    "direct_invitation_from_draft": "COMPLETE",
+    "acceptance_creates_negotiation_only": "COMPLETE",
+    "immutable_invitation_scope": "COMPLETE",
+    "explicit_contract_amount_duration_and_items": "COMPLETE",
+    "same_contract_dual_consent": "PRESERVED",
+    "change_delivery_review_settlement_completion": "PRESERVED",
+    "shared_ai_contract": "UNCHANGED_V3",
+    "schema_migration": "08_direct_invitation_delta.sql (63 tables)",
+    "scope": "CLIENT_TO_DEVELOPER_NEW_AGREEMENT",
+    "developer_initiated_or_register_existing": "FOLLOW_UP"
+  },
+  "phase_13": {
+    "direct_project_full_http_lineage": "VERIFIED_SYNTHETIC_AI",
+    "public_recruitment_full_http_regression": "VERIFIED_SYNTHETIC_AI",
+    "direct_ai_tasks": [
+      "CONSULT",
+      "CHANGE",
+      "REVIEW_GUIDE"
+    ],
+    "wire_contract": "UNCHANGED_V3",
+    "invitation_audit_target": "FIXED_INVITATION",
+    "direct_worker_workspace_membership": "ENFORCED",
+    "approved_changes_on_project_completion": "DONE_BEFORE_IMMUTABLE_SNAPSHOT",
+    "correction_automatic_fee_won": 0,
+    "schema_migration_required": false,
+    "real_ai_model": "PEER_CONNECTION_PENDING"
+  },
+  "phase_14": {
+    "private_project_list": "COMPLETE",
+    "my_tasks_and_counterparty_waiting": "COMPLETE",
+    "precontract_invitation_and_selection_responses": "COMPLETE",
+    "per_project_actor_role": "ENFORCED",
+    "archive_independent_tasks": "PRESERVED",
+    "state_derived_read_only_dashboard": "COMPLETE",
+    "cursor_pagination": "COMPLETE",
+    "schema_migration_required": false,
+    "shared_ai_contract": "UNCHANGED_V3"
+  }
+}

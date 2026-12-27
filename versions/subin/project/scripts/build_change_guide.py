@@ -1,0 +1,14 @@
+from pathlib import Path
+import json
+P=Path(__file__).resolve().parents[1];T=P.parent/'tmp/java-change-guide';T.mkdir(parents=True,exist_ok=True)
+r=json.loads((P/'docs/implementation/추가요청_변경합의_검증결과.json').read_text());assert r['status']=='PASS';passed=sum(int(s['tests'])-int(s['skipped']) for s in r['suites'])
+s=(P/'scripts/build_draft_guide.py').read_text();css=s.split("css='''",1)[1].split("'''",1)[0]
+def table(rows):return '<table><tr><th>단계</th><th>동작</th></tr>'+''.join('<tr><td>'+a+'</td><td>'+b+'</td></tr>' for a,b in rows)+'</table>'
+def page(title,body,n):return '<section><div class="eyebrow">딸깍 · Java07 /2026.12.07</div><h1>'+title+'</h1>'+body+'<footer>'+str(n)+' /2</footer></section>'
+a='<p>사장님이 추가 요청을 작성하면 AI가 현재 계약과 비교합니다. 개발자가 변경 조건을 제안하고, 양측이 같은 전체 변경안에 동의하면 새 계약 버전으로 이어집니다.</p><div class="notice"><b>추가 요청 → 계약 비교 → 변경안 제안 → 양측 동의 → 계약 갱신</b><p>AI는 기존 범위 수정·계약 변경 후보와 확인할 점을 안내합니다.<br>금액·기간은 사람이 제안하고 같은 변경 계약본에 함께 동의합니다.</p></div>'
+a+=table([('사장님 · 요청 작성','POST /workspaces/{id}/work-requests<br>현재 확정 계약·추가 내용·대상 항목·희망일을 저장합니다.<br>요청 수정/취소는 버전 검사와 함께 처리합니다.'),('사장님 · AI 비교','POST /work-requests/{id}/analyses →202 작업<br>GET /ai-runs/{id} → 분류 후보·관련 항목·근거·질문.<br>두 당사자가 결과를 보고 협의합니다.'),('개발자 · 변경안 작성','POST /work-requests/{id}/change-drafts<br>금액/기간 증감·추가/수정 항목·검수 방법을 정합니다.<br>바꾸지 않은 조건은 현재 확정 계약에서 유지합니다.'),('개발자 · 제출하며 동의','GET /proposals/{id}로 전체안 확인<br>POST /proposals/{id}/submit → FROZEN·SUBMIT 동의'),('사장님 · 동일안 수락','POST /proposals/{id}/accept → 같은 해시 ACCEPT<br>새 CONFIRMED 버전과 현재 계약 기준선을 함께 저장.')])
+a+='<p class="small">경로 앞에 /api/v1을 붙입니다. 변경에서는 개발자 제출→사장님 수락입니다. GET /workspaces/{id}/agreement로 최신 계약·금액·기간·양측 동의 기록을 확인합니다.</p>'
+b='<div class="notice"><b>최신 확정 계약 + 현재 제안의 증감으로 계산합니다.</b><p>확정301만원·23일 +20만원·3일 →321만원·26일(버전2)<br>다음 변경 +5만원·2일 →326만원·28일(버전3)</p></div>'
+b+=table([('미확정안 재작성','20만원 추가안을5만원으로 바꾸면 원기준301만원+5만원입니다. 승인 전321만원에 다시 더하지 않습니다.'),('기존 오류 수정','CORRECTION으로 정한 요청은 추가 비용0원입니다.<br>새 기능 범위는 별도 CHANGE로 협의합니다.'),('이전 결과·동의 차단','확정 계약·요청 버전·epoch·동의/해시를 다시 검사합니다.<br>요청 수정·취소, 새 변경안, 다른 계약 확정은 이전 결과와 대기안을 무효화합니다.'),('이력 보존','거절·철회는 현재 계약을 유지합니다. 과거 확정본·원항목·추가 항목·검수 기준·양측 동의 이력을 보존합니다.')])
+b+='<h2>검증 결과</h2><p><b>Java '+str(passed)+'개 통과.</b> 실제 격리 MySQL에서 최신 기준·금액/기간·날짜·중복/동시 수락·기준 변경·잘못된 AI 응답·권한·철회를 확인했습니다.</p><p>맥 서버에서도 계약 버전1→2→3, 최신 총액·기간, 같은 변경 계약 해시의 양측 기록과 원계약 보존을 확인했습니다.</p><h2>DB·신수빈 AI 연결</h2><p class="small">62테이블 유지.06_change_delta.sql로 요청 버전·AI 요청 연결 컬럼2개 추가. 원본41테이블 DB 보존.<br>공유 java-ai-handoff-v3.0.0 유지. 실제 저장한 CHANGE 요청/응답과 버전2 확정 계약을 Python으로 검증했습니다.<br>성공 AI 응답은 합성 검증 서버입니다. 실제 모델은 신수빈 연결 필요.<br>상세: docs/implementation/07_change/API_사용법.txt<br>다음08: 최신 변경 계약의 납품·검수·수정/재납품.</p>'
+(T/'report.html').write_text('<!doctype html><html lang="ko"><meta charset="utf-8"><title>추가 요청 변경 합의 구현 결과</title><style>'+css+'</style><body>'+page('추가 요청을 같은 변경 계약으로',a,1)+page('최신 계약에서 금액·기간 계산',b,2)+'</body></html>');print(T/'report.html')

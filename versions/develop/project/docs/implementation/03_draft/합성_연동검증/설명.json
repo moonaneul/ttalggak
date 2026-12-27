@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "contract_version": "java-ai-handoff-v3.0.0",
+  "generated_java_inputs_validated": 2,
+  "source_sha256_and_codepoint_offsets": "PASS",
+  "draft_versions": [
+    1,
+    2
+  ],
+  "changed_actual_brief_preserved": true,
+  "all_known_undecided_excluded_states_preserved": true,
+  "stale_context_rejected": [
+    "draft_version",
+    "scope_hash"
+  ],
+  "shared_contract_lock": "UNCHANGED",
+  "is_synthetic": true,
+  "is_training_or_gold": false,
+  "real_ai_calls": 0
+}

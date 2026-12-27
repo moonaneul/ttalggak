@@ -1,0 +1,168 @@
+{
+  "status": "PASS",
+  "phase": "11",
+  "classification": "SYNTHETIC_CURRENT_SERVER_HTTP",
+  "events": [
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "PUT",
+      "path": "/members/me/profile",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings/12/applications",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings/12/revisions",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "path": "/applications/11",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/applications/11/revisions",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/postings/12/cancel",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/11",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/postings/12/reopen",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/11",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/11",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/applications/11/revisions",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/applications/11/withdraw",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/applications/11/revisions",
+      "status": 409,
+      "code": "STATE_CONFLICT"
+    },
+    {
+      "method": "GET",
+      "path": "/postings/12/revisions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/applications/11/revisions",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "posting_revisions": [
+    1,
+    2,
+    3
+  ],
+  "application_revision_count": 3,
+  "reconfirm_after_edit_and_reopen": true,
+  "original_snapshot_hashes_preserved": true,
+  "terminal_withdrawal": true,
+  "database_tables": 62,
+  "actual_model_calls": 0,
+  "cleanup": "SYNTHETIC_ACCOUNTS_WITHDRAWN_POSTING_RESTRICTED_HISTORY_RETAINED",
+  "legacy_database_modified": false,
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true
+}

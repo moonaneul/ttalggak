@@ -1,0 +1,38 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-extract",
+  "task": "EXTRACT",
+  "context": {
+    "workspace_id": "1",
+    "draft_id": null,
+    "posting_revision_id": null,
+    "base_revision_id": null,
+    "delivery_id": null,
+    "state_epoch": 10,
+    "base_snapshot_hash": null
+  },
+  "payload": {
+    "purpose": "원문 조건 추출; 과거 문서와 현행 합의 구분",
+    "document_ids": [
+      "1"
+    ]
+  },
+  "evidence_chunks": [
+    {
+      "chunk_id": "1",
+      "document_id": "1",
+      "role": "HISTORICAL_REFERENCE",
+      "source_kind": "SYNTHETIC",
+      "page_no": null,
+      "start_offset": 0,
+      "end_offset": 172,
+      "content_text": "[전부 합성 / 실제 계약·개인정보·서명·실행 결과 아님]\n가상 프로젝트: 패션 쇼핑몰\n최초 합의 후보 금액: 50000000원\n희망 기간: 2026-10-01 ~ 2027-01-29\n제공 범위는 별도 버전별 요구사항에서 확인합니다.\n미정 항목을 자동 확정하거나 실제 법률상 계약 효력을 판정하지 않습니다.\n",
+      "content_hash": "51361dacc1cb7d5ca7fd180cb436dd3673547beb0d2d58177f68314de8738c71"
+    }
+  ],
+  "restrictions": {
+    "read_only": true,
+    "evidence_allowlist_only": true,
+    "external_fetch_allowed": false
+  }
+}

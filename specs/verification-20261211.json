@@ -1,0 +1,71 @@
+{
+  "tested_revision": "fb75f758a22cd1b6277627724b794f6fd7ff3b96",
+  "master": "8400a97051c336b5c13be6a7b0f06599890ac244",
+  "peer": "6ac567e5d1cae76b863afb0f96484d2302e36323",
+  "context": "isolated synthetic MySQL; real Qwen only for CHANGE, REVIEW_GUIDE and races; provider OAuth not run",
+  "reports": {
+    "java-social.json": {
+      "status": "PASS",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "local_report": ".harness/test-runs/2026-12-11T081225_0900/java-social.json"
+    },
+    "java-change-chrome.json": {
+      "status": "PASS",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "local_report": ".harness/test-runs/2026-12-11T081225_0900/java-change-chrome.json",
+      "model_http_confirmed": true,
+      "model_http_calls_ok": 2,
+      "vue_chrome_verified": true
+    },
+    "java-review.json": {
+      "status": "PASS",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "local_report": ".harness/test-runs/2026-12-11T081225_0900/java-review.json",
+      "model_http_confirmed": true,
+      "model_http_calls_ok": 3,
+      "vue_chrome_verified": true
+    },
+    "java-races.json": {
+      "status": "PASS",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "local_report": ".harness/test-runs/2026-12-11T081225_0900/java-races.json",
+      "model_http_confirmed": true,
+      "model_http_calls_ok": 3,
+      "vue_chrome_verified": true
+    },
+    "java-delivery-stub.json": {
+      "status": "FAIL",
+      "tests": 27,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 1,
+      "local_report": ".harness/test-runs/2026-12-11T081225_0900/java-delivery-stub.json"
+    },
+    "java-change-stub.json": {
+      "status": "PASS",
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 5,
+      "local_report": ".harness/test-runs/2026-12-11T081225_0900/java-change-stub.json"
+    }
+  },
+  "delivery_retest": "Required after correcting stale owner draft-visible expectation; see PROGRESS for measured result. No production permission code changed.",
+  "vue_retest": {
+    "status": "PASS",
+    "groups": 3,
+    "local_report": ".harness/test-runs/2026-12-11T081413_0900/summary.json"
+  }
+}

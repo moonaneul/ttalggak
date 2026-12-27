@@ -1,0 +1,25 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-compare",
+  "task": "COMPARE",
+  "context_echo": {
+    "workspace_id": "1",
+    "draft_id": null,
+    "posting_revision_id": null,
+    "base_revision_id": "12",
+    "delivery_id": null,
+    "state_epoch": 10,
+    "base_snapshot_hash": "1266f53ce29d76359880d319b218f24fa19cd7e3887768cc08679d3669427135"
+  },
+  "status": "OK",
+  "result": {
+    "differences": [],
+    "conflicts": [],
+    "missing_fields": []
+  },
+  "used_evidence_ids": [],
+  "warnings": [
+    "INTERFACE_STUB_ONLY_NOT_MODEL_OUTPUT_NOT_GOLD"
+  ],
+  "error": null
+}

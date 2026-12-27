@@ -1,0 +1,26 @@
+-- Optional schema for synthetic demonstrations only. The shared schema stays unchanged.
+CREATE TABLE project_feedback (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    workspace_id BIGINT NOT NULL,
+    author_id BIGINT NOT NULL,
+    recipient_id BIGINT NOT NULL,
+    body VARCHAR(300) NOT NULL,
+    tags JSON NOT NULL,
+    submitted_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    reported_at DATETIME(6),
+    report_reason VARCHAR(24),
+    reported_by BIGINT,
+    FOREIGN KEY (reported_by) REFERENCES members(id),
+    UNIQUE (workspace_id, author_id),
+    INDEX ix_feedback_profile (recipient_id, id),
+    UNIQUE (workspace_id, recipient_id),
+    FOREIGN KEY (workspace_id) REFERENCES completion_snapshots(workspace_id),
+    FOREIGN KEY (workspace_id, author_id) REFERENCES workspace_members(workspace_id, member_id),
+    FOREIGN KEY (workspace_id, recipient_id) REFERENCES workspace_members(workspace_id, member_id),
+    CHECK (author_id <> recipient_id),
+    CHECK (CHAR_LENGTH(TRIM(body)) > 0),
+    CHECK (JSON_TYPE(tags) = 'ARRAY' AND JSON_LENGTH(tags) <= 3),
+    CHECK ((reported_at IS NULL) = (report_reason IS NULL)),
+    CHECK ((reported_at IS NULL) = (reported_by IS NULL)),
+    CHECK (report_reason IN ('PRIVACY','ABUSE','SPAM','OTHER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

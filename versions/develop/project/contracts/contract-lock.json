@@ -1,0 +1,79 @@
+{
+  "wire_version": "java-ai-handoff-v2-draft1",
+  "peer_acknowledged": false,
+  "purpose": "Both sides can check identical contract files; this does not assert completed integration or agreement.",
+  "files": [
+    {
+      "path": "contracts/analysis-request.schema.json",
+      "sha256": "d90857646c7d5a2ba86891f4d33d65ccfc31de4645ea5e724e4edd2d4d3c6a61"
+    },
+    {
+      "path": "contracts/analysis-response.schema.json",
+      "sha256": "98efadc463bd8feab183d9ed8f92fef14e9083dc20206226917c0ae339cb415a"
+    },
+    {
+      "path": "contracts/examples/CHANGE_request.json",
+      "sha256": "ad4c39e24b74529a735f67327ce2a4851bc8dd12320e383340e30b1126f49c3b"
+    },
+    {
+      "path": "contracts/examples/CHANGE_response_stub.json",
+      "sha256": "e0231c46bc0f5f43bd2fc6f3df0fb10936aaa9ef00f55df46b4f151c0cecf922"
+    },
+    {
+      "path": "contracts/examples/COMPARE_request.json",
+      "sha256": "cd41cc88d9673350f695ac6af8daba2342a08757a08fe5af3d1f883e77d8e698"
+    },
+    {
+      "path": "contracts/examples/COMPARE_response_stub.json",
+      "sha256": "8975121474bf6d65b44d8138c579d22b70c424f819ebaaec9f48e9e562d83667"
+    },
+    {
+      "path": "contracts/examples/CONSULT_request.json",
+      "sha256": "d4f07ef0df73a42d98d438babdbf2c0b54e79b241f62610767b58011c3831c6e"
+    },
+    {
+      "path": "contracts/examples/CONSULT_response_stub.json",
+      "sha256": "5e159eb4773bcdb541e5a74af26ec0e1e1056035477b7869ea9cd0896268e69f"
+    },
+    {
+      "path": "contracts/examples/EXTRACT_request.json",
+      "sha256": "a512833c1cdf46b8182b25c3496b98c36fa8066ed6f28f95ef78a263d241f9b0"
+    },
+    {
+      "path": "contracts/examples/EXTRACT_response_stub.json",
+      "sha256": "0bb9c215513959420935e14afa5d544c6b3b9db533bfcb4e0e7804c8f88d1e65"
+    },
+    {
+      "path": "contracts/examples/RECOMMEND_request.json",
+      "sha256": "0ede6d089713fffac84575f1a863acf336fd8e85587c5b8cbffaaf9bc94e0682"
+    },
+    {
+      "path": "contracts/examples/RECOMMEND_response_stub.json",
+      "sha256": "9ca2f289c50e23b95fdd27283368c4751471d54c7a6bc7c7c721adf1d7fa0e45"
+    },
+    {
+      "path": "contracts/examples/REVIEW_GUIDE_request.json",
+      "sha256": "d000d5e9b7790c76378d7345a462f42474a5ad2fd1de3e349ee2f60d96cc9447"
+    },
+    {
+      "path": "contracts/examples/REVIEW_GUIDE_response_stub.json",
+      "sha256": "c5ad88029f207a64dfbeaca873eb1d6e739eac82b018d54a15ad74949b9cbb18"
+    },
+    {
+      "path": "contracts/기능별_응답필드.json",
+      "sha256": "4a18fab0853902a3c7f13a477592355790c1c2723467f5de1aae6c48a7bfd3b6"
+    },
+    {
+      "path": "contracts/명칭_저장값_변환.json",
+      "sha256": "8d38ffbc8745854e83fc6d00f7f2d4114389112c11aa87f705d943c22b38362d"
+    },
+    {
+      "path": "contracts/요청응답_공통규약.json",
+      "sha256": "979cf36c84b3a1b8851584f86116c81b698890db7d1b24299fd79e8bda5755d1"
+    },
+    {
+      "path": "contracts/통합_작업기준_v1.json",
+      "sha256": "d6d647eba603fafe3acc960305fd8b6b8e4f535a3e81ec5e6fe847b2eb0451e7"
+    }
+  ]
+}

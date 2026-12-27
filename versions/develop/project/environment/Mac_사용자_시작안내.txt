@@ -1,0 +1,27 @@
+Mac 사용자 시작 안내
+
+이 작업에서 .tools에 Temurin21.0.13.1+2, uv0.13.12, uv관리 Python3.13.18을 설치했습니다. 시스템 Java/Python/MySQL은 바꾸지 않았습니다.
+scripts/dev.py는 프로젝트 전용 JDK가 있으면 그 JDK를 우선 사용합니다. 프로젝트를 다른 곳에 옮기면 .tools/가상환경을 복사하지 말고 해당 OS에서 다시 구성합니다.
+
+새 Mac에서 준비할 때:
+1. Adoptium에서 동일 릴리스의 macOS ARM64/Intel JDK를 설치하고 JAVA_HOME을 지정합니다.
+2. Python3.13 계열 실행 명령 python3와 curl을 준비합니다. AI 실행 Python3.13.18은 uv가 프로젝트에 따로 준비합니다.
+3. 루트에서:
+   python3 scripts/bootstrap_uv.py
+   python3 scripts/init_env.py
+   python3 scripts/dev.py setup-ai
+   python3 scripts/dev.py java-test
+   python3 scripts/dev.py ai-test
+   python3 scripts/dev.py check
+4. 두 터미널에서 각각:
+   python3 scripts/dev.py ai
+   python3 scripts/dev.py java
+5. http://127.0.0.1:8080/api/v1/dev/ai-health로 연결을 확인합니다.
+
+Unix에서 ZIP 추출 후 mvnw 실행 권한이 사라졌다면 chmod +x backend-java/mvnw를 한 번 실행합니다.
+이 폴더의 .env는 init_env가 각 PC에서 새로 만듭니다. 터미널에서 DB_PASSWORD나 AI 토큰을 출력할 필요가 없습니다.
+기존 MySQL8.0을 삭제/업그레이드하지 않았습니다. 8.4 공통 DB는 별도 새 인스턴스/3307로 준비합니다.
+
+2026-12-04: 새 MySQL8.4 설정/적재/Java 연동 검증을 완료했습니다. Mac_MySQL_설정완료_읽어주세요.txt를 현재 상태의 기준으로 보세요. 기존8.0은 유지했습니다.
+
+2026-12-04: 새 MySQL8.4 설정/적재/Java 연동 검증을 완료했습니다. Mac_MySQL_설정완료_읽어주세요.txt를 현재 상태의 기준으로 보세요. 기존8.0은 유지했습니다.

@@ -1,0 +1,15 @@
+export const scenes = [
+  { slug: 'home', file: '01-home', title: '외주 시작', actor: '레스토랑 사장님', caption: '전화로 받은 예약을 자주 놓치던 사장님이 메뉴와 온라인 예약을 맡길 개발자를 찾기 위해 딸깍을 엽니다.', legacy: [1] },
+  { slug: 'consult', file: '02-consult', title: 'AI 의뢰 상담', actor: '레스토랑 사장님', caption: '사장님이 필요한 웹사이트를 설명합니다. 상담에서 정리된 기능을 보고 방문 2시간 전까지 직접 취소할 수 있다는 조건을 추가합니다.', legacy: [2, 3] },
+  { slug: 'posting', file: '03-posting', title: '공고 작성과 게시', actor: '레스토랑 사장님', caption: '사장님이 상담에서 가져온 기능과 희망 예산을 확인하고 공고를 게시합니다.', legacy: [4] },
+  { slug: 'developers', file: '04-developers', title: '개발자 추천과 지원 요청', actor: '레스토랑 사장님', caption: '사장님이 예약 화면을 만들어 본 후보의 작업 근거를 살피고 예약메이커에게 지원 요청을 보냅니다.', legacy: [5, 6, 7, 8, 9, 12], extra: [{ file: '04-profile', title: '예약 관련 개발 경험과 포트폴리오를 확인합니다.' }] },
+  { slug: 'offer', file: '05-offer', title: '개발자 제안 제출', actor: '예약메이커', caption: '예약메이커가 받은 요청을 열고 300만 원, 21일과 구현할 기능을 제안합니다. 웹공방도 자기 제안을 별도로 제출합니다.', legacy: [10, 13] },
+  { slug: 'compare', file: '06-compare', title: 'AI 제안 비교', actor: '레스토랑 사장님', caption: '사장님이 제출된 두 제안을 비교하고, 필요한 메뉴·예약 기능이 포함된 예약메이커와 협의를 시작합니다.', legacy: [11, 14] },
+  { slug: 'contract', file: '07-contract', title: '계약 협의와 확정', actor: '사장님과 예약메이커', caption: '두 사람이 예약 취소 조건을 계약에 반영하고 같은 조건에 동의합니다. 300만 원, 21일의 계약 v1이 확정됩니다.', legacy: [15, 16, 17, 18], extra: [{ file: '07-question', title: '개발자의 예약 취소 답변을 계약 조건에 반영합니다.' }] },
+  { slug: 'project', file: '08-project', title: '개발 진행과 현행 계약', actor: '사장님과 예약메이커', caption: '예약메이커가 진행 상황을 공유합니다. 사장님은 계약 v1의 예정 납품일과 기능별 작업 일정 및 담당자를 확인합니다.', legacy: [19] },
+  { slug: 'analysis', file: '09-analysis', title: 'AI 계약 변경 분석', actor: '레스토랑 사장님', caption: '사장님이 방문 전날 안내 문자를 요청합니다. 기존 계약의 예약 결과 문자와 새 요청의 발송 시점이 다르다는 점을 확인합니다.', legacy: [20, 21] },
+  { slug: 'amend', file: '10-amend', title: '추가 비용과 일정 협의', actor: '사장님과 예약메이커', caption: '두 사람이 30만 원과 3일을 추가하고, 전날 오후 6시에 확정 예약 손님에게만 보내기로 합의합니다. 계약 v2가 확정됩니다.', legacy: [22, 23, 24] },
+  { slug: 'delivery', file: '11-delivery', title: '납품과 AI 검수 안내', actor: '사장님과 예약메이커', caption: '예약메이커가 레스토랑 사이트를 납품합니다. 사장님은 계약 v2의 안내를 따라 예약과 문자 발송을 확인합니다.', legacy: [25, 26], extra: [{ file: '11-sample', title: '실제로 열어 볼 수 있는 레스토랑 납품 샘플입니다.' }] },
+  { slug: 'inspection', file: '12-inspection', title: '수정 요청과 재검수', actor: '사장님과 예약메이커', caption: '사장님이 취소된 예약에도 문자가 가는 문제를 전달합니다. 개발자가 수정한 뒤 같은 조건으로 다시 검수합니다.', legacy: [27, 28, 29, 30], extra: [{ file: '12-first-check', title: '첫 납품본에서는 취소된 R-102 예약에도 문자가 발송됩니다.' }, { file: '12-repair-evidence', title: '같은 R-102를 실행해 수정 전에는 발송, 수정 후에는 제외되는 결과를 나란히 확인합니다.' }] },
+  { slug: 'payment', file: '13-payment', title: '지급과 완료', actor: '사장님과 예약메이커', caption: '사장님이 100만 원과 잔금 230만 원을 지급했다고 기록합니다. 개발자가 두 내역을 수령 확인하면 사장님이 프로젝트를 완료합니다.', legacy: [31, 32, 33, 34, 35], extra: [{ file: '13-partial', title: '먼저 지급한 100만 원의 수령 확인과 남은 230만 원을 구분합니다.' }] },
+]

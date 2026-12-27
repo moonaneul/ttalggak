@@ -1,0 +1,31 @@
+신수빈 전달 · CONSULT 연동
+
+공유 규격: java-ai-handoff-v3.0.0 유지. contracts/v3의 스키마·모델·잠금 파일 변경 없음.
+Java → AI: POST {AI_BASE_URL}/internal/v3/analyses
+Content-Type: application/json; charset=utf-8
+X-Internal-Token: AI_SERVICE_TOKEN (실제 값은 각자 .env, 공유 금지)
+X-Request-SHA256: 정확한 저장 요청 UTF-8 바이트의 SHA-256
+Java가 저장한 바이트를 그대로 전송합니다. 응답 제한262144바이트, 기본 제한시간30초.
+리디렉션 및 자동 재시도 없음. 호출 중 DB 잠금을 유지하지 않습니다.
+
+입력: schema_version, request_id, task=CONSULT, context, sources, payload.
+의뢰 ID·버전·scope_hash와 사장님의 실제 저장 본문·항목·예산/희망일을 사용합니다.
+고정 레스토랑 기능으로 되돌리지 않습니다. KNOWN/UNDECIDED/EXCLUDED를 보존합니다.
+근거 source_id·content_hash·문자 위치 규격은 기존 공유 모델을 따릅니다.
+정확한 입력/응답 필드는 contracts/v3/analysis-request.schema.json, analysis-response.schema.json,
+adapters/models.py 및 examples/CONSULT_*.json을 기준으로 합니다.
+
+응답: request_id·task·context_echo를 원 요청과 동일하게 유지합니다.
+성공 HTTP200/status OK, result.suggested_items/excluded_item_keys/questions/unresolved_topics.
+used_source_ids는 전달받은 근거 ID만, 항목의 source_ids는 실제 사용한 근거만 사용합니다.
+기존 항목 ID와 키를 바꾸거나 제외 항목을 확정으로 바꾸지 않습니다.
+실패는 공유 ERROR 형식으로 반환합니다. 모델 미설정은 MODEL_NOT_CONFIGURED.
+개인 입력이나 내부 모델 오류를 message/warnings에 복사하지 마세요.
+Java는 형식·문맥·근거·항목 관계를 검사해 잘못된 결과를 FAILED 처리합니다.
+
+실제 AI 모델은 현재 미연결입니다. 검증 서버의 성공 응답은 테스트 전용 합성 자료입니다.
+Java 통합 검사는 정상·지연·타임아웃·잘못된 문맥/근거·과대 응답을 합성 서버로 검증합니다.
+실제 수집 자료나 AI 학습·평가 정답으로 사용하지 않습니다.
+03C 완료: 사장님 답변 저장·선택 항목 반영. payload.answers에 실제 저장 답변을 보냅니다.
+질문 본문과 답변 근거도 sources에 포함됩니다. API_답변과_선택반영.txt를 보세요.
+상담 결과를 자동 확정하지 않습니다. 다음04는 공고·매칭·지원입니다.

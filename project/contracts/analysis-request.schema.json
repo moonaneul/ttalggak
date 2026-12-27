@@ -1,0 +1,251 @@
+{
+  "$defs": {
+    "Context": {
+      "additionalProperties": false,
+      "properties": {
+        "workspace_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Workspace Id"
+        },
+        "draft_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Draft Id"
+        },
+        "posting_revision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Posting Revision Id"
+        },
+        "base_revision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Base Revision Id"
+        },
+        "delivery_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Delivery Id"
+        },
+        "state_epoch": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "State Epoch"
+        },
+        "base_snapshot_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Base Snapshot Hash"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "draft_id",
+        "posting_revision_id",
+        "base_revision_id",
+        "delivery_id",
+        "state_epoch",
+        "base_snapshot_hash"
+      ],
+      "title": "Context",
+      "type": "object"
+    },
+    "EvidenceChunk": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk_id": {
+          "title": "Chunk Id",
+          "type": "string"
+        },
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "CURRENT_CONFIRMED",
+            "CANDIDATE_UNCONFIRMED",
+            "POSTING_SNAPSHOT",
+            "APPLICATION_SNAPSHOT",
+            "HISTORICAL_REFERENCE",
+            "ADVISORY_ONLY"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "source_kind": {
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "page_no": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Page No"
+        },
+        "start_offset": {
+          "minimum": 0,
+          "title": "Start Offset",
+          "type": "integer"
+        },
+        "end_offset": {
+          "minimum": 0,
+          "title": "End Offset",
+          "type": "integer"
+        },
+        "content_text": {
+          "title": "Content Text",
+          "type": "string"
+        },
+        "content_hash": {
+          "title": "Content Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chunk_id",
+        "document_id",
+        "role",
+        "source_kind",
+        "page_no",
+        "start_offset",
+        "end_offset",
+        "content_text",
+        "content_hash"
+      ],
+      "title": "EvidenceChunk",
+      "type": "object"
+    },
+    "Restrictions": {
+      "additionalProperties": false,
+      "properties": {
+        "read_only": {
+          "const": true,
+          "title": "Read Only",
+          "type": "boolean"
+        },
+        "evidence_allowlist_only": {
+          "const": true,
+          "title": "Evidence Allowlist Only",
+          "type": "boolean"
+        },
+        "external_fetch_allowed": {
+          "const": false,
+          "title": "External Fetch Allowed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "read_only",
+        "evidence_allowlist_only",
+        "external_fetch_allowed"
+      ],
+      "title": "Restrictions",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "java-ai-handoff-v2-draft1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "request_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Request Id",
+      "type": "string"
+    },
+    "task": {
+      "enum": [
+        "CONSULT",
+        "RECOMMEND",
+        "EXTRACT",
+        "COMPARE",
+        "CHANGE",
+        "REVIEW_GUIDE"
+      ],
+      "title": "Task",
+      "type": "string"
+    },
+    "context": {
+      "$ref": "#/$defs/Context"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    },
+    "evidence_chunks": {
+      "items": {
+        "$ref": "#/$defs/EvidenceChunk"
+      },
+      "title": "Evidence Chunks",
+      "type": "array"
+    },
+    "restrictions": {
+      "$ref": "#/$defs/Restrictions"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "task",
+    "context",
+    "payload",
+    "evidence_chunks",
+    "restrictions"
+  ],
+  "title": "AnalysisRequest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

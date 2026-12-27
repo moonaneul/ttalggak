@@ -1,0 +1,18 @@
+# Never send local credentials, session files, build output or dependency trees.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!vite.config.ts
+!tsconfig.json
+!index.html
+!demo/
+!demo/**
+!sample/
+!sample/**
+!team/
+!team/**
+!public/
+!public/**
+!src/
+!src/**

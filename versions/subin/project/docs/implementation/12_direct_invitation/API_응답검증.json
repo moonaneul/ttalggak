@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_CURRENT_SERVER_WIRE_RESPONSES",
+  "response_count": 5,
+  "schemas": [
+    "DirectInvitationView",
+    "ContractDraftView",
+    "AgreementProposalView",
+    "ConfirmedAgreementView"
+  ],
+  "direct_ids_nullable": true,
+  "model_calls": 0
+}

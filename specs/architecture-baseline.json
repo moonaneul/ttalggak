@@ -1,0 +1,179 @@
+{
+  "basis": {
+    "source_head": "319e0ed827bb2251ba58b731e543decdcd25cce2",
+    "peer_head": "8b5bb8dbf92a0e8de5835cb6f7e6ba2063a9ed51",
+    "fixed": [
+      "DatabaseEnvironmentController JDBC now flows through DatabaseHealthService and DatabaseProbeMapper"
+    ]
+  },
+  "entries": [
+    {
+      "id": "ARCH-01|project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupService.java|service → com.ssafy.scope.auth.SocialSignupController",
+      "rule": "ARCH-01",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/auth/SocialSignupService.java",
+      "line": 41,
+      "severity": "boundary",
+      "review": "Existing SocialSignupService uses an immutable controller request record; maintain the HTTP contract while planning a standalone DTO."
+    },
+    {
+      "id": "ARCH-02|project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java|Java packages: com.ssafy.scope.auth, com.ssafy.scope.workspace",
+      "rule": "ARCH-02",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/auth/AccessPolicy.java",
+      "line": 1,
+      "severity": "boundary",
+      "review": "Existing paired package references support shared access and review outcomes; coordinate boundary extraction with Java owner."
+    },
+    {
+      "id": "ARCH-02|project/backend-java/src/main/java/com/ssafy/scope/matching/AiRunResults.java|Java packages: com.ssafy.scope.matching, com.ssafy.scope.review",
+      "rule": "ARCH-02",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/matching/AiRunResults.java",
+      "line": 1,
+      "severity": "boundary",
+      "review": "Existing paired package references support shared access and review outcomes; coordinate boundary extraction with Java owner."
+    },
+    {
+      "id": "ARCH-06|project/ai-service/app/change_v3.py|runtime imports preview library: contract_target",
+      "rule": "ARCH-06",
+      "path": "project/ai-service/app/change_v3.py",
+      "line": 25,
+      "severity": "boundary",
+      "review": "Server reuses specific search/evidence helpers in ai-preview; move approved library code with parity tests."
+    },
+    {
+      "id": "ARCH-06|project/ai-service/app/change_v3.py|runtime imports preview library: followup",
+      "rule": "ARCH-06",
+      "path": "project/ai-service/app/change_v3.py",
+      "line": 24,
+      "severity": "boundary",
+      "review": "Server reuses specific search/evidence helpers in ai-preview; move approved library code with parity tests."
+    },
+    {
+      "id": "ARCH-06|project/ai-service/app/change_v3.py|runtime imports preview library: fr22_scope_matching",
+      "rule": "ARCH-06",
+      "path": "project/ai-service/app/change_v3.py",
+      "line": 26,
+      "severity": "boundary",
+      "review": "Server reuses specific search/evidence helpers in ai-preview; move approved library code with parity tests."
+    },
+    {
+      "id": "ARCH-06|project/ai-service/app/change_v3.py|runtime imports preview library: pipeline",
+      "rule": "ARCH-06",
+      "path": "project/ai-service/app/change_v3.py",
+      "line": 27,
+      "severity": "boundary",
+      "review": "Server reuses specific search/evidence helpers in ai-preview; move approved library code with parity tests."
+    },
+    {
+      "id": "ARCH-06|project/ai-service/app/model_gateway.py|runtime imports preview library: pipeline",
+      "rule": "ARCH-06",
+      "path": "project/ai-service/app/model_gateway.py",
+      "line": 12,
+      "severity": "boundary",
+      "review": "Server reuses specific search/evidence helpers in ai-preview; move approved library code with parity tests."
+    },
+    {
+      "id": "ARCH-06|project/ai-service/app/review_v3.py|runtime imports preview library: acceptance",
+      "rule": "ARCH-06",
+      "path": "project/ai-service/app/review_v3.py",
+      "line": 4,
+      "severity": "boundary",
+      "review": "Server reuses specific search/evidence helpers in ai-preview; move approved library code with parity tests."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/AgreementService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeAnalysisService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeAnalysisService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeInputBuilder.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeInputBuilder.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/ChangeService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/ContractDraftService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/DeliveryService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/DirectInvitationService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/InspectionService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/InspectionService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideInputBuilder.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideInputBuilder.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideService.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideService.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-08|project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideValidator.java|large Java file or dense line",
+      "rule": "ARCH-08",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/agreement/ReviewGuideValidator.java",
+      "line": 1,
+      "severity": "advisory",
+      "review": "Existing class size is a review candidate; keep workflow and transaction semantics in a scoped follow-up."
+    },
+    {
+      "id": "ARCH-11|project/backend-java/src/main/java/com/ssafy/scope/EnvironmentController.java|controller transport: HttpClient",
+      "rule": "ARCH-11",
+      "path": "project/backend-java/src/main/java/com/ssafy/scope/EnvironmentController.java",
+      "line": 3,
+      "severity": "boundary",
+      "review": "Existing dev-only environment probe uses loopback with tested restriction; move transport in a separate review."
+    }
+  ]
+}

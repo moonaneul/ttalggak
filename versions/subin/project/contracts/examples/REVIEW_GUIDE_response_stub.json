@@ -1,0 +1,26 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-review_guide",
+  "task": "REVIEW_GUIDE",
+  "context_echo": {
+    "workspace_id": "4",
+    "draft_id": null,
+    "posting_revision_id": null,
+    "base_revision_id": "4",
+    "delivery_id": "6",
+    "state_epoch": 10,
+    "base_snapshot_hash": "8524585f626cbbda462c7988909505ffeec5f103c49e08ead8e89534ac201197"
+  },
+  "status": "OK",
+  "result": {
+    "guide_items": [],
+    "missing_environment": [],
+    "execution_status": "NOT_EXECUTED",
+    "overall_acceptance": "NOT_DECIDED"
+  },
+  "used_evidence_ids": [],
+  "warnings": [
+    "INTERFACE_STUB_ONLY_NOT_MODEL_OUTPUT_NOT_GOLD"
+  ],
+  "error": null
+}

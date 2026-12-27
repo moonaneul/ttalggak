@@ -1,0 +1,183 @@
+.public-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(26px, 3.1vw, 42px);
+}
+.public-home .welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  background: linear-gradient(115deg, #f0f5ff, #dae8ff);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.public-home .welcome-copy {
+  align-self: center;
+  padding: clamp(28px, 3.25vw, 48px) clamp(28px, 4.2vw, 58px);
+}
+.public-home .welcome-kicker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--blue-dark);
+  font-size: 14px;
+  font-weight: 710;
+}
+.public-home .welcome-kicker::before {
+  content: "";
+  width: 20px;
+  height: 2px;
+  flex: none;
+  background: currentColor;
+}
+.team-app .public-home .welcome h1 {
+  margin-block: 13px 18px;
+  font-size: clamp(32px, 3.7vw, 52px);
+  font-weight: 810;
+  line-height: 1.21;
+  letter-spacing: -.054em;
+}
+.public-home .welcome h1 span { display: block; color: var(--blue-dark); }
+.public-home .welcome-message {
+  max-width: 28em;
+  color: var(--reading);
+  font-size: clamp(15px, 1.3vw, 17px);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.public-home .welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+.team-app #team-content .public-home .welcome-actions .button {
+  min-height: 48px;
+  padding: 9px 18px;
+  border-radius: 10px;
+  white-space: normal;
+}
+.public-home .welcome-actions .outline { border-color: #bacbea; }
+.public-home .welcome-note { margin-top: 14px; font-size: 14px; color: #465c7b; }
+.public-home .welcome img {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 38% 50%;
+}
+.public-home h2 { font-size: clamp(21px, 2vw, 25px); font-weight: 760; }
+.public-home .recruiting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.public-home .recruiting-head a, .public-home .welcome-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 44px;
+  font-weight: 680;
+  color: var(--blue-dark);
+}
+.public-home .welcome-return { margin-top: 6px; }
+.public-home :is(.recruiting-head a, .welcome-return):hover { text-decoration: underline; text-underline-offset: 4px; }
+.public-home .listing-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 122px;
+  padding: 22px 16px;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.public-home .listing-state button { min-height: 44px; }
+.public-home .new-listings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.public-home .listing-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 22px 24px 17px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.public-home .listing-link:is(:hover,:focus-visible) {
+  border-color: #8aacfa;
+  box-shadow: 0 6px 20px #21488610;
+}
+.public-home .listing-link:is(:hover,:focus-visible) h3 { color: var(--blue-dark); }
+.public-home h3 { font-size: 18px; line-height: 1.42; }
+.public-home .listing-close { margin: 7px 0 18px; font-size: 14px; color: var(--muted); }
+.public-home .listing-close time { display: inline-block; }
+.public-home .listing-budget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid #e9eef6;
+  color: var(--muted);
+  font-size: 14px;
+}
+.public-home .listing-budget strong { margin-left: 3px; color: var(--ink); font-size: 17px; }
+.public-home .listing-budget svg, .public-home .role-guide svg { color: var(--blue); }
+.public-home #guide { scroll-margin-block-start: 18px; }
+.public-home .role-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  margin-top: 18px;
+}
+.public-home .role-guide article { padding-inline: clamp(19px, 2.8vw, 40px); }
+.public-home .role-guide article + article { border-left: 1px solid #d4dfea; }
+.public-home .role-guide article:first-child { padding-left: 0; }
+.public-home .role-guide article:last-child { padding-right: 0; }
+.public-home .role-guide h3 { display: flex; gap: 9px; align-items: center; }
+.public-home .role-guide p { margin-top: 10px; color: var(--muted); line-height: 1.7; }
+@media (max-width: 915px) {
+  .public-home .welcome { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .team-app #team-content .public-home .welcome-actions .button { padding-inline: 13px; }
+  .public-home .new-listings { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .public-home .listing-link { padding: 17px 18px; }
+  .public-home .listing-close { margin-block: 5px 12px; }
+  .public-home .listing-budget { padding-top: 10px; }
+}
+@media (max-width: 760px) {
+  .public-home .welcome { grid-template-columns: minmax(0, 1fr); border-radius: 15px; }
+  .public-home .welcome-copy { padding: 24px clamp(16px, 5vw, 32px) 19px; }
+  .team-app .public-home .welcome h1 { margin-block: 9px 12px; font-size: clamp(27px, 8.5vw, 36px); }
+  .public-home .welcome-kicker, .public-home .welcome-note { font-size: 13px; }
+  .public-home .welcome-actions { gap: 8px; margin-top: 18px; }
+  .team-app #team-content .public-home .welcome-actions .button { min-height: 46px; gap: 5px; padding-inline: 9px; }
+  .public-home .welcome-note { margin-top: 10px; }
+  .public-home .welcome img { height: clamp(138px, 41vw, 235px); object-position: 50% 43%; }
+  .public-home .role-guide { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .public-home .role-guide article { padding: 0; }
+  .public-home .role-guide article + article { border-left: 0; padding-top: 18px; border-top: 1px solid var(--line); }
+  .public-home .role-guide p { margin-top: 6px; }
+}
+@media (max-width: 480px) {
+  .public-home .welcome-actions .button { flex: 1 1 auto; font-size: 14px; }
+  .public-home .recruiting-head { margin-bottom: 8px; }
+}
+@media (max-width: 359px) {
+  .public-home .welcome-actions .button svg { display: none; }
+  .public-home .welcome-note { text-wrap: balance; }
+}

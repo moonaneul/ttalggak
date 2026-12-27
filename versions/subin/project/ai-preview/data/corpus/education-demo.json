@@ -1,0 +1,17 @@
+{
+  "origin": "synthetic",
+  "project_id": "DEMO-EDU-CENTER",
+  "versions": {
+    "V1": [
+      {"id":"EDU-V1-LIST","project_id":"DEMO-EDU-CENTER","version":"V1","scope":"included","text":"교육센터 담당자는 회차별 신청자 이름과 신청 상태를 관리자 화면에서 조회할 수 있어야 한다.","related_requirement_ids":["EDU-REQ-LIST"]},
+      {"id":"EDU-V1-XLSX","project_id":"DEMO-EDU-CENTER","version":"V1","scope":"excluded","text":"신청자 명단을 엑셀 파일로 내려받는 기능은 이번 개발 범위에서 제외한다.","related_requirement_ids":[]}
+    ],
+    "V2": [
+      {"id":"EDU-V2-LIST","project_id":"DEMO-EDU-CENTER","version":"V2","scope":"included","text":"교육센터 담당자는 회차별 신청자 이름과 신청 상태를 관리자 화면에서 조회할 수 있어야 한다.","related_requirement_ids":["EDU-REQ-LIST"]},
+      {"id":"EDU-V2-XLSX","project_id":"DEMO-EDU-CENTER","version":"V2","scope":"included","text":"📄 담당자는 선택한 회차의 신청자 이름과 신청 상태를 엑셀 파일로 내려받을 수 있어야 한다.","related_requirement_ids":["EDU-REQ-XLSX"]}
+    ],
+    "V3": [
+      {"id":"EDU-V3-LIST","project_id":"DEMO-EDU-CENTER","version":"V3","scope":"included","text":"교육센터 담당자는 회차별 신청자 이름과 신청 상태를 관리자 화면에서 조회할 수 있어야 한다.","related_requirement_ids":["EDU-REQ-LIST"]}
+    ]
+  }
+}

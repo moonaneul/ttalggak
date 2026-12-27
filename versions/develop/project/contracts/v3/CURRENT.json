@@ -1,0 +1,17 @@
+{
+  "schema_version": "java-ai-handoff-v3.0.0",
+  "core_tasks": [
+    "CONSULT",
+    "RECOMMEND",
+    "COMPARE",
+    "CHANGE",
+    "REVIEW_GUIDE"
+  ],
+  "later_tasks": [
+    "EXTRACT"
+  ],
+  "peer_acknowledged": false,
+  "legacy_endpoint": "/internal/v1/analyses (v2 remains unchanged)",
+  "v3_endpoint": "/internal/v3/analyses",
+  "status": "SPEC_AND_CONTRACT_STUB; model implementation pending"
+}

@@ -1,0 +1,151 @@
+{
+  "baseline_sha": "d47743e9d31632a83ca6af64c5f0d9799475115d",
+  "as_of_kst": "2026-12-21",
+  "source_evidence_sha256": [
+    "4ef1c5244d8eac0749b8ad19b474e81b50d79c7803c115285dfe13ba63a2106a",
+    "e4a26099b637a441292893772db564607cc7e313145b9bd728554a1632e23b73"
+  ],
+  "scope": "12 current statutes/decrees plus two sampled historical Civil Act effective versions; not complete history or legal applicability",
+  "versions": [
+    {
+      "name": "민법",
+      "law_id": "001706",
+      "mst": "284415",
+      "effective": "20260317",
+      "promulgated": "20260317",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "저작권법",
+      "law_id": "000798",
+      "mst": "285693",
+      "effective": "20261029",
+      "promulgated": "20260428",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "개인정보 보호법",
+      "law_id": "011357",
+      "mst": "283839",
+      "effective": "20260911",
+      "promulgated": "20260310",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "부정경쟁방지 및 영업비밀보호에 관한 법률",
+      "law_id": "000308",
+      "mst": "277201",
+      "effective": "20260528",
+      "promulgated": "20251001",
+      "revision_type": "타법개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "하도급거래 공정화에 관한 법률",
+      "law_id": "001590",
+      "mst": "288625",
+      "effective": "20261002",
+      "promulgated": "20260804",
+      "revision_type": "타법개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "소프트웨어 진흥법",
+      "law_id": "000751",
+      "mst": "265845",
+      "effective": "20250423",
+      "promulgated": "20241022",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "약관의 규제에 관한 법률",
+      "law_id": "000667",
+      "mst": "260021",
+      "effective": "20240807",
+      "promulgated": "20240206",
+      "revision_type": "타법개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "전자문서 및 전자거래 기본법",
+      "law_id": "002000",
+      "mst": "236053",
+      "effective": "20221020",
+      "promulgated": "20211019",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "전자서명법",
+      "law_id": "009413",
+      "mst": "236201",
+      "effective": "20221020",
+      "promulgated": "20211019",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "민사소송법",
+      "law_id": "001700",
+      "mst": "290113",
+      "effective": "20261002",
+      "promulgated": "20260929",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "소프트웨어 진흥법 시행령",
+      "law_id": "003989",
+      "mst": "286139",
+      "effective": "20260603",
+      "promulgated": "20260519",
+      "revision_type": "타법개정",
+      "kind": "DECREE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "개인정보 보호법 시행령",
+      "law_id": "011468",
+      "mst": "291731",
+      "effective": "20261110",
+      "promulgated": "20261110",
+      "revision_type": "타법개정",
+      "kind": "DECREE",
+      "scope": "CURRENT"
+    },
+    {
+      "name": "민법",
+      "law_id": "001706",
+      "mst": "265307",
+      "effective": "20260101",
+      "promulgated": "20240920",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "HISTORY_SAMPLE"
+    },
+    {
+      "name": "민법",
+      "law_id": "001706",
+      "mst": "265307",
+      "effective": "20250131",
+      "promulgated": "20240920",
+      "revision_type": "일부개정",
+      "kind": "STATUTE",
+      "scope": "HISTORY_SAMPLE"
+    }
+  ]
+}

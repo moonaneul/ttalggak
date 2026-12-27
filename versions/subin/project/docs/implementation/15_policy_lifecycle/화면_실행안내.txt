@@ -1,0 +1,60 @@
+2026-12-11 통합 후 변경 사항
+- 실제 업무 화면은 /team/ 한 곳이다. 일반 회원가입 후 회원정보에서 카카오 또는 네이버를 연결한다. 기존 소셜 전용 회원은 첫 가입 제공자로 로그인한다.
+- 09번과 10번 SQL 및 소셜 환경 설정은 project/backend-java/SOCIAL_SIGNUP.md를 확인한다. 합성 테스트와 실제 계정 DB는 분리한다.
+- /intake, /recruitment, /mypage, /profile, /projects 및 계약 협의 경로도 같은 인증 계층을 사용한다. 아래는 통합 이전 정책 화면 검증 절차다.
+
+정책 기능 화면 연동 및 별도 테스트 환경 | 2026-12-11
+
+진입점
+- project/frontend-vue의 /team/#/login. /review, /demo, /sample은 기존 페어 화면을 유지한다.
+- /team/#/register: 현재 서버 약관 버전을 읽고 동의를 받은 뒤 가입. DRAFT이면 테스트 안내 표시.
+- /team/#/home: 본인 프로젝트, /postings: 내 공고 수정·삭제/취소, /postings/new: AI 없이 직접 작성·게시.
+- /team/#/notifications: 공고 핵심조건 변경·취소 알림과 읽음 처리.
+- /team/#/account: 닉네임·개발자 프로필·비밀번호·탈퇴 조회/접수/완료.
+- /team/#/change?workspace=ID: 기존 페어 계약 변경 화면으로 연결. 기존 화면의 지원 상태 범위는 확장하지 않았다.
+
+인증 연동
+- 공개 GET /api/v1/auth-capabilities의 jwtAvailable로 지원 방식을 확인한다.
+- 로그인·회원정보·알림·공고·기존 계약 변경 API는 같은 인증 요청 모듈을 사용한다.
+- JWT Access는 메모리에만 보관하고 Refresh는 서버의 HttpOnly 쿠키를 사용한다.
+- 한 탭의 갱신은 공유하고 같은 출처의 여러 탭은 Web Locks로 직렬화한다.
+- 계정 변경/로그아웃 전의 지연 응답은 화면에 반영하지 않는다.
+- 로그아웃은 기본 선택 없이 현재 로그인/모든 로그인을 사용자가 선택한다. D08-1 기본 정책은 확정하지 않았다.
+- GET /members/me/security의 passwordChangeAvailable로 소셜 전용 계정의 비밀번호 폼을 숨긴다.
+- 쿠키 DELETE /sessions/current?scope=ALL도 auth_version을 올려 기존 쿠키·JWT를 폐기한다.
+
+반복 가능한 테스트 환경
+project/scripts/policy_test_stack.py는 기존 DB 주소를 입력받지 않는다. 새 임시 디렉터리·MySQL·임의 포트·합성 계정을 만들고 Java/Vue를 연결한다.
+필요 도구: MySQL 8.4, Java 21, Maven과 의존성 캐시, Node, 설치된 frontend-vue 의존성.
+
+python3 project/scripts/policy_test_stack.py \
+  --mysql-bin /절대경로/mysql/bin \
+  --maven /절대경로/mvn \
+  --maven-cache /절대경로/maven-repository \
+  --java-home /절대경로/java-home \
+  --output /private/tmp/정책-화면-검증 \
+  --mode jwt --access-seconds 15
+
+- 콘솔 READY와 output/ready.json에서 실제 /team/ 주소를 확인한다. 위 15초는 만료 경합 시험용이며 운영 정책이 아니다.
+- --mode cookie로 기존 세션 인증도 검증한다. --skip-tests는 기존 테스트 실행이 확인된 경우에만 사용한다.
+- 각 실행은 새 DB에 01/03~10 스키마와 합성 자료만 적용한다. AI 주소는 사용할 수 없는 로컬 주소이며 실제 모델을 호출하지 않는다.
+- 종료는 해당 실행의 Ctrl+C. 이 실행이 만든 프로세스만 정리한다.
+- private-seed.json은 합성 소셜 계정의 테스트 쿠키이므로 공유/커밋/증거 묶음에 넣지 않는다.
+- 임시 DB 데이터·비밀 환경변수·브라우저 토큰·node_modules·dist는 제출물에서 제외한다.
+
+브라우저 검증
+DL_PLAYWRIGHT=/절대경로/playwright \
+DL_CHROME=/절대경로/Chrome \
+node project/frontend-vue/tests/policy-live.mjs /private/tmp/정책-화면-검증
+
+- localhost와 SYNTHETIC_ONLY 표시가 있는 실행만 허용한다. 반복 실행마다 새 합성 계정/공고를 생성한다.
+- 결과는 browser-results/results.json과 화면 PNG에 저장한다. 실제 토큰·쿠키를 결과에 기록하지 않는다.
+- 회원가입/프로필/공고/알림/탈퇴/현재·전체 로그아웃, 요청 중복·응답 유실·지연 응답, 모바일 배치, JWT 동시 갱신을 검증한다.
+- Vue 확인: frontend-vue에서 vue-tsc --noEmit -p tsconfig.json 및 vite build.
+
+운영 전 남은 조건
+- 사용자 답변: 운영 서버·DB·배포 경로는 모름. 승인된 보존 기간/장기 미응답 계약 원문은 없음.
+- 운영 대상·백업·SQL 적용 순서·HTTPS/쿠키·JWT 비밀과 수명·로그/모니터링·배포 담당을 먼저 지정해야 한다. 자동 운영 적용은 제공하지 않는다.
+- 보존 근거/기간별 최종 파기, 불변 스냅샷 내 개인정보 처리, 미응답 계약의 자동 중단/비활성화는 미확정이다.
+- 정책 48개 전체 원문 대조, 실제 AI 제공자/모델 연결, 운영 부하/장애 복구는 이번 화면 테스트의 통과 범위에 포함하지 않는다.
+- D01-1/D03-1/D05-1/D08-1은 계속 미선택이다. 기존 재확인/선정 규칙은 새 정책 승인으로 간주하지 않는다.

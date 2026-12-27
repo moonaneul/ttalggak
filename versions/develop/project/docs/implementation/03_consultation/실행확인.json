@@ -1,0 +1,103 @@
+{
+  "status": "PASS",
+  "base_url": "http://127.0.0.1:8080",
+  "database": "ddalkkak_dev_v3",
+  "http_events": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/ai-consultation-policy",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts/3/consultations",
+      "status": 202
+    },
+    {
+      "method": "POST",
+      "path": "/drafts/3/consultations",
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/2",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/ai-runs/2",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/drafts/3",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/ai-runs/2/consent",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/drafts/3",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "classification": "SYNTHETIC_RUNTIME_SMOKE",
+  "ai_status": "FAILED",
+  "ai_error": "MODEL_UNAVAILABLE",
+  "request_snapshot_hash_verified": true,
+  "failed_result_answer_and_apply_blocked": true,
+  "phase": "03C",
+  "duplicate_start_saved_once": true,
+  "actual_model_calls": 0,
+  "real_model_configured": false,
+  "synthetic_member_id": 4,
+  "synthetic_draft_id": 3,
+  "synthetic_ai_run_id": 2,
+  "cleanup": "DRAFT_ARCHIVED_ACCOUNT_WITHDRAWN",
+  "legacy_database_modified": false,
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true
+}

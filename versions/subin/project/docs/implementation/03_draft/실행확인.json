@@ -1,0 +1,93 @@
+{
+  "status": "PASS",
+  "base_url": "http://127.0.0.1:8080",
+  "profiles": [
+    "db",
+    "v3"
+  ],
+  "database": "ddalkkak_dev_v3",
+  "http_events": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/registration-policy",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/members",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/csrf",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/drafts/1/items",
+      "status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/drafts/1/items/e910cac5-d445-41c1-8a2a-392fa8ae36a7",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/drafts/1",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/drafts/1",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/current",
+      "status": 200
+    }
+  ],
+  "draft_versions_observed": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "item_id_and_key_preserved": true,
+  "changed_scope_hash_observed": true,
+  "duplicate_create_saved_once": true,
+  "actual_ai_calls": 0,
+  "synthetic_member_id": 2,
+  "synthetic_draft_id": 1,
+  "classification": "SYNTHETIC_RUNTIME_SMOKE",
+  "cleanup": "DRAFT_ARCHIVED_ACCOUNT_WITHDRAWN",
+  "legacy_database_modified": false,
+  "legacy_table_count": 41,
+  "legacy_row_counts_preserved": true
+}

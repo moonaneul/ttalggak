@@ -1,0 +1,24 @@
+{
+  "peer_branch": "auto",
+  "peer_documents": [
+    "PROGRESS.md",
+    "CHANGELOG.md",
+    "REQUIREMENTS.md",
+    "DESIGN.md",
+    "AI.md",
+    "SECURITY.md",
+    "PLAN.md",
+    "AGENTS.md"
+  ],
+  "python": null,
+  "java": null,
+  "maven": null,
+  "maven_cache": null,
+  "mysql": null,
+  "runtime": null,
+  "handoff_dir": null,
+  "node": null,
+  "pnpm": null,
+  "chrome": null,
+  "playwright": null
+}

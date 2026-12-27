@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "base_url": "http://127.0.0.1:8080",
+  "profiles": [
+    "db",
+    "v3"
+  ],
+  "database": "ddalkkak_dev_v3",
+  "runtime_write_sequence_completed": [
+    "signup",
+    "login",
+    "skill_search",
+    "profile_save",
+    "experience_add",
+    "own_profile_read",
+    "logout"
+  ],
+  "runtime_write_sequence_note": "HTTP sequence reached its end and persisted matching profile/experience; subsequent hard-delete attempt was blocked by append-only audit protection. Recovered using withdrawal; no audit history bypassed.",
+  "synthetic_actor": {
+    "member_id": 1,
+    "profile_id": 1,
+    "experience_ids": [
+      1
+    ],
+    "classification": "SYNTHETIC_RUNTIME_SMOKE",
+    "account_status": "WITHDRAWN",
+    "visible": false,
+    "matching_opt_in": false
+  },
+  "cleanup": "WITHDRAWN_AND_SYNTHETIC_MARKED",
+  "original_data_database_modified": false,
+  "real_ai_calls": 0
+}

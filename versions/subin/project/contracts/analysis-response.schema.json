@@ -1,0 +1,1120 @@
+{
+  "$defs": {
+    "AcceptedTaskError": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v2-draft1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task": {
+          "enum": [
+            "CONSULT",
+            "RECOMMEND",
+            "EXTRACT",
+            "COMPARE",
+            "CHANGE",
+            "REVIEW_GUIDE"
+          ],
+          "title": "Task",
+          "type": "string"
+        },
+        "context_echo": {
+          "$ref": "#/$defs/Context"
+        },
+        "status": {
+          "const": "ERROR",
+          "title": "Status",
+          "type": "string"
+        },
+        "result": {
+          "title": "Result",
+          "type": "null"
+        },
+        "used_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Evidence Ids",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "error": {
+          "$ref": "#/$defs/TaskError"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "task",
+        "context_echo",
+        "status",
+        "result",
+        "used_evidence_ids",
+        "warnings",
+        "error"
+      ],
+      "title": "AcceptedTaskError",
+      "type": "object"
+    },
+    "Candidate": {
+      "additionalProperties": false,
+      "properties": {
+        "member_id": {
+          "title": "Member Id",
+          "type": "string"
+        },
+        "rank": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "skill_assessments": {
+          "items": {
+            "$ref": "#/$defs/SkillAssessment"
+          },
+          "title": "Skill Assessments",
+          "type": "array"
+        },
+        "source_profile_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Profile Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "member_id",
+        "rank",
+        "reasons",
+        "skill_assessments",
+        "source_profile_ids"
+      ],
+      "title": "Candidate",
+      "type": "object"
+    },
+    "ChangeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "classification_candidate": {
+          "enum": [
+            "IN_SCOPE_CORRECTION_CANDIDATE",
+            "CONTRACT_CHANGE_CANDIDATE",
+            "NEEDS_CLARIFICATION"
+          ],
+          "title": "Classification Candidate",
+          "type": "string"
+        },
+        "related_requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Related Requirement Ids",
+          "type": "array"
+        },
+        "impact_candidates": {
+          "items": {
+            "$ref": "#/$defs/Impact"
+          },
+          "title": "Impact Candidates",
+          "type": "array"
+        },
+        "requires_split": {
+          "title": "Requires Split",
+          "type": "boolean"
+        },
+        "clarification_questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Clarification Questions",
+          "type": "array"
+        },
+        "price_delta": {
+          "title": "Price Delta",
+          "type": "null"
+        }
+      },
+      "required": [
+        "classification_candidate",
+        "related_requirement_ids",
+        "impact_candidates",
+        "requires_split",
+        "clarification_questions",
+        "price_delta"
+      ],
+      "title": "ChangeResult",
+      "type": "object"
+    },
+    "ChangeSuccess": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v2-draft1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task": {
+          "const": "CHANGE",
+          "title": "Task",
+          "type": "string"
+        },
+        "context_echo": {
+          "$ref": "#/$defs/Context"
+        },
+        "status": {
+          "const": "OK",
+          "title": "Status",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/ChangeResult"
+        },
+        "used_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Evidence Ids",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "task",
+        "context_echo",
+        "status",
+        "result",
+        "used_evidence_ids",
+        "warnings",
+        "error"
+      ],
+      "title": "ChangeSuccess",
+      "type": "object"
+    },
+    "CompareResult": {
+      "additionalProperties": false,
+      "properties": {
+        "differences": {
+          "items": {
+            "$ref": "#/$defs/Difference"
+          },
+          "title": "Differences",
+          "type": "array"
+        },
+        "conflicts": {
+          "items": {
+            "$ref": "#/$defs/Conflict"
+          },
+          "title": "Conflicts",
+          "type": "array"
+        },
+        "missing_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "differences",
+        "conflicts",
+        "missing_fields"
+      ],
+      "title": "CompareResult",
+      "type": "object"
+    },
+    "CompareSuccess": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v2-draft1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task": {
+          "const": "COMPARE",
+          "title": "Task",
+          "type": "string"
+        },
+        "context_echo": {
+          "$ref": "#/$defs/Context"
+        },
+        "status": {
+          "const": "OK",
+          "title": "Status",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/CompareResult"
+        },
+        "used_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Evidence Ids",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "task",
+        "context_echo",
+        "status",
+        "result",
+        "used_evidence_ids",
+        "warnings",
+        "error"
+      ],
+      "title": "CompareSuccess",
+      "type": "object"
+    },
+    "Conflict": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "values": {
+          "items": {},
+          "title": "Values",
+          "type": "array"
+        },
+        "source_chunk_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Chunk Ids",
+          "type": "array"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "values",
+        "source_chunk_ids",
+        "question"
+      ],
+      "title": "Conflict",
+      "type": "object"
+    },
+    "ConsultResult": {
+      "additionalProperties": false,
+      "properties": {
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/Question"
+          },
+          "maxItems": 5,
+          "title": "Questions",
+          "type": "array"
+        },
+        "draft_suggestions": {
+          "additionalProperties": true,
+          "title": "Draft Suggestions",
+          "type": "object"
+        },
+        "missing_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Fields",
+          "type": "array"
+        },
+        "path_suggestion": {
+          "anyOf": [
+            {
+              "enum": [
+                "POSTING_DRAFT",
+                "DIRECT_INVITATION_DRAFT"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Path Suggestion"
+        }
+      },
+      "required": [
+        "questions",
+        "draft_suggestions",
+        "missing_fields",
+        "path_suggestion"
+      ],
+      "title": "ConsultResult",
+      "type": "object"
+    },
+    "ConsultSuccess": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v2-draft1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task": {
+          "const": "CONSULT",
+          "title": "Task",
+          "type": "string"
+        },
+        "context_echo": {
+          "$ref": "#/$defs/Context"
+        },
+        "status": {
+          "const": "OK",
+          "title": "Status",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/ConsultResult"
+        },
+        "used_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Evidence Ids",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "task",
+        "context_echo",
+        "status",
+        "result",
+        "used_evidence_ids",
+        "warnings",
+        "error"
+      ],
+      "title": "ConsultSuccess",
+      "type": "object"
+    },
+    "Context": {
+      "additionalProperties": false,
+      "properties": {
+        "workspace_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Workspace Id"
+        },
+        "draft_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Draft Id"
+        },
+        "posting_revision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Posting Revision Id"
+        },
+        "base_revision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Base Revision Id"
+        },
+        "delivery_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Delivery Id"
+        },
+        "state_epoch": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "State Epoch"
+        },
+        "base_snapshot_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Base Snapshot Hash"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "draft_id",
+        "posting_revision_id",
+        "base_revision_id",
+        "delivery_id",
+        "state_epoch",
+        "base_snapshot_hash"
+      ],
+      "title": "Context",
+      "type": "object"
+    },
+    "Difference": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/SourceReference"
+        },
+        "right": {
+          "$ref": "#/$defs/SourceReference"
+        },
+        "kind": {
+          "enum": [
+            "VALUE_DIFFERENCE",
+            "SCOPE_DIFFERENCE",
+            "MISSING_VALUE",
+            "UNRESOLVED_CONFLICT"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "source_chunk_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Chunk Ids",
+          "type": "array"
+        },
+        "needs_confirmation": {
+          "title": "Needs Confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "field",
+        "left",
+        "right",
+        "kind",
+        "source_chunk_ids",
+        "needs_confirmation"
+      ],
+      "title": "Difference",
+      "type": "object"
+    },
+    "ExtractResult": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/ExtractedField"
+          },
+          "title": "Fields",
+          "type": "array"
+        },
+        "missing_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Fields",
+          "type": "array"
+        },
+        "conflicts": {
+          "items": {
+            "$ref": "#/$defs/Conflict"
+          },
+          "title": "Conflicts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "fields",
+        "missing_fields",
+        "conflicts"
+      ],
+      "title": "ExtractResult",
+      "type": "object"
+    },
+    "ExtractSuccess": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v2-draft1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task": {
+          "const": "EXTRACT",
+          "title": "Task",
+          "type": "string"
+        },
+        "context_echo": {
+          "$ref": "#/$defs/Context"
+        },
+        "status": {
+          "const": "OK",
+          "title": "Status",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/ExtractResult"
+        },
+        "used_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Evidence Ids",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "task",
+        "context_echo",
+        "status",
+        "result",
+        "used_evidence_ids",
+        "warnings",
+        "error"
+      ],
+      "title": "ExtractSuccess",
+      "type": "object"
+    },
+    "ExtractedField": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        },
+        "source_chunk_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Chunk Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "source_chunk_ids"
+      ],
+      "title": "ExtractedField",
+      "type": "object"
+    },
+    "GuideItem": {
+      "additionalProperties": false,
+      "properties": {
+        "criterion_id": {
+          "title": "Criterion Id",
+          "type": "string"
+        },
+        "criterion_key": {
+          "title": "Criterion Key",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "test_vectors": {
+          "items": {
+            "$ref": "#/$defs/Vector"
+          },
+          "title": "Test Vectors",
+          "type": "array"
+        },
+        "source_chunk_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Chunk Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "criterion_id",
+        "criterion_key",
+        "steps",
+        "test_vectors",
+        "source_chunk_ids"
+      ],
+      "title": "GuideItem",
+      "type": "object"
+    },
+    "Impact": {
+      "additionalProperties": false,
+      "properties": {
+        "requirement_id": {
+          "title": "Requirement Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "source_chunk_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Chunk Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "requirement_id",
+        "reason",
+        "source_chunk_ids"
+      ],
+      "title": "Impact",
+      "type": "object"
+    },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic",
+        "question"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "RecommendSuccess": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v2-draft1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task": {
+          "const": "RECOMMEND",
+          "title": "Task",
+          "type": "string"
+        },
+        "context_echo": {
+          "$ref": "#/$defs/Context"
+        },
+        "status": {
+          "const": "OK",
+          "title": "Status",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Recommendation"
+        },
+        "used_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Evidence Ids",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "task",
+        "context_echo",
+        "status",
+        "result",
+        "used_evidence_ids",
+        "warnings",
+        "error"
+      ],
+      "title": "RecommendSuccess",
+      "type": "object"
+    },
+    "Recommendation": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "enum": [
+            "CANDIDATES",
+            "NO_CANDIDATES"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          },
+          "maxItems": 5,
+          "title": "Candidates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "outcome",
+        "candidates"
+      ],
+      "title": "Recommendation",
+      "type": "object"
+    },
+    "ReviewGuideResult": {
+      "additionalProperties": false,
+      "properties": {
+        "guide_items": {
+          "items": {
+            "$ref": "#/$defs/GuideItem"
+          },
+          "title": "Guide Items",
+          "type": "array"
+        },
+        "missing_environment": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Environment",
+          "type": "array"
+        },
+        "execution_status": {
+          "const": "NOT_EXECUTED",
+          "title": "Execution Status",
+          "type": "string"
+        },
+        "overall_acceptance": {
+          "const": "NOT_DECIDED",
+          "title": "Overall Acceptance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "guide_items",
+        "missing_environment",
+        "execution_status",
+        "overall_acceptance"
+      ],
+      "title": "ReviewGuideResult",
+      "type": "object"
+    },
+    "ReviewGuideSuccess": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "java-ai-handoff-v2-draft1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task": {
+          "const": "REVIEW_GUIDE",
+          "title": "Task",
+          "type": "string"
+        },
+        "context_echo": {
+          "$ref": "#/$defs/Context"
+        },
+        "status": {
+          "const": "OK",
+          "title": "Status",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/ReviewGuideResult"
+        },
+        "used_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used Evidence Ids",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "request_id",
+        "task",
+        "context_echo",
+        "status",
+        "result",
+        "used_evidence_ids",
+        "warnings",
+        "error"
+      ],
+      "title": "ReviewGuideSuccess",
+      "type": "object"
+    },
+    "SkillAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "skill_code": {
+          "title": "Skill Code",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DECLARED",
+            "UNKNOWN",
+            "MISSING"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "skill_code",
+        "status"
+      ],
+      "title": "SkillAssessment",
+      "type": "object"
+    },
+    "SourceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "CURRENT_CONFIRMED",
+            "CANDIDATE_UNCONFIRMED",
+            "POSTING_SNAPSHOT",
+            "APPLICATION_SNAPSHOT",
+            "HISTORICAL_REFERENCE",
+            "ADVISORY_ONLY"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "role",
+        "source_id",
+        "value"
+      ],
+      "title": "SourceReference",
+      "type": "object"
+    },
+    "TaskError": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "TaskError",
+      "type": "object"
+    },
+    "Vector": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        },
+        "expected_result": {
+          "title": "Expected Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input",
+        "expected_result"
+      ],
+      "title": "Vector",
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/ConsultSuccess"
+    },
+    {
+      "$ref": "#/$defs/RecommendSuccess"
+    },
+    {
+      "$ref": "#/$defs/ExtractSuccess"
+    },
+    {
+      "$ref": "#/$defs/CompareSuccess"
+    },
+    {
+      "$ref": "#/$defs/ChangeSuccess"
+    },
+    {
+      "$ref": "#/$defs/ReviewGuideSuccess"
+    },
+    {
+      "$ref": "#/$defs/AcceptedTaskError"
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Working output shape for peer review. Java still must validate identity, current context, authorization, evidence and persist status."
+}

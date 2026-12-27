@@ -1,0 +1,85 @@
+{
+  "baseline": "TEAM-INTEGRATION-WORKING-1",
+  "date": "2026-12-04",
+  "status": "WORKING_BASELINE_PENDING_PEER_ACK",
+  "peer_agreed": false,
+  "wire_schema_version": "java-ai-handoff-v2-draft1",
+  "version_change_this_run": false,
+  "transport": {
+    "protocol": "HTTP",
+    "method": "POST",
+    "path": "/internal/v1/analyses",
+    "auth_header": "X-Internal-Token",
+    "development_host": "127.0.0.1",
+    "browser_calls": "Java only",
+    "raw_source_from_model_fetch": false
+  },
+  "task_kinds": [
+    "CONSULT",
+    "RECOMMEND",
+    "EXTRACT",
+    "COMPARE",
+    "CHANGE",
+    "REVIEW_GUIDE"
+  ],
+  "source_of_truth": {
+    "development_root": "현재 워크스페이스 project/ (= 공유 ZIP의 scope-project/)",
+    "input_runtime": "ai-service/app/main.py AnalysisRequest",
+    "input_schema": "contracts/analysis-request.schema.json",
+    "proposed_output_schema": "contracts/analysis-response.schema.json",
+    "test_exporter": "scripts/export_contract_schemas.py",
+    "business_design": "docs/service-design-v2 (업무 규칙·DB·API 원본v2)",
+    "environment": "environment/versions.json",
+    "data_inventory": "docs/data-status"
+  },
+  "directory_ownership": {
+    "java": [
+      "backend-java/**",
+      "infra/db/**",
+      "scripts/mysql_local.py",
+      "scripts/verify_mysql.py"
+    ],
+    "ai": [
+      "ai-service/**"
+    ],
+    "joint_change_review": [
+      "contracts/**",
+      "environment/versions.json",
+      "scripts/dev.py",
+      "scripts/service_env.py",
+      ".env.example",
+      "AI 의존성 잠금 파일 변경과 Java 연동 영향"
+    ],
+    "rule": "공통 규약을 한쪽만 바꾸지 않고 상대에게 변경 diff·schema 버전·테스트 결과를 전달한다. 실제 Git 저장소/브랜치/PR은 아직 생성·운영하지 않았음."
+  },
+  "db_ownership": "41개 서비스 테이블과 ai_runs/recommendation_candidates 저장은 Java가 소유. AI는 운영 DB에 직접 쓰지 않고 허용된 최소 입력으로 분석 결과만 반환. AI 별도 학습 데이터/모델 저장소는 서비스 업무 DB와 구분.",
+  "identity": [
+    "DB PK와 V/D 번호를 구분. 내부 전송 ID는 문자열, 모르는 값은null. 다른 프로젝트의 같은REQ키를 같은 ID로 취급하지 않음.",
+    "request_id/task/context_echo를 원요청과 비교. 현재 V/P/D·epoch·권한/AI 허용이 바뀌었으면 재검사/STALE·비노출 처리.",
+    "AI 평가용 MATCH/CONTRACT/REVIEW를 런타임 RECOMMEND/EXTRACT/REVIEW_GUIDE와 구분. 평가용 F01 등의 별칭을 DB PK로 직접 저장하지 않음."
+  ],
+  "data_rules": [
+    "금액은 현재 예시처럼 KRW 정수, 미정은null. 희망예산/지원견적/확정금액 분리.",
+    "범위 미기재와 EXCLUDED/DEFERRED를 구분. 충돌/불명확은 확인 대상으로 남김.",
+    "문서 인용은 전달된 chunk_id와 원문 위치/구절만. 프로필/P/A/V 구조 스냅샷의 source_id와 문서 chunk_id는 다른 종류.",
+    "Unicode code point 기준0부터·끝 제외 오프셋, 조각 지문은 UTF-8 바이트 SHA256. Java UTF-16 index를 그대로 쓰지 않음.",
+    "Java가 실제 전송할 요청을 한 번 직렬화하고 그 UTF-8 바이트를 input_hash로 저장하는 작업 기준. proposal 지문과 혼용 금지. 실제 분석 파이프라인에는 아직 미구현."
+  ],
+  "secrets_boundary": "scripts/dev.py ai 실행은 AI 토큰/포트만 로컬 파일에서 읽고 DB_*/MYSQL_* 환경값을 제거. 실제 토큰/DB 암호는 공유/Git 금지. 모델 공급자 키 관리 방식은 AI 담당 구현 시 별도 결정.",
+  "verified": {
+    "existing_ai_input_tests": 11,
+    "contract_shape_checks": 18,
+    "environment_credential_boundary_tests": 2,
+    "real_ai_models_called": 0,
+    "shape_checks_are_not_quality_or_end_to_end": true
+  },
+  "not_done": [
+    "Java 사용자 분석 요청→권한·전송동의 검사→AI POST→응답 검증→ai_runs 저장의 전체 구현",
+    "AI6종 정상 분석 기능과 태스크별 payload 의미 검증",
+    "Java의 응답 근거·프로필/REQ 범위·현행 V/권한 재검증 구현",
+    "REVIEW_GUIDE 외부 생성 API/범용 analyses task 선택자 결정",
+    "모델·prompt·timeout/retry·추천 기준과 사람 검토된 정답",
+    "페어 Windows와 실제6종 통합 테스트",
+    "Git 원격 저장소 지정·브랜치/리뷰 운용"
+  ]
+}

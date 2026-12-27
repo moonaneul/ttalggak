@@ -1,0 +1,71 @@
+"""Native development smoke using clearly labelled synthetic accounts; retains audit history."""
+from pathlib import Path
+import json,urllib.request,http.cookiejar,time,secrets,uuid
+from datetime import datetime,timedelta,timezone
+from mysql_local import LocalMySQL
+P=Path(__file__).resolve().parents[1];m=LocalMySQL();db='ddalkkak_dev_v3';owner=None;dev=None;draft_id=None;posting_id=None;workspace_id=None;events=[]
+password=secrets.token_urlsafe(28);prefix='ct_'+uuid.uuid4().hex[:10]
+def browser():return {'http':urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),'csrf':None}
+def call(b,method,path,body=None,key=None,write=False):
+ headers={'Content-Type':'application/json'}
+ if write:headers.update({'X-CSRF-TOKEN':b['csrf'],'Idempotency-Key':key or uuid.uuid4().hex})
+ request=urllib.request.Request('http://127.0.0.1:8080/api/v1'+path,data=None if body is None else json.dumps(body,ensure_ascii=False).encode(),headers=headers,method=method)
+ with b['http'].open(request,timeout=10) as response:
+  result=json.load(response);events.append({'method':method,'path':path,'status':response.status});return result
+client=browser();developer=browser()
+legacy=m.must_sql('SELECT table_name FROM information_schema.tables WHERE table_schema='+m.quote(m.database)).splitlines();before={n:int(m.must_sql('SELECT COUNT(*) FROM `'+n+'`',database=m.database)) for n in legacy}
+try:
+ for _ in range(80):
+  try:assert call(client,'GET','/health')['status']=='UP';break
+  except Exception:time.sleep(.25)
+ else:raise RuntimeError('Backend did not start')
+ reg=call(client,'GET','/registration-policy')['data']
+ def register(b,suffix):
+  b['csrf']=call(b,'GET','/csrf')['data']['token'];name=prefix+suffix
+  ident=int(call(b,'POST','/members',{'loginId':name,'nickname':name,'password':password,'termsVersion':reg['terms']['version'],'privacyVersion':reg['privacy']['version']},write=True)['data']['memberId'])
+  call(b,'POST','/sessions',{'loginId':name,'password':password},write=True);b['csrf']=call(b,'GET','/csrf')['data']['token'];return ident
+ owner=register(client,'o');dev=register(developer,'d')
+ profile={'headline':'합성 검증 · 메뉴 예약 개발자','bio':'합성 실행 확인용 데이터입니다.','field':'WEB','skills':[],'matchingOptIn':True,'isPublic':True,'availableForNewWork':True,'expectedRowVersion':0,'consentVersion':'profile-dev-v1'}
+ call(developer,'PUT','/members/me/profile',profile,write=True)
+ draft=call(client,'POST','/drafts',{'title':'SYNTH_CONTRACT_'+prefix,'brief':'합성 검증용 메뉴·예약 웹사이트 의뢰입니다.','items':[{'kind':'FEATURE','audience':'CUSTOMER','title':'메뉴 소개','text':'메뉴와 가격을 표시합니다.','state':'KNOWN'},{'kind':'CONDITION','audience':'OWNER','title':'예약 간격','text':'','state':'UNDECIDED'}],'budgetMode':'NEGOTIABLE','budgetAmountWon':None,'deadlineMode':'NEGOTIABLE','desiredCompletionDate':None},write=True)['data'];draft_id=int(draft['draftId'])
+ posting=call(client,'POST','/postings',{'draftId':str(draft_id),'expectedDraftVersion':1,'recruitDeadline':(datetime.now(timezone.utc)+timedelta(days=10)).isoformat(),'confirmPublicContent':True},write=True)['data'];posting_id=int(posting['postingId']);pid=str(posting_id)
+ proposal={'postingRevisionId':posting['postingRevisionId'],'quoteAmountWon':3000000,'durationDays':21,'availableStartDate':None,'answers':[{'itemId':posting['items'][0]['itemId'],'state':'INCLUDED','text':'메뉴와 가격 화면을 구현합니다.'}],'workPlan':'합성 실행 확인용 개발 계획입니다.','additionalCosts':'문자·서버 비용 별도.'}
+ application=call(developer,'POST','/postings/'+pid+'/applications',proposal,write=True)['data'];aid=application['applicationId'];assert application['answers'][1]['state']=='UNANSWERED'
+ basis={'postingRevisionId':posting['postingRevisionId'],'applicationRevisionId':application['applicationRevisionId']}
+ question=call(client,'POST','/applications/'+aid+'/clarifications',{**basis,'expectedApplicationVersion':1,'itemId':posting['items'][1]['itemId'],'question':'예약 간격을 30분으로 정할 수 있나요?'},write=True)['data'];thread=question['thread']
+ reply={'expectedVersion':thread['rowVersion'],'expectedApplicationVersion':1,**basis,'answer':'30분 간격으로 가능합니다.','proposedTerm':'예약 시간은 30분 간격','additionalAmountWon':10000,'additionalDays':2}
+ detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];assert detail['thread']['currentApplicationVersion']==2
+ assert detail['thread']['latestReply']['additionalAmountWon']==10000
+ assert call(client,'GET','/clarifications/'+thread['threadId'])['data']==detail
+ current=call(client,'GET','/applications/'+aid)['data'];assert current['quoteAmountWon']==3000000 and current['answers'][1]['state']=='UNANSWERED' and current['applicationRevisionId']==application['applicationRevisionId']
+ assert len(call(client,'GET','/applications/'+aid+'/clarifications')['data']['items'])==1
+ offer=call(client,'POST','/postings/'+pid+'/selection-offers',{'applicationId':aid,**basis,'expectedApplicationVersion':2,'expectedPostingVersion':posting['rowVersion'],'expiresAt':(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()},write=True)['data']
+ accepted=call(developer,'POST','/selection-offers/'+offer['offerId']+'/accept',{**basis,'expectedApplicationVersion':2},write=True)['data'];workspace_id=int(accepted['workspaceId']);wp='/workspaces/'+str(workspace_id)
+ current=call(client,'GET','/applications/'+aid)['data'];draft=call(client,'POST',wp+'/revisions',{**basis,'expectedApplicationVersion':current['rowVersion'],'expectedEpoch':1},write=True)['data']
+ def selected(t):return {'replyId':t['latestReply']['replyId'],'expectedThreadVersion':t['rowVersion'],'finalText':'예약 간격30분·사장님 승인','scopeType':'INCLUDED'}
+ def apply_set(d,choices,k=None):
+  current=call(client,'GET','/applications/'+aid)['data'];body={**basis,'candidateRevisionId':d['revisionId'],'expectedDraftVersion':d['rowVersion'],'expectedEpoch':d['stateEpoch'],'expectedApplicationVersion':current['rowVersion'],'selections':choices};return call(client,'POST',wp+'/clarification-applications',body,key=k,write=True)['data']
+ chosen=apply_set(draft,[selected(detail['thread'])]);assert chosen['totalAmountWon']==3010000 and chosen['durationDays']==23
+ again=apply_set(chosen,[selected(detail['thread'])]);assert again['totalAmountWon']==3010000
+ current=call(client,'GET','/applications/'+aid)['data'];reply.update(expectedVersion=detail['thread']['rowVersion'],expectedApplicationVersion=current['rowVersion'],answer='추가 금액을5천원·기간1일로 다시 제안합니다.',proposedTerm='예약 간격30분·사장님 승인',additionalAmountWon=5000,additionalDays=1)
+ detail=call(developer,'POST','/clarifications/'+thread['threadId']+'/replies',reply,write=True)['data'];assert not call(client,'GET',wp+'/revisions/'+draft['revisionId'])['data']['basisCurrent']
+ replaced=apply_set(again,[selected(detail['thread'])]);assert replaced['totalAmountWon']==3005000 and replaced['durationDays']==22
+ cleared=apply_set(replaced,[]);assert cleared['totalAmountWon']==3000000 and cleared['durationDays']==21
+ assert call(developer,'GET',wp+'/revisions/'+draft['revisionId'])['data']==cleared
+ assert call(client,'GET','/applications/'+aid)['data']['quoteAmountWon']==3000000
+ profile.update(expectedRowVersion=1,matchingOptIn=False,isPublic=False,availableForNewWork=False);call(developer,'PUT','/members/me/profile',profile,write=True)
+ call(client,'DELETE','/sessions/current',write=True);call(developer,'DELETE','/sessions/current',write=True)
+ report={'status':'PASS','phase':'05B','database':db,'classification':'SYNTHETIC_RUNTIME_SMOKE','http_events':events,'real_model_configured':False,'actual_model_calls':0,'selection_acceptance_creates_workspace':True,'latest_condition_applied_with_origins':True,'amounts_verified':[3010000,3010000,3005000,3000000],'durations_verified':[23,23,22,21],'new_reply_marks_draft_basis_stale':True,'original_application_quote_preserved':True,'synthetic_owner_id':owner,'synthetic_developer_id':dev,'synthetic_posting_id':posting_id,'synthetic_workspace_id':workspace_id,'cleanup':'SYNTHETIC_NEGOTIATION_CLOSED_ACCOUNTS_WITHDRAWN_AUDIT_RETAINED'}
+finally:
+ if workspace_id is not None:
+  assert m.must_sql('SELECT COUNT(*) FROM workspace_members WHERE workspace_id='+str(workspace_id)+' AND member_id='+str(owner),database=db)=='1'
+  m.must_sql("UPDATE workspaces SET phase='NEGOTIATION_CLOSED',state_epoch=state_epoch+1 WHERE id="+str(workspace_id)+";UPDATE selection_offers SET released_at=UTC_TIMESTAMP(6) WHERE id=(SELECT source_offer_id FROM workspaces WHERE id="+str(workspace_id)+")",database=db)
+ if owner is not None:
+  assert m.must_sql('SELECT login_id FROM members WHERE id='+str(owner),database=db)==prefix+'o'
+  m.must_sql("START TRANSACTION;UPDATE postings SET is_restricted=1,status='CANCELED' WHERE owner_id="+str(owner)+";UPDATE invitations SET status='CANCELED',row_version=row_version+1 WHERE sender_id="+str(owner)+" AND status='PENDING';UPDATE project_drafts SET archived_at=UTC_TIMESTAMP(6),row_version=row_version+1 WHERE owner_id="+str(owner)+" AND archived_at IS NULL;UPDATE members SET status='WITHDRAWN',withdrawn_at=UTC_TIMESTAMP(6),auth_version=auth_version+1,nickname='SYNTH_"+str(owner)+"_계약초안확인' WHERE id="+str(owner)+";COMMIT;",database=db)
+ if dev is not None:
+  assert m.must_sql('SELECT login_id FROM members WHERE id='+str(dev),database=db)==prefix+'d'
+  m.must_sql("START TRANSACTION;UPDATE applications SET status='CLOSED' WHERE applicant_id="+str(dev)+";UPDATE developer_profiles SET is_public=0,matching_opt_in=0,available_for_new_work=0,row_version=row_version+1 WHERE member_id="+str(dev)+";UPDATE members SET status='WITHDRAWN',withdrawn_at=UTC_TIMESTAMP(6),auth_version=auth_version+1,nickname='SYNTH_"+str(dev)+"_선택반영확인' WHERE id="+str(dev)+";COMMIT;",database=db)
+after={n:int(m.must_sql('SELECT COUNT(*) FROM `'+n+'`',database=m.database)) for n in legacy};assert before==after
+report.update(legacy_table_count=len(legacy),legacy_row_counts_preserved=True,legacy_database_modified=False)
+(P/'docs/implementation/05_contract_draft/실행확인.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print(json.dumps(report,ensure_ascii=False))

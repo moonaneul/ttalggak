@@ -1,0 +1,13 @@
+# v3 schemas, wire examples and adapters are verified by exact byte hashes.
+# Keep the Git bytes on Windows as well as Linux/macOS.
+project/contracts/** text eol=lf
+# The SDD index also records hashes of these authoritative JSON files.
+project/docs/planning-v2/requirements/** text eol=lf
+project/docs/service-design-v3/*.json text eol=lf
+project/docs/service-design-v3/API/openapi.json text eol=lf
+harness/pre-push text eol=lf
+specs/sdd3-review-index.json text eol=lf
+# Keep the three reviewed A10 fixture hashes stable on Windows checkouts.
+project/docs/service-design-v3/verification/fixture_synthetic.sql text eol=lf
+project/docs/service-design-v3/required_skills.sql text eol=lf
+project/docs/service-design-v3/demo_optional.sql text eol=lf

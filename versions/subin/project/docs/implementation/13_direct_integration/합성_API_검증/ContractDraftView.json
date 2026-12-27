@@ -1,0 +1,57 @@
+{
+  "workspaceId": "11",
+  "revisionId": "27",
+  "status": "DRAFT",
+  "rowVersion": 2,
+  "stateEpoch": 3,
+  "postingRevisionId": null,
+  "applicationRevisionId": null,
+  "applicationVersion": 0,
+  "basisCurrent": true,
+  "baseAmountWon": 3000000,
+  "totalAmountWon": 3000000,
+  "baseDurationDays": 21,
+  "durationDays": 21,
+  "snapshotHash": "c67e136f7deb86e2051e53130d32254edc4fbd0ee19ed7c40faa2166e1a5de31",
+  "terms": {
+    "supplement": {
+      "paymentClause": "검수 완료 후 외부 지급 기록",
+      "additionalCosts": "자동 추가 없음",
+      "sourceCodeClause": "소스와 운영 안내 전달",
+      "cancellationClause": "진행 범위 별도 합의",
+      "defectSupportClause": "30일 오류 수정"
+    },
+    "basisFormat": "direct-invitation-contract-v1",
+    "draftVersion": 1,
+    "invitationId": "5",
+    "baseAmountWon": 3000000,
+    "baseDurationDays": 21,
+    "invitationSnapshotHash": "4129463212d2972fa2a753bb6fa17d256051b6d2ddd863f7f81f1d1a742eff80"
+  },
+  "items": [
+    {
+      "requirementId": "31",
+      "postingItemId": null,
+      "title": "메뉴 소개",
+      "text": "메뉴 가격 표시",
+      "scopeType": "INCLUDED",
+      "originalAnswerState": "",
+      "threadId": null,
+      "replyId": null,
+      "additionalAmountWon": 0,
+      "additionalDays": 0
+    },
+    {
+      "requirementId": "32",
+      "postingItemId": null,
+      "title": "예약 승인",
+      "text": "사장님 승인 후 확정",
+      "scopeType": "INCLUDED",
+      "originalAnswerState": "",
+      "threadId": null,
+      "replyId": null,
+      "additionalAmountWon": 0,
+      "additionalDays": 0
+    }
+  ]
+}

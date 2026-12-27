@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "classification": "SYNTHETIC_NOT_TRAINING_OR_GOLD",
+  "request_response_pairs": 7,
+  "tasks": [
+    "CONSULT",
+    "RECOMMEND",
+    "COMPARE",
+    "CHANGE",
+    "REVIEW_GUIDE"
+  ],
+  "all_five_tasks_share_one_project_lineage": true,
+  "consultation_answer_selected_item_to_posting_application": "PASS",
+  "current_agreement_to_change_guide_settlement_completion": "PASS",
+  "contract_observation_and_payment_history_hash": "PASS",
+  "developer_reconfirmation_not_double_counted": "PASS",
+  "completion_shape_and_hash": "PASS",
+  "shared_ai_contract": "UNCHANGED v3.0.0",
+  "shared_contract_lock": "UNCHANGED",
+  "real_model_calls": 0,
+  "actual_bank_transfers": 0
+}

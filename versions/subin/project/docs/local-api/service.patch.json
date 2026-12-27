@@ -1,0 +1,87 @@
+[
+  {
+    "op": "add",
+    "path": "/paths/~1api~1v1~1developer-profile-versions",
+    "value": {
+      "get": {
+        "operationId": "getDeveloperProfileVersions",
+        "summary": "현재 공개된 개발자 프로필 버전 조회",
+        "description": "인증된 일반 회원이 화면에 표시한 프로필의 공개 상태를 다시 확인한다. 활성 일반 회원 중 공개·추천 참여에 동의하고 프로필에 제한이 없는 대상만 반환한다. 일부 또는 전체가 빠질 수 있으며, 응답 순서 대신 회원 번호로 대조한다.",
+        "x-requirements": ["FR-02", "FR-28"],
+        "security": [{"SessionCookie": []}, {"JwtBearer": []}],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 9223372036854775807}
+            },
+            "example": [17, 23]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "공개된 회원 번호와 프로필 버전만 반환",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 6,
+                      "items": {
+                        "type": "object",
+                        "required": ["memberId", "rowVersion"],
+                        "additionalProperties": false,
+                        "properties": {
+                          "memberId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+                          "rowVersion": {"type": "integer", "format": "int64", "minimum": 0}
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": ["requestId"],
+                      "additionalProperties": false,
+                      "properties": {"requestId": {"type": "string"}}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "회원 번호 또는 개수 오류",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}}
+          },
+          "401": {
+            "description": "로그인 필요 또는 세션 무효",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}}
+          },
+          "403": {
+            "description": "일반 회원만 사용 가능",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}}
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "add",
+    "path": "/components/schemas/DeliveryCorrectionView/properties/correctionId",
+    "value": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,18}$",
+      "description": "재납품 수정 기록의 식별자. 이전 서버의 응답은 이 필드를 생략할 수 있다. 업무 요청이나 검수 기준 번호로 대체하지 않는다."
+    }
+  }
+]

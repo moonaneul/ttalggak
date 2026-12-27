@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "scopeKind": "WORKSPACE",
+      "scopeId": "2",
+      "workspaceId": "2",
+      "title": "SYNTH_CHANGE_e2_4d58ced113",
+      "mySide": "CLIENT",
+      "phase": "REVIEW_ACCEPTED",
+      "myTasks": [
+        {
+          "code": "COMPLETE_PROJECT",
+          "label": "계약·검수·지급 이력을 확인하고 프로젝트 완료하기",
+          "responsibleSide": "CLIENT",
+          "targetType": "SETTLEMENT",
+          "targetId": "2",
+          "detailApi": "/api/v1/settlements/2",
+          "canAct": true,
+          "dueAt": null,
+          "overdue": false,
+          "blockedReason": null
+        }
+      ],
+      "waitingForOther": [],
+      "notices": []
+    }
+  ],
+  "nextCursor": null,
+  "pageMyTaskCount": 1,
+  "pageWaitingCount": 0,
+  "evaluatedAt": "2026-12-09T01:03:03.579258Z"
+}

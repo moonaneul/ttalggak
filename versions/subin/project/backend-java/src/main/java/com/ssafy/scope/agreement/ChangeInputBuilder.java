@@ -1,0 +1,14 @@
+package com.ssafy.scope.agreement;
+import java.util.*;import com.ssafy.scope.consultation.*;import com.ssafy.scope.draft.*;import com.ssafy.scope.common.ApiException;
+import org.springframework.stereotype.Component;import org.springframework.context.annotation.Profile;import tools.jackson.databind.json.JsonMapper;
+@Component @Profile("db")
+public class ChangeInputBuilder {
+ public record Payload(ConfirmedAgreementAiScope.Agreement agreement,String request_text) {}
+ public record Request(String schema_version,String request_id,String task,ConsultationInputBuilder.Context context,Payload payload,List<ConsultationInputBuilder.Source> sources,ConsultationInputBuilder.Restrictions restrictions) {}
+ public record Prepared(Request request,byte[] bytes,String hash,String requestHash) {}
+ private final ChangeAccess access;private final ConfirmedAgreementAiScope scopes;private final ChangeMapper rows;private final DraftHash hashes;private final JsonMapper json;
+ public ChangeInputBuilder(ChangeAccess access,ConfirmedAgreementAiScope scopes,ChangeMapper rows,DraftHash hashes,JsonMapper json){this.access=access;this.scopes=scopes;this.rows=rows;this.hashes=hashes;this.json=json;}
+ public Prepared prepare(ContractDraftService.Locked l,ChangeMapper.Request r,String requestId){var confirmed=access.current(l,r.baseRevisionId()).agreement();var base=scopes.prepare(confirmed);var sources=new ArrayList<>(base.sources());sources.add(source("work-request-"+r.id(),r.rowVersion(),r.description()));sources.add(source("work-request-"+r.id()+"-context",r.rowVersion(),json.writeValueAsString(Map.of("target_requirement_ids",rows.targets(r.id()).stream().map(String::valueOf).toList(),"desired_by",r.desiredBy()==null?"":r.desiredBy().toString()))));var q=new Request(ConsultationInputBuilder.VERSION,requestId,"CHANGE",new ConsultationInputBuilder.Context(null,null,null,null,Long.toString(r.workspaceId()),Long.toString(r.baseRevisionId()),Long.toString(r.id()),null,l.space().stateEpoch(),null,confirmed.snapshotHash()),new Payload(base.agreement(),r.description()),List.copyOf(sources),new ConsultationInputBuilder.Restrictions(true,true,false));byte[] bytes=json.writeValueAsBytes(q);if(sources.size()>100||bytes.length>262144)throw new ApiException(413,"AI_INPUT_TOO_LARGE","변경 비교의 전송 한도를 넘었습니다. 원문을 자동으로 자르지 않습니다.");return new Prepared(q,bytes,hashes.shaBytes(bytes),hash(r,rows,hashes));}
+ public static String hash(ChangeMapper.Request r,ChangeMapper rows,DraftHash hashes){return hashes.canonical(Map.of("id",r.id(),"base",r.baseRevisionId(),"version",r.rowVersion(),"description",r.description(),"desiredBy",r.desiredBy()==null?"":r.desiredBy().toString(),"targets",rows.targets(r.id())));}
+ private ConsultationInputBuilder.Source source(String id,long version,String text){return new ConsultationInputBuilder.Source(id,"DRAFT","CANDIDATE_UNCONFIRMED",version,hashes.sha(text),text,null,0,text.codePointCount(0,text.length()));}
+}

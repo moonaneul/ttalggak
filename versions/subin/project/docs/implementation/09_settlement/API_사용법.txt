@@ -1,0 +1,83 @@
+딸깍 Java09 · 정산·프로젝트 완료 / 2026-12-08
+문하늘: Java·DB·권한 / 신수빈: AI
+
+화면 연결
+검수 완료 → 정산 시작 → 사장님 지급 기록 → 개발자 수령 확인 → 정산 완료 → 프로젝트 완료
+개발자가 ‘재확인 요청’을 선택하면 사유를 보고 사장님이 원기록을 연결해 보완합니다.
+실제 송금은 외부에서 합니다. 딸깍은 지급 기록과 당사자의 수령 확인을 저장합니다.
+
+1. 사장님 · 정산 시작
+GET /api/v1/workspaces/{id}/agreement → 최종 계약 revisionId·snapshotHash
+GET /api/v1/workspaces/{id}/inspections → 현재 ACCEPTED 검수와 delivery
+GET /api/v1/workspaces/{id} → 현재 stateEpoch
+POST /api/v1/workspaces/{id}/settlement →201
+ revisionId, deliveryId, inspectionId, expectedAgreementHash, expectedDeliveryHash,
+ expectedInspectionVersion(검수 rowVersion), expectedEpoch
+계약 총액은 서버에서 읽습니다. 다른 계약/납품/검수 또는 예전 버전은409로 거절합니다.
+GET /api/v1/workspaces/{id}/settlement 또는 /api/v1/settlements/{id}
+ → agreedTotalWon 계약 총액 / receivedTotalWon 수령 확인 합계
+ → pendingTotalWon 수령 확인 대기 / remainingWon 아직 수령 확인되지 않은 잔액
+ → unresolvedDisputes 미해결 재확인 / payments 지급·수령 기록
+
+2. 사장님 · 외부 지급 기록
+POST /api/v1/settlements/{id}/payments →201
+ expectedVersion(정산 rowVersion), expectedEpoch, basisHash,
+ amountWon(정수 원), paidOn(YYYY-MM-DD, 오늘까지), methodMemo(지급 방법·설명),
+ supersedesRecordId(보완할 재확인 기록 ID, 첫 기록/일반 분할 지급은 생략)
+잔액을 넘는 기록과 동시에2개 대기 기록은 거절합니다.
+메모에는 비밀번호·전체 계좌번호 같은 비밀 정보를 넣지 않습니다.
+분할 지급도 가능하며 개발자가 확인한 금액만 합산합니다.
+
+3. 개발자 · 수령 확인 / 재확인
+POST /api/v1/payment-records/{paymentRecordId}/receipt
+ expectedVersion(정산), expectedEpoch, basisHash,
+ expectedPaymentVersion(해당 지급 기록 rowVersion), decision:CONFIRM 또는 DISPUTE,
+ reason(재확인 요청은 필수)
+CONFIRM: 실제 받은 내역을 확인해 수령 합계에 반영합니다.
+DISPUTE: 금액·날짜 등을 다시 확인할 사유를 남깁니다. 이 기록은 합계에 넣지 않습니다.
+사장님은 기존 기록을 지우지 않고 supersedesRecordId로 새 기록을 연결합니다.
+이전 사유와 새 기록·수령 확인을 모두 보존하고 중복 합산하지 않습니다.
+
+4. 사장님 · 정산 완료
+POST /api/v1/settlements/{id}/complete
+ expectedVersion, expectedEpoch, basisHash, confirmComplete:true
+계약 총액=수령 확인 합계, 대기0·미해결 재확인0일 때만 COMPLETE로 전환합니다.
+수정·재납품 때문에 계약 총액이 자동 증가하지 않습니다.
+
+5. 사장님 · 프로젝트 완료
+POST /api/v1/workspaces/{id}/completion
+ expectedVersion(최신 정산), expectedEpoch, basisHash, confirmComplete:true
+정산 COMPLETE와 현재 계약·검수 완료 납품을 다시 확인하고 CLOSED_NORMAL로 전환합니다.
+계약·지급 기록·수령 확인은 완료 후 수정할 수 없습니다.
+GET /api/v1/workspaces/{id}/completion → 두 당사자가 같은 완료 화면 데이터를 조회
+ snapshotHash: 완료 요약 전체 SHA256 / completedAt: 완료 시각
+ summary.finalAgreement: 최종 계약·최종 금액·동의 기록
+ summary.settlement: 최종 지급·수령 확인 합계와 날짜·방법·확인자·재확인 사유
+ summary.contracts: 최초/변경 계약 전체본·버전·동의 이력
+ summary.deliveries: 납품본·증빙·수정 내용 연결
+ summary.inspections: 검수·재검수별 계약 기준과 최종 관찰 결과
+ summary.observations: 항목별 과거 문제·재확인까지 전체 관찰 이력
+ summary.requests: 추가·수정 요청과 원검수·문제 항목·순번
+ summary.inspectionHelp: 확인 어려움 요청·개발자 안내·증빙 답변
+완료 요약은 저장 후 고정합니다. 미완료 프로젝트는404이며 이력을 임의 생략하지 않습니다.
+완료 이력 전체가2MiB를 초과하면413으로 안내하고 완료 전환도 롤백합니다.
+
+공통
+변경 요청에는 로그인 쿠키·X-CSRF-TOKEN·Idempotency-Key가 필요합니다.
+기록/확인 후 응답 rowVersion·stateEpoch를 다음 요청에 사용합니다.
+동일 요청 키의 재시도는 이전 응답을 반환하므로 다음 변경 전 GET으로 최신 값을 읽습니다.
+사장님만 지급·정산/프로젝트 완료, 개발자만 수령 확인. 타인 조회는404.
+최종 계약·납품 해시·검수 완료 버전으로 만든 basisHash를 매 변경 때 다시 확인합니다.
+완료 요약의 stateEpoch·basisCurrent는 완료 직전 저장된 시점의 값입니다. 완료 화면은 조회 전용입니다.
+
+AI·DB 연결
+java-ai-handoff-v3.0.0·공유 파일·AI 내부 호출 규격 유지.
+정산은 AI가 금액을 계산하거나 수령을 판정하지 않습니다.
+AI 상담→최종 계약→검수에서 사용한 동일 revisionId·계약 SHA·납품 ID를 끝까지 유지합니다.
+settlements/payment_records/payment_receipt_events/completion_snapshots 기존62테이블 사용.
+이번 추가 DDL 없음. Java08의07_delivery_delta.sql까지 적용한 DB를 그대로 사용합니다.
+서버: python3 scripts/dev.py java-v3
+격리 전체 검증: python3 scripts/check_java_settlement.py
+맥 실행 검증: python3 scripts/smoke_java_settlement.py
+완료 이력·AI 공유 규격: ai-service/.venv/bin/python scripts/check_settlement_contract.py
+합성_연동검증 자료는 합성 테스트 결과이며 실제 수집·학습·평가 정답 자료와 구분합니다.

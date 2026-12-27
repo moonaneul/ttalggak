@@ -1,0 +1,1356 @@
+{
+  "workspaceId": "2",
+  "snapshotHash": "a05e20a3d0c9af77f4c21cb3ad42935a9985aed421ed7e7292c025a514056760",
+  "completedAt": "2026-12-09T01:03:04.252639Z",
+  "summary": {
+    "phase": "CLOSED_NORMAL",
+    "format": "project-completion-v1",
+    "requests": [
+      {
+        "id": 2,
+        "kind": "CHANGE",
+        "status": "DONE",
+        "description": "예약 전날 확정 손님에게 자동 알림을 보내 주세요.",
+        "baseRevisionId": 3,
+        "originDeliveryId": null,
+        "originCriterionId": null,
+        "originInspectionId": null,
+        "originObservedSequence": null
+      },
+      {
+        "id": 3,
+        "kind": "CHANGE",
+        "status": "DONE",
+        "description": "예약 당일 사장님에게 확인 알림을 추가해 주세요.",
+        "baseRevisionId": 4,
+        "originDeliveryId": null,
+        "originCriterionId": null,
+        "originInspectionId": null,
+        "originObservedSequence": null
+      },
+      {
+        "id": 4,
+        "kind": "CORRECTION",
+        "status": "DONE",
+        "description": "합성 확인: 계약대로 수정해 주세요.",
+        "baseRevisionId": 5,
+        "originDeliveryId": 3,
+        "originCriterionId": 12,
+        "originInspectionId": 3,
+        "originObservedSequence": 1
+      }
+    ],
+    "contracts": [
+      {
+        "contract": {
+          "items": [
+            {
+              "kind": "FUNCTION",
+              "name": "메뉴 소개",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "메뉴와 가격을 표시합니다.",
+              "scopeType": "INCLUDED",
+              "description": "메뉴와 가격을 표시합니다.",
+              "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"2\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"메뉴와 가격을 표시합니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+              "postingItemId": 2,
+              "requirementId": 2
+            },
+            {
+              "kind": "QUALITY",
+              "name": "예약 간격",
+              "replyId": 4,
+              "threadId": 2,
+              "finalText": "예약 간격30분·사장님 승인",
+              "scopeType": "INCLUDED",
+              "description": "예약 간격30분·사장님 승인",
+              "detailsJson": "{\"audience\": \"OWNER\", \"postingItemId\": \"3\", \"additionalDays\": 2, \"knowledgeState\": \"UNDECIDED\", \"selectedReplyId\": \"4\", \"originalAnswerText\": null, \"additionalAmountWon\": 7000, \"originalAnswerState\": \"UNANSWERED\", \"selectedThreadVersion\": 4}",
+              "postingItemId": 3,
+              "requirementId": 3
+            },
+            {
+              "kind": "FUNCTION",
+              "name": "휴대폰 예약 접수",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "scopeType": "INCLUDED",
+              "description": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"4\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+              "postingItemId": 4,
+              "requirementId": 4
+            }
+          ],
+          "terms": {
+            "workPlan": "합성 실행 확인용 개발 계획입니다.",
+            "supplement": {
+              "paymentClause": "검수 완료 후 계약 총액 지급 기록",
+              "additionalCosts": "문자·서버 비용 별도 협의",
+              "sourceCodeClause": "소스코드와 운영 안내 전달",
+              "cancellationClause": "중도 종료 시 진행 범위와 지급액 별도 합의",
+              "defectSupportClause": "납품 오류30일 수정"
+            },
+            "basisFormat": "proposal-contract-draft-v1",
+            "baseAmountWon": 3000000,
+            "additionalCosts": "문자·서버 비용 별도.",
+            "applicationHash": "3bf283f7675708c05faf1765d9ed958ba0225115bb6782ad52b9e2681152d35b",
+            "baseDurationDays": 21,
+            "postingRevisionId": "2",
+            "applicationVersion": 5,
+            "applicationRevisionId": "2",
+            "availableStartProposal": null
+          },
+          "format": "agreement-snapshot-v1",
+          "parties": {
+            "clientId": "21",
+            "developerId": "22"
+          },
+          "criteria": [
+            {
+              "id": 5,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_1",
+              "inspectorType": "CLIENT",
+              "requirementId": 2,
+              "expectedResult": "메뉴와 가격을 표시합니다.",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 6,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_2",
+              "inspectorType": "CLIENT",
+              "requirementId": 3,
+              "expectedResult": "예약 간격30분·사장님 승인",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 7,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_3",
+              "inspectorType": "CLIENT",
+              "requirementId": 4,
+              "expectedResult": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            }
+          ],
+          "payments": [
+            {
+              "amount": 3007000,
+              "dueDate": null,
+              "sequenceNo": 1,
+              "conditionText": "검수 완료 후 계약 총액 지급 기록"
+            }
+          ],
+          "amountWon": 3007000,
+          "revisionId": "3",
+          "workspaceId": "2",
+          "durationDays": 23,
+          "scheduleAndReview": {
+            "taxType": "INCLUDED",
+            "startDate": null,
+            "startMode": "AGREED_START",
+            "reviewDays": 3,
+            "recheckDays": 2,
+            "deliveryDueDate": null,
+            "reviewStartRule": "SUBMISSION",
+            "explicitReviewDate": null
+          }
+        },
+        "decisions": [
+          {
+            "action": "SUBMIT",
+            "actorId": 21,
+            "createdAt": "2026-12-09T01:03:02.085957",
+            "snapshotHash": "e752c05df3288d3759ad7660ef22e08c2a7d9752c85e4ff5e056b6dd4b6a4f39"
+          },
+          {
+            "action": "ACCEPT",
+            "actorId": 22,
+            "createdAt": "2026-12-09T01:03:02.121081",
+            "snapshotHash": "e752c05df3288d3759ad7660ef22e08c2a7d9752c85e4ff5e056b6dd4b6a4f39"
+          }
+        ],
+        "versionNo": 1,
+        "revisionId": "3",
+        "snapshotHash": "e752c05df3288d3759ad7660ef22e08c2a7d9752c85e4ff5e056b6dd4b6a4f39"
+      },
+      {
+        "contract": {
+          "items": [
+            {
+              "kind": "FUNCTION",
+              "name": "예약 전날 자동 알림",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "예약 전날 자동 알림 기능을 추가합니다.",
+              "scopeType": "INCLUDED",
+              "description": "예약 전날 자동 알림 기능을 추가합니다.",
+              "detailsJson": "{\"requestVersion\": 1, \"changeWorkRequestId\": \"2\"}",
+              "postingItemId": null,
+              "requirementId": 5
+            },
+            {
+              "kind": "FUNCTION",
+              "name": "메뉴 소개",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "메뉴와 가격을 표시합니다.",
+              "scopeType": "INCLUDED",
+              "description": "메뉴와 가격을 표시합니다.",
+              "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"2\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"메뉴와 가격을 표시합니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+              "postingItemId": 2,
+              "requirementId": 2
+            },
+            {
+              "kind": "QUALITY",
+              "name": "예약 간격",
+              "replyId": 4,
+              "threadId": 2,
+              "finalText": "예약 간격30분·사장님 승인",
+              "scopeType": "INCLUDED",
+              "description": "예약 간격30분·사장님 승인",
+              "detailsJson": "{\"audience\": \"OWNER\", \"postingItemId\": \"3\", \"additionalDays\": 2, \"knowledgeState\": \"UNDECIDED\", \"selectedReplyId\": \"4\", \"originalAnswerText\": null, \"additionalAmountWon\": 7000, \"originalAnswerState\": \"UNANSWERED\", \"selectedThreadVersion\": 4}",
+              "postingItemId": 3,
+              "requirementId": 3
+            },
+            {
+              "kind": "FUNCTION",
+              "name": "휴대폰 예약 접수",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "scopeType": "INCLUDED",
+              "description": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"4\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+              "postingItemId": 4,
+              "requirementId": 4
+            }
+          ],
+          "terms": {
+            "change": {
+              "aiRunId": null,
+              "requestHash": "9c918209014921c46e3b329f9c19501b7fabc6661b8b5e428853a2f5cdb1a537",
+              "requestKind": "CHANGE",
+              "baseAmountWon": 3007000,
+              "workRequestId": "2",
+              "amountDeltaWon": 200000,
+              "baseRevisionId": "3",
+              "requestVersion": 1,
+              "baseDurationDays": 23,
+              "baseSnapshotHash": "e752c05df3288d3759ad7660ef22e08c2a7d9752c85e4ff5e056b6dd4b6a4f39",
+              "durationDeltaDays": 3,
+              "classificationReason": "기존 계약에 없는 추가 기능을 별도 합의합니다."
+            },
+            "workPlan": "합성 실행 확인용 개발 계획입니다.",
+            "supplement": {
+              "paymentClause": "검수 완료 후 계약 총액 지급 기록",
+              "additionalCosts": "문자·서버 비용 별도 협의",
+              "sourceCodeClause": "소스코드와 운영 안내 전달",
+              "cancellationClause": "중도 종료 시 진행 범위와 지급액 별도 합의",
+              "defectSupportClause": "납품 오류30일 수정"
+            },
+            "basisFormat": "proposal-contract-draft-v1",
+            "baseAmountWon": 3000000,
+            "additionalCosts": "문자·서버 비용 별도.",
+            "applicationHash": "3bf283f7675708c05faf1765d9ed958ba0225115bb6782ad52b9e2681152d35b",
+            "baseDurationDays": 21,
+            "postingRevisionId": "2",
+            "applicationVersion": 5,
+            "applicationRevisionId": "2",
+            "availableStartProposal": null
+          },
+          "format": "agreement-snapshot-v1",
+          "parties": {
+            "clientId": "21",
+            "developerId": "22"
+          },
+          "criteria": [
+            {
+              "id": 8,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_d3577ba9-e678-4134-a9d3-cfedb8bd6212",
+              "inspectorType": "CLIENT",
+              "requirementId": 2,
+              "expectedResult": "메뉴와 가격을 표시합니다.",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 9,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_75d6d2d1-a4c2-4f0a-ab21-1d4a57cba354",
+              "inspectorType": "CLIENT",
+              "requirementId": 3,
+              "expectedResult": "예약 간격30분·사장님 승인",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 10,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_bee523ce-54ca-40f5-b26b-6b4eb1835bfb",
+              "inspectorType": "CLIENT",
+              "requirementId": 4,
+              "expectedResult": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 11,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_fb9715f9-8813-4a36-8369-9cf71760704b",
+              "inspectorType": "CLIENT",
+              "requirementId": 5,
+              "expectedResult": "예약 전날 자동 알림 기능이 계약대로 동작합니다.",
+              "environmentJson": "{\"note\": \"검수용 사이트와 테스트 계정\"}"
+            }
+          ],
+          "payments": [
+            {
+              "amount": 3207000,
+              "dueDate": null,
+              "sequenceNo": 1,
+              "conditionText": "검수 완료 후 계약 총액 지급 기록"
+            }
+          ],
+          "amountWon": 3207000,
+          "revisionId": "4",
+          "workspaceId": "2",
+          "durationDays": 26,
+          "scheduleAndReview": {
+            "taxType": "INCLUDED",
+            "startDate": null,
+            "startMode": "AGREED_START",
+            "reviewDays": 3,
+            "recheckDays": 2,
+            "deliveryDueDate": null,
+            "reviewStartRule": "SUBMISSION",
+            "explicitReviewDate": null
+          }
+        },
+        "decisions": [
+          {
+            "action": "SUBMIT",
+            "actorId": 22,
+            "createdAt": "2026-12-09T01:03:02.569546",
+            "snapshotHash": "c0e2a415a3052137bd3d131c4b3da49d1ccaa1655d1366b2a2cf685517e49345"
+          },
+          {
+            "action": "ACCEPT",
+            "actorId": 21,
+            "createdAt": "2026-12-09T01:03:02.61405",
+            "snapshotHash": "c0e2a415a3052137bd3d131c4b3da49d1ccaa1655d1366b2a2cf685517e49345"
+          }
+        ],
+        "versionNo": 2,
+        "revisionId": "4",
+        "snapshotHash": "c0e2a415a3052137bd3d131c4b3da49d1ccaa1655d1366b2a2cf685517e49345"
+      },
+      {
+        "contract": {
+          "items": [
+            {
+              "kind": "FUNCTION",
+              "name": "예약 전날 자동 알림",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "예약 전날 자동 알림 기능을 추가합니다.",
+              "scopeType": "INCLUDED",
+              "description": "예약 전날 자동 알림 기능을 추가합니다.",
+              "detailsJson": "{\"requestVersion\": 1, \"changeWorkRequestId\": \"2\"}",
+              "postingItemId": null,
+              "requirementId": 5
+            },
+            {
+              "kind": "FUNCTION",
+              "name": "사장님 예약 확인 알림",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "사장님 예약 확인 알림 기능을 추가합니다.",
+              "scopeType": "INCLUDED",
+              "description": "사장님 예약 확인 알림 기능을 추가합니다.",
+              "detailsJson": "{\"requestVersion\": 1, \"changeWorkRequestId\": \"3\"}",
+              "postingItemId": null,
+              "requirementId": 6
+            },
+            {
+              "kind": "FUNCTION",
+              "name": "메뉴 소개",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "메뉴와 가격을 표시합니다.",
+              "scopeType": "INCLUDED",
+              "description": "메뉴와 가격을 표시합니다.",
+              "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"2\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"메뉴와 가격을 표시합니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+              "postingItemId": 2,
+              "requirementId": 2
+            },
+            {
+              "kind": "QUALITY",
+              "name": "예약 간격",
+              "replyId": 4,
+              "threadId": 2,
+              "finalText": "예약 간격30분·사장님 승인",
+              "scopeType": "INCLUDED",
+              "description": "예약 간격30분·사장님 승인",
+              "detailsJson": "{\"audience\": \"OWNER\", \"postingItemId\": \"3\", \"additionalDays\": 2, \"knowledgeState\": \"UNDECIDED\", \"selectedReplyId\": \"4\", \"originalAnswerText\": null, \"additionalAmountWon\": 7000, \"originalAnswerState\": \"UNANSWERED\", \"selectedThreadVersion\": 4}",
+              "postingItemId": 3,
+              "requirementId": 3
+            },
+            {
+              "kind": "FUNCTION",
+              "name": "휴대폰 예약 접수",
+              "replyId": null,
+              "threadId": null,
+              "finalText": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "scopeType": "INCLUDED",
+              "description": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"4\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+              "postingItemId": 4,
+              "requirementId": 4
+            }
+          ],
+          "terms": {
+            "change": {
+              "aiRunId": null,
+              "requestHash": "8dea362f2079aad34a16a0b3c39d658e3dc15880d53563f58085b5fa5f80d3e9",
+              "requestKind": "CHANGE",
+              "baseAmountWon": 3207000,
+              "workRequestId": "3",
+              "amountDeltaWon": 50000,
+              "baseRevisionId": "4",
+              "requestVersion": 1,
+              "baseDurationDays": 26,
+              "baseSnapshotHash": "c0e2a415a3052137bd3d131c4b3da49d1ccaa1655d1366b2a2cf685517e49345",
+              "durationDeltaDays": 2,
+              "classificationReason": "기존 계약에 없는 추가 기능을 별도 합의합니다."
+            },
+            "workPlan": "합성 실행 확인용 개발 계획입니다.",
+            "supplement": {
+              "paymentClause": "검수 완료 후 계약 총액 지급 기록",
+              "additionalCosts": "문자·서버 비용 별도 협의",
+              "sourceCodeClause": "소스코드와 운영 안내 전달",
+              "cancellationClause": "중도 종료 시 진행 범위와 지급액 별도 합의",
+              "defectSupportClause": "납품 오류30일 수정"
+            },
+            "basisFormat": "proposal-contract-draft-v1",
+            "baseAmountWon": 3000000,
+            "additionalCosts": "문자·서버 비용 별도.",
+            "applicationHash": "3bf283f7675708c05faf1765d9ed958ba0225115bb6782ad52b9e2681152d35b",
+            "baseDurationDays": 21,
+            "postingRevisionId": "2",
+            "applicationVersion": 5,
+            "applicationRevisionId": "2",
+            "availableStartProposal": null
+          },
+          "format": "agreement-snapshot-v1",
+          "parties": {
+            "clientId": "21",
+            "developerId": "22"
+          },
+          "criteria": [
+            {
+              "id": 12,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_dc3f33bb-b9bf-4429-8ddb-1b1f3ba806e3",
+              "inspectorType": "CLIENT",
+              "requirementId": 5,
+              "expectedResult": "예약 전날 자동 알림 기능이 계약대로 동작합니다.",
+              "environmentJson": "{\"note\": \"검수용 사이트와 테스트 계정\"}"
+            },
+            {
+              "id": 13,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_dee98374-8f1d-4b02-b3cb-b5001fa23755",
+              "inspectorType": "CLIENT",
+              "requirementId": 2,
+              "expectedResult": "메뉴와 가격을 표시합니다.",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 14,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_53f8965a-bd21-472f-9e36-f2e22d1984f0",
+              "inspectorType": "CLIENT",
+              "requirementId": 3,
+              "expectedResult": "예약 간격30분·사장님 승인",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 15,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_c07c434d-29bc-406c-8a4a-febb30559896",
+              "inspectorType": "CLIENT",
+              "requirementId": 4,
+              "expectedResult": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+              "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+            },
+            {
+              "id": 16,
+              "method": "검수용 사이트에서 기능을 실행합니다.",
+              "isRequired": true,
+              "criterionKey": "CR_12564ead-3224-48ad-8934-ab0a2492b42c",
+              "inspectorType": "CLIENT",
+              "requirementId": 6,
+              "expectedResult": "사장님 예약 확인 알림 기능이 계약대로 동작합니다.",
+              "environmentJson": "{\"note\": \"검수용 사이트와 테스트 계정\"}"
+            }
+          ],
+          "payments": [
+            {
+              "amount": 3257000,
+              "dueDate": null,
+              "sequenceNo": 1,
+              "conditionText": "검수 완료 후 계약 총액 지급 기록"
+            }
+          ],
+          "amountWon": 3257000,
+          "revisionId": "5",
+          "workspaceId": "2",
+          "durationDays": 28,
+          "scheduleAndReview": {
+            "taxType": "INCLUDED",
+            "startDate": null,
+            "startMode": "AGREED_START",
+            "reviewDays": 3,
+            "recheckDays": 2,
+            "deliveryDueDate": null,
+            "reviewStartRule": "SUBMISSION",
+            "explicitReviewDate": null
+          }
+        },
+        "decisions": [
+          {
+            "action": "SUBMIT",
+            "actorId": 22,
+            "createdAt": "2026-12-09T01:03:02.707129",
+            "snapshotHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722"
+          },
+          {
+            "action": "ACCEPT",
+            "actorId": 21,
+            "createdAt": "2026-12-09T01:03:02.743482",
+            "snapshotHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722"
+          }
+        ],
+        "versionNo": 3,
+        "revisionId": "5",
+        "snapshotHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722"
+      }
+    ],
+    "deliveries": [
+      {
+        "notes": "합성 실행 확인 · 실제 납품 사이트가 아닙니다.",
+        "checks": [
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "12"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "13"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "14"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "15"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "16"
+          }
+        ],
+        "status": "SUBMITTED",
+        "artifacts": [
+          {
+            "url": "https://example.com/synthetic-review",
+            "label": "합성 검수 링크",
+            "artifactId": "2"
+          }
+        ],
+        "deliveryId": "3",
+        "deliveryNo": 1,
+        "releaseRef": "SYNTH-9404a383",
+        "revisionId": "5",
+        "stateEpoch": 34,
+        "corrections": [],
+        "submittedAt": "2026-12-09T01:03:02.870743Z",
+        "workspaceId": "2",
+        "basisCurrent": false,
+        "deliveryHash": "7f820ead5a9bf3b454a03f2bf1438641e00478957fcd8c2f54fbca9b2da169ab",
+        "evidenceEpoch": 0,
+        "accessConfirmedAt": null,
+        "previousDeliveryId": null
+      },
+      {
+        "notes": "합성 실행 확인 · 실제 납품 사이트가 아닙니다.",
+        "checks": [
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "12"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "13"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "14"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "15"
+          },
+          {
+            "result": "PASS",
+            "evidence": "합성 자체 확인 증빙",
+            "criterionId": "16"
+          }
+        ],
+        "status": "SUBMITTED",
+        "artifacts": [
+          {
+            "url": "https://example.com/synthetic-review",
+            "label": "합성 검수 링크",
+            "artifactId": "3"
+          }
+        ],
+        "deliveryId": "4",
+        "deliveryNo": 2,
+        "releaseRef": "SYNTH-89c232a5",
+        "revisionId": "5",
+        "stateEpoch": 34,
+        "corrections": [
+          {
+            "artifactId": "3",
+            "criterionId": "12",
+            "workRequestId": "4",
+            "correctionText": "계약 조건대로 수정했습니다.",
+            "observedProblem": "합성 확인: 계약 예상 결과와 다름",
+            "observedSequence": 1,
+            "verificationText": "동일한 검수 기준으로 확인했습니다.",
+            "originInspectionId": "3",
+            "previousDeliveryId": "3"
+          }
+        ],
+        "submittedAt": "2026-12-09T01:03:03.426859Z",
+        "workspaceId": "2",
+        "basisCurrent": true,
+        "deliveryHash": "691803d3a2bc74a4fa59fd2a6031aaf7d71533dafc99741501255a4b8b4ab6af",
+        "evidenceEpoch": 0,
+        "accessConfirmedAt": null,
+        "previousDeliveryId": "3"
+      }
+    ],
+    "settlement": {
+      "status": "COMPLETE",
+      "payments": [
+        {
+          "paidOn": "2026-12-09",
+          "status": "DISPUTED",
+          "amountWon": 3257000,
+          "createdAt": "2026-12-09T01:03:03.926998Z",
+          "receiptAt": "2026-12-09T01:03:03.991152Z",
+          "methodMemo": "합성 실행 검증 · 실제 송금 없음",
+          "recordedBy": "21",
+          "rowVersion": 1,
+          "agreementHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722",
+          "receiptReason": "합성 검증: 지급 날짜를 다시 확인해 주세요.",
+          "receiptActorId": "22",
+          "paymentRecordId": "2",
+          "receiptDecision": "DISPUTE",
+          "supersedesRecordId": null
+        },
+        {
+          "paidOn": "2026-12-09",
+          "status": "CONFIRMED",
+          "amountWon": 3257000,
+          "createdAt": "2026-12-09T01:03:04.050205Z",
+          "receiptAt": "2026-12-09T01:03:04.107278Z",
+          "methodMemo": "합성 검증 · 지급 날짜 보완",
+          "recordedBy": "21",
+          "rowVersion": 1,
+          "agreementHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722",
+          "receiptReason": null,
+          "receiptActorId": "22",
+          "paymentRecordId": "3",
+          "receiptDecision": "CONFIRM",
+          "supersedesRecordId": "2"
+        }
+      ],
+      "basisHash": "cdde3467babfdbc1703c46f724cf779340b797f04b354aba2d9fc03e5963bb45",
+      "deliveryId": "4",
+      "revisionId": "5",
+      "rowVersion": 5,
+      "stateEpoch": 34,
+      "completedAt": "2026-12-09T01:03:04.16293Z",
+      "workspaceId": "2",
+      "basisCurrent": true,
+      "deliveryHash": "691803d3a2bc74a4fa59fd2a6031aaf7d71533dafc99741501255a4b8b4ab6af",
+      "inspectionId": "4",
+      "remainingWon": 0,
+      "settlementId": "2",
+      "agreementHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722",
+      "agreedTotalWon": 3257000,
+      "pendingTotalWon": 0,
+      "receivedTotalWon": 3257000,
+      "unresolvedDisputes": 0
+    },
+    "inspections": [
+      {
+        "status": "CHANGES_REQUESTED",
+        "criteria": [
+          {
+            "title": "예약 전날 자동 알림",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "FAIL",
+            "required": true,
+            "criterionId": "12",
+            "actualResult": "합성 확인: 계약 예상 결과와 다름",
+            "inspectorType": "CLIENT",
+            "requirementId": "5",
+            "expectedResult": "예약 전날 자동 알림 기능이 계약대로 동작합니다.",
+            "developerResult": "PASS",
+            "environmentNote": "검수용 사이트와 테스트 계정",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "메뉴 소개",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "13",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "2",
+            "expectedResult": "메뉴와 가격을 표시합니다.",
+            "developerResult": "PASS",
+            "environmentNote": "테스트 PC와 휴대폰",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "예약 간격",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "14",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "3",
+            "expectedResult": "예약 간격30분·사장님 승인",
+            "developerResult": "PASS",
+            "environmentNote": "테스트 PC와 휴대폰",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "휴대폰 예약 접수",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "15",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "4",
+            "expectedResult": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+            "developerResult": "PASS",
+            "environmentNote": "테스트 PC와 휴대폰",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "사장님 예약 확인 알림",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "16",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "6",
+            "expectedResult": "사장님 예약 확인 알림 기능이 계약대로 동작합니다.",
+            "developerResult": "PASS",
+            "environmentNote": "검수용 사이트와 테스트 계정",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          }
+        ],
+        "delivery": {
+          "notes": "합성 실행 확인 · 실제 납품 사이트가 아닙니다.",
+          "checks": [
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "12"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "13"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "14"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "15"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "16"
+            }
+          ],
+          "status": "SUBMITTED",
+          "artifacts": [
+            {
+              "url": "https://example.com/synthetic-review",
+              "label": "합성 검수 링크",
+              "artifactId": "2"
+            }
+          ],
+          "deliveryId": "3",
+          "deliveryNo": 1,
+          "releaseRef": "SYNTH-9404a383",
+          "revisionId": "5",
+          "stateEpoch": 34,
+          "corrections": [],
+          "submittedAt": "2026-12-09T01:03:02.870743Z",
+          "workspaceId": "2",
+          "basisCurrent": false,
+          "deliveryHash": "7f820ead5a9bf3b454a03f2bf1438641e00478957fcd8c2f54fbca9b2da169ab",
+          "evidenceEpoch": 0,
+          "accessConfirmedAt": null,
+          "previousDeliveryId": null
+        },
+        "attemptNo": 1,
+        "deliveryId": "3",
+        "revisionId": "5",
+        "rowVersion": 3,
+        "stateEpoch": 34,
+        "workspaceId": "2",
+        "basisCurrent": false,
+        "inspectionId": "3",
+        "helpRequestIds": [],
+        "reviewDeadlineAt": "2026-12-12T01:03:02.870743Z",
+        "correctionRequests": [
+          {
+            "status": "DONE",
+            "criterionId": "12",
+            "workRequestId": "4",
+            "observedSequence": 1
+          }
+        ],
+        "correctionRequestIds": [
+          "4"
+        ]
+      },
+      {
+        "status": "ACCEPTED",
+        "criteria": [
+          {
+            "title": "예약 전날 자동 알림",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "12",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "5",
+            "expectedResult": "예약 전날 자동 알림 기능이 계약대로 동작합니다.",
+            "developerResult": "PASS",
+            "environmentNote": "검수용 사이트와 테스트 계정",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "메뉴 소개",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "13",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "2",
+            "expectedResult": "메뉴와 가격을 표시합니다.",
+            "developerResult": "PASS",
+            "environmentNote": "테스트 PC와 휴대폰",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "예약 간격",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "14",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "3",
+            "expectedResult": "예약 간격30분·사장님 승인",
+            "developerResult": "PASS",
+            "environmentNote": "테스트 PC와 휴대폰",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "휴대폰 예약 접수",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "15",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "4",
+            "expectedResult": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+            "developerResult": "PASS",
+            "environmentNote": "테스트 PC와 휴대폰",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          },
+          {
+            "title": "사장님 예약 확인 알림",
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "result": "PASS",
+            "required": true,
+            "criterionId": "16",
+            "actualResult": "합성 확인: 계약 예상 결과와 같음",
+            "inspectorType": "CLIENT",
+            "requirementId": "6",
+            "expectedResult": "사장님 예약 확인 알림 기능이 계약대로 동작합니다.",
+            "developerResult": "PASS",
+            "environmentNote": "검수용 사이트와 테스트 계정",
+            "developerEvidence": "합성 자체 확인 증빙",
+            "evidenceArtifactIds": [],
+            "observationSequence": 1
+          }
+        ],
+        "delivery": {
+          "notes": "합성 실행 확인 · 실제 납품 사이트가 아닙니다.",
+          "checks": [
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "12"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "13"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "14"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "15"
+            },
+            {
+              "result": "PASS",
+              "evidence": "합성 자체 확인 증빙",
+              "criterionId": "16"
+            }
+          ],
+          "status": "SUBMITTED",
+          "artifacts": [
+            {
+              "url": "https://example.com/synthetic-review",
+              "label": "합성 검수 링크",
+              "artifactId": "3"
+            }
+          ],
+          "deliveryId": "4",
+          "deliveryNo": 2,
+          "releaseRef": "SYNTH-89c232a5",
+          "revisionId": "5",
+          "stateEpoch": 34,
+          "corrections": [
+            {
+              "artifactId": "3",
+              "criterionId": "12",
+              "workRequestId": "4",
+              "correctionText": "계약 조건대로 수정했습니다.",
+              "observedProblem": "합성 확인: 계약 예상 결과와 다름",
+              "observedSequence": 1,
+              "verificationText": "동일한 검수 기준으로 확인했습니다.",
+              "originInspectionId": "3",
+              "previousDeliveryId": "3"
+            }
+          ],
+          "submittedAt": "2026-12-09T01:03:03.426859Z",
+          "workspaceId": "2",
+          "basisCurrent": true,
+          "deliveryHash": "691803d3a2bc74a4fa59fd2a6031aaf7d71533dafc99741501255a4b8b4ab6af",
+          "evidenceEpoch": 0,
+          "accessConfirmedAt": null,
+          "previousDeliveryId": "3"
+        },
+        "attemptNo": 2,
+        "deliveryId": "4",
+        "revisionId": "5",
+        "rowVersion": 3,
+        "stateEpoch": 34,
+        "workspaceId": "2",
+        "basisCurrent": true,
+        "inspectionId": "4",
+        "helpRequestIds": [],
+        "reviewDeadlineAt": "2026-12-11T01:03:03.426859Z",
+        "correctionRequests": [],
+        "correctionRequestIds": []
+      }
+    ],
+    "workspaceId": "2",
+    "observations": [
+      {
+        "id": 3,
+        "result": "FAIL",
+        "createdAt": "2026-12-09T01:03:03.251501",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 12,
+        "actualResult": "합성 확인: 계약 예상 결과와 다름",
+        "evidenceJson": "[]",
+        "inspectionId": 3
+      },
+      {
+        "id": 4,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.252297",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 13,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 3
+      },
+      {
+        "id": 5,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.252924",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 14,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 3
+      },
+      {
+        "id": 6,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.253404",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 15,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 3
+      },
+      {
+        "id": 7,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.256704",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 16,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 3
+      },
+      {
+        "id": 8,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.67183",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 12,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 4
+      },
+      {
+        "id": 9,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.672355",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 13,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 4
+      },
+      {
+        "id": 10,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.672765",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 14,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 4
+      },
+      {
+        "id": 11,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.673184",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 15,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 4
+      },
+      {
+        "id": 12,
+        "result": "PASS",
+        "createdAt": "2026-12-09T01:03:03.67356",
+        "observedBy": 21,
+        "sequenceNo": 1,
+        "criterionId": 16,
+        "actualResult": "합성 확인: 계약 예상 결과와 같음",
+        "evidenceJson": "[]",
+        "inspectionId": 4
+      }
+    ],
+    "paymentMethod": "EXTERNAL_PAYMENT_RECORD_AND_DEVELOPER_RECEIPT",
+    "finalAgreement": {
+      "contract": {
+        "items": [
+          {
+            "kind": "FUNCTION",
+            "name": "예약 전날 자동 알림",
+            "replyId": null,
+            "threadId": null,
+            "finalText": "예약 전날 자동 알림 기능을 추가합니다.",
+            "scopeType": "INCLUDED",
+            "description": "예약 전날 자동 알림 기능을 추가합니다.",
+            "detailsJson": "{\"requestVersion\": 1, \"changeWorkRequestId\": \"2\"}",
+            "postingItemId": null,
+            "requirementId": 5
+          },
+          {
+            "kind": "FUNCTION",
+            "name": "사장님 예약 확인 알림",
+            "replyId": null,
+            "threadId": null,
+            "finalText": "사장님 예약 확인 알림 기능을 추가합니다.",
+            "scopeType": "INCLUDED",
+            "description": "사장님 예약 확인 알림 기능을 추가합니다.",
+            "detailsJson": "{\"requestVersion\": 1, \"changeWorkRequestId\": \"3\"}",
+            "postingItemId": null,
+            "requirementId": 6
+          },
+          {
+            "kind": "FUNCTION",
+            "name": "메뉴 소개",
+            "replyId": null,
+            "threadId": null,
+            "finalText": "메뉴와 가격을 표시합니다.",
+            "scopeType": "INCLUDED",
+            "description": "메뉴와 가격을 표시합니다.",
+            "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"2\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"메뉴와 가격을 표시합니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+            "postingItemId": 2,
+            "requirementId": 2
+          },
+          {
+            "kind": "QUALITY",
+            "name": "예약 간격",
+            "replyId": 4,
+            "threadId": 2,
+            "finalText": "예약 간격30분·사장님 승인",
+            "scopeType": "INCLUDED",
+            "description": "예약 간격30분·사장님 승인",
+            "detailsJson": "{\"audience\": \"OWNER\", \"postingItemId\": \"3\", \"additionalDays\": 2, \"knowledgeState\": \"UNDECIDED\", \"selectedReplyId\": \"4\", \"originalAnswerText\": null, \"additionalAmountWon\": 7000, \"originalAnswerState\": \"UNANSWERED\", \"selectedThreadVersion\": 4}",
+            "postingItemId": 3,
+            "requirementId": 3
+          },
+          {
+            "kind": "FUNCTION",
+            "name": "휴대폰 예약 접수",
+            "replyId": null,
+            "threadId": null,
+            "finalText": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+            "scopeType": "INCLUDED",
+            "description": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+            "detailsJson": "{\"audience\": \"CUSTOMER\", \"postingItemId\": \"4\", \"additionalDays\": 0, \"knowledgeState\": \"KNOWN\", \"selectedReplyId\": null, \"originalAnswerText\": \"사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.\", \"additionalAmountWon\": 0, \"originalAnswerState\": \"INCLUDED\"}",
+            "postingItemId": 4,
+            "requirementId": 4
+          }
+        ],
+        "terms": {
+          "change": {
+            "aiRunId": null,
+            "requestHash": "8dea362f2079aad34a16a0b3c39d658e3dc15880d53563f58085b5fa5f80d3e9",
+            "requestKind": "CHANGE",
+            "baseAmountWon": 3207000,
+            "workRequestId": "3",
+            "amountDeltaWon": 50000,
+            "baseRevisionId": "4",
+            "requestVersion": 1,
+            "baseDurationDays": 26,
+            "baseSnapshotHash": "c0e2a415a3052137bd3d131c4b3da49d1ccaa1655d1366b2a2cf685517e49345",
+            "durationDeltaDays": 2,
+            "classificationReason": "기존 계약에 없는 추가 기능을 별도 합의합니다."
+          },
+          "workPlan": "합성 실행 확인용 개발 계획입니다.",
+          "supplement": {
+            "paymentClause": "검수 완료 후 계약 총액 지급 기록",
+            "additionalCosts": "문자·서버 비용 별도 협의",
+            "sourceCodeClause": "소스코드와 운영 안내 전달",
+            "cancellationClause": "중도 종료 시 진행 범위와 지급액 별도 합의",
+            "defectSupportClause": "납품 오류30일 수정"
+          },
+          "basisFormat": "proposal-contract-draft-v1",
+          "baseAmountWon": 3000000,
+          "additionalCosts": "문자·서버 비용 별도.",
+          "applicationHash": "3bf283f7675708c05faf1765d9ed958ba0225115bb6782ad52b9e2681152d35b",
+          "baseDurationDays": 21,
+          "postingRevisionId": "2",
+          "applicationVersion": 5,
+          "applicationRevisionId": "2",
+          "availableStartProposal": null
+        },
+        "format": "agreement-snapshot-v1",
+        "parties": {
+          "clientId": "21",
+          "developerId": "22"
+        },
+        "criteria": [
+          {
+            "id": 12,
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "isRequired": true,
+            "criterionKey": "CR_dc3f33bb-b9bf-4429-8ddb-1b1f3ba806e3",
+            "inspectorType": "CLIENT",
+            "requirementId": 5,
+            "expectedResult": "예약 전날 자동 알림 기능이 계약대로 동작합니다.",
+            "environmentJson": "{\"note\": \"검수용 사이트와 테스트 계정\"}"
+          },
+          {
+            "id": 13,
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "isRequired": true,
+            "criterionKey": "CR_dee98374-8f1d-4b02-b3cb-b5001fa23755",
+            "inspectorType": "CLIENT",
+            "requirementId": 2,
+            "expectedResult": "메뉴와 가격을 표시합니다.",
+            "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+          },
+          {
+            "id": 14,
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "isRequired": true,
+            "criterionKey": "CR_53f8965a-bd21-472f-9e36-f2e22d1984f0",
+            "inspectorType": "CLIENT",
+            "requirementId": 3,
+            "expectedResult": "예약 간격30분·사장님 승인",
+            "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+          },
+          {
+            "id": 15,
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "isRequired": true,
+            "criterionKey": "CR_c07c434d-29bc-406c-8a4a-febb30559896",
+            "inspectorType": "CLIENT",
+            "requirementId": 4,
+            "expectedResult": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+            "environmentJson": "{\"note\": \"테스트 PC와 휴대폰\"}"
+          },
+          {
+            "id": 16,
+            "method": "검수용 사이트에서 기능을 실행합니다.",
+            "isRequired": true,
+            "criterionKey": "CR_12564ead-3224-48ad-8934-ab0a2492b42c",
+            "inspectorType": "CLIENT",
+            "requirementId": 6,
+            "expectedResult": "사장님 예약 확인 알림 기능이 계약대로 동작합니다.",
+            "environmentJson": "{\"note\": \"검수용 사이트와 테스트 계정\"}"
+          }
+        ],
+        "payments": [
+          {
+            "amount": 3257000,
+            "dueDate": null,
+            "sequenceNo": 1,
+            "conditionText": "검수 완료 후 계약 총액 지급 기록"
+          }
+        ],
+        "amountWon": 3257000,
+        "revisionId": "5",
+        "workspaceId": "2",
+        "durationDays": 28,
+        "scheduleAndReview": {
+          "taxType": "INCLUDED",
+          "startDate": null,
+          "startMode": "AGREED_START",
+          "reviewDays": 3,
+          "recheckDays": 2,
+          "deliveryDueDate": null,
+          "reviewStartRule": "SUBMISSION",
+          "explicitReviewDate": null
+        }
+      },
+      "decisions": [
+        {
+          "action": "SUBMIT",
+          "actorId": "22",
+          "createdAt": "2026-12-09T01:03:02.707129Z",
+          "snapshotHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722"
+        },
+        {
+          "action": "ACCEPT",
+          "actorId": "21",
+          "createdAt": "2026-12-09T01:03:02.743482Z",
+          "snapshotHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722"
+        }
+      ],
+      "versionNo": 3,
+      "revisionId": "5",
+      "confirmedAt": "2026-12-09T01:03:02.747447Z",
+      "workspaceId": "2",
+      "snapshotHash": "c327257e576aa4c587f951a5be217c070dcacba87b506afed14333bb6b284722"
+    },
+    "inspectionHelp": [],
+    "finalDeliveryId": "4",
+    "aiContractVersion": "java-ai-handoff-v3.0.0",
+    "acceptedInspectionId": "4",
+    "automaticCorrectionFeeWon": 0
+  }
+}

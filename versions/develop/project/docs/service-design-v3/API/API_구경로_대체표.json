@@ -1,0 +1,42 @@
+[
+  {
+    "old_design": "PUT /api/v1/deliveries/{deliveryId}/content",
+    "current": "POST /api/v1/workspaces/{workspaceId}/deliveries",
+    "runtime_alias": false
+  },
+  {
+    "old_design": "POST /api/v1/deliveries/{deliveryId}/access-confirm",
+    "current": "POST /api/v1/deliveries/{deliveryId}/access-confirmation",
+    "runtime_alias": false
+  },
+  {
+    "old_design": "POST /api/v1/inspections/{inspectionId}/results",
+    "current": "POST /api/v1/inspections/{inspectionId}/observations",
+    "runtime_alias": false
+  },
+  {
+    "old_design": "POST /api/v1/inspections/{inspectionId}/guide-analyses",
+    "current": "POST /api/v1/inspections/{inspectionId}/guides",
+    "runtime_alias": false
+  },
+  {
+    "old_design": "POST /api/v1/inspection-help-requests/{helpRequestId}/responses",
+    "current": "POST /api/v1/inspection-help/{helpId}/responses",
+    "runtime_alias": false
+  },
+  {
+    "old_design": "GET /api/v1/settlements/{settlementId}/payments",
+    "current": "GET /api/v1/settlements/{settlementId}",
+    "runtime_alias": false
+  },
+  {
+    "old_design": "POST /api/v1/payments/{paymentId}/receipt-decisions",
+    "current": "POST /api/v1/payment-records/{paymentId}/receipt",
+    "runtime_alias": false
+  },
+  {
+    "old_design": "POST /api/v1/workspaces/{workspaceId}/complete",
+    "current": "POST /api/v1/workspaces/{workspaceId}/completion",
+    "runtime_alias": false
+  }
+]

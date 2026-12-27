@@ -1,0 +1,152 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-change",
+  "task": "CHANGE",
+  "context": {
+    "workspace_id": "1",
+    "draft_id": null,
+    "posting_revision_id": null,
+    "base_revision_id": "12",
+    "delivery_id": null,
+    "state_epoch": 10,
+    "base_snapshot_hash": "1266f53ce29d76359880d319b218f24fa19cd7e3887768cc08679d3669427135"
+  },
+  "payload": {
+    "current_agreement": {
+      "id": "12",
+      "revision_no": 4,
+      "version_no": 3,
+      "status": "CONFIRMED",
+      "total_amount": 57000000,
+      "tax_type": "INCLUDED",
+      "start_date": "2026-10-01",
+      "delivery_due_date": "2027-02-18",
+      "review_days": 7,
+      "recheck_days": 3,
+      "review_start_rule": "SUBMISSION",
+      "snapshot_hash": "1266f53ce29d76359880d319b218f24fa19cd7e3887768cc08679d3669427135"
+    },
+    "requirements": [
+      {
+        "id": "133",
+        "requirement_id": "1",
+        "name": "패션 쇼핑몰: 회원가입",
+        "description": "중복 식별자 가입을 차단한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "134",
+        "requirement_id": "2",
+        "name": "패션 쇼핑몰: 로그인",
+        "description": "정상 회원만 로그인하며 계정 상태를 확인한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "135",
+        "requirement_id": "3",
+        "name": "패션 쇼핑몰: 내 정보",
+        "description": "본인 정보만 수정한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "136",
+        "requirement_id": "4",
+        "name": "패션 쇼핑몰: 검색",
+        "description": "이름·카테고리로 검색하고 페이지당 20개를 반환한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "137",
+        "requirement_id": "5",
+        "name": "패션 쇼핑몰: 상세 조회",
+        "description": "옵션별 재고와 품절 여부를 함께 반환한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "138",
+        "requirement_id": "6",
+        "name": "패션 쇼핑몰: 등록·수정",
+        "description": "작성자만 내용을 등록·수정하며 필수 입력을 검증한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "139",
+        "requirement_id": "7",
+        "name": "패션 쇼핑몰: 신청·취소",
+        "description": "동일 대상을 중복 신청하지 않고 본인 신청만 취소한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "140",
+        "requirement_id": "8",
+        "name": "패션 쇼핑몰: 첨부파일",
+        "description": "허용된 파일 형식·크기·열람 권한을 확인한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "141",
+        "requirement_id": "9",
+        "name": "패션 쇼핑몰: 관리자 처리",
+        "description": "관리 등급별 허용된 상태 변경만 수행한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "142",
+        "requirement_id": "10",
+        "name": "패션 쇼핑몰: 통계",
+        "description": "일별·상태별 처리 건수를 조회한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "143",
+        "requirement_id": "11",
+        "name": "패션 쇼핑몰: 이미지 검색",
+        "description": "사진 한 장으로 유사 항목을 검색한다.",
+        "kind": "FUNCTION",
+        "scope_type": "INCLUDED"
+      },
+      {
+        "id": "144",
+        "requirement_id": "12",
+        "name": "패션 쇼핑몰: 개인화 추천",
+        "description": "사용자별 선호를 반영한 추천을 제공한다.",
+        "kind": "FUNCTION",
+        "scope_type": "DEFERRED"
+      }
+    ],
+    "request": {
+      "id": "6",
+      "base_revision_id": "12",
+      "kind": "CHANGE",
+      "description": "[합성] 검수 범위와 대금·납기 조정 협의"
+    }
+  },
+  "evidence_chunks": [
+    {
+      "chunk_id": "1",
+      "document_id": "1",
+      "role": "HISTORICAL_REFERENCE",
+      "source_kind": "SYNTHETIC",
+      "page_no": null,
+      "start_offset": 0,
+      "end_offset": 172,
+      "content_text": "[전부 합성 / 실제 계약·개인정보·서명·실행 결과 아님]\n가상 프로젝트: 패션 쇼핑몰\n최초 합의 후보 금액: 50000000원\n희망 기간: 2026-10-01 ~ 2027-01-29\n제공 범위는 별도 버전별 요구사항에서 확인합니다.\n미정 항목을 자동 확정하거나 실제 법률상 계약 효력을 판정하지 않습니다.\n",
+      "content_hash": "51361dacc1cb7d5ca7fd180cb436dd3673547beb0d2d58177f68314de8738c71"
+    }
+  ],
+  "restrictions": {
+    "read_only": true,
+    "evidence_allowlist_only": true,
+    "external_fetch_allowed": false
+  }
+}

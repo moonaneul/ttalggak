@@ -1,0 +1,1780 @@
+{
+  "acceptance": {
+    "FR-01-AC01": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "signupLoginRotationCsrfLogoutAndConsentHashes",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-01-AC02": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "lockWithdrawalAndAuthVersionRevokeExistingSessions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.auth.AccessPolicyTest",
+          "method": "restrictedAccountCanContinueExistingWorkButCannotStartNewTrade",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-02-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+          "method": "experiencesAreIndividualOwnedVersionedAndDeleteIsReplayable",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+          "method": "searchIsBoundedLiteralAndSessionCsrfAreRequired",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-02-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+          "method": "dateUrlAndDatabaseLengthsAreCheckedBeforePersisting",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+          "method": "failedValidationAndStaleVersionRollbackTheReservation",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-03-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "selectedConsultationItemsPublishWithoutLeakingAnswersOrChangingConditions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "요구사항 전체가 공개 모집부터 계약 화면까지 동일하게 가는 실제 브라우저 확인이 남았다."
+    },
+    "FR-03-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.draft.DraftHttpIntegrationTest",
+          "method": "malformedCrossFieldValuesAndForeignItemIdsRollback",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.draft.DraftHttpIntegrationTest",
+          "method": "wholeSavePreservesIdsKeysAndReplacesSelectedConditions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/draft/DraftHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "요구사항 전체가 공개 모집부터 계약 화면까지 동일하게 가는 실제 브라우저 확인이 남았다."
+    },
+    "FR-04-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "publicSnapshotPreservesAllStatesBudgetDateAndMappingRoutes",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "querySearchesTitleBriefAndIncludedItemsAndEscapesWildcards",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "deadlineSortUsesStableKeysetAcrossEqualDeadlinesAndRejectsWrongCursors",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-04-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "expiredHiddenAndWithdrawnOwnerAreRemovedFromSearch",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "proposalAndInvitationArePrivateToTheirParties",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-05-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ContractDraftHttpIntegrationTest",
+          "method": "revisedPostingOrApplicationPreventsAcceptingOldSelection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-05-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest",
+          "method": "canceledPostingCannotReceiveApplicationsAndWithdrawnApplicationsStayWithdrawnOnReopen",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-06-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest",
+          "method": "allThreeApplicationRoutesKeepTheirOriginalOriginAfterEditing",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "aiInvitationPathListsOnlyRealSubmittedApplication",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-06-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "expiredInvitationDoesNotAutoAcceptButPublicDirectApplyIsStillPossible",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "invitationDefaultsTo48HoursAndCanBeAdjustedWithoutCreatingApplication",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-07-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "aiInvitationPathListsOnlyRealSubmittedApplication",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "비교·선정 브라우저 흐름과 실모델 COMPARE 확인이 남았다."
+    },
+    "FR-07-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ContractDraftHttpIntegrationTest",
+          "method": "selectionNeedsDeveloperAcceptanceAndCreatesOnlyOneWorkspace",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "비교·선정 브라우저 흐름과 실모델 COMPARE 확인이 남았다."
+    },
+    "FR-08-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "developerProgressCanBeSharedAndReadOnlyByProjectParticipants",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "rolesAndUnrelatedMembersCannotWriteOrReadFinancialData",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeSelectionRestoresOnlyItsSlot",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeRollsBackIfPostingChangedAndNeverPublishesRestrictedPosting",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-08-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "progressUsesTheCurrentContractAndPreservesEarlierSharedHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "workspaceAccessIsScopedAndRestrictedUsersKeepExistingWork",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "removingMembershipRemovesListAndTaskAccess",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeDirectNegotiationIsPrivateAndReplayable",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "closeNegotiationRejectsConfirmedContract",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-09-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ContractDraftHttpIntegrationTest",
+          "method": "chosenCurrentReplyChangesDraftOnlyAndPersistsOrigins",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "latestInitialRestoresDirectDraftAndHidesItFromNonParticipants",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실제 팀 Vue의 문의 이동·화면 초점 및 공개 공고 계약 흐름은 별도다."
+    },
+    "FR-09-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "completesSupplementWithDerivedDatesAndExactSelectedPrice",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "incompleteAndCrossItemCriteriaAreRejectedWithoutPartialWrites",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실제 팀 Vue의 문의 이동·화면 초점 및 공개 공고 계약 흐름은 별도다."
+    },
+    "FR-10-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "bothPartiesAcceptExactlyOneHashAndAgreementIsImmutable",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "concurrentAcceptanceRecordsOneResponseAndOneConfirmedVersion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-10-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "preparedProposalIsNotConsentAndWrongHashCannotBeSubmitted",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "onlyOwnerSubmitsAndOnlyCounterpartyAccepts",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "nonAcceptanceAcceptsOmittedFlagAndReplaysLegacyRequestShape",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-11-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "frozenChildrenAndConsentHistoryAreAppendOnlyInDatabase",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "confirmedVersionsKeepOriginalTermsAndBothDecisions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "historyPagesCoverConfirmedChangesThroughCompletion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-11-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "proposalListAndAgreementReadsArePartyScopedAndPaged",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "latestInitialRestoresDirectDraftAndHidesItFromNonParticipants",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "confirmedVersionsHideCandidatesAndForeignWorkspaces",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "historyHidesDraftsAndRejectsForeignAccessAndCursors",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "historyShowsClosedNegotiationWithoutReasonOrUnsentCandidate",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "confirmedAgreementHistoryIncludesOnlyItsSubmittedDeliveriesAndInspections",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-12-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "requestIsVersionedPrivateAndOnlyClientCanCreateOrEdit",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "correctionsHaveNoAdditionalChargeAndCannotAddNewScope",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "manualClassificationChangesOnlyTheRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        }
+      ],
+      "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
+    },
+    "FR-12-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "aiCannotInventPriceRequirementContextOrSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-13-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "counterProposalCanBeRevisedByItsAuthorAndMustUseCurrentRejectedBasis",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "anotherConfirmedChangeInvalidatesOtherRequestsAndAi",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "concurrentAcceptanceConfirmsOneNewVersion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-13-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "clientCanCounterARejectedDeveloperProposalAndDeveloperAloneCanAccept",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "rejectAndWithdrawKeepCurrentContractAndResponseHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "successiveChangesUseLatestConfirmedTotalAndDuration",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-14-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "developerCanStartAndRestartWorkButOnlyClientCanCloseTheSameRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "startRequiresDeveloperCurrentBasisAndAnOpenOrdinaryCorrection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "ordinaryCorrectionStartIsIdempotentAndVisibleToBothSides",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "resultNeedsClientConfirmationAndReworkUsesTheSameRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "manualCorrectionKeepsTheSameContractAndNeedsClientConfirmation",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "일반 보완 작업 시작, 결과 등록, 양측 재조회, 의뢰인 확인과 재작업을 검증한다. MySQL 실행 결과는 검증 기록을 확인한다."
+    },
+    "FR-14-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.WorkRequestWorkflowTest",
+          "method": "oldVersionsAndInspectionCorrectionsCannotUseTheGeneralWorkflow",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/WorkRequestWorkflowTest.java"
+        }
+      ],
+      "scope": "수동 분류와 일반 보완 요청 검증을 연결한다. MySQL 실행 결과는 검증 기록을 확인한다."
+    },
+    "FR-15-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "draftDocumentCanOnlyBeSharedInItsOriginWorkspace",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "격리 MySQL HTTP의 소유권과 원본 초안 공유, AI 허용 분리, 권한 재검증."
+    },
+    "FR-15-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "PDF 헤더와 교차 참조, UTF-8 TXT, 크기, 파일명, 비공개 원본의 다운로드 단언."
+    },
+    "FR-16-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "criterionEvidenceIsBoundToEachDeliveryAndVisibleDuringReinspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "submittedDeliveryAndClientObservationsAreImmutableInDatabase",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-16-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "safeLinksAndCompleteDeveloperChecksAreRequired",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "onlyDeveloperCanReadAnUnsubmittedDelivery",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-17-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "oldDeliveryAndInspectionCannotBeUsedAfterRedelivery",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "safeLinksAndCompleteDeveloperChecksAreRequired",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.InspectionReadinessTest",
+          "method": "reviewNeedsPassingRequiredChecksAndAtLeastOneArtifact",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/InspectionReadinessTest.java"
+        }
+      ],
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
+    },
+    "FR-17-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "historicalInspectionDeadlineStaysWithItsOwnDeliveryAfterReinspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "incompleteDeveloperChecksLeaveTheDeliverySubmittedWithoutOpeningInspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
+    },
+    "FR-18-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "correctionRedeliveryReinspectionKeepSameContractAndMoney",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-18-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "wrongRoleWrongCriterionAndCrossDeliveryEvidenceCannotCreatePartialResults",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-19-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.InspectionReadinessTest",
+          "method": "acceptanceNeedsAccessAndAResponseToEveryOpenHelpRequest",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/InspectionReadinessTest.java"
+        }
+      ],
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
+    },
+    "FR-19-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "inspectionNotYetAcceptedCannotStartSettlement",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "deliveryUsesLatestChangedContractAndDeveloperEvidenceDoesNotAutoPassClient",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "reviewTimingWaitsForAccessConfirmationThenMatchesForBothParties",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
+    },
+    "FR-20-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "completionShowsFinalContractCorrectionReinspectionAndReceipts",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "unpaidPendingAndUnresolvedCannotComplete",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "completionWaitsUntilTheOutstandingWorkRequestIsCanceled",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "earlyClosureKeepsTheConfirmedRevisionAndRecordsBothDecisions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.EarlyClosureServiceTest",
+          "method": "twoPartiesConfirmSameBasisAndClosureDoesNotReplaceContractOrPayments",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/EarlyClosureServiceTest.java"
+        }
+      ],
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
+    },
+    "FR-20-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "oldVersionsAndBasisHashCannotAddOrConfirmPayments",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "currentContractDeliveryInspectionAndHashesAreMandatory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.EarlyClosureServiceTest",
+          "method": "changesToOpenRequestsInvalidateAnEarlierClosureProposalEvenAtSameEpoch",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/EarlyClosureServiceTest.java"
+        }
+      ],
+      "scope": "단위 및 합성 HTTP가 다루는 조건 범위. 실제 DB·브라우저 실행 여부는 커밋의 검증 기록을 확인한다."
+    },
+    "FR-21-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "removingMembershipRemovesListAndTaskAccess",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-21-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "removingMembershipRemovesListAndTaskAccess",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-22-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelStoresAndReturnsChangeAnalysis",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "currentConfirmedAgreementIsComparedWithRealStoredRequestWire",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델·근거·DB 저장 관측과 전체 사용자 판단 조건을 구분한다."
+    },
+    "FR-22-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "aiCannotInventPriceRequirementContextOrSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceWhenContractVersionChanges",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceWhenConsentIsRevoked",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceWhenServerStopsAndRestarts",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceTimeoutAfterFirstToken",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델·근거·DB 저장 관측과 전체 사용자 판단 조건을 구분한다."
+    },
+    "FR-23-AC01": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "passwordChangeRevokesAllExistingSessions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-23-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "passwordChangeRevokesAllExistingSessions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "workspaceAccessIsScopedAndRestrictedUsersKeepExistingWork",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-24-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "manualQuestionWorksWithoutAnyAiJobAndIsRoleScoped",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "onlyDeveloperRepliesAndOnlyOwnerCancels",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-24-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "historyPagesArePrivateAndNewAnalysisDoesNotAutomaticallyCreateQuestions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "proposalAndInvitationArePrivateToTheirParties",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-25-AC01": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "acceptedDirectInvitationCreatesOnlyOneNegotiationWithoutPublicPostingOrApplication",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "concurrentAcceptanceCreatesOneWorkspace",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-25-AC02": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "recipientSeesOnlyInvitationTitleUntilExplicitAcceptance",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "declinedCanceledAndExpiredInvitationsKeepPrivateDetailsHidden",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "acceptedDirectInvitationCreatesOnlyOneNegotiationWithoutPublicPostingOrApplication",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "otherMembersCannotReadOrAcceptAndSenderCannotAccept",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-26-AC01": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "독립 PDF 추출 코드와 프리뷰 범위만 존재. 원문→서비스 표시 및 사람 검증 미확인."
+    },
+    "FR-26-AC02": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "독립 PDF 추출 코드와 프리뷰 범위만 존재. 원문→서비스 표시 및 사람 검증 미확인."
+    },
+    "FR-27-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "answerBatchIncrementsVersionAndReconsultIncludesExactAnswersAndSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "selectedConsultationItemsPublishWithoutLeakingAnswersOrChangingConditions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "Java 모의 HTTP, 독립 상담 검증과 실제 FastAPI v3·Qwen·팀 Vue 연결은 별도다."
+    },
+    "FR-27-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "manualDraftChangeBlocksBothAnswerAndApplyAndClearsCurrentAnswers",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "appliesOnlySelectedStoredProposalAndPreservesUnselectedData",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "pendingAndWithdrawnConsentCannotBeApplied",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "Java 모의 HTTP, 독립 상담 검증과 실제 FastAPI v3·Qwen·팀 Vue 연결은 별도다."
+    },
+    "FR-28-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "recommendationStoresExactWireAndShowsEligibleDeveloperWithReasons",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "invitationDefaultsTo48HoursAndCanBeAdjustedWithoutCreatingApplication",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "요청 기한/포트폴리오의 실제 두 화면과 v3 실모델 연결이 남았다."
+    },
+    "FR-28-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "expiredInvitationDoesNotAutoAcceptButPublicDirectApplyIsStillPossible",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "invitationDeadlineIsCappedAtRecruitmentDeadlineAndInvalidTargetsFail",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "요청 기한/포트폴리오의 실제 두 화면과 v3 실모델 연결이 남았다."
+    },
+    "FR-29-AC01": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "currentProposalAnalysisStoresExactRequestAndAllFindings",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "developerReplyIsAppendOnlyAndDoesNotChangeSubmittedProposalOrAmount",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ComparisonChromeIntegrationTest",
+          "method": "comparesTwoRealSubmissionsAndRequiresHumanSelectionAndAgreement",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ComparisonChromeIntegrationTest.java"
+        }
+      ],
+      "scope": "두 실제 지원서의 독립 실모델·Java·Chrome 분석, 리비전·근거·권한, 동의 철회, 수동 선정 및 계약 합의. 합성 자료와 격리 DB 범위."
+    },
+    "FR-29-AC02": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "missingDuplicatedUnverifiedSourcesAndFalseInclusionAreRejected",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ReviewHttpIntegrationTest",
+          "method": "historyPagesArePrivateAndNewAnalysisDoesNotAutomaticallyCreateQuestions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ReviewHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.review.ComparisonChromeIntegrationTest",
+          "method": "comparesTwoRealSubmissionsAndRequiresHumanSelectionAndAgreement",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/review/ComparisonChromeIntegrationTest.java"
+        }
+      ],
+      "scope": "두 실제 지원서의 독립 실모델·Java·Chrome 분석, 리비전·근거·권한, 동의 철회, 수동 선정 및 계약 합의. 합성 자료와 격리 DB 범위."
+    },
+    "FR-30-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "realReviewGuideKeepsCriteriaAndDeliveryHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "redeliveryAiGuideUsesFinalAgreedCriteriaAndActualCorrectionHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델 안내와 무권한 상태 불변을 검사하며 전체 운영 자료/도움 UI는 미검증이다."
+    },
+    "FR-30-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "realReviewGuideKeepsCriteriaAndDeliveryHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "failedOrSlowAiDoesNotStopManualContractInspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델 안내와 무권한 상태 불변을 검사하며 전체 운영 자료/도움 UI는 미검증이다."
+    },
+    "FR-31-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+          "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
+          "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "personalArchiveDoesNotCompleteOrHideSharedTasks",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "batchReadChangesOnlyOwnedNoticesAndPreservesSharedTasks",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "개인 보관 및 복구, 반복 요청, 상대 목록과 양측 할 일 유지, 알림 읽음을 확인한다. 지정된 알림 일괄 읽음과 다른 회원의 알림 포함 시 전체 거절도 확인한다."
+    },
+    "FR-31-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/LifecycleHttpIntegrationTest.java",
+          "method": "coreBudgetChangeNotifiesEachApplicantOnceAndPreservesOriginalVersion",
+          "class": "com.ssafy.scope.matching.LifecycleHttpIntegrationTest"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "archiveRejectsOutsidersAndForgedInputs",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "batchReadChangesOnlyOwnedNoticesAndPreservesSharedTasks",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "비참여자의 보관과 회원 식별자 주입, 상대 알림 읽음을 거절한다. 민감정보 본문 전체 검토는 별도다. 지정된 알림 일괄 읽음과 다른 회원의 알림 포함 시 전체 거절도 확인한다."
+    },
+    "FR-32-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "memberAndPostingReportsRetainEvidenceAndLinkedAdministratorActions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.ReportServiceTest",
+          "method": "guideDecisionRecordsItsReasonAndDoesNotChangeTradeState",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.RestrictionServiceTest",
+          "method": "memberRestrictionPausesRecruitmentAndReleaseDoesNotReopen",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.RestrictionServiceTest",
+          "method": "postingRestrictionsPreserveMatchingAndReleaseHonorsTheDeadline",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "adminRestrictionPreservesExistingWorkAndReleaseKeepsRecruitmentPaused",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "조치·사유 기록 호출과 모집 상태 보존을 검증했다. 실제 MySQL 원자 저장은 검증을 별도로 수행한다."
+    },
+    "FR-32-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.FeedbackHttpIntegrationTest",
+          "method": "bothPartiesMustSubmitAndReportsSurviveReplay",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/FeedbackHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.ReportServiceTest",
+          "method": "onlyAdminCanReadPagedReportDataIncludingStoredReason",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.ReportServiceTest",
+          "method": "ownAndHiddenPostingsCannotBeReportedAndPendingReportsAreReused",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/ReportServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.RestrictionServiceTest",
+          "method": "staleTargetAndDeniedAdministratorDoNotRecordAnAction",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.report.RestrictionServiceTest",
+          "method": "httpExposesMinimalTargetAndRequiresAnActionReason",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/report/RestrictionServiceTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ExistingTradeAccessTest",
+          "method": "confirmedTradeKeepsParticipantChecksAndInitialTradeNeedsActiveAccount",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ExistingTradeAccessTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ExistingTradeAccessTest",
+          "method": "confirmedDeliveryAllowsRestrictedPartiesAndChecksRevisionAndMemberStatus",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ExistingTradeAccessTest.java"
+        }
+      ],
+      "scope": "운영 API의 역할, 최소 응답, 기존 작업의 참여자·계약 버전 검증을 확인했다."
+    },
+    "NFR-01-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "workspaceAccessIsScopedAndRestrictedUsersKeepExistingWork",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "onlyDeveloperCanReadAnUnsubmittedDelivery",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-01-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AccessPolicyTest",
+          "method": "adminDoesNotInheritParticipantOrNewTradePowers",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.auth.AccessPolicyTest",
+          "method": "restrictedAccountCanContinueExistingWorkButCannotStartNewTrade",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AccessPolicyTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DirectInvitationHttpIntegrationTest",
+          "method": "otherMembersCannotReadOrAcceptAndSenderCannotAccept",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DirectInvitationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-02-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "concurrentAcceptanceRecordsOneResponseAndOneConfirmedVersion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "concurrentApplicationsChangeDraftOnce",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-02-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.AgreementHttpIntegrationTest",
+          "method": "csrfAndStaleDraftVersionPreventConditionChanges",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/AgreementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "invalidAnswersAndForeignDraftCannotWriteHistory",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-03-AC01": {
+      "target": "PASS",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "signupLoginRotationCsrfLogoutAndConsentHashes",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "passwordChangeRevokesAllExistingSessions",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-03-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.auth.AuthHttpIntegrationTest",
+          "method": "corsAndErrorResponsesDoNotExposeHtmlOrPrivateData",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/auth/AuthHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "providerFailureTimeoutAndInvalidOutputAreTerminalAndSanitized",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-04-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "publicSnapshotPreservesAllStatesBudgetDateAndMappingRoutes",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-04-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ContractDraftHttpIntegrationTest",
+          "method": "initialDraftPreservesOriginalQuoteAndUndecidedCondition",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ContractDraftHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.matching.MatchingHttpIntegrationTest",
+          "method": "malformedUnavailableAndTimeoutResponsesNeverBecomeRecommendations",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/matching/MatchingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-05-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "realModelRaceTimeoutAfterFirstToken",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.ChangeHttpIntegrationTest",
+          "method": "aiCannotInventPriceRequirementContextOrSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/ChangeHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델 장애도 별도 실행하되 문자 위치 등 복합 조건 전체를 확정하지 않는다."
+    },
+    "NFR-05-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "failedOrSlowAiDoesNotStopManualContractInspection",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "malformedGuideCannotChangeExpectedResultCriterionOrAcceptance",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "실모델 장애도 별도 실행하되 문자 위치 등 복합 조건 전체를 확정하지 않는다."
+    },
+    "NFR-06-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "rejectsInvalidNamesTypesAndOversizedFilesWithoutSaving",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "합성 업로드의 크기·형식·경로 차단 및 SHA-256과 내려받은 바이트 단언."
+    },
+    "NFR-06-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.EnvironmentControllerTest",
+          "method": "preventsDevelopmentProbeFromFetchingArbitraryServerUrls",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/EnvironmentControllerTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "safeLinksAndCompleteDeveloperChecksAreRequired",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DocumentHttpIntegrationTest",
+          "method": "workspaceShareControlsVisibilityAndDownloads",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DocumentHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-07-AC01": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "이 환경은 Windows. 동일 SHA의 별도 Mac 실행 증거 필요."
+    },
+    "NFR-07-AC02": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "이 환경은 Windows. 동일 SHA의 별도 Mac 실행 증거 필요."
+    },
+    "NFR-08-AC01": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "선택된 Chrome/HTTP 시나리오와 전체 인수 시나리오의 범위를 별도 기록한다."
+    },
+    "NFR-08-AC02": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "선택된 Chrome/HTTP 시나리오와 전체 인수 시나리오의 범위를 별도 기록한다."
+    },
+    "NFR-09-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.profile.ProfileHttpIntegrationTest",
+          "method": "searchIsBoundedLiteralAndSessionCsrfAreRequired",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/profile/ProfileHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.posting.PostingHttpIntegrationTest",
+          "method": "paginationIsStableAndMineOnlyReturnsOwnPostings",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/posting/PostingHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-09-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.consultation.ConsultationHttpIntegrationTest",
+          "method": "editDuringHttpDoesNotBlockDraftSaveOrPublishOldResult",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/consultation/ConsultationHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "NFR-10-AC01": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "운영 자료 처리·보존의 승인 원문과 책임 확정 대기. dev-v2는 합성 개발 검증."
+    },
+    "NFR-10-AC02": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "운영 자료 처리·보존의 승인 원문과 책임 확정 대기. dev-v2는 합성 개발 검증."
+    },
+    "DR-01-AC01": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "수집, 평가, 합성 DB에서 출처/수량 단위 대조를 이번 Java 실행으로 검증하지 않는다."
+    },
+    "DR-01-AC02": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "수집, 평가, 합성 DB에서 출처/수량 단위 대조를 이번 Java 실행으로 검증하지 않는다."
+    },
+    "DR-02-AC01": {
+      "target": "UNKNOWN",
+      "if_unexecuted": "UNKNOWN",
+      "tests": [],
+      "scope": "동일 사업 연결 원문과 승인된 대조 표본을 이번 저장소에서 확인하지 못했다."
+    },
+    "DR-02-AC02": {
+      "target": "UNKNOWN",
+      "if_unexecuted": "UNKNOWN",
+      "tests": [],
+      "scope": "동일 사업 연결 원문과 승인된 대조 표본을 이번 저장소에서 확인하지 못했다."
+    },
+    "DR-03-AC01": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "평가 코드 및 과거 보고서는 확인. 실측·모형 출력 비교는 이 AC의 별도 증거가 필요하다."
+    },
+    "DR-03-AC02": {
+      "target": "NOT_RUN",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [],
+      "scope": "평가 코드 및 과거 보고서는 확인. 실측·모형 출력 비교는 이 AC의 별도 증거가 필요하다."
+    },
+    "FR-33-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.reference.ReferenceProjectServiceTest",
+          "method": "detailRetainsConfirmedTermsAndRejectsInvalidSources",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectServiceTest.java"
+        }
+      ],
+      "scope": "단위 테스트는 금액·세금·기간과 출처 위치 응답을 검증한다. 실제 공개 표본은 대상 실행 환경에서 확인한다."
+    },
+    "FR-33-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.reference.ReferenceProjectHttpIntegrationTest",
+          "method": "publicCatalogProjectsOnlyApprovedFieldsAndRevokesVisibility",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/reference/ReferenceProjectHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "격리 MySQL의 합성 사례에서 공개 필드, 참고 사례 ID 구분, 권한 철회 후 비노출을 확인한다."
+    },
+    "DR-04-AC01": {
+      "target": "UNKNOWN",
+      "if_unexecuted": "UNKNOWN",
+      "tests": [],
+      "scope": "검토 가능한 승인 원천과 지문 연결을 확인하지 못했다."
+    },
+    "DR-04-AC02": {
+      "target": "UNKNOWN",
+      "if_unexecuted": "UNKNOWN",
+      "tests": [],
+      "scope": "검토 가능한 승인 원천과 지문 연결을 확인하지 못했다."
+    },
+    "DR-05-AC01": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "실제 공개 범위 및 권한 회수 규칙 승인 대기."
+    },
+    "DR-05-AC02": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "실제 공개 범위 및 권한 회수 규칙 승인 대기."
+    },
+    "DR-06-AC01": {
+      "target": "UNKNOWN",
+      "if_unexecuted": "UNKNOWN",
+      "tests": [],
+      "scope": "표본 원문, 세금, 금액·날짜의 인수 증거를 확인하지 못했다."
+    },
+    "DR-06-AC02": {
+      "target": "UNKNOWN",
+      "if_unexecuted": "UNKNOWN",
+      "tests": [],
+      "scope": "표본 원문, 세금, 금액·날짜의 인수 증거를 확인하지 못했다."
+    },
+    "DR-07-AC01": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "승인 공개 표본·권한과 레거시 MySQL 패키지/정본 시드 별도 필요."
+    },
+    "DR-07-AC02": {
+      "target": "BLOCKED",
+      "if_unexecuted": "BLOCKED",
+      "tests": [],
+      "scope": "승인 공개 표본·권한과 레거시 MySQL 패키지/정본 시드 별도 필요."
+    },
+    "FR-34-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "partialRecheckReleasesOnlyObsoleteHelpGroups",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-34-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "lateHelpReplyCannotApplyAfterClientsObservationChanged",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "blockedCriterionCanReceiveInstructionsAndThenBeManuallyChecked",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DashboardHttpIntegrationTest",
+          "method": "partialRecheckReleasesOnlyObsoleteHelpGroups",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DashboardHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-35-AC01": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "paymentEvidenceIsSharedWithParticipantsAndPreservedAcrossDisputeAndCompletion",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "installmentsCountOnlyDeveloperConfirmedAmounts",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "disputeAndReplacementKeepHistoryWithoutDoubleCounting",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.DeliveryHttpIntegrationTest",
+          "method": "multipleCorrectionRoundsHaveNoAutomaticExtraFee",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/DeliveryHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    },
+    "FR-35-AC02": {
+      "target": "PARTIAL",
+      "if_unexecuted": "NOT_RUN",
+      "tests": [
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "unpaidPendingAndUnresolvedCannotComplete",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        },
+        {
+          "class": "com.ssafy.scope.agreement.SettlementHttpIntegrationTest",
+          "method": "forgedReceiptStatusWithoutDeveloperEventCannotComplete",
+          "file": "project/backend-java/src/test/java/com/ssafy/scope/agreement/SettlementHttpIntegrationTest.java"
+        }
+      ],
+      "scope": "기록된 단위·합성 HTTP의 해당 AC 조건 범위."
+    }
+  },
+  "legacy_api": [
+    {
+      "requirement": "FR-12",
+      "planned": "POST /api/v1/workspaces/{workspaceId}/requests",
+      "category": "A",
+      "runtime": "POST /api/v1/workspaces/{workspaceId}/work-requests",
+      "finding": "ChangeController의 WorkRequest DTO와 현행 work-requests 경로. Java가 판단 및 상태를 관리."
+    },
+    {
+      "requirement": "FR-12",
+      "planned": "GET /api/v1/workspaces/{workspaceId}/requests",
+      "category": "A",
+      "runtime": "GET /api/v1/workspaces/{workspaceId}/work-requests",
+      "finding": "ChangeController의 WorkRequest DTO와 현행 work-requests 경로. Java가 판단 및 상태를 관리."
+    },
+    {
+      "requirement": "FR-12",
+      "planned": "PATCH /api/v1/requests/{requestId}/classification",
+      "category": "A",
+      "runtime": "PATCH /api/v1/work-requests/{requestId}/classification",
+      "finding": "현행 work-requests 경로에서 수동 분류 및 보완 진행을 처리한다."
+    },
+    {
+      "requirement": "FR-12",
+      "planned": "GET /api/v1/requests/{requestId}",
+      "category": "A",
+      "runtime": "GET /api/v1/work-requests/{requestId}",
+      "finding": "ChangeController의 WorkRequest DTO와 현행 work-requests 경로. Java가 판단 및 상태를 관리."
+    },
+    {
+      "requirement": "FR-14",
+      "planned": "POST /api/v1/requests/{requestId}/events",
+      "category": "A",
+      "runtime": "POST /api/v1/work-requests/{requestId}/events",
+      "finding": "현행 work-requests 경로에서 수동 분류 및 보완 진행을 처리한다."
+    },
+    {
+      "requirement": "FR-22",
+      "planned": "POST /api/v1/requests/{requestId}/analysis",
+      "category": "A",
+      "runtime": "POST /api/v1/work-requests/{requestId}/analyses",
+      "finding": "Java ChangeController 및 팀 change-api.ts. 내부 v3/analyses와 외부 UI 경로를 구분."
+    },
+    {
+      "requirement": "FR-23",
+      "planned": "PATCH /api/v1/members/me",
+      "category": "A",
+      "runtime": "PUT /api/v1/members/me/password",
+      "finding": "본인 비밀번호 별도 PUT만 확인. 일반 member PATCH 전체 동등성 없음."
+    },
+    {
+      "requirement": "FR-24",
+      "planned": "POST /api/v1/applications/{applicationId}/messages",
+      "category": "A",
+      "runtime": "POST /api/v1/applications/{applicationId}/clarifications",
+      "finding": "ReviewController의 협의 질문/답변 DTO. 일반 메시지와 다름."
+    },
+    {
+      "requirement": "FR-24",
+      "planned": "GET /api/v1/applications/{applicationId}/messages",
+      "category": "A",
+      "runtime": "GET /api/v1/applications/{applicationId}/clarifications",
+      "finding": "ReviewController의 협의 질문/답변 DTO. 일반 메시지와 다름."
+    },
+    {
+      "requirement": "FR-26",
+      "planned": "POST /api/v1/documents/{documentId}/extractions",
+      "category": "B",
+      "runtime": null,
+      "finding": "독립 추출 검증은 존재하나 Java 문서 EXTRACT 라우트 미구현."
+    },
+    {
+      "requirement": "FR-29",
+      "planned": "POST /api/v1/workspaces/{workspaceId}/analyses",
+      "category": "A",
+      "runtime": "POST /api/v1/applications/{applicationId}/analyses",
+      "finding": "지원서 단위 ReviewController와 COMPARE DTO. FastAPI 실모델 연결 전."
+    }
+  ],
+  "runtime_not_in_openapi": []
+}

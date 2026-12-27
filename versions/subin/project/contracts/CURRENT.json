@@ -1,0 +1,11 @@
+{
+  "design_target": "v3/CURRENT.json",
+  "schema_version": "java-ai-handoff-v3.0.0",
+  "runtime_existing_lock": "contract-lock.json",
+  "runtime_status": "legacy v2 bootstrap unchanged",
+  "switch_requires": [
+    "both implementations ready",
+    "five-task contract checks",
+    "stale/context/auth/integration checks"
+  ]
+}

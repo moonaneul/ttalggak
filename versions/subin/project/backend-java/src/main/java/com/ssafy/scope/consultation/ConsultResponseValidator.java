@@ -1,0 +1,48 @@
+package com.ssafy.scope.consultation;
+import java.util.*;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+@Component
+public class ConsultResponseValidator {
+    public record Validated(JsonNode envelope,String failureCode) {}
+    private final JsonMapper json;
+    private static final Set<String> ERRORS=Set.of("INVALID_REQUEST","INTERNAL_AUTH_REQUIRED","MODEL_NOT_CONFIGURED","MODEL_TIMEOUT","MODEL_UNAVAILABLE","OUTPUT_INVALID","UNSUPPORTED_VERSION");
+    public ConsultResponseValidator(JsonMapper json){this.json=json;}
+    public Validated validate(byte[] bytes,JsonNode request){
+        var r=json.readTree(bytes);fields(r,"schema_version","request_id","task","context_echo","status","result","used_source_ids","warnings","error");
+        equal(r.get("schema_version"),request.get("schema_version"));equal(r.get("request_id"),request.get("request_id"));literal(r.get("task"),Set.of("CONSULT"));equal(r.get("context_echo"),request.get("context"));
+        var allowed=new HashSet<String>();request.path("sources").forEach(s->allowed.add(s.path("source_id").asText()));
+        var used=ids(r.get("used_source_ids"));require(allowed.containsAll(used));strings(r.get("warnings"));
+        String status=text(r.get("status"),1,20);
+        if(status.equals("ERROR")){
+            require(r.get("result").isNull());var error=r.get("error");fields(error,"code","message","retryable");String code=literal(error.get("code"),ERRORS);text(error.get("message"),0,Integer.MAX_VALUE);require(error.get("retryable").isBoolean());return new Validated(r,code);
+        }
+        require(status.equals("OK")&&r.get("error").isNull());var result=r.get("result");fields(result,"suggested_items","excluded_item_keys","questions","unresolved_topics");
+        array(result.get("suggested_items"));var itemIds=new HashSet<String>();var keys=new HashSet<String>();var inputById=new HashMap<String,JsonNode>();var inputByKey=new HashMap<String,JsonNode>();
+        request.path("payload").path("known_items").forEach(i->{inputById.put(i.path("item_id").asText(),i);inputByKey.put(i.path("item_key").asText(),i);});
+        for(var item:result.get("suggested_items")){
+            fields(item,"item_id","item_key","kind","title","text","state","source_ids");String id=text(item.get("item_id"),1,120),key=text(item.get("item_key"),1,120);
+            require(itemIds.add(id)&&keys.add(key));literal(item.get("kind"),Set.of("FEATURE","CONDITION"));text(item.get("title"),1,160);text(item.get("text"),0,2000);String state=literal(item.get("state"),Set.of("KNOWN","UNDECIDED","EXCLUDED"));require(used.containsAll(ids(item.get("source_ids"))));
+            if(inputById.containsKey(id))require(inputById.get(id).path("item_key").asText().equals(key));
+            if(inputByKey.containsKey(key)){
+                var original=inputByKey.get(key);require(original.path("item_id").asText().equals(id));
+                if(original.path("state").asText().equals("EXCLUDED"))require(state.equals("EXCLUDED"));
+            }
+        }
+        var relatedAllowed=new HashSet<>(itemIds);relatedAllowed.addAll(inputById.keySet());
+        ids(result.get("excluded_item_keys"));strings(result.get("unresolved_topics"));array(result.get("questions"));var questionIds=new HashSet<String>();
+        for(var question:result.get("questions")){
+            fields(question,"question_id","related_item_ids","question","reason");require(questionIds.add(text(question.get("question_id"),1,120)));require(relatedAllowed.containsAll(ids(question.get("related_item_ids"))));text(question.get("question"),0,Integer.MAX_VALUE);text(question.get("reason"),0,Integer.MAX_VALUE);
+        }
+        return new Validated(r,null);
+    }
+    private void fields(JsonNode value,String... names){require(value!=null&&value.isObject());Set<String> actual=new HashSet<>();value.properties().forEach(e->actual.add(e.getKey()));require(actual.equals(Set.of(names)));}
+    private Set<String> ids(JsonNode value){array(value);var result=new HashSet<String>();for(var x:value)require(result.add(text(x,1,120)));return result;}
+    private void strings(JsonNode value){array(value);for(var x:value)text(x,0,Integer.MAX_VALUE);}
+    private void array(JsonNode value){require(value!=null&&value.isArray());}
+    private String literal(JsonNode value,Set<String> allowed){String t=text(value,1,120);require(allowed.contains(t));return t;}
+    private String text(JsonNode value,int min,int max){require(value!=null&&value.isString());String text=value.asText();int length=text.codePointCount(0,text.length());require(length>=min&&length<=max);return text;}
+    private void equal(JsonNode a,JsonNode b){require(a!=null&&a.equals(b));}
+    private void require(boolean allowed){if(!allowed)throw new IllegalArgumentException("Invalid CONSULT response");}
+}

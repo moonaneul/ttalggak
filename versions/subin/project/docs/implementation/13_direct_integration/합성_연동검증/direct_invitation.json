@@ -1,0 +1,64 @@
+{
+  "invitationId": "1",
+  "kind": "DIRECT",
+  "senderId": "21",
+  "recipientId": "22",
+  "draftId": "2",
+  "draftVersion": 3,
+  "status": "ACCEPTED",
+  "expiresAt": "2026-12-10T23:41:41.124967Z",
+  "snapshotHash": "b3bb69b2a569ddb34d2666b87fde8c3d94466d38f85f1c5f3d3cdaabd0eb5046",
+  "basisCurrent": true,
+  "workspaceId": "2",
+  "stateEpoch": 1,
+  "draftSnapshot": {
+    "brief": "합성 검증용 메뉴·예약 웹사이트 의뢰입니다.",
+    "items": [
+      {
+        "kind": "FEATURE",
+        "text": "메뉴와 가격을 표시합니다.",
+        "state": "KNOWN",
+        "title": "메뉴 소개",
+        "itemId": "a62e9e06-b11f-48bf-ad06-bcc3ce5fc0b7",
+        "itemKey": "i_5702842e0c144bbf9d546967dbf90666",
+        "audience": "CUSTOMER"
+      },
+      {
+        "kind": "CONDITION",
+        "text": "",
+        "state": "UNDECIDED",
+        "title": "예약 간격",
+        "itemId": "f8c31cf6-7982-4ae0-9a62-b12b80876464",
+        "itemKey": "i_bda46e4365214cd28969eee7503bf403",
+        "audience": "OWNER"
+      },
+      {
+        "kind": "FEATURE",
+        "text": "사장님 의뢰: 합성 검증용 메뉴·예약 웹사이트 의뢰입니다. / 추가 답변: 30분 간격으로 예약받습니다.",
+        "state": "KNOWN",
+        "title": "휴대폰 예약 접수",
+        "itemId": "31e2de95-0298-462d-a50b-db7ced4aa4b4",
+        "itemKey": "e2e-booking",
+        "audience": "CUSTOMER"
+      }
+    ],
+    "title": "SYNTH_CHANGE_e2_27868d828c",
+    "draftId": "2",
+    "archived": false,
+    "editable": true,
+    "scopeHash": "518c3b8eb1ad899ffa24f5344c768028579443085de67eb1e1c1151e294fb7eb",
+    "budgetMode": "NEGOTIABLE",
+    "rowVersion": 3,
+    "deadlineMode": "NEGOTIABLE",
+    "budgetAmountWon": null,
+    "consultationAnswers": [
+      {
+        "aiRunId": "1",
+        "answerText": "30분 간격으로 예약받습니다.",
+        "questionId": "q-slot",
+        "questionText": "예약 간격은 몇 분인가요?"
+      }
+    ],
+    "desiredCompletionDate": null
+  }
+}

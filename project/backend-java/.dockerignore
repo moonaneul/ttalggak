@@ -1,0 +1,9 @@
+# Only the source and Maven build definition belong in the build context.
+**
+!pom.xml
+!mvnw
+!.mvn/
+!.mvn/**
+!src/
+!src/main/
+!src/main/**

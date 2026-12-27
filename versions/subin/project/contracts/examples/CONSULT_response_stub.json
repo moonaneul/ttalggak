@@ -1,0 +1,26 @@
+{
+  "schema_version": "java-ai-handoff-v2-draft1",
+  "request_id": "stub-consult",
+  "task": "CONSULT",
+  "context_echo": {
+    "workspace_id": null,
+    "draft_id": "1",
+    "posting_revision_id": null,
+    "base_revision_id": null,
+    "delivery_id": null,
+    "state_epoch": null,
+    "base_snapshot_hash": null
+  },
+  "status": "OK",
+  "result": {
+    "questions": [],
+    "draft_suggestions": {},
+    "missing_fields": [],
+    "path_suggestion": null
+  },
+  "used_evidence_ids": [],
+  "warnings": [
+    "INTERFACE_STUB_ONLY_NOT_MODEL_OUTPUT_NOT_GOLD"
+  ],
+  "error": null
+}
